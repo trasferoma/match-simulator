@@ -10,15 +10,13 @@ import org.tasktelemetry.matchsimulator.live.MatchObserver;
 import org.tasktelemetry.matchsimulator.live.PreparedMatch;
 import org.tasktelemetry.matchsimulator.live.SilentObserver;
 import org.tasktelemetry.matchsimulator.narration.ChronicleMode;
-import org.tasktelemetry.matchsimulator.narration.NarratedEventFilter;
 import org.tasktelemetry.matchsimulator.narration.Narrator;
 import org.tasktelemetry.matchsimulator.narration.MatchSetups;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfig;
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsListener;
-import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsNarrator;
-import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsSelector;
 import org.tasktelemetry.matchsimulator.narration.highlights.LiveHighlights;
+import org.tasktelemetry.matchsimulator.narration.highlights.LiveHighlightsMatch;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
 import org.tasktelemetry.matchsimulator.summary.MatchSummaryCalculator;
 
@@ -26,17 +24,15 @@ final class MatchRunner {
 
     private final Narrator narrator;
     private final MatchSummaryCalculator summaryCalculator;
-    private final HighlightsSelector highlightsSelector;
-    private final HighlightsNarrator highlightsNarrator;
+    private final LiveHighlightsMatch liveHighlightsMatch;
     private final LiveMatch liveMatch;
     private final MatchObserver silentObserver;
 
-    MatchRunner(Narrator narrator, MatchSummaryCalculator summaryCalculator, HighlightsSelector highlightsSelector,
-            HighlightsNarrator highlightsNarrator, LiveMatch liveMatch, MatchObserver silentObserver) {
+    MatchRunner(Narrator narrator, MatchSummaryCalculator summaryCalculator, LiveHighlightsMatch liveHighlightsMatch,
+            LiveMatch liveMatch, MatchObserver silentObserver) {
         this.narrator = narrator;
         this.summaryCalculator = summaryCalculator;
-        this.highlightsSelector = highlightsSelector;
-        this.highlightsNarrator = highlightsNarrator;
+        this.liveHighlightsMatch = liveHighlightsMatch;
         this.liveMatch = liveMatch;
         this.silentObserver = silentObserver;
     }
@@ -45,13 +41,10 @@ final class MatchRunner {
         MatchEngine engine = new MatchEngine(EngineConfig.defaults());
         Narrator narrator = Narrator.italian();
         MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
-        NarratedEventFilter eventFilter = new NarratedEventFilter();
-        HighlightsSelector highlightsSelector = new HighlightsSelector(highlightsConfig, eventFilter);
-        HighlightsNarrator highlightsNarrator = HighlightsNarrator.italian();
         LiveMatch liveMatch = new LiveMatch(engine);
+        LiveHighlightsMatch liveHighlightsMatch = LiveHighlightsMatch.standard(highlightsConfig, liveMatch);
         MatchObserver silentObserver = new SilentObserver();
-        return new MatchRunner(narrator, summaryCalculator, highlightsSelector, highlightsNarrator, liveMatch,
-                silentObserver);
+        return new MatchRunner(narrator, summaryCalculator, liveHighlightsMatch, liveMatch, silentObserver);
     }
 
     MatchReport play(PreparedMatch match, long seed, ChronicleMode mode) {
@@ -69,15 +62,12 @@ final class MatchRunner {
     }
 
     LiveHighlights createLiveHighlights(PreparedMatch match, HighlightsListener listener) {
-        TeamNames teamNames = match.names();
-        MatchSetups openingSetups = match.openingSetups();
-        return new LiveHighlights(highlightsSelector, highlightsNarrator, teamNames, openingSetups, listener);
+        return liveHighlightsMatch.createLiveHighlights(match, listener);
     }
 
     Scoreboard playLive(PreparedMatch match, long seed, LiveHighlights liveHighlights) {
         TeamNames teamNames = match.names();
-        List<MatchEvent> events = liveMatch.play(match, seed, liveHighlights);
-        MatchSummary summary = summaryCalculator.summarize(events);
+        MatchSummary summary = liveHighlightsMatch.play(match, seed, liveHighlights);
         return new Scoreboard(teamNames.home(), teamNames.away(), summary, seed);
     }
 }

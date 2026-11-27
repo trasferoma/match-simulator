@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Match Simulator</string>
+
+    <string name="home_team_label">Squadra di casa</string>
+    <string name="away_team_label">Squadra ospite</string>
+    <string name="no_team_available">Nessuna squadra disponibile</string>
+    <string name="same_team_hint">La stessa squadra può giocare da entrambe le parti.</string>
+    <string name="seed_label">Seme (facoltativo)</string>
+    <string name="seed_invalid">Il seme deve essere un numero intero.</string>
+    <string name="play">Gioca</string>
+
+    <string name="match_starting">Preparazione della partita…</string>
+    <string name="score">%1$d - %2$d</string>
+    <string name="defends">difende %1$s</string>
+    <string name="ball_moving_right">›</string>
+    <string name="ball_moving_left">‹</string>
+    <string name="ball_stopped">●</string>
+
+    <string name="result_label">Risultato</string>
+    <string name="official_result_label">Risultato ufficiale (a tavolino)</string>
+    <string name="field_score_label">Punteggio sul campo</string>
+    <string name="seed_result_label">Seme</string>
+    <string name="new_match">Nuova partita</string>
+
+    <string name="failure_title">La partita si è interrotta</string>
+    <string name="failure_root_cause_label">Causa</string>
+    <string name="back_to_selection">Torna alla scelta</string>
+</resources>

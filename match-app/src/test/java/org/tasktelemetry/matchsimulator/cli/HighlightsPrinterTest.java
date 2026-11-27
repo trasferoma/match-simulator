@@ -14,7 +14,16 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.engine.event.Deployment;
+import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
+import org.tasktelemetry.matchsimulator.engine.state.MatchPeriod;
+import org.tasktelemetry.matchsimulator.engine.state.Score;
+import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
+import org.tasktelemetry.matchsimulator.narration.BallMark;
+import org.tasktelemetry.matchsimulator.narration.MatchSetups;
+import org.tasktelemetry.matchsimulator.narration.PitchView;
+import org.tasktelemetry.matchsimulator.narration.TeamSetup;
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfig;
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfigReader;
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsListener;
@@ -38,6 +47,9 @@ class HighlightsPrinterTest {
     private static final Duration RESUME = Duration.ofMillis(55);
     private static final Duration LINEUPS = Duration.ofMillis(66);
     private static final HighlightsConfig CONFIG = configWithPauses(11, 22, 33, 44, 55, 66);
+    private static final TeamSetup SETUP = new TeamSetup(new Deployment(4, 4, 2), PlayStyle.BALANCED);
+    private static final PitchView VIEW = new PitchView(2, BallMark.MOVING_RIGHT, Score.goalless(),
+            new MatchSetups(SETUP, SETUP), new MatchTime(MatchPeriod.FIRST_HALF, 600));
     private static final HighlightsConfig SLOWER_CONFIG = configWithPauses(1100, 2200, 3300, 4400, 5500, 6600);
 
     @Test
@@ -430,22 +442,22 @@ class HighlightsPrinterTest {
     }
 
     private static NarratedSegment frame(String text) {
-        return new NarratedSegment.Frame(text);
+        return new NarratedSegment.Frame(text, VIEW);
     }
 
     private static NarratedSegment stop(String fieldLine, boolean containsChance, NarratedLine... lines) {
         List<NarratedLine> withStopField = Arrays.stream(lines)
-                .map(line -> line.fieldLine().isEmpty() ? new NarratedLine(line.text(), line.pause(), fieldLine) : line)
+                .map(line -> line.fieldLine().isEmpty() ? new NarratedLine(line.text(), line.pause(), fieldLine, VIEW) : line)
                 .toList();
-        return new NarratedSegment.Stop(fieldLine, withStopField, containsChance);
+        return new NarratedSegment.Stop(fieldLine, VIEW, withStopField, containsChance);
     }
 
     private static NarratedLine line(String text, LinePause pause) {
-        return new NarratedLine(text, pause, "");
+        return new NarratedLine(text, pause, "", VIEW);
     }
 
     private static NarratedLine line(String text, LinePause pause, String fieldLine) {
-        return new NarratedLine(text, pause, fieldLine);
+        return new NarratedLine(text, pause, fieldLine, VIEW);
     }
 
     private static HighlightsConfig configWithPauses(long frame, long eventLine, long chanceLine, long afterGoal,

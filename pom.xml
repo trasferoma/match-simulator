@@ -12,6 +12,7 @@
     <modules>
         <module>match-engine</module>
         <module>match-coach</module>
+        <module>match-live</module>
         <module>match-app</module>
     </modules>
 
@@ -58,6 +59,17 @@
                 <groupId>${project.groupId}</groupId>
                 <artifactId>match-coach</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>match-live</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>match-live</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
             </dependency>
         </dependencies>
     </dependencyManagement>

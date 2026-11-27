@@ -2,10 +2,12 @@ package org.tasktelemetry.matchsimulator.cli;
 
 import java.io.PrintStream;
 import java.time.Duration;
+import java.util.List;
 
+import org.tasktelemetry.matchsimulator.narration.highlights.HighlightBeat;
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfig;
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsListener;
-import org.tasktelemetry.matchsimulator.narration.highlights.LinePause;
+import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsPace;
 import org.tasktelemetry.matchsimulator.narration.highlights.NarratedLine;
 import org.tasktelemetry.matchsimulator.narration.highlights.NarratedSegment;
 
@@ -14,7 +16,6 @@ final class HighlightsPrinter {
     private static final String CARRIAGE_RETURN = "\r";
     private static final String CURSOR_UP = "\u001B[1A";
     private static final String SPACE = " ";
-    private static final String NO_TEXT = "";
     private static final String MESSAGE_SEPARATOR = SPACE.repeat(2);
     private static final String LINE_SEPARATOR = System.lineSeparator();
 
@@ -55,59 +56,35 @@ final class HighlightsPrinter {
     private final class AnimatedSession implements HighlightsListener {
 
         private final AnimatedRows rows;
-        private Duration pendingPause;
+        private final HighlightsPace pace;
 
         private AnimatedSession(AnimatedRows rows) {
             this.rows = rows;
+            this.pace = new HighlightsPace(config);
         }
 
         @Override
         public void segmentNarrated(NarratedSegment segment) {
-            waitForPendingPause();
-            switch (segment) {
-                case NarratedSegment.Frame frame -> animateFrame(frame);
-                case NarratedSegment.Stop stop -> animateStop(stop);
-            }
+            List<HighlightBeat> beats = pace.beatsOf(segment);
+            beats.forEach(this::play);
         }
 
         @Override
         public void chronicleFinished() {
             rows.finish();
+            pace.forgetPendingPause();
         }
 
         @Override
         public void chroniclePaused() {
             rows.finish();
-            pendingPause = null;
+            pace.forgetPendingPause();
         }
 
-        private void waitForPendingPause() {
-            if (pendingPause == null) {
-                return;
-            }
-            waitFor(pendingPause);
-            pendingPause = null;
-        }
-
-        private void animateFrame(NarratedSegment.Frame frame) {
-            rows.show(frame.line(), NO_TEXT);
-            pendingPause = config.framePause();
-        }
-
-        private void animateStop(NarratedSegment.Stop stop) {
-            rows.show(stop.fieldLine(), NO_TEXT);
-            for (NarratedLine line : stop.lines()) {
-                tellLine(line, stop);
-            }
-            pendingPause = config.resumePause();
-        }
-
-        private void tellLine(NarratedLine line, NarratedSegment.Stop stop) {
-            Duration pauseBeforeLine = pauseBefore(line, stop.containsChance());
-            waitFor(pauseBeforeLine);
-            rows.show(line.fieldLine(), line.text());
-            if (line.pause() == LinePause.GOAL_LINE) {
-                waitFor(config.afterGoalPause());
+        private void play(HighlightBeat beat) {
+            switch (beat) {
+                case HighlightBeat.Show show -> rows.show(show.fieldLine(), show.text());
+                case HighlightBeat.Wait wait -> waitFor(wait.duration());
             }
         }
     }
@@ -141,15 +118,6 @@ final class HighlightsPrinter {
             }
             stopPrinted = true;
         }
-    }
-
-    private Duration pauseBefore(NarratedLine line, boolean stopContainsChance) {
-        return switch (line.pause()) {
-            case EVENT_LINE -> config.eventLinePause();
-            case CHANCE_LINE -> config.chanceLinePause();
-            case GOAL_LINE, GOAL_CONTEXT_LINE -> stopContainsChance ? config.chanceLinePause()
-                    : config.eventLinePause();
-        };
     }
 
     private void waitFor(Duration duration) {

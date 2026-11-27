@@ -26,8 +26,18 @@
             <artifactId>match-coach</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.tasktelemetry</groupId>
+            <artifactId>match-live</artifactId>
+        </dependency>
+        <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.tasktelemetry</groupId>
+            <artifactId>match-live</artifactId>
+            <type>test-jar</type>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

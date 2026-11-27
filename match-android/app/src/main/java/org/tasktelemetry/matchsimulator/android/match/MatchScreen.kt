@@ -1,0 +1,169 @@
+package org.tasktelemetry.matchsimulator.android.match
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import org.tasktelemetry.matchsimulator.android.R
+import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
+import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
+import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
+import org.tasktelemetry.matchsimulator.narration.PitchView
+import org.tasktelemetry.matchsimulator.narration.SetupDescription
+
+@Composable
+fun StartingScreen(request: MatchRequest) {
+    val startingText = stringResource(R.string.match_starting)
+    ScreenColumn {
+        Text(request.home.displayName, style = MaterialTheme.typography.titleMedium)
+        Text(request.away.displayName, style = MaterialTheme.typography.titleMedium)
+        Text(startingText, color = MatchTheme.colors.mutedText)
+    }
+}
+
+@Composable
+fun MatchScreen(
+    request: MatchRequest,
+    pitch: PitchView,
+    lines: List<String>,
+    setupDescription: SetupDescription,
+    moveMillis: Int,
+) {
+    ScreenColumn {
+        Scoreboard(request, pitch, setupDescription)
+        PitchBar(pitch, moveMillis)
+        SidesUnderThePitch(request)
+        ToldLines(lines)
+    }
+}
+
+@Composable
+private fun Scoreboard(request: MatchRequest, pitch: PitchView, setupDescription: SetupDescription) {
+    val homeSetup = setupDescription.of(pitch.setups().home())
+    val awaySetup = setupDescription.of(pitch.setups().away())
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TeamHeader(request.home.displayName, homeSetup, TextAlign.Start, Modifier.weight(1f))
+        ScoreAndMinute(pitch)
+        TeamHeader(request.away.displayName, awaySetup, TextAlign.End, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun TeamHeader(name: String, setup: String, alignment: TextAlign, modifier: Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            name,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = alignment,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            setup,
+            style = MaterialTheme.typography.bodySmall,
+            color = MatchTheme.colors.mutedText,
+            textAlign = alignment,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun ScoreAndMinute(pitch: PitchView) {
+    val score = stringResource(R.string.score, pitch.score().home(), pitch.score().away())
+    val minute = pitch.time().display()
+    Column(
+        modifier = Modifier.padding(horizontal = MatchTheme.dimensions.spacing),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(score, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(minute, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
+    }
+}
+
+@Composable
+private fun SidesUnderThePitch(request: MatchRequest) {
+    val homeSide = stringResource(R.string.defends, request.home.displayName)
+    val awaySide = stringResource(R.string.defends, request.away.displayName)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        SideLabel(homeSide)
+        SideLabel(awaySide)
+    }
+}
+
+@Composable
+private fun SideLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.labelSmall, color = MatchTheme.colors.mutedText)
+}
+
+@Composable
+private fun ToldLines(lines: List<String>) {
+    val listState = rememberLazyListState()
+    val newestFirst = lines.asReversed()
+    LaunchedEffect(lines.size) {
+        listState.scrollToItem(0)
+    }
+    LazyColumn(
+        state = listState,
+        reverseLayout = true,
+        verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        itemsIndexed(newestFirst, key = { index, _ -> lines.lastIndex - index }) { index, line ->
+            ToldLine(line, isLast = index == 0)
+        }
+    }
+}
+
+@Composable
+private fun ToldLine(line: String, isLast: Boolean) {
+    if (isLast) {
+        LastToldLine(line)
+        return
+    }
+    Text(line, style = MaterialTheme.typography.bodyMedium, color = MatchTheme.colors.mutedText)
+}
+
+@Composable
+private fun LastToldLine(line: String) {
+    val colors = MatchTheme.colors
+    val dimensions = MatchTheme.dimensions
+    val barColor = MaterialTheme.colorScheme.primary
+    val barWidth = dimensions.lastLineBarWidth
+    val shape = RoundedCornerShape(dimensions.smallSpacing)
+    Text(
+        line,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.lastLineBackground, shape)
+            .drawBehind {
+                val bar = Size(barWidth.toPx(), size.height)
+                drawRect(barColor, Offset.Zero, bar)
+            }
+            .padding(dimensions.smallSpacing),
+    )
+}
