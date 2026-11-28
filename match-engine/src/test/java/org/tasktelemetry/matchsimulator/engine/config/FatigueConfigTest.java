@@ -22,9 +22,9 @@ class FatigueConfigTest {
         assertThat(defaults.performanceThreshold()).isEqualTo(70.0);
         assertThat(defaults.exhaustionThreshold()).isEqualTo(40.0);
         assertThat(defaults.minimumFactor()).isEqualTo(0.80);
-        assertThat(defaults.drainPerMinute()).isEqualTo(0.52);
+        assertThat(defaults.drainPerMinute()).isEqualTo(0.56);
         assertThat(defaults.participationCost()).isEqualTo(0.30);
-        assertThat(defaults.drainStaminaSensitivity()).isEqualTo(0.25);
+        assertThat(defaults.drainStaminaSensitivity()).isEqualTo(0.15);
         assertThat(defaults.neutralStamina()).isEqualTo(50);
         assertThat(defaults.goalkeeperDrainMultiplier()).isEqualTo(0.3);
         assertThat(defaults.recoveryShare()).isEqualTo(0.5);

@@ -35,9 +35,9 @@ public record FatigueConfig(
         double performanceThreshold = 70.0;
         double exhaustionThreshold = 40.0;
         double minimumFactor = 0.80;
-        double drainPerMinute = 0.52;
+        double drainPerMinute = 0.56;
         double participationCost = 0.30;
-        double drainStaminaSensitivity = 0.25;
+        double drainStaminaSensitivity = 0.15;
         int neutralStamina = 50;
         double goalkeeperDrainMultiplier = 0.3;
         double recoveryShare = 0.5;
