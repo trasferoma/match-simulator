@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.viewmodel.compose.viewModel
+import org.tasktelemetry.matchsimulator.android.dugout.DugoutScreen
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
 
@@ -24,16 +25,25 @@ fun MatchRoute(
         onBackToSelection()
     }
     BackHandler(onBack = leaveMatch)
-    val isMatchRunning = state is MatchScreenState.Starting || state is MatchScreenState.Playing
+    val isMatchRunning = isMatchRunning(state)
     KeepScreenOnWhile(isMatchRunning)
     when (val current = state) {
         is MatchScreenState.Starting -> StartingScreen(request)
-        is MatchScreenState.Playing ->
-            MatchScreen(request, current.pitch, current.lines, setupDescription, viewModel.frameMillis)
+        is MatchScreenState.Playing -> MatchScreen(
+            request,
+            current,
+            setupDescription,
+            viewModel.frameMillis,
+            viewModel::requestDugout,
+        )
+        is MatchScreenState.InDugout -> DugoutScreen(current.dugout, viewModel)
         is MatchScreenState.Finished -> ResultScreen(request, current.result, leaveMatch)
         is MatchScreenState.Failed -> FailureScreen(current.failure, leaveMatch)
     }
 }
+
+private fun isMatchRunning(state: MatchScreenState): Boolean =
+    state is MatchScreenState.Starting || state is MatchScreenState.Playing || state is MatchScreenState.InDugout
 
 @Composable
 private fun KeepScreenOnWhile(running: Boolean) {
@@ -46,6 +56,6 @@ private fun KeepScreenOnWhile(running: Boolean) {
 
 private fun startedMatchFor(request: MatchRequest): MatchViewModel {
     val viewModel = MatchViewModel.standard()
-    viewModel.start(request.home.squad, request.away.squad, request.seed)
+    viewModel.start(request.home.squad, request.away.squad, request.seed, request.controlledSide)
     return viewModel
 }

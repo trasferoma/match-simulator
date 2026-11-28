@@ -131,10 +131,10 @@ class MatchViewModelTest {
         val coachesClosed = CountDownLatch(1)
         val engineStopped = CountDownLatch(1)
         val engineStoppedBy = AtomicReference<Throwable>()
-        val recordingGame = HighlightsGame { homeSquad, awaySquad, seed, listener ->
+        val recordingGame = HighlightsGame { homeSquad, awaySquad, seed, listener, control ->
             val game = gameWithRecordingCoach(coachDecided, coachesClosed)
             try {
-                game.play(homeSquad, awaySquad, seed, listener)
+                game.play(homeSquad, awaySquad, seed, listener, control)
             } catch (stopped: CancellationException) {
                 engineStoppedBy.set(stopped)
                 engineStopped.countDown()
@@ -156,7 +156,7 @@ class MatchViewModelTest {
 
     @Test
     fun aFailureOfTheGameShowsTheFailedStateWithTheErrorAndItsDeepestCauseInsteadOfCrashing() = runTest(main) {
-        val failingGame = HighlightsGame { _, _, _, _ ->
+        val failingGame = HighlightsGame { _, _, _, _, _ ->
             throw IllegalStateException("the match cannot be prepared", IllegalArgumentException("no goalkeeper"))
         }
         val viewModel = MatchViewModel(config, failingGame, main)
@@ -171,7 +171,7 @@ class MatchViewModelTest {
             .isEqualTo(ErrorSummary(IllegalArgumentException::class.java.name, "no goalkeeper"))
     }
 
-    private fun scriptedGame(summary: MatchSummary) = HighlightsGame { _, _, _, listener ->
+    private fun scriptedGame(summary: MatchSummary) = HighlightsGame { _, _, _, listener, _ ->
         listener.segmentNarrated(ScriptedSegments.frameAt(1))
         listener.segmentNarrated(ScriptedSegments.stopWithAGoal())
         listener.chronicleFinished()
@@ -194,7 +194,7 @@ class MatchViewModelTest {
             prepared.withCoach(MatchSide.HOME, recordingCoach)
         }
         val match = LiveHighlightsMatch.standard(config)
-        return LiveHighlightsGame(prepare, match)
+        return LiveHighlightsGame(prepare, preparation::handControlTo, match)
     }
 
     private class RecordingCoach(

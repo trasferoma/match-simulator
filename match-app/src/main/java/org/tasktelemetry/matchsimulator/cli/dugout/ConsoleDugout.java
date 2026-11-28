@@ -9,10 +9,14 @@ import org.tasktelemetry.matchsimulator.coach.human.DugoutSession;
 import org.tasktelemetry.matchsimulator.coach.human.PlannedMoves;
 import org.tasktelemetry.matchsimulator.coach.human.SheetPlayer;
 import org.tasktelemetry.matchsimulator.coach.human.TeamSheet;
+import org.tasktelemetry.matchsimulator.dugout.DugoutDesk;
+import org.tasktelemetry.matchsimulator.dugout.DugoutPresenter;
+import org.tasktelemetry.matchsimulator.dugout.DugoutView;
+import org.tasktelemetry.matchsimulator.dugout.FormationProposal;
+import org.tasktelemetry.matchsimulator.dugout.MoveReply;
 import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.intervention.Intervention;
 import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult;
-import org.tasktelemetry.matchsimulator.engine.intervention.PreviewVerdict;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 public final class ConsoleDugout implements DugoutSession {
@@ -21,16 +25,16 @@ public final class ConsoleDugout implements DugoutSession {
     private final PrintStream out;
     private final DugoutCommandParser parser;
     private final DugoutScreen screen;
-    private final MoveWording wording;
+    private final DugoutPresenter presenter;
     private final Runnable chronicleAlignment;
 
     private ConsoleDugout(DugoutInput input, PrintStream out, DugoutCommandParser parser, DugoutScreen screen,
-            MoveWording wording, Runnable chronicleAlignment) {
+            DugoutPresenter presenter, Runnable chronicleAlignment) {
         this.input = input;
         this.out = out;
         this.parser = parser;
         this.screen = screen;
-        this.wording = wording;
+        this.presenter = presenter;
         this.chronicleAlignment = chronicleAlignment;
     }
 
@@ -42,9 +46,9 @@ public final class ConsoleDugout implements DugoutSession {
         Objects.requireNonNull(coachName, "coach name must not be null");
         Objects.requireNonNull(chronicleAlignment, "chronicle alignment must not be null");
         DugoutCommandParser parser = new DugoutCommandParser();
-        MoveWording wording = new MoveWording(messages);
-        DugoutScreen screen = new DugoutScreen(messages, wording, coachName);
-        return new ConsoleDugout(input, out, parser, screen, wording, chronicleAlignment);
+        DugoutScreen screen = new DugoutScreen(messages);
+        DugoutPresenter presenter = new DugoutPresenter(messages, coachName);
+        return new ConsoleDugout(input, out, parser, screen, presenter, chronicleAlignment);
     }
 
     @Override
@@ -59,28 +63,28 @@ public final class ConsoleDugout implements DugoutSession {
 
     @Override
     public List<Intervention> open(TeamSheet sheet, PlannedMoves plannedMoves) {
+        DugoutDesk desk = presenter.deskFor(sheet, plannedMoves);
+        OpenDugout dugout = new OpenDugout(sheet, plannedMoves, desk);
         discardLinesWrittenBeforeTheOpening();
-        showSheet(sheet, plannedMoves);
-        runCommandsUntilResumeOrEndOfInput(sheet, plannedMoves);
-        return plannedMoves.accepted();
+        showSheet(dugout);
+        runCommandsUntilResumeOrEndOfInput(dugout);
+        return desk.accepted();
     }
 
     @Override
     public void showOutcomes(List<Intervention> moves, List<InterventionResult> results) {
-        for (int index = 0; index < moves.size(); index++) {
-            String line = wording.outcomeLine(moves.get(index), results.get(index));
-            out.println(line);
-        }
+        List<String> lines = presenter.outcomeLines(moves, results);
+        lines.forEach(out::println);
     }
 
     private void discardLinesWrittenBeforeTheOpening() {
         input.discardQueuedLines();
     }
 
-    private void runCommandsUntilResumeOrEndOfInput(TeamSheet sheet, PlannedMoves moves) {
+    private void runCommandsUntilResumeOrEndOfInput(OpenDugout dugout) {
         Optional<DugoutCommand> command = readCommand();
         while (command.isPresent() && !isResume(command.get())) {
-            runCommand(command.get(), sheet, moves);
+            runCommand(command.get(), dugout);
             command = readCommand();
         }
     }
@@ -122,61 +126,62 @@ public final class ConsoleDugout implements DugoutSession {
         }
     }
 
-    private void runCommand(DugoutCommand command, TeamSheet sheet, PlannedMoves moves) {
+    private void runCommand(DugoutCommand command, OpenDugout dugout) {
         try {
-            execute(command, sheet, moves);
+            execute(command, dugout);
         } catch (InvalidDugoutCommandException problem) {
             reportProblem(problem);
         }
     }
 
-    private void execute(DugoutCommand command, TeamSheet sheet, PlannedMoves moves) {
+    private void execute(DugoutCommand command, OpenDugout dugout) {
         switch (command) {
-            case DugoutCommand.Substitute substitute -> programSubstitution(substitute, sheet, moves);
-            case DugoutCommand.ChangeFormation change -> programFormation(change, moves);
-            case DugoutCommand.ChangeStyle change -> programStyle(change, moves);
-            case DugoutCommand.Undo undo -> undoMoves(moves);
+            case DugoutCommand.Substitute substitute -> programSubstitution(substitute, dugout);
+            case DugoutCommand.ChangeFormation change -> programFormation(change, dugout);
+            case DugoutCommand.ChangeStyle change -> programStyle(change, dugout);
+            case DugoutCommand.Undo undo -> undoMoves(dugout);
             case DugoutCommand.Help help -> showHelp();
-            case DugoutCommand.Redraw redraw -> showSheet(sheet, moves);
+            case DugoutCommand.Redraw redraw -> showSheet(dugout);
             case DugoutCommand.Resume resume -> {
             }
         }
     }
 
-    private void programSubstitution(DugoutCommand.Substitute command, TeamSheet sheet, PlannedMoves moves) {
-        SheetPlayer leaving = findInRoster(sheet, command.leavingNumber());
-        SheetPlayer entering = findInRoster(sheet, command.enteringNumber());
-        Intervention substitution = moves.substitution(leaving.player(), entering.player());
-        submit(substitution, moves);
+    private void programSubstitution(DugoutCommand.Substitute command, OpenDugout dugout) {
+        requireInRoster(dugout.sheet(), command.leavingNumber());
+        requireInRoster(dugout.sheet(), command.enteringNumber());
+        MoveReply reply = dugout.desk().substitute(command.leavingNumber(), command.enteringNumber());
+        showReply(reply);
     }
 
-    private void programStyle(DugoutCommand.ChangeStyle command, PlannedMoves moves) {
-        Intervention styleChange = moves.styleChange(command.style());
-        submit(styleChange, moves);
+    private void programStyle(DugoutCommand.ChangeStyle command, OpenDugout dugout) {
+        MoveReply reply = dugout.desk().changeStyle(command.style());
+        showReply(reply);
     }
 
-    private void programFormation(DugoutCommand.ChangeFormation command, PlannedMoves moves) {
+    private void programFormation(DugoutCommand.ChangeFormation command, OpenDugout dugout) {
         Deployment target = command.target();
-        requireAnotherAvailableFormation(target, moves);
-        Intervention.FormationChange proposal = moves.formationChange(target);
-        Optional<DugoutAnswer> answer = askToConfirm(target, proposal);
+        requireAnotherAvailableFormation(target, dugout.moves());
+        FormationProposal proposal = dugout.desk().proposeFormation(target);
+        Optional<DugoutAnswer> answer = askToConfirm(proposal);
         if (answer.isEmpty()) {
             return;
         }
-        settleProposal(answer.get(), proposal, moves);
+        settleProposal(answer.get(), proposal, dugout.desk());
     }
 
-    private void settleProposal(DugoutAnswer answer, Intervention.FormationChange proposal, PlannedMoves moves) {
+    private void settleProposal(DugoutAnswer answer, FormationProposal proposal, DugoutDesk desk) {
         if (answer == DugoutAnswer.YES) {
-            submit(proposal, moves);
+            MoveReply reply = desk.confirm(proposal);
+            showReply(reply);
             return;
         }
         String declined = screen.declinedLine();
         out.println(declined);
     }
 
-    private Optional<DugoutAnswer> askToConfirm(Deployment target, Intervention.FormationChange proposal) {
-        String proposalLine = wording.proposalLine(target, proposal.shifts());
+    private Optional<DugoutAnswer> askToConfirm(FormationProposal proposal) {
+        String proposalLine = screen.proposalLine(proposal);
         out.println(proposalLine);
         Optional<String> line = askForALine();
         while (line.isPresent()) {
@@ -191,24 +196,14 @@ public final class ConsoleDugout implements DugoutSession {
         return Optional.empty();
     }
 
-    private void submit(Intervention move, PlannedMoves moves) {
-        PreviewVerdict verdict = moves.submit(move);
-        String line = switch (verdict) {
-            case PreviewVerdict.Accepted accepted -> describeAccepted(move, moves);
-            case PreviewVerdict.Refused refused -> wording.refusedLine(refused.reason());
-        };
+    private void showReply(MoveReply reply) {
+        String line = reply.text();
         out.println(line);
     }
 
-    private String describeAccepted(Intervention move, PlannedMoves moves) {
-        Deployment resultingDeployment = moves.resultingDeployment();
-        return wording.acceptedLine(move, resultingDeployment);
-    }
-
-    private void undoMoves(PlannedMoves moves) {
-        moves.clear();
-        String undone = screen.undoneLine();
-        out.println(undone);
+    private void undoMoves(OpenDugout dugout) {
+        MoveReply reply = dugout.desk().undo();
+        showReply(reply);
     }
 
     private void showHelp() {
@@ -216,8 +211,9 @@ public final class ConsoleDugout implements DugoutSession {
         lines.forEach(out::println);
     }
 
-    private void showSheet(TeamSheet sheet, PlannedMoves moves) {
-        List<String> lines = screen.sheetLines(sheet, moves);
+    private void showSheet(OpenDugout dugout) {
+        DugoutView view = dugout.desk().view();
+        List<String> lines = screen.sheetLines(view);
         lines.forEach(out::println);
     }
 
@@ -226,9 +222,11 @@ public final class ConsoleDugout implements DugoutSession {
         out.println(line);
     }
 
-    private SheetPlayer findInRoster(TeamSheet sheet, int number) {
-        return sheet.playerNumbered(number)
-                .orElseThrow(() -> numberNotInRoster(sheet, number));
+    private void requireInRoster(TeamSheet sheet, int number) {
+        Optional<SheetPlayer> player = sheet.playerNumbered(number);
+        if (player.isEmpty()) {
+            throw numberNotInRoster(sheet, number);
+        }
     }
 
     private InvalidDugoutCommandException numberNotInRoster(TeamSheet sheet, int number) {
@@ -261,5 +259,8 @@ public final class ConsoleDugout implements DugoutSession {
         String availableLabels = screen.formationLabels(available);
         return new InvalidDugoutCommandException(DugoutProblem.FORMATION_NOT_AVAILABLE, targetLabel,
                 availableLabels);
+    }
+
+    private record OpenDugout(TeamSheet sheet, PlannedMoves moves, DugoutDesk desk) {
     }
 }

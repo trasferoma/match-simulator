@@ -1,5 +1,7 @@
 package org.tasktelemetry.matchsimulator.android.match
 
+import org.tasktelemetry.matchsimulator.android.dugout.DugoutRequest
+import org.tasktelemetry.matchsimulator.android.dugout.DugoutState
 import org.tasktelemetry.matchsimulator.narration.PitchView
 
 sealed interface MatchScreenState {
@@ -11,7 +13,14 @@ sealed interface MatchScreenState {
         override val lines: List<String> = emptyList()
     }
 
-    data class Playing(val pitch: PitchView, override val lines: List<String>) : MatchScreenState
+    data class Playing(
+        val pitch: PitchView,
+        override val lines: List<String>,
+        val dugoutRequest: DugoutRequest = DugoutRequest.UNAVAILABLE,
+    ) : MatchScreenState
+
+    data class InDugout(val pitch: PitchView, override val lines: List<String>, val dugout: DugoutState) :
+        MatchScreenState
 
     data class Finished(val pitch: PitchView, override val lines: List<String>, val result: MatchResult) :
         MatchScreenState

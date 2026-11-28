@@ -40,10 +40,10 @@ probabilità che venga letta e applicata; un controllo che fallisce ferma sempre
 | D22 attribuzione StatsBomb | `CalibrationReportTest`: il report contiene «Data: StatsBomb» | 3 | fatto |
 | D24 fasce come probabilità | `CrossResolverTest` | 3 | fatto |
 | D25 ogni attributo letto da una regola | `PlayerAttributeInfluenceTest`: un caso per ognuno degli attributi; `StaminaInfluenceTest` per la stamina | 2 | fatto |
-| D32 tre moduli | struttura Maven: `pom.xml` radice con i moduli `match-engine`, `match-coach` e `match-app` | 1 | fatto |
+| D32 moduli | struttura Maven: `pom.xml` radice con i moduli `match-engine`, `match-coach`, `match-live` e `match-app`; `match-android` dipende solo da `match-live` | 1 | fatto |
 | D59 chi decide e chi esegue separati | modulo `match-coach` che dipende a runtime solo da `match-engine` e che il motore non vede; `CoachIsolationTest`: import solo da `java.*`, dal motore e dai package dell'allenatore, nessuna casualità | 1 e 2 | fatto |
 | D60 decisioni simultanee | `CoachSimultaneityTest` (scambiando l'ordine dei decisori la partita non cambia, anche con una richiesta in attesa); `LiveMatchCoachesTest` sull'ordine fisso del ciclo vero | 3 | fatto |
-| D33 Jackson solo in `match-app` | struttura Maven e `EngineIsolationTest` sul pom del motore | 1 e 2 | fatto |
+| D33 Jackson solo in `match-live` | struttura Maven e `EngineIsolationTest` sul pom del motore | 1 e 2 | fatto |
 | D35 librerie di test solo nello scope test | `EngineIsolationTest` sul pom del motore | 2 | fatto |
 | D49 il motore vede solo le proprie costanti | modulo `match-engine` che non vede `match-app`; `TeamFileTermsTest` per la traduzione | 1 e 3 | fatto |
 | D57 tutti i reparti in ogni zona, forza per uomini, scelta per presenza | `ZonePresenceTest` (un 4-4-2 contro un 4-4-2 è neutro, un uomo in meno pesa), `PlayerPickerTest` (scelta per presenza, uniforme nel reparto), `FormationEffectTest` (i moduli estremi non battono il 4-4-2) | 3 | fatto |
@@ -58,7 +58,10 @@ probabilità che venga letta e applicata; un controllo che fallisce ferma sempre
 | D1 catena di stati sul possesso | revisione: è il livello del modello | 4 |
 | D2 stato dell'azione | revisione | 4 |
 | D11 un gesto, un tipo di evento | revisione: distinguere i significati è un giudizio | 4 |
-| D15 Java 21 puro, niente framework | revisione dei pom | 4 |
+| D15 Java 21 con Maven, app in Kotlin e Compose | revisione dei pom e dei file Gradle | 4 |
+| D61 un front-end non seleziona, non racconta e non temporizza da sé | revisione: il front-end usa `LiveHighlightsMatch` e `HighlightsPace`, mai selettore, narratore o pause propri; un test sugli import del front-end è possibile | 4 |
+| D62 il codice condiviso gira su Android | prova dell'app sul telefono; un test che cerchi le API assenti su Android è da discutere | 4 |
+| D63 decisore interattivo nel thread del motore | `PhoneDugoutTest` (anteprima usata solo dal thread che esegue la decisione; attesa sbloccata dall'annullamento); `MatchViewModelDugoutTest` (uscita e svuotamento del ViewModel con la panchina aperta fermano il motore e chiudono gli allenatori) | 3 | fatto |
 | D20 un obiettivo senza fonte non si usa per tarare | revisione del banco | 4 |
 | D22 dati grezzi fuori dal repository | test che elenca i file di `data/calibration` e fallisce su un file non in elenco; nessuna dipendenza nuova, da concordare | 2 |
 | D23 idee sì, codice no da OpenFootManager e openengine | persona | 5 |

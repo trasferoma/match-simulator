@@ -1,0 +1,269 @@
+package org.tasktelemetry.matchsimulator.dugout;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.coach.config.Formation;
+import org.tasktelemetry.matchsimulator.coach.config.FormationCatalog;
+import org.tasktelemetry.matchsimulator.coach.human.PlannedMoves;
+import org.tasktelemetry.matchsimulator.coach.human.TeamSheet;
+import org.tasktelemetry.matchsimulator.engine.MatchSide;
+import org.tasktelemetry.matchsimulator.engine.event.Deployment;
+import org.tasktelemetry.matchsimulator.engine.event.FatigueBand;
+import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
+import org.tasktelemetry.matchsimulator.engine.intervention.Intervention;
+import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult;
+import org.tasktelemetry.matchsimulator.engine.intervention.RefusalReason;
+import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.message.UserMessages;
+
+class DugoutPresenterTest {
+
+    private final DugoutFixture fixture = new DugoutFixture();
+    private final UserMessages messages = UserMessages.italian();
+    private final DugoutPresenter presenter = new DugoutPresenter(messages, DugoutFixture.HOME_COACH);
+
+    @Test
+    void theHeaderCarriesTheMinuteAndTheScoreOfTheSheetAndTheAvailableFormations() {
+        TeamSheet sheet = fixture.sheetAfter(fixture.kickOff(), fixture.awayGoal(63));
+        PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());
+
+        DugoutView view = presenter.deskFor(sheet, moves).view();
+
+        assertThat(view.header()).hasSize(3);
+        assertThat(view.header().get(0))
+                .isEqualTo("Panchina di Atletico Mare (all. Giorgio Parodi) - 63' - Atletico Mare 0-1 Sporting Collina");
+        assertThat(view.header().get(1))
+                .endsWith("modulo " + sheet.deployment().label() + ", cambi 0 di " + sheet.maximumSubstitutions());
+        assertThat(view.header().get(2)).isEqualTo("Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3");
+    }
+
+    @Test
+    void theItalianFactoryBuildsThePresenterWithTheItalianMessages() {
+        TeamSheet sheet = fixture.sheetAtKickOff();
+        PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());
+
+        DugoutView view = DugoutPresenter.italian(DugoutFixture.HOME_COACH).deskFor(sheet, moves).view();
+
+        assertThat(view.header().get(0)).startsWith("Panchina di Atletico Mare (all. Giorgio Parodi) - 0'");
+    }
+
+    @Test
+    void theSectionsAreOnPitchOnBenchAndUnavailableInThatOrderAndAnEmptyOneIsMissing() {
+        Player leaving = fixture.starter(Role.MIDFIELDER, 1);
+        Player entering = fixture.benchPlayer(Role.MIDFIELDER, 0);
+        TeamSheet atKickOff = fixture.sheetAtKickOff();
+        TeamSheet afterSubstitution = fixture.sheetAfter(fixture.kickOff(), fixture.substitution(leaving, entering, 50));
+
+        DugoutView kickOffView = viewOf(atKickOff);
+        DugoutView substitutionView = viewOf(afterSubstitution);
+
+        assertThat(kickOffView.sections()).extracting(RosterSection::kind)
+                .containsExactly(RosterKind.ON_PITCH, RosterKind.ON_BENCH);
+        assertThat(substitutionView.sections()).extracting(RosterSection::kind)
+                .containsExactly(RosterKind.ON_PITCH, RosterKind.ON_BENCH, RosterKind.UNAVAILABLE);
+        assertThat(substitutionView.sections()).extracting(RosterSection::title)
+                .containsExactly("In campo", "In panchina", "Non più disponibili");
+    }
+
+    @Test
+    void theRowsFollowTheRosterOrderWithNumbersFixedFromOne() {
+        TeamSheet sheet = fixture.sheetAtKickOff();
+
+        DugoutView view = viewOf(sheet);
+
+        List<RosterRow> rows = view.sections().stream().flatMap(section -> section.rows().stream()).toList();
+        assertThat(rows).extracting(RosterRow::number)
+                .containsExactlyElementsOf(sheet.players().stream().map(player -> player.number()).toList());
+        assertThat(rows.get(0).number()).isEqualTo(1);
+        assertThat(rows).extracting(RosterRow::name)
+                .containsExactlyElementsOf(sheet.players().stream().map(player -> player.player().name()).toList());
+    }
+
+    @Test
+    void aRowOnThePitchCarriesPositionRoleFatigueAndCaution() {
+        Player tiredDefender = fixture.starter(Role.DEFENDER, 0);
+        Player exhaustedForward = fixture.starter(Role.FORWARD, 0);
+        Player cautionedMidfielder = fixture.starter(Role.MIDFIELDER, 0);
+        TeamSheet sheet = fixture.sheetAfter(fixture.kickOff(), fixture.tired(tiredDefender, FatigueBand.TIRED, 20),
+                fixture.tired(exhaustedForward, FatigueBand.EXHAUSTED, 30),
+                fixture.yellowCard(cautionedMidfielder, 35));
+
+        DugoutView view = viewOf(sheet);
+
+        RosterRow tired = rowOf(view, fixture.numberOf(sheet, tiredDefender));
+        assertThat(tired.position()).isEqualTo("in difesa (difensore)");
+        assertThat(tired.role()).isEqualTo("difensore");
+        assertThat(tired.fatigue()).isEqualTo("stanco");
+        assertThat(tired.caution()).isEmpty();
+        assertThat(tired.unavailableReason()).isEmpty();
+        RosterRow exhausted = rowOf(view, fixture.numberOf(sheet, exhaustedForward));
+        assertThat(exhausted.fatigue()).isEqualTo("sfinito");
+        RosterRow cautioned = rowOf(view, fixture.numberOf(sheet, cautionedMidfielder));
+        assertThat(cautioned.position()).isEqualTo("a centrocampo (centrocampista)");
+        assertThat(cautioned.caution()).isEqualTo("ammonito");
+    }
+
+    @Test
+    void aPlayerOutOfPositionKeepsHisBaseRoleAndIsMarkedInThePosition() {
+        Player defenderPlayingUpFront = fixture.starter(Role.DEFENDER, 0);
+        TeamSheet sheet = fixture.sheetAfter(fixture.kickOff(),
+                fixture.moved(defenderPlayingUpFront, Role.FORWARD, 40));
+
+        RosterRow row = rowOf(viewOf(sheet), fixture.numberOf(sheet, defenderPlayingUpFront));
+
+        assertThat(row.position()).isEqualTo("in attacco (difensore, fuori ruolo)");
+        assertThat(row.role()).isEqualTo("difensore");
+    }
+
+    @Test
+    void aRowOnTheBenchHasOnlyTheRoleAndARowOfWhoLeftHasTheReason() {
+        Player leaving = fixture.starter(Role.MIDFIELDER, 1);
+        Player entering = fixture.benchPlayer(Role.MIDFIELDER, 0);
+        Player waiting = fixture.benchPlayer(Role.FORWARD, 0);
+        TeamSheet sheet = fixture.sheetAfter(fixture.kickOff(), fixture.substitution(leaving, entering, 50));
+
+        DugoutView view = viewOf(sheet);
+
+        RosterRow onTheBench = rowOf(view, fixture.numberOf(sheet, waiting));
+        assertThat(onTheBench.role()).isEqualTo("attaccante");
+        assertThat(onTheBench.position()).isEmpty();
+        assertThat(onTheBench.fatigue()).isEmpty();
+        assertThat(onTheBench.caution()).isEmpty();
+        assertThat(onTheBench.unavailableReason()).isEmpty();
+        RosterRow whoLeft = rowOf(view, fixture.numberOf(sheet, leaving));
+        assertThat(whoLeft.unavailableReason()).isEqualTo("sostituito");
+        assertThat(whoLeft.role()).isEqualTo("centrocampista");
+        assertThat(whoLeft.position()).isEmpty();
+        assertThat(whoLeft.fatigue()).isEmpty();
+        RosterRow whoEntered = rowOf(view, fixture.numberOf(sheet, entering));
+        assertThat(whoEntered.position()).isEqualTo("a centrocampo (centrocampista)");
+        assertThat(whoEntered.fatigue()).isEqualTo("fresco");
+    }
+
+    @Test
+    void everyRowHasTheNineAttributesInOrderWithTheirAbbreviations() {
+        Player defender = fixture.starter(Role.DEFENDER, 0);
+        TeamSheet sheet = fixture.sheetAtKickOff();
+        PlayerAttributes attributes = defender.attributes();
+
+        RosterRow row = rowOf(viewOf(sheet), fixture.numberOf(sheet, defender));
+
+        assertThat(row.attributes()).containsExactly(new AttributeValue("PAS", attributes.passing()),
+                new AttributeValue("DRI", attributes.dribbling()), new AttributeValue("TIR", attributes.shooting()),
+                new AttributeValue("CON", attributes.tackling()), new AttributeValue("POS", attributes.positioning()),
+                new AttributeValue("VEL", attributes.pace()), new AttributeValue("AER", attributes.aerial()),
+                new AttributeValue("POR", attributes.goalkeeping()), new AttributeValue("RES", attributes.stamina()));
+    }
+
+    @Test
+    void theFormationChoicesAreTheAvailableOnesExceptTheResultingOneInTheSameOrder() {
+        TeamSheet sheet = fixture.sheetAtKickOff();
+        PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());
+        Deployment resulting = moves.resultingDeployment();
+
+        DugoutView view = presenter.deskFor(sheet, moves).view();
+
+        List<Deployment> expected = moves.availableFormations().stream()
+                .filter(formation -> !formation.equals(resulting))
+                .toList();
+        assertThat(view.formationChoices()).extracting(FormationChoice::formation).containsExactlyElementsOf(expected);
+        assertThat(view.formationChoices()).extracting(FormationChoice::label)
+                .containsExactlyElementsOf(expected.stream().map(Deployment::label).toList());
+    }
+
+    @Test
+    void withoutAFormationDifferentFromTheCurrentOneThereAreNoFormationChoices() {
+        TeamSheet sheet = fixture.sheetAtKickOff();
+        Deployment current = sheet.deployment();
+        Formation currentFormation = new Formation(current.defenders(), current.midfielders(), current.forwards(), 0);
+        FormationCatalog onlyTheCurrent = new FormationCatalog(List.of(currentFormation));
+        PlannedMoves moves = fixture.plannedMoves(sheet, onlyTheCurrent, DugoutFixture.acceptEverything());
+
+        DugoutView view = presenter.deskFor(sheet, moves).view();
+
+        assertThat(view.formationChoices()).isEmpty();
+        assertThat(view.header().get(2)).isEqualTo("Moduli disponibili: " + current.label());
+    }
+
+    @Test
+    void theFiveStylesAreOfferedWithTheirWord() {
+        TeamSheet sheet = fixture.sheetAtKickOff();
+
+        DugoutView view = viewOf(sheet);
+
+        assertThat(view.styleChoices()).extracting(StyleChoice::style).containsExactly(PlayStyle.values());
+        assertThat(view.styleChoices()).extracting(StyleChoice::label)
+                .containsExactly(messages.text(PlayStyle.BALANCED), messages.text(PlayStyle.ATTACKING),
+                        messages.text(PlayStyle.DEFENSIVE), messages.text(PlayStyle.POSSESSION),
+                        messages.text(PlayStyle.COUNTER_ATTACK));
+    }
+
+    @Test
+    void theChoicesAndThePlannedMovesAreRecalculatedAfterEveryMove() {
+        TeamSheet sheet = fixture.sheetAtKickOff();
+        PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());
+        DugoutDesk desk = presenter.deskFor(sheet, moves);
+        Deployment current = sheet.deployment();
+        Deployment target = desk.view().formationChoices().get(0).formation();
+        assertThat(desk.view().plannedMoves()).containsExactly("Mosse accettate: nessuna");
+
+        desk.confirm(desk.proposeFormation(target));
+
+        DugoutView after = desk.view();
+        assertThat(after.formationChoices()).extracting(FormationChoice::formation)
+                .contains(current).doesNotContain(target);
+        assertThat(after.plannedMoves()).hasSize(3);
+        assertThat(after.plannedMoves().get(0)).isEqualTo("Mosse accettate:");
+        assertThat(after.plannedMoves().get(1)).startsWith("1. spostamenti: ");
+        assertThat(after.plannedMoves().get(2))
+                .isEqualTo("Dopo le mosse: gioco " + messages.text(sheet.style()) + ", modulo " + target.label());
+    }
+
+    @Test
+    void theOutcomeLinesHaveOneLinePerMoveWithTheExecutedRefusedOrPendingWording() {
+        Player leaving = fixture.starter(Role.DEFENDER, 0);
+        Player entering = fixture.benchPlayer(Role.DEFENDER, 0);
+        Intervention substitution = new Intervention.VoluntarySubstitution(MatchSide.HOME, leaving, entering,
+                ChangeReason.MANAGER_DECISION);
+        Intervention style = new Intervention.StyleChange(MatchSide.HOME, PlayStyle.ATTACKING,
+                ChangeReason.MANAGER_DECISION);
+        Intervention styleAgain = new Intervention.StyleChange(MatchSide.HOME, PlayStyle.DEFENSIVE,
+                ChangeReason.MANAGER_DECISION);
+
+        List<String> lines = presenter.outcomeLines(List.of(substitution, style, styleAgain),
+                List.of(InterventionResult.executed(), InterventionResult.refused(RefusalReason.MATCH_NOT_IN_PLAY),
+                        InterventionResult.pending()));
+
+        assertThat(lines).containsExactly("Eseguito: cambio, fuori " + leaving.name() + " e dentro " + entering.name(),
+                "Rifiutato: gioco offensivo (la partita non è in corso)", "In attesa: gioco difensivo");
+    }
+
+    @Test
+    void movesAndResultsOfDifferentLengthAreRejected() {
+        Intervention style = new Intervention.StyleChange(MatchSide.HOME, PlayStyle.ATTACKING,
+                ChangeReason.MANAGER_DECISION);
+
+        assertThatThrownBy(() -> presenter.outcomeLines(List.of(style), List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private DugoutView viewOf(TeamSheet sheet) {
+        PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());
+        return presenter.deskFor(sheet, moves).view();
+    }
+
+    private RosterRow rowOf(DugoutView view, int number) {
+        return view.sections().stream()
+                .flatMap(section -> section.rows().stream())
+                .filter(row -> row.number() == number)
+                .findFirst()
+                .orElseThrow();
+    }
+}

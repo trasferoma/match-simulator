@@ -44,7 +44,7 @@ d'ingresso, formato, cosa contiene e cosa no).
 
 ## Comandi
 
-Maven a tre moduli: `match-engine` (motore), `match-coach` (allenatore automatico, dipende solo dal motore) e `match-app` (file, cronaca, banco, riga di comando). Tutti i comandi si lanciano dalla radice del repository.
+Maven a quattro moduli: `match-engine` (motore), `match-coach` (allenatore, dipende solo dal motore), `match-live` (partita in diretta, cronaca, messaggi, lettura del file squadra: le parti di ogni front-end) e `match-app` (riga di comando e banco). Accanto, `match-android` è l'app Android (Gradle, Kotlin, Jetpack Compose) che usa `match-live`. I comandi Maven si lanciano dalla radice del repository, quelli Gradle da `match-android`.
 
 **JDK 21 obbligatorio.** Il Java predefinito della macchina è il 17: la build si ferma subito all'enforcer con un messaggio che lo spiega. Per il comando si imposta `JAVA_HOME` sul JDK 21, senza toccare l'ambiente permanente (in bash):
 
@@ -57,6 +57,9 @@ Negli esempi sotto si omette il prefisso `JAVA_HOME=...`, ma serve in ogni coman
 | Compito | Comando |
 |---|---|
 | Build e test (esclude il tag `calibration`) | `mvn verify` |
+| Pubblicare i moduli per l'app Android (prima di ogni build Gradle che deve vedere modifiche ai moduli Maven) | `mvn install` |
+| Test dell'app Android (da `match-android`) | `./gradlew testDebugUnitTest` |
+| Installare l'app sul telefono collegato via USB (da `match-android`; serve `adb` nel `PATH`: `PATH="/c/lavoro/tools/android-sdk/platform-tools:$PATH"`) | `./gradlew installDebug` |
 | Test del banco di taratura (solo il tag `calibration`, lenti) | `mvn verify -Pcalibration` |
 | Riga di comando | `java -jar match-app/target/match-app-1.0-SNAPSHOT.jar <squadra-casa> <squadra-ospite> [--seed 42] [--full] [--stepByStep] [--highlights] [--animate]` (esempio: `data/teams/esempio-casa.json data/teams/esempio-ospite.json`) |
 | Banco di taratura (dalla Fase 7) | `java -cp match-app/target/match-app-1.0-SNAPSHOT.jar org.tasktelemetry.matchsimulator.calibration.CalibrationBench [cartella-dati]` |
@@ -65,11 +68,13 @@ Negli esempi sotto si omette il prefisso `JAVA_HOME=...`, ma serve in ogni coman
 - Il tag `calibration` si esclude tramite la proprietà `test.excludedGroups`, sovrascrivibile da riga di comando (`-Dtest.excludedGroups=...`).
 - Riga di comando: le opzioni valgono in qualunque posizione; `--stepByStep` mostra un evento della cronaca a ogni Invio; `--highlights` anima il campo su una riga e si ferma sugli eventi da raccontare (cosa ferma l'animazione e le pause stanno in `match-live/src/main/resources/narration/highlights.properties`, effettivo dopo `mvn package`), non si combina con `--full` né con `--stepByStep` e, se l'uscita non è un terminale interattivo (file, Git Bash, console di IntelliJ), stampa solo le fermate senza animazione né pause, salvo con `--animate`, che forza l'animazione (solo insieme a `--highlights`); senza `--seed` il seme si genera e si stampa in fondo. Codici di uscita: 0 riuscita, 1 file squadra mancante o non valido, 2 argomenti errati.
 - Il default della cartella dei dati (`data/calibration`) vale solo se si avvia dalla radice del repository; altrimenti si passa il percorso come argomento. I test leggono il percorso dalla proprietà di sistema `calibration.dir`, impostata da Surefire in `match-app`.
+- App Android: l'Android SDK è in `C:\lavoro\tools\android-sdk`, indicato da `match-android/local.properties` (`sdk.dir`, fuori dal repository); Gradle vuole anch'esso il JDK 21 in `JAVA_HOME`. Le squadre incluse nell'app sono i file di `data/teams`, copiati negli asset a ogni build.
 
 ## Tecnologia
 
-- Java 21, Maven, Java puro (niente Spring, niente Liferay).
-- Dipendenze esterne solo se strettamente necessarie e approvate.
+- Java 21 e Maven per motore, allenatore, diretta e riga di comando; l'app Android in Kotlin con Jetpack Compose e Gradle.
+- Framework e librerie si usano quando servono; ogni dipendenza esterna nuova va approvata.
+- Moduli nuovi si creano quando una responsabilità nuova lo richiede.
 
 ## Modello di simulazione (sintesi)
 

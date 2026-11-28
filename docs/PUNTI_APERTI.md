@@ -104,16 +104,6 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Alternative:** impedirlo nel motore (cambia le partite simulate e richiede una nuova taratura); lasciare com'è.
 - **Dal:** 2026-11-13.
 
-## Cronaca in diretta
-
-### La cronaca in diretta non è pensata per un motore in un altro thread
-- **Oggi:** `LiveMatch` chiama l'osservatore dal thread che gioca la partita, e `LiveHighlights` tiene stato
-  modificabile senza sincronizzazione; le pause del terminale fermano il motore dentro la consegna. Va bene finché
-  motore e stampa stanno nello stesso thread.
-- **Da decidere:** con un front-end grafico, se il motore va in un thread suo e come si consegnano i blocchi al thread
-  dell'interfaccia (coda, consegna sempre dallo stesso thread).
-- **Dal:** 2026-11-15.
-
 ## Allenatore automatico
 
 ### Gli eventi registrati all'intervallo portano zona e palla dell'ultima azione del primo tempo
@@ -130,35 +120,48 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Alternative:** costruire il caso con un allenatore e una partita fissati a mano; lasciare la ricerca.
 - **Dal:** 2026-11-16.
 
-## Front-end per il cellulare
+## App Android v1
 
-### Con che cosa si prova la partita dal cellulare
-- **Oggi:** c'è solo la riga di comando; il punto d'aggancio per un front-end nuovo è l'osservatore della partita in
-  diretta. Il telefono di prova è un Pixel 7 (Android).
-- **Alternative:** app Android installata via cavo USB, che contiene motore e cronaca e funziona senza rete
-  (proposta); pagina web servita dal PC con il server HTTP del JDK e aperta dal telefono sulla stessa Wi-Fi; motore
-  compilato in JavaScript (rischio sulla riproducibilità); bot Telegram.
-- **Da decidere:** confermare l'app Android; per l'app servono l'Android SDK (oggi non installato) e un progetto
-  Gradle accanto ai moduli Maven.
-- **Dal:** 2026-11-15.
+### La build di rilascio non è provata
+- **Oggi:** esiste solo la build di debug. La build di rilascio passa per R8, che toglie il codice che sembra inutile
+  e può togliere classi e costruttori che Jackson legge per riflessione (i record di `TeamFileDocument`).
+- **Alternative:** regole di R8 che tengono quelle classi, provate sul telefono; restare sulla build di debug finché
+  l'app si installa solo via cavo.
+- **Dal:** 2026-11-27.
 
-### Il motore usa un generatore casuale che Android potrebbe non avere
-- **Oggi:** `MatchRandom` crea il generatore con `RandomGeneratorFactory.of("L64X128MixRandom")`. Su Android
-  `RandomGeneratorFactory` esiste solo da Android 15 (API 35) e non è confermato che l'algoritmo sia registrato; la
-  stessa chiamata pesa sulla riproducibilità se un JDK cambiasse l'implementazione. Anche `getFirst()`/`getLast()`
-  richiedono Android 15. `exp` e `pow` usano già `StrictMath`, identico su ogni piattaforma.
-- **Alternative:** scrivere l'algoritmo nel motore (circa 30 righe, dall'articolo originale, non dal sorgente del
-  JDK) con un test che confronti la sequenza con quella del JDK per lo stesso seme; richiedere Android 15 e verificare
-  sul telefono che l'algoritmo ci sia.
-- **Da decidere:** solo se si fa l'app Android.
-- **Dal:** 2026-11-15.
+### Le build Maven e Gradle non sono collegate
+- **Oggi:** `match-android` prende `match-live` dal repository Maven locale: prima di `./gradlew` serve `mvn install`,
+  altrimenti l'app usa una versione vecchia senza avvisare.
+- **Alternative:** un task Gradle che lancia Maven; una composite build; pubblicare `match-live` con la versione nel
+  nome.
+- **Dal:** 2026-11-27.
 
-### Tecnologia dell'interfaccia
-- **Oggi:** nessuna interfaccia grafica. L'interfaccia avrà parecchie interazioni (sostituzioni, cambi di modulo,
-  più schermate), quindi lo stato condiviso fra le parti della pagina conta.
-- **Alternative:** Vue 3 + TypeScript + Vite, con Pinia per lo stato, mostrato in una WebView dell'app e provabile
-  nel browser del PC con un ponte finto verso Java (proposta); Svelte; React; Preact + htm senza build (adatto solo a
-  un'interfaccia piccola); Jetpack Compose in Kotlin (solo Android, un linguaggio in più).
-- **Da decidere:** la scelta, e l'approvazione delle dipendenze esterne (Vue, Pinia, Vite, toolchain npm) da
-  registrare in [DECISIONI.md](DECISIONI.md); come si concatenano le build Maven, npm e Gradle.
-- **Dal:** 2026-11-15.
+### La partita in corso si perde se Android chiude l'app
+- **Oggi:** lo stato della partita sopravvive alla rotazione, ma se Android chiude il processo per liberare memoria si
+  riparte dalla scelta delle squadre.
+- **Alternative:** rigiocare la partita dal seme fino al punto raggiunto (il motore è riproducibile); lasciare com'è.
+- **Dal:** 2026-11-27.
+
+## App Android: allenatore umano
+
+### Con la finestra di proposta aperta il tasto indietro la scarta invece di uscire dalla partita
+- **Oggi:** nella panchina del telefono, se è aperta la finestra di conferma del modulo, il tasto indietro chiude la
+  finestra e scarta la proposta; non interrompe la partita. Nessuna mossa viene consegnata. Senza finestra il tasto
+  indietro interrompe la partita, come nella prima versione.
+- **Alternative:** far uscire il tasto indietro sempre, anche con la finestra aperta (una sola regola, come dice la
+  decisione sul tasto indietro); lasciare com'è, che è il comportamento abituale di Android per le finestre.
+- **Dal:** 2026-11-28.
+
+### Uno stato salvato da una versione precedente dell'app farebbe fallire il ripristino della scelta delle squadre
+- **Oggi:** `TeamChoice` ora salva quattro valori (con la squadra guidata) e li legge per posizione: uno stato salvato
+  con tre valori lancerebbe un errore al ripristino. Succede solo se lo stato sopravvive a un aggiornamento dell'app,
+  cosa che Android di norma non fa.
+- **Alternative:** leggere il quarto valore solo se c'è, con un test; lasciare com'è.
+- **Dal:** 2026-11-28.
+
+### Un comando della panchina non valido si ignora in silenzio
+- **Oggi:** sul telefono un comando che il desk rifiuta come non valido (numero fuori dalla rosa, modulo non offerto) non
+  produce alcun messaggio; la schermata offre solo scelte valide, quindi non dovrebbe capitare. L'ignoramento cattura
+  ogni errore di argomento del desk, anche uno inatteso.
+- **Alternative:** catturare solo gli errori attesi e far fallire gli altri; mostrare un avviso all'utente.
+- **Dal:** 2026-11-28.

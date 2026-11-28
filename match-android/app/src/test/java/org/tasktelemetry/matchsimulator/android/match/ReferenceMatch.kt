@@ -18,7 +18,7 @@ object ReferenceMatch {
         val config = HighlightsConfigReader().readDefault()
         val game = LiveHighlightsGame.standard(config)
         val listener = StopLinesListener()
-        val summary = game.play(ExampleTeams.home(), ExampleTeams.away(), SEED, listener)
+        val summary = game.play(ExampleTeams.home(), ExampleTeams.away(), SEED, listener, null)
         return Played(listener.toldLines, summary)
     }
 

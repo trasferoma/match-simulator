@@ -1,5 +1,6 @@
 package org.tasktelemetry.matchsimulator.android.match
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import org.tasktelemetry.matchsimulator.android.R
+import org.tasktelemetry.matchsimulator.android.dugout.DugoutRequest
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
@@ -42,16 +45,44 @@ fun StartingScreen(request: MatchRequest) {
 @Composable
 fun MatchScreen(
     request: MatchRequest,
-    pitch: PitchView,
-    lines: List<String>,
+    playing: MatchScreenState.Playing,
     setupDescription: SetupDescription,
     moveMillis: Int,
+    onRequestDugout: () -> Unit,
 ) {
     ScreenColumn {
-        Scoreboard(request, pitch, setupDescription)
-        PitchBar(pitch, moveMillis)
+        Scoreboard(request, playing.pitch, setupDescription)
+        PitchBar(playing.pitch, moveMillis)
         SidesUnderThePitch(request)
-        ToldLines(lines)
+        DugoutButton(playing.dugoutRequest, onRequestDugout)
+        ToldLines(playing.lines)
+    }
+}
+
+@Composable
+private fun DugoutButton(dugoutRequest: DugoutRequest, onRequestDugout: () -> Unit) {
+    when (dugoutRequest) {
+        DugoutRequest.UNAVAILABLE -> Unit
+        DugoutRequest.AVAILABLE -> DugoutRequestButton(R.string.dugout_request, enabled = true, onRequestDugout)
+        DugoutRequest.REQUESTED -> DugoutRequestButton(R.string.dugout_requested, enabled = false, onRequestDugout)
+        DugoutRequest.MATCH_OVER -> DugoutOver(onRequestDugout)
+    }
+}
+
+@Composable
+private fun DugoutRequestButton(@StringRes labelResource: Int, enabled: Boolean, onClick: () -> Unit) {
+    val label = stringResource(labelResource)
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        Text(label)
+    }
+}
+
+@Composable
+private fun DugoutOver(onClick: () -> Unit) {
+    val notice = stringResource(R.string.dugout_match_over)
+    Column(verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)) {
+        DugoutRequestButton(R.string.dugout_request, enabled = false, onClick)
+        Text(notice, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
     }
 }
 

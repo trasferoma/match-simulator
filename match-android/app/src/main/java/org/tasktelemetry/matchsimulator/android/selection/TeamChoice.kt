@@ -1,8 +1,14 @@
 package org.tasktelemetry.matchsimulator.android.selection
 
 import androidx.compose.runtime.saveable.listSaver
+import org.tasktelemetry.matchsimulator.engine.MatchSide
 
-data class TeamChoice(val homeFileName: String, val awayFileName: String, val seedText: String) {
+data class TeamChoice(
+    val homeFileName: String,
+    val awayFileName: String,
+    val seedText: String,
+    val controlledSide: MatchSide? = null,
+) {
 
     fun withHome(fileName: String): TeamChoice = copy(homeFileName = fileName)
 
@@ -10,12 +16,14 @@ data class TeamChoice(val homeFileName: String, val awayFileName: String, val se
 
     fun withSeedText(text: String): TeamChoice = copy(seedText = text)
 
+    fun withControlledSide(side: MatchSide?): TeamChoice = copy(controlledSide = side)
+
     fun canPlayWith(teams: List<BundledTeam>): Boolean = homeIn(teams) != null && awayIn(teams) != null
 
     fun requestFor(teams: List<BundledTeam>, seed: Long): MatchRequest? {
         val home = homeIn(teams) ?: return null
         val away = awayIn(teams) ?: return null
-        return MatchRequest(home, away, seed)
+        return MatchRequest(home, away, seed, controlledSide)
     }
 
     private fun homeIn(teams: List<BundledTeam>): BundledTeam.Valid? = validTeamIn(teams, homeFileName)
@@ -28,11 +36,17 @@ data class TeamChoice(val homeFileName: String, val awayFileName: String, val se
     companion object {
 
         private const val NO_SEED_TEXT = ""
+        private const val NO_CONTROLLED_SIDE = ""
 
         val Saver = listSaver<TeamChoice, String>(
-            save = { listOf(it.homeFileName, it.awayFileName, it.seedText) },
-            restore = { TeamChoice(it[0], it[1], it[2]) },
+            save = { listOf(it.homeFileName, it.awayFileName, it.seedText, controlledSideName(it.controlledSide)) },
+            restore = { TeamChoice(it[0], it[1], it[2], controlledSideOf(it[3])) },
         )
+
+        private fun controlledSideName(side: MatchSide?): String = side?.name ?: NO_CONTROLLED_SIDE
+
+        private fun controlledSideOf(name: String): MatchSide? =
+            if (name == NO_CONTROLLED_SIDE) null else MatchSide.valueOf(name)
 
         fun initial(teams: List<BundledTeam>): TeamChoice {
             val firstValid = teams.filterIsInstance<BundledTeam.Valid>().firstOrNull()

@@ -6,6 +6,10 @@
     <string name="away_team_label">Squadra ospite</string>
     <string name="no_team_available">Nessuna squadra disponibile</string>
     <string name="same_team_hint">La stessa squadra può giocare da entrambe le parti.</string>
+    <string name="controlled_side_label">Guidi</string>
+    <string name="controlled_side_none">Nessuna</string>
+    <string name="controlled_side_home">Casa</string>
+    <string name="controlled_side_away">Ospite</string>
     <string name="seed_label">Seme (facoltativo)</string>
     <string name="seed_invalid">Il seme deve essere un numero intero.</string>
     <string name="play">Gioca</string>
@@ -17,10 +21,24 @@
     <string name="ball_moving_left">‹</string>
     <string name="ball_stopped">●</string>
 
+    <string name="dugout_request">Panchina</string>
+    <string name="dugout_requested">Panchina richiesta…</string>
+    <string name="dugout_match_over">Partita finita: panchina non più disponibile</string>
+
+    <string name="dugout_formation_list">Modulo</string>
+    <string name="dugout_style_list">Stile</string>
+    <string name="dugout_substitution_hint">Tocca prima chi esce fra i giocatori in campo, poi chi entra fra quelli in panchina.</string>
+    <string name="dugout_undo">Annulla mosse</string>
+    <string name="dugout_resume">Riprendi</string>
+    <string name="dugout_proposal_title">Cambio di modulo</string>
+    <string name="dugout_proposal_confirm">Conferma</string>
+    <string name="dugout_proposal_drop">Scarta</string>
+
     <string name="result_label">Risultato</string>
     <string name="official_result_label">Risultato ufficiale (a tavolino)</string>
     <string name="field_score_label">Punteggio sul campo</string>
     <string name="seed_result_label">Seme</string>
+    <string name="seed_not_enough">Con un allenatore umano la partita non si rigioca dal solo seme: dipende anche da quando e cosa ha deciso l\'utente.</string>
     <string name="new_match">Nuova partita</string>
 
     <string name="failure_title">La partita si è interrotta</string>

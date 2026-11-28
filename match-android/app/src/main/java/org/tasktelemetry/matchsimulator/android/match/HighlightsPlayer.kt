@@ -5,17 +5,38 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.tasktelemetry.matchsimulator.android.dugout.DugoutGate
+import org.tasktelemetry.matchsimulator.android.dugout.DugoutState
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightBeat
 
-class HighlightsPlayer {
+class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
 
     private val screen = MutableStateFlow<MatchScreenState>(MatchScreenState.Starting)
 
     val state: StateFlow<MatchScreenState> = screen.asStateFlow()
 
-    suspend fun play(beats: ReceiveChannel<HighlightBeat>) {
-        for (beat in beats) {
-            playBeat(beat)
+    suspend fun play(steps: ReceiveChannel<MatchStep>) {
+        for (step in steps) {
+            playStep(step)
+        }
+    }
+
+    fun requestDugout(): Boolean {
+        val current = screen.value
+        if (current !is MatchScreenState.Playing || !gate.requestDugout()) {
+            return false
+        }
+        val request = gate.currentRequest()
+        screen.value = current.copy(dugoutRequest = request)
+        return true
+    }
+
+    fun announceMatchOver() {
+        gate.matchOver()
+        val current = screen.value
+        if (current is MatchScreenState.Playing) {
+            val request = gate.currentRequest()
+            screen.value = current.copy(dugoutRequest = request)
         }
     }
 
@@ -29,6 +50,16 @@ class HighlightsPlayer {
         screen.value = MatchScreenState.Failed(failure)
     }
 
+    private suspend fun playStep(step: MatchStep) {
+        when (step) {
+            is MatchStep.Beat -> playBeat(step.beat)
+            is MatchStep.DugoutOpened -> openDugout(step.dugout)
+            is MatchStep.DugoutChanged -> changeDugout(step.dugout)
+            is MatchStep.Outcomes -> tellOutcomes(step.lines)
+            MatchStep.DugoutClosed -> closeDugout()
+        }
+    }
+
     private suspend fun playBeat(beat: HighlightBeat) {
         when (beat) {
             is HighlightBeat.Show -> show(beat)
@@ -39,11 +70,40 @@ class HighlightsPlayer {
     private fun show(show: HighlightBeat.Show) {
         val toldSoFar = screen.value.lines
         val told = if (show.hasText()) toldSoFar + show.text() else toldSoFar
-        screen.value = MatchScreenState.Playing(show.view(), told)
+        val request = gate.currentRequest()
+        screen.value = MatchScreenState.Playing(show.view(), told, request)
     }
 
     private suspend fun waitFor(wait: HighlightBeat.Wait) {
         val millis = wait.duration().toMillis()
         delay(millis)
+    }
+
+    private fun openDugout(dugout: DugoutState) {
+        val current = screen.value
+        check(current is MatchScreenState.Playing) { "the dugout opens over a field, but nothing was shown" }
+        gate.dugoutOpened()
+        screen.value = MatchScreenState.InDugout(current.pitch, current.lines, dugout)
+    }
+
+    private fun changeDugout(dugout: DugoutState) {
+        val current = screen.value
+        check(current is MatchScreenState.InDugout) { "the dugout changed while it was not open" }
+        screen.value = current.copy(dugout = dugout)
+    }
+
+    private fun tellOutcomes(outcomes: List<String>) {
+        val current = screen.value
+        check(current is MatchScreenState.Playing) { "the outcomes of the moves arrived with the dugout still open" }
+        val told = current.lines + outcomes
+        screen.value = current.copy(lines = told)
+    }
+
+    private fun closeDugout() {
+        val current = screen.value
+        check(current is MatchScreenState.InDugout) { "the dugout closed while it was not open" }
+        gate.dugoutClosed()
+        val request = gate.currentRequest()
+        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request)
     }
 }

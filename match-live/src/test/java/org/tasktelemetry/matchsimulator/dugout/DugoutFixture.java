@@ -1,4 +1,4 @@
-package org.tasktelemetry.matchsimulator.cli.dugout;
+package org.tasktelemetry.matchsimulator.dugout;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -37,9 +37,9 @@ import org.tasktelemetry.matchsimulator.engine.team.Team;
 import org.tasktelemetry.matchsimulator.live.PreparedMatch;
 import org.tasktelemetry.matchsimulator.narration.ReferenceChronicle;
 
-final class DugoutFixture {
+public final class DugoutFixture {
 
-    static final String HOME_COACH = "Giorgio Parodi";
+    public static final String HOME_COACH = "Giorgio Parodi";
 
     private static final double GOAL_EXPECTED_GOALS = 0.2;
     private static final Deployment ANY_DEPLOYMENT = new Deployment(4, 4, 2);
@@ -50,43 +50,46 @@ final class DugoutFixture {
     private final TeamSheetReader reader = new TeamSheetReader(config);
     private int nextOrder = 1;
 
+    public DugoutFixture() {
+    }
+
     Team home() {
         return prepared.home();
     }
 
-    TeamSheet sheetAtKickOff() {
+    public TeamSheet sheetAtKickOff() {
         return reader.start(MatchSide.HOME, prepared.homeDecision(), prepared.away());
     }
 
-    TeamSheet sheetAfter(MatchEvent... events) {
+    public TeamSheet sheetAfter(MatchEvent... events) {
         TeamSheet atKickOff = sheetAtKickOff();
         return reader.advance(atKickOff, List.of(events));
     }
 
-    PlannedMoves plannedMoves(TeamSheet sheet, InterventionPreview preview) {
+    public PlannedMoves plannedMoves(TeamSheet sheet, InterventionPreview preview) {
         FormationCatalog catalog = config.formations();
         return plannedMoves(sheet, catalog, preview);
     }
 
-    PlannedMoves plannedMoves(TeamSheet sheet, FormationCatalog catalog, InterventionPreview preview) {
+    public PlannedMoves plannedMoves(TeamSheet sheet, FormationCatalog catalog, InterventionPreview preview) {
         AvailableFormations formations = new AvailableFormations(catalog);
         FormationShiftPlanner planner = new FormationShiftPlanner();
         return new PlannedMoves(sheet, preview, formations, planner);
     }
 
-    static InterventionPreview acceptEverything() {
+    public static InterventionPreview acceptEverything() {
         return requests -> requests.stream()
                 .map(request -> PreviewVerdict.accepted())
                 .toList();
     }
 
-    static InterventionPreview refusing(Predicate<Intervention> rule, RefusalReason reason) {
+    public static InterventionPreview refusing(Predicate<Intervention> rule, RefusalReason reason) {
         return requests -> requests.stream()
                 .map(request -> rule.test(request) ? PreviewVerdict.refused(reason) : PreviewVerdict.accepted())
                 .toList();
     }
 
-    Player starter(Role role, int index) {
+    public Player starter(Role role, int index) {
         return home().starters().stream()
                 .filter(player -> player.role() == role)
                 .skip(index)
@@ -94,7 +97,7 @@ final class DugoutFixture {
                 .orElseThrow();
     }
 
-    Player benchPlayer(Role role, int index) {
+    public Player benchPlayer(Role role, int index) {
         return home().bench().stream()
                 .filter(player -> player.role() == role)
                 .skip(index)
@@ -102,7 +105,7 @@ final class DugoutFixture {
                 .orElseThrow();
     }
 
-    int numberOf(TeamSheet sheet, Player player) {
+    public int numberOf(TeamSheet sheet, Player player) {
         return sheet.players().stream()
                 .filter(candidate -> candidate.player().equals(player))
                 .findFirst()
@@ -110,36 +113,36 @@ final class DugoutFixture {
                 .number();
     }
 
-    MatchEvent kickOff() {
+    public MatchEvent kickOff() {
         return plain(EventType.KICK_OFF, MatchSide.HOME, Participants.nobody(), timeAt(0), EventDetail.none());
     }
 
-    MatchEvent tired(Player player, FatigueBand band, int minute) {
+    public MatchEvent tired(Player player, FatigueBand band, int minute) {
         EventDetail detail = EventDetail.fatigue(band);
         return plain(EventType.PLAYER_TIRED, MatchSide.HOME, Participants.of(player, MatchSide.HOME),
                 timeAt(minute), detail);
     }
 
-    MatchEvent yellowCard(Player player, int minute) {
+    public MatchEvent yellowCard(Player player, int minute) {
         return plain(EventType.YELLOW_CARD, MatchSide.HOME, Participants.of(player, MatchSide.HOME),
                 timeAt(minute), EventDetail.none());
     }
 
-    MatchEvent substitution(Player leaving, Player entering, int minute) {
+    public MatchEvent substitution(Player leaving, Player entering, int minute) {
         EventDetail detail = EventDetail.lineupChange(entering.role(), ChangeReason.CHASE_GAME, ANY_DEPLOYMENT,
                 ANY_DEPLOYMENT);
         Participants participants = Participants.of(leaving, MatchSide.HOME, entering, MatchSide.HOME);
         return plain(EventType.SUBSTITUTION, MatchSide.HOME, participants, timeAt(minute), detail);
     }
 
-    MatchEvent moved(Player player, Role sector, int minute) {
+    public MatchEvent moved(Player player, Role sector, int minute) {
         EventDetail detail = EventDetail.lineupChange(sector, ChangeReason.CHASE_GAME, ANY_DEPLOYMENT,
                 ANY_DEPLOYMENT);
         return plain(EventType.PLAYER_MOVED, MatchSide.HOME, Participants.of(player, MatchSide.HOME),
                 timeAt(minute), detail);
     }
 
-    MatchEvent awayGoal(int minute) {
+    public MatchEvent awayGoal(int minute) {
         ShotProfile profile = ShotProfile.ofShot(GOAL_EXPECTED_GOALS, ShotKind.FOOT, ShotQuality.HALF_CHANCE);
         EventDetail detail = EventDetail.goal(profile, GoalContext.TAKES_THE_LEAD);
         return plain(EventType.GOAL, MatchSide.AWAY, Participants.nobody(), timeAt(minute), detail);

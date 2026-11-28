@@ -9,7 +9,7 @@ import org.tasktelemetry.matchsimulator.narration.highlights.NarratedSegment
 
 class ChannelHighlightsListener(
     private val pace: HighlightsPace,
-    private val beats: SendChannel<HighlightBeat>,
+    private val steps: SendChannel<MatchStep>,
 ) : HighlightsListener {
 
     override fun segmentNarrated(segment: NarratedSegment) {
@@ -22,6 +22,7 @@ class ChannelHighlightsListener(
     override fun chroniclePaused() = pace.forgetPendingPause()
 
     private fun send(beat: HighlightBeat) {
-        beats.trySendBlocking(beat).getOrThrow()
+        val step = MatchStep.Beat(beat)
+        steps.trySendBlocking(step).getOrThrow()
     }
 }

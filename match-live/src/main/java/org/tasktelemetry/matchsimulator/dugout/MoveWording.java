@@ -1,4 +1,4 @@
-package org.tasktelemetry.matchsimulator.cli.dugout;
+package org.tasktelemetry.matchsimulator.dugout;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -31,66 +31,67 @@ final class MoveWording {
 
     String acceptedLine(Intervention move, Deployment resultingDeployment) {
         String description = describe(move);
-        return messages.text(DugoutLabel.ACCEPTED, description, resultingDeployment.label());
+        return messages.text(DugoutText.ACCEPTED, description, resultingDeployment.label());
     }
 
     String refusedLine(RefusalReason reason) {
         String reasonText = messages.text(reason);
-        return messages.text(DugoutLabel.REFUSED, reasonText);
+        return messages.text(DugoutText.REFUSED, reasonText);
     }
 
-    String proposalLine(Deployment target, List<SectorShift> shifts) {
-        String shiftsText = describeShifts(shifts);
-        String yes = DugoutAnswer.YES.word();
-        String no = DugoutAnswer.NO.word();
-        return messages.text(DugoutLabel.PROPOSAL, target.label(), shiftsText, yes, no);
+    String undoneLine() {
+        return messages.text(DugoutText.UNDONE);
+    }
+
+    String proposalText(Deployment target, String shiftsText) {
+        return messages.text(DugoutText.FORMATION_PROPOSAL, target.label(), shiftsText);
     }
 
     String outcomeLine(Intervention move, InterventionResult result) {
         String description = describe(move);
         return switch (result) {
-            case InterventionResult.Executed executed -> messages.text(DugoutLabel.OUTCOME_EXECUTED, description);
-            case InterventionResult.Pending pending -> messages.text(DugoutLabel.OUTCOME_PENDING, description);
+            case InterventionResult.Executed executed -> messages.text(DugoutText.OUTCOME_EXECUTED, description);
+            case InterventionResult.Pending pending -> messages.text(DugoutText.OUTCOME_PENDING, description);
             case InterventionResult.Refused refused -> describeRefusedOutcome(description, refused);
         };
     }
 
+    String describeShifts(List<SectorShift> shifts) {
+        return shifts.stream()
+                .map(this::describeShift)
+                .collect(Collectors.joining(SHIFT_SEPARATOR));
+    }
+
     private String describeRefusedOutcome(String description, InterventionResult.Refused refused) {
         String reasonText = messages.text(refused.reason());
-        return messages.text(DugoutLabel.OUTCOME_REFUSED, description, reasonText);
+        return messages.text(DugoutText.OUTCOME_REFUSED, description, reasonText);
     }
 
     private String describeStyle(Intervention.StyleChange change) {
         String styleText = messages.text(change.style());
-        return messages.text(DugoutLabel.MOVE_STYLE, styleText);
+        return messages.text(DugoutText.MOVE_STYLE, styleText);
     }
 
     private String describeSubstitution(Intervention.VoluntarySubstitution substitution) {
         String leaving = substitution.leaving().name();
         String entering = substitution.entering().name();
-        return messages.text(DugoutLabel.MOVE_SUBSTITUTION, leaving, entering);
+        return messages.text(DugoutText.MOVE_SUBSTITUTION, leaving, entering);
     }
 
     private String describeSectorMove(Intervention.SectorMove sectorMove) {
         SectorShift shift = new SectorShift(sectorMove.player(), sectorMove.sector());
         List<SectorShift> shifts = List.of(shift);
         String shiftsText = describeShifts(shifts);
-        return messages.text(DugoutLabel.MOVE_SHIFTS, shiftsText);
+        return messages.text(DugoutText.MOVE_SHIFTS, shiftsText);
     }
 
     private String describeShiftsOfFormationChange(Intervention.FormationChange change) {
         String shiftsText = describeShifts(change.shifts());
-        return messages.text(DugoutLabel.MOVE_SHIFTS, shiftsText);
-    }
-
-    private String describeShifts(List<SectorShift> shifts) {
-        return shifts.stream()
-                .map(this::describeShift)
-                .collect(Collectors.joining(SHIFT_SEPARATOR));
+        return messages.text(DugoutText.MOVE_SHIFTS, shiftsText);
     }
 
     private String describeShift(SectorShift shift) {
         String sectorText = messages.text(shift.sector());
-        return messages.text(DugoutLabel.SHIFT, shift.player().name(), sectorText);
+        return messages.text(DugoutText.SHIFT, shift.player().name(), sectorText);
     }
 }

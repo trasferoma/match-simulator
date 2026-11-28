@@ -17,6 +17,7 @@ import org.tasktelemetry.matchsimulator.coach.config.Formation;
 import org.tasktelemetry.matchsimulator.coach.config.FormationCatalog;
 import org.tasktelemetry.matchsimulator.coach.human.PlannedMoves;
 import org.tasktelemetry.matchsimulator.coach.human.TeamSheet;
+import org.tasktelemetry.matchsimulator.dugout.DugoutFixture;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.FatigueBand;

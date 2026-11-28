@@ -1,26 +1,34 @@
 package org.tasktelemetry.matchsimulator.android.selection
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
+import org.tasktelemetry.matchsimulator.engine.MatchSide
 
 @Composable
 fun TeamSelectionScreen(
@@ -40,6 +48,10 @@ fun TeamSelectionScreen(
         val changed = choice.withAway(fileName)
         onChoice(changed)
     }
+    val chooseControlledSide = { side: MatchSide? ->
+        val changed = choice.withControlledSide(side)
+        onChoice(changed)
+    }
     val typeSeed = { text: String ->
         val changed = choice.withSeedText(text)
         onChoice(changed)
@@ -53,10 +65,48 @@ fun TeamSelectionScreen(
         TeamPicker(homeLabel, teams, choice.homeFileName, chooseHome)
         TeamPicker(awayLabel, teams, choice.awayFileName, chooseAway)
         Text(sameTeamHint, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
+        ControlledSidePicker(choice.controlledSide, chooseControlledSide)
         SeedField(choice.seedText, seedRejected, typeSeed)
         Button(onClick = onPlay, enabled = canPlay, modifier = Modifier.fillMaxWidth()) {
             Text(playLabel)
         }
+    }
+}
+
+private data class ControlledSideOption(val side: MatchSide?, @StringRes val labelResource: Int)
+
+private val controlledSideOptions = listOf(
+    ControlledSideOption(null, R.string.controlled_side_none),
+    ControlledSideOption(MatchSide.HOME, R.string.controlled_side_home),
+    ControlledSideOption(MatchSide.AWAY, R.string.controlled_side_away),
+)
+
+@Composable
+private fun ControlledSidePicker(selected: MatchSide?, onSelected: (MatchSide?) -> Unit) {
+    val label = stringResource(R.string.controlled_side_label)
+    Column(verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MatchTheme.colors.mutedText)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            controlledSideOptions.forEach { option ->
+                ControlledSideOptionRow(option, option.side == selected, onSelected)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ControlledSideOptionRow(
+    option: ControlledSideOption,
+    isSelected: Boolean,
+    onSelected: (MatchSide?) -> Unit,
+) {
+    val optionLabel = stringResource(option.labelResource)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.selectable(selected = isSelected, role = Role.RadioButton) { onSelected(option.side) },
+    ) {
+        RadioButton(selected = isSelected, onClick = null)
+        Text(optionLabel, modifier = Modifier.padding(start = MatchTheme.dimensions.smallSpacing))
     }
 }
 

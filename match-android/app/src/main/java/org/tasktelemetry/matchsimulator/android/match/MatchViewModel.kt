@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.android.match
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -10,8 +11,16 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.tasktelemetry.matchsimulator.android.dugout.DugoutCommand
+import org.tasktelemetry.matchsimulator.android.dugout.DugoutControls
+import org.tasktelemetry.matchsimulator.android.dugout.DugoutGate
+import org.tasktelemetry.matchsimulator.android.dugout.HumanControl
+import org.tasktelemetry.matchsimulator.android.dugout.PhoneDugout
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
-import org.tasktelemetry.matchsimulator.narration.highlights.HighlightBeat
+import org.tasktelemetry.matchsimulator.dugout.DugoutPresenter
+import org.tasktelemetry.matchsimulator.engine.MatchSide
+import org.tasktelemetry.matchsimulator.engine.event.Deployment
+import org.tasktelemetry.matchsimulator.engine.team.PlayStyle
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfig
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfigReader
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsPace
@@ -21,10 +30,13 @@ class MatchViewModel(
     private val config: HighlightsConfig,
     private val game: HighlightsGame,
     private val engineDispatcher: CoroutineDispatcher,
-) : ViewModel() {
+) : ViewModel(), DugoutControls {
 
-    private val player = HighlightsPlayer()
-    private val beats = Channel<HighlightBeat>(BEAT_BUFFER_SIZE)
+    private val gate = DugoutGate()
+    private val player = HighlightsPlayer(gate)
+    private val steps = Channel<MatchStep>(STEP_BUFFER_SIZE)
+    private val commands = Channel<DugoutCommand>(Channel.UNLIMITED)
+    private val pauseRequest = AtomicBoolean(false)
     private val summary = CompletableDeferred<MatchSummary>()
     private var started = false
 
@@ -32,40 +44,110 @@ class MatchViewModel(
 
     val frameMillis: Int = config.framePause().toMillis().toInt()
 
-    fun start(home: Squad, away: Squad, seed: Long) {
+    fun start(home: Squad, away: Squad, seed: Long, controlledSide: MatchSide? = null) {
         check(!started) { "the match has already been started" }
         started = true
-        viewModelScope.launch(engineDispatcher) { playTheMatch(home, away, seed) }
-        viewModelScope.launch { showTheMatch(seed) }
+        val control = controlledSide?.let(::createHumanControl)
+        val isControlled = control != null
+        if (isControlled) {
+            watchTheEndOfTheMatch()
+        }
+        viewModelScope.launch(engineDispatcher) { playTheMatch(home, away, seed, control) }
+        viewModelScope.launch { showTheMatch(seed, isControlled) }
     }
 
     fun leaveMatch() {
-        beats.cancel()
+        cancelChannels()
         viewModelScope.coroutineContext.cancelChildren()
     }
 
-    override fun onCleared() {
-        beats.cancel()
-    }
-
-    private fun playTheMatch(home: Squad, away: Squad, seed: Long) {
-        val pace = HighlightsPace(config)
-        val listener = ChannelHighlightsListener(pace, beats)
-        try {
-            val matchSummary = game.play(home, away, seed, listener)
-            summary.complete(matchSummary)
-            beats.close()
-        } catch (cancelled: CancellationException) {
-            beats.cancel(cancelled)
-            throw cancelled
-        } catch (failure: Throwable) {
-            beats.close(failure)
+    override fun requestDugout() {
+        val requested = player.requestDugout()
+        if (requested) {
+            pauseRequest.set(true)
         }
     }
 
-    private suspend fun showTheMatch(seed: Long) {
+    override fun substitute(leavingNumber: Int, enteringNumber: Int) {
+        val command = DugoutCommand.Substitute(leavingNumber, enteringNumber)
+        forward(command)
+    }
+
+    override fun proposeFormation(target: Deployment) {
+        val command = DugoutCommand.ProposeFormation(target)
+        forward(command)
+    }
+
+    override fun confirmProposal() = forward(DugoutCommand.ConfirmProposal)
+
+    override fun dropProposal() = forward(DugoutCommand.DropProposal)
+
+    override fun changeStyle(style: PlayStyle) {
+        val command = DugoutCommand.ChangeStyle(style)
+        forward(command)
+    }
+
+    override fun undoMoves() = forward(DugoutCommand.Undo)
+
+    override fun resume() {
+        if (!gate.acceptsCommands()) {
+            return
+        }
+        gate.closeCommands()
+        commands.trySend(DugoutCommand.Resume)
+    }
+
+    override fun onCleared() {
+        cancelChannels()
+    }
+
+    private fun forward(command: DugoutCommand) {
+        if (!gate.acceptsCommands()) {
+            return
+        }
+        commands.trySend(command)
+    }
+
+    private fun cancelChannels() {
+        steps.cancel()
+        commands.cancel()
+    }
+
+    private fun createHumanControl(side: MatchSide): HumanControl =
+        HumanControl(side) { coachName, alignChronicle ->
+            val presenter = DugoutPresenter.italian(coachName)
+            PhoneDugout(pauseRequest, steps, commands, presenter, alignChronicle)
+        }
+
+    private fun watchTheEndOfTheMatch() {
+        gate.enable()
+        viewModelScope.launch { announceTheEndOfTheMatch() }
+    }
+
+    private suspend fun announceTheEndOfTheMatch() {
+        summary.await()
+        player.announceMatchOver()
+    }
+
+    private fun playTheMatch(home: Squad, away: Squad, seed: Long, control: HumanControl?) {
+        val pace = HighlightsPace(config)
+        val listener = ChannelHighlightsListener(pace, steps)
         try {
-            showTheMatchUntilItsResult(seed)
+            val matchSummary = game.play(home, away, seed, listener, control)
+            gate.matchOver()
+            summary.complete(matchSummary)
+            steps.close()
+        } catch (cancelled: CancellationException) {
+            steps.cancel(cancelled)
+            throw cancelled
+        } catch (failure: Throwable) {
+            steps.close(failure)
+        }
+    }
+
+    private suspend fun showTheMatch(seed: Long, controlled: Boolean) {
+        try {
+            showTheMatchUntilItsResult(seed, controlled)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {
@@ -74,16 +156,16 @@ class MatchViewModel(
         }
     }
 
-    private suspend fun showTheMatchUntilItsResult(seed: Long) {
-        player.play(beats)
+    private suspend fun showTheMatchUntilItsResult(seed: Long, controlled: Boolean) {
+        player.play(steps)
         val matchSummary = summary.await()
-        val result = MatchResult(matchSummary, seed)
+        val result = MatchResult(matchSummary, seed, controlled)
         player.showResult(result)
     }
 
     companion object {
 
-        private const val BEAT_BUFFER_SIZE = 16
+        private const val STEP_BUFFER_SIZE = 16
 
         fun standard(): MatchViewModel {
             val config = HighlightsConfigReader().readDefault()

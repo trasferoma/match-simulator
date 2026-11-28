@@ -1,9 +1,11 @@
 package org.tasktelemetry.matchsimulator.android.selection
 
+import androidx.compose.runtime.saveable.SaverScope
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.tasktelemetry.matchsimulator.android.ExampleTeams
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
+import org.tasktelemetry.matchsimulator.engine.MatchSide
 
 class TeamChoiceTest {
 
@@ -51,5 +53,43 @@ class TeamChoiceTest {
 
         assertThat(request).isEqualTo(MatchRequest(valid, other, 5L))
         assertThat(request!!.away.squad).isInstanceOf(Squad::class.java)
+    }
+
+    @Test
+    fun noTeamIsControlledByDefault() {
+        val choice = TeamChoice.initial(teams)
+
+        assertThat(choice.controlledSide).isNull()
+        assertThat(choice.requestFor(teams, 1L)!!.controlledSide).isNull()
+    }
+
+    @Test
+    fun theRequestCarriesTheControlledSide() {
+        val choice = TeamChoice.initial(teams).withControlledSide(MatchSide.AWAY)
+
+        val request = choice.requestFor(teams, 5L)
+
+        assertThat(request).isEqualTo(MatchRequest(valid, valid, 5L, MatchSide.AWAY))
+    }
+
+    @Test
+    fun theControlledSideSurvivesChangingTeamsAndSeed() {
+        val choice = TeamChoice.initial(teams).withControlledSide(MatchSide.HOME)
+
+        val changed = choice.withAway(other.fileName).withSeedText("9")
+
+        assertThat(changed.controlledSide).isEqualTo(MatchSide.HOME)
+    }
+
+    @Test
+    fun theControlledSideIsSavedAndRestored() {
+        val allowEverything = SaverScope { true }
+        listOf(null, MatchSide.HOME, MatchSide.AWAY).forEach { side ->
+            val choice = TeamChoice.initial(teams).withControlledSide(side)
+
+            val saved = with(TeamChoice.Saver) { allowEverything.save(choice) }
+
+            assertThat(saved?.let(TeamChoice.Saver::restore)).isEqualTo(choice)
+        }
     }
 }

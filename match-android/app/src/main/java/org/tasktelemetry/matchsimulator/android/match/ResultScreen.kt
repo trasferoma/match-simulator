@@ -31,6 +31,7 @@ fun ResultScreen(request: MatchRequest, result: MatchResult, onNewMatch: () -> U
     val seedLabel = stringResource(R.string.seed_result_label)
     val seed = result.seed.toString()
     val officialScore = summary.officialScore()
+    val seedNotEnough = stringResource(R.string.seed_not_enough)
     val newMatchLabel = stringResource(R.string.new_match)
     ScreenColumn {
         if (summary.isSuspended) {
@@ -39,6 +40,9 @@ fun ResultScreen(request: MatchRequest, result: MatchResult, onNewMatch: () -> U
             OfficialResult(request, officialScore, R.string.result_label)
         }
         LabelledValue(seedLabel, seed)
+        if (result.controlled) {
+            Text(seedNotEnough, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
+        }
         Button(onClick = onNewMatch, modifier = Modifier.fillMaxWidth()) {
             Text(newMatchLabel)
         }

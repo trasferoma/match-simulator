@@ -81,9 +81,13 @@ Nelle fonti, «SPEC» è la specifica della prima versione, `C:\build\git\spec\m
 - **D14. Ogni tattica ha un effetto in un solo punto e in una sola direzione; lo stile neutro moltiplica per 1;
   ogni stile ha un costo oltre al beneficio.** Perché: non si sommano effetti opposti nascosti, una squadra con lo
   stile neutro gioca come senza stile, e ogni tattica si prova da sola. Fonte: analisi §4.3.
-- **D32. Tre moduli Maven:** `match-engine`, il motore senza dipendenze di runtime; `match-coach`, l'allenatore
-  automatico, che dipende solo dal motore; `match-app`, che li usa. Perché: l'isolamento del motore (D8) e quello
-  dell'allenatore (D59) li garantisce il compilatore. Fonte: SPEC, Vincoli; specifica «allenatore automatico».
+- **D32. Moduli:** `match-engine`, il motore senza dipendenze di runtime; `match-coach`, l'allenatore, che dipende
+  solo dal motore; `match-live`, ciò che ogni front-end condivide (partita in diretta, cronaca, messaggi, lettura del
+  file squadra, riepilogo); `match-app`, riga di comando e banco di taratura; `match-android`, l'app Android (progetto
+  Gradle) che usa `match-live`. Altri moduli si aggiungono quando una responsabilità nuova lo richiede. Perché:
+  l'isolamento del motore (D8) e quello dell'allenatore (D59) li garantisce il compilatore, e un front-end nuovo riusa
+  le parti condivise invece di ricopiarle. Fonte: SPEC, Vincoli; specifica «allenatore automatico»; specifica «app
+  Android v1».
 - **D49. Il motore vede solo le proprie costanti;** i valori dei file d'ingresso si traducono nel modulo che legge
   il file. Perché: il formato dei file delle squadre, compresi i termini in italiano, può cambiare senza toccare il
   motore (D8). Fonte: SPEC, "Riga di comando".
@@ -101,15 +105,34 @@ Nelle fonti, «SPEC» è la specifica della prima versione, `C:\build\git\spec\m
   interrogano i decisori; le richieste si raccolgono tutte prima di eseguirle, in un ordine fisso. Perché: estende D12
   ai decisori; chi decide per secondo non deve vedere la mossa del primo. Fonte: specifica «allenatore automatico»; `MatchCoaches`,
   `LiveMatch`.
+- **D61. Un front-end non seleziona, non racconta, non temporizza e non compone la panchina da sé:** riceve dal
+  modulo condiviso cosa mostrare, quanto aspettare e dove sta la palla, e si limita a disegnarlo; il contenuto della
+  panchina, le parole delle mosse, i moduli offerti e i rifiuti arrivano come dati e testi già pronti, e le regole del
+  motore non si ricopiano. Perché: riga di comando e telefono mostrano la stessa partita con le stesse fermate e la
+  stessa panchina, e una regola cambia in un solo punto. Fonte: specifica «app Android v1» e specifica «app Android:
+  allenatore umano»; `LiveHighlightsMatch`, `HighlightsPace`, `HighlightBeat`, `PitchView`, `DugoutPresenter`,
+  `DugoutDesk`.
+- **D62. Il codice di `match-engine`, `match-coach` e `match-live` gira anche su Android, alla versione minima
+  dell'app:** niente API del JDK assenti su Android né comportamenti che lì cambiano (sintassi delle regex, riflessione
+  sui record). Perché: il telefono usa gli stessi jar della riga di comando. Fonte: specifica «app Android v1», registro
+  del piano (compatibilità Android).
+- **D63. Un front-end con un decisore interattivo lascia il motore nel suo thread:** l'attesa dell'utente sta
+  in quel thread, che è l'unico a usare l'anteprima e le mosse pianificate; l'interfaccia manda comandi e riceve viste
+  già composte, e la chiusura dell'interfaccia, anche senza il tasto indietro, deve sbloccare l'attesa. Perché:
+  l'anteprima vale solo durante la decisione e su uno stato che un altro thread possiede, e la cancellazione di una
+  coroutine non interrompe un'attesa bloccante: senza uno sblocco esplicito il motore resta acceso. Fonte: specifica
+  «app Android: allenatore umano»; `PhoneDugout`, `MatchViewModel`.
 
 ### Tecnologia
 
-- **D15. Java 21 puro con Maven:** niente Spring né altri framework. Fonte: SPEC, Vincoli.
+- **D15. Java 21 con Maven per motore, allenatore, diretta e riga di comando; l'app Android in Kotlin con Jetpack
+  Compose e Gradle.** Framework e librerie si usano quando servono, secondo D16. Fonte: SPEC, Vincoli; specifica «app
+  Android v1»; decisione dell'utente del 2026-11-27.
 - **D16. Dipendenze esterne solo se indispensabili e concordate;** il motore non ne ha a runtime. Fonte: SPEC,
   Vincoli.
 - **D31. Nome:** artifactId `match-simulator` (`match-misulator` era un refuso), package radice
   `org.tasktelemetry.matchsimulator`. Le cartelle del repository e delle spec non cambiano nome. Fonte: SPEC.
-- **D33. JSON letto con Jackson databind, solo in `match-app`.** Perché: un solo parser per tutti gli ingressi, e le
+- **D33. JSON letto con Jackson databind, solo in `match-live`.** Perché: un solo parser per tutti gli ingressi, e le
   forbici di taratura restano nei loro file. Fonte: SPEC, Vincoli.
 - **D35. Test con JUnit 5 e AssertJ, solo nello scope test.** Fonte: SPEC, Vincoli.
 

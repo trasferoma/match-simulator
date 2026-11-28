@@ -15,6 +15,8 @@ data class MatchColors(
     val mutedText: Color,
     val invalidTeamText: Color,
     val suspensionBackground: Color,
+    val selectedRowBackground: Color,
+    val refusedReplyBackground: Color,
 ) {
 
     companion object {
@@ -30,6 +32,8 @@ data class MatchColors(
             mutedText = Color(0xFF69736D),
             invalidTeamText = Color(0xFFA3261B),
             suspensionBackground = Color(0xFFFBEEE9),
+            selectedRowBackground = Color(0xFFE6EBE3),
+            refusedReplyBackground = Color(0xFFFBEEE9),
         )
     }
 }

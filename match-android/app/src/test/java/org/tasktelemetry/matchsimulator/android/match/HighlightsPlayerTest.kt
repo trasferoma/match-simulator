@@ -22,18 +22,18 @@ class HighlightsPlayerTest {
     @Test
     fun showsAppendLinesInOrderAndWaitsLastExactlyTheirDuration() = runTest {
         val player = HighlightsPlayer()
-        val beats = Channel<HighlightBeat>(Channel.UNLIMITED)
+        val beats = Channel<MatchStep>(Channel.UNLIMITED)
         val recorded = mutableListOf<Pair<Long, MatchScreenState>>()
         val recording = launch(UnconfinedTestDispatcher(testScheduler)) {
             player.state.collect { recorded.add(testScheduler.currentTime to it) }
         }
-        beats.send(HighlightBeat.Show.field("field 0", firstView))
-        beats.send(HighlightBeat.Wait(Duration.ofMillis(150)))
-        beats.send(HighlightBeat.Show("field 1", secondView, "first line"))
-        beats.send(HighlightBeat.Wait(Duration.ofMillis(1500)))
-        beats.send(HighlightBeat.Show("field 2", thirdView, "second line"))
-        beats.send(HighlightBeat.Wait(Duration.ofMillis(2200)))
-        beats.send(HighlightBeat.Show.field("field 3", fourthView))
+        beats.sendBeat(HighlightBeat.Show.field("field 0", firstView))
+        beats.sendBeat(HighlightBeat.Wait(Duration.ofMillis(150)))
+        beats.sendBeat(HighlightBeat.Show("field 1", secondView, "first line"))
+        beats.sendBeat(HighlightBeat.Wait(Duration.ofMillis(1500)))
+        beats.sendBeat(HighlightBeat.Show("field 2", thirdView, "second line"))
+        beats.sendBeat(HighlightBeat.Wait(Duration.ofMillis(2200)))
+        beats.sendBeat(HighlightBeat.Show.field("field 3", fourthView))
         beats.close()
 
         player.play(beats)
@@ -55,10 +55,10 @@ class HighlightsPlayerTest {
     @Test
     fun aShowWithoutTextKeepsTheLinesAndAWaitOfZeroDoesNotAdvanceTime() = runTest {
         val player = HighlightsPlayer()
-        val beats = Channel<HighlightBeat>(Channel.UNLIMITED)
-        beats.send(HighlightBeat.Show("field 1", secondView, "only line"))
-        beats.send(HighlightBeat.Wait(Duration.ZERO))
-        beats.send(HighlightBeat.Show.field("field 2", thirdView))
+        val beats = Channel<MatchStep>(Channel.UNLIMITED)
+        beats.sendBeat(HighlightBeat.Show("field 1", secondView, "only line"))
+        beats.sendBeat(HighlightBeat.Wait(Duration.ZERO))
+        beats.sendBeat(HighlightBeat.Show.field("field 2", thirdView))
         beats.close()
 
         player.play(beats)
@@ -76,4 +76,6 @@ class HighlightsPlayerTest {
         assertThat(player.state.value).isEqualTo(MatchScreenState.Starting)
         assertThat(player.state.value.lines).isEmpty()
     }
+
+    private suspend fun Channel<MatchStep>.sendBeat(beat: HighlightBeat) = send(MatchStep.Beat(beat))
 }
