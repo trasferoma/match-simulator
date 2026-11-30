@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Match Simulator — mock-up campo dall'alto</title>
+<style>
+  :root {
+    --bg: #eef0ec; --phone: #fbfbf8; --ink: #1d2320; --muted: #69736d; --line: #d9ddd6;
+    --accent: #c8f169; --home: #1f5fa8; --away: #b8412f; --chip: #e6ebe3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { max-width: 1100px; margin: 28px auto 4px; padding: 0 24px; }
+  header h1 { font-size: 22px; margin: 0 0 6px; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; max-width: 800px; }
+  main { display: flex; gap: 32px; flex-wrap: wrap; justify-content: center; max-width: 1100px; margin: 20px auto 40px; padding: 0 24px; }
+  .phone { width: 340px; height: 760px; background: var(--phone); border-radius: 36px; border: 10px solid #1b1e1c;
+           box-shadow: 0 18px 40px rgba(0,0,0,.18); display: flex; flex-direction: column; overflow: hidden; }
+  .status { height: 24px; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; padding: 6px 18px 0; }
+  .score { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 8px; border-bottom: 1px solid var(--line); }
+  .team { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; width: 110px; }
+  .team.away { justify-content: flex-end; text-align: right; }
+  .swatch { width: 10px; height: 10px; flex: none; }
+  .result { text-align: center; }
+  .result b { font-size: 22px; letter-spacing: .04em; }
+  .result div { font-size: 11px; color: var(--muted); }
+  .content { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 8px 10px 0; gap: 8px; overflow: hidden; }
+  canvas { display: block; border-radius: 8px; }
+  .field { position: relative; }
+  .replay-badge { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px;
+                  padding: 3px 8px; border-radius: 10px; letter-spacing: .04em; }
+  .narration { width: 100%; min-height: 58px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13.5px; line-height: 1.4; }
+  .narration .minute { font-weight: 700; margin-right: 4px; }
+  .narration.goal { background: var(--accent); }
+  .log { width: 100%; flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; }
+  .log li { padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  .log li b { margin-right: 4px; }
+  .log li.goal { background: var(--accent); border-radius: 6px; }
+  .controls { display: flex; gap: 6px; width: 100%; margin-bottom: 4px; }
+  .controls button, .controls select { flex: 1; border: 1px solid var(--line); background: var(--chip); border-radius: 18px; padding: 7px 0; font-size: 13px; cursor: pointer; color: var(--ink); }
+  .controls button.primary { flex: 2; background: var(--ink); color: #fff; border-color: var(--ink); }
+  .navbar { height: 20px; display: flex; justify-content: center; align-items: center; }
+  .navbar span { width: 110px; height: 4px; border-radius: 2px; background: #9aa19c; }
+  .hidden { display: none !important; }
+  aside { width: 430px; display: flex; flex-direction: column; gap: 14px; font-size: 13.5px; line-height: 1.5; }
+  aside section { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  aside h2 { font-size: 14px; margin: 0 0 6px; }
+  aside ul { margin: 0; padding-left: 18px; }
+  aside p { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
+  .modes { display: flex; gap: 8px; }
+  .modes label { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+  .modes label:has(input:checked) { border-color: var(--ink); background: #f4f6f2; }
+  .modes small { display: block; color: var(--muted); }
+  .engine { font-family: Consolas, monospace; font-size: 12px; background: #f4f6f2; border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; min-height: 96px; }
+  label.toggle { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  ol.events { margin: 0; padding-left: 26px; font-size: 12.5px; max-height: 260px; overflow: auto; }
+  ol.events li { padding: 1px 4px; border-radius: 4px; }
+  ol.events li.current { background: var(--accent); }
+  ol.events li.replayed { outline: 1px dashed #7a8a3a; }
+  .tag { font-size: 10.5px; color: var(--muted); margin-left: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Campo dall'alto — modello del risultato</h1>
+  <p>Due modi di guardare la stessa partita. <b>Partita intera:</b> il campo visto dall'alto anima ogni evento, con un ritmo che porta
+     una partita vera a circa 3 minuti. <b>Solo azioni importanti:</b> la striscia racconta sempre dove sta il pallone; su un'occasione
+     la partita si ferma e il campo dall'alto fa rivedere l'azione, dal recupero del pallone al tiro.
+     Blu: Atletico Mare (casa, attacca verso l'alto nel campo e verso destra nella striscia). Rosso: Sporting Collina. Bordo giallo: chi ha la palla.</p>
+</header>
+<main>
+  <div class="phone">
+    <div class="status"><span>18:30</span><span>● ● ●</span></div>
+    <div class="score">
+      <div class="team"><span class="swatch" style="background:var(--home)"></span>Atletico Mare</div>
+      <div class="result"><b id="score">0 - 0</b><div id="clock">1'</div></div>
+      <div class="team away">Sporting Collina<span class="swatch" style="background:var(--away)"></span></div>
+    </div>
+    <div class="content">
+      <canvas id="strip"></canvas>
+      <div class="field" id="fieldWrap">
+        <canvas id="pitch"></canvas>
+        <span class="replay-badge hidden" id="replayBadge">RIVEDIAMO L'AZIONE</span>
+      </div>
+      <div class="narration" id="narration"></div>
+      <ul class="log" id="log"></ul>
+      <div class="controls">
+        <button id="restart" title="Ricomincia">↺</button>
+        <button id="play" class="primary">▶ Avvia</button>
+        <select id="speed" title="Velocità"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+      </div>
+    </div>
+    <div class="navbar"><span></span></div>
+  </div>
+  <aside>
+    <section>
+      <h2>Modalità</h2>
+      <div class="modes">
+        <label><input type="radio" name="mode" value="highlights" checked> Solo azioni importanti<small>striscia + replay delle occasioni</small></label>
+        <label><input type="radio" name="mode" value="full"> Partita intera<small>campo dall'alto, ogni evento</small></label>
+      </div>
+      <p>Nell'app la scelta starebbe nella schermata delle squadre, accanto al seme.</p>
+    </section>
+    <section>
+      <h2>Cosa arriva dal motore per l'evento corrente</h2>
+      <div class="engine" id="engine">—</div>
+    </section>
+    <section>
+      <h2>Ritmo della partita intera</h2>
+      <div id="pace"></div>
+    </section>
+    <section>
+      <h2>Opzioni del modello</h2>
+      <label class="toggle"><input type="checkbox" id="zones"> Mostra le 5 fasce del motore sul campo dall'alto</label>
+    </section>
+    <section>
+      <h2>Eventi del modello</h2>
+      <ol class="events" id="events"></ol>
+      <p>Tratteggiati: gli eventi che il replay fa rivedere. Il replay prende al massimo 4 eventi prima del tiro, della stessa squadra, e si ferma al recupero del pallone (come le righe di preparazione di oggi, <code>chance.maxPreparationLines</code>).</p>
+    </section>
+  </aside>
+</main>
+<script>
+const HOME = 'H', AWAY = 'A';
+const COLORS = { H: '#1f5fa8', A: '#b8412f', ball: '#ffffff', holder: '#c8f169' };
+const LANES = [0.14, 0.38, 0.62, 0.86];
+const STRIKERS = [0.31, 0.69];
+const PACE = { fullMatchSeconds: 180, matchGameSeconds: 5700, minEventMillis: 250, maxEventMillis: 1500 };
+const HIGHLIGHTS = { frameMillis: 150, eventLineMillis: 1500, replayEventMillis: 1200, replayStepPauseMillis: 350,
+                     afterChanceMillis: 1500, afterGoalMillis: 3500, resumeMillis: 800, maxPreparation: 4 };
+const CHANCE_TYPES = ['GOAL', 'SHOT_SAVED', 'SHOT_OFF_TARGET', 'SHOT_BLOCKED'];
+const ONE_LINE_TYPES = ['KICK_OFF', 'KICK_OFF_AFTER_GOAL', 'YELLOW_CARD'];
+const RECOVERY_TYPES = ['INTERCEPTION', 'TACKLE', 'CLEARANCE'];
+const kindOf = event => CHANCE_TYPES.includes(event.type) ? 'CHANCE' : ONE_LINE_TYPES.includes(event.type) ? 'ONE_LINE' : 'ANIMATION_ONLY';
+
+function squad(side, names) {
+  const roles = ['P', 'D', 'D', 'D', 'D', 'C', 'C', 'C', 'C', 'A', 'A'];
+  const slots = [0.5, ...LANES, ...LANES, ...STRIKERS];
+  return names.map((name, i) => ({ id: side + (i + 1), side, name, role: roles[i], slot: slots[i] }));
+}
+const PLAYERS = [
+  ...squad(HOME, ['Bianchi', 'Ferri', 'Conti', 'Greco', 'Serra', 'Moretti', 'Longo', 'Rinaldi', 'Gallo', 'Fontana', 'Villa']),
+  ...squad(AWAY, ['Rossetti', 'Orlando', 'V. Basile', 'Monti', 'Fabbri', 'Giordano', 'Mancini', 'Bruno', 'Santoro', 'Caruso', 'Barbieri']),
+];
+const BY_ID = Object.fromEntries(PLAYERS.map(p => [p.id, p]));
+const nameOf = id => BY_ID[id].name;
+
+const EVENTS = [
+  { at: 0, duration: 3, type: 'KICK_OFF', side: HOME, zone: 2, primary: 'H10', recipient: 'H8', special: 'kickoff',
+    text: "Calcio d'inizio: Fontana tocca per Rinaldi." },
+  { at: 3, duration: 25, type: 'BALL_CIRCULATED', side: HOME, zone: 2, primary: 'H8', secondary: 'A8',
+    text: 'Rinaldi fa girare palla, Bruno lo pressa.' },
+  { at: 28, duration: 6, type: 'INTERCEPTION', side: AWAY, zone: 2, primary: 'A7',
+    text: 'Mancini intercetta.' },
+  { at: 34, duration: 8, type: 'PASS_COMPLETED', side: AWAY, zone: 1, primary: 'A7', secondary: 'H7', recipient: 'A10',
+    text: 'Mancini lancia Caruso alle spalle di Longo.' },
+  { at: 42, duration: 6, type: 'CLEARANCE', side: HOME, zone: 2, primary: 'H3', recipient: 'H7',
+    text: 'Conti allontana di testa, la raccoglie Longo.' },
+  { at: 48, duration: 14, type: 'PASS_COMPLETED', side: HOME, zone: 3, primary: 'H7', secondary: 'A6', recipient: 'H9',
+    text: 'Longo apre sulla fascia per Gallo.' },
+  { at: 62, duration: 5, type: 'FOUL', side: HOME, zone: 3, primary: 'A5', secondary: 'H9', holder: 'H9', near: 'A5',
+    text: 'Fabbri stende Gallo sulla trequarti.' },
+  { at: 67, duration: 40, type: 'YELLOW_CARD', side: HOME, zone: 3, primary: 'A5', special: 'static',
+    text: 'Ammonito Fabbri.' },
+  { at: 107, duration: 20, type: 'FREE_KICK', side: HOME, zone: 4, primary: 'H9', recipient: 'H3',
+    text: 'Punizione di Gallo in area, sale Conti.' },
+  { at: 127, duration: 3, type: 'SHOT_OFF_TARGET', side: AWAY, zone: 4, primary: 'H3', special: 'wide',
+    text: 'Colpo di testa di Conti, alto di poco.' },
+  { at: 130, duration: 25, type: 'GOAL_KICK', side: AWAY, zone: 4, primary: 'A1', recipient: 'A4',
+    text: 'Rimessa dal fondo di Rossetti per Monti.' },
+  { at: 155, duration: 12, type: 'PASS_COMPLETED', side: AWAY, zone: 3, primary: 'A4', recipient: 'A8',
+    text: 'Monti serve Bruno.' },
+  { at: 167, duration: 10, type: 'PASS_COMPLETED', side: AWAY, zone: 2, primary: 'A8', secondary: 'H6', recipient: 'A11',
+    text: 'Bruno cerca Barbieri.' },
+  { at: 177, duration: 4, type: 'TACKLE', side: HOME, zone: 2, primary: 'H6', secondary: 'A11',
+    text: 'Moretti anticipa Barbieri e recupera palla.' },
+  { at: 181, duration: 30, type: 'BALL_CIRCULATED', side: HOME, zone: 2, primary: 'H6', secondary: 'A9',
+    text: 'Moretti fa girare palla, Santoro gli va addosso.' },
+  { at: 211, duration: 10, type: 'PASS_COMPLETED', side: HOME, zone: 3, primary: 'H6', secondary: 'A7', recipient: 'H9',
+    text: 'Moretti taglia fuori Mancini e serve Gallo.' },
+  { at: 221, duration: 9, type: 'CROSS_COMPLETED', side: HOME, zone: 4, primary: 'H9', secondary: 'A5', recipient: 'H11',
+    text: 'Gallo crossa dalla fascia, Villa la controlla in area.' },
+  { at: 230, duration: 4, type: 'SHOT_SAVED', side: AWAY, zone: 4, primary: 'H11', secondary: 'A1', special: 'save',
+    text: 'Villa calcia di prima, Rossetti blocca in presa.' },
+  { at: 234, duration: 8, type: 'PASS_COMPLETED', side: AWAY, zone: 2, primary: 'A1', recipient: 'A9',
+    text: 'Rossetti rilancia per Santoro.' },
+  { at: 242, duration: 5, type: 'INTERCEPTION', side: HOME, zone: 2, primary: 'H7',
+    text: 'Longo intercetta.' },
+  { at: 247, duration: 9, type: 'PASS_COMPLETED', side: HOME, zone: 3, primary: 'H7', secondary: 'A8', recipient: 'H10',
+    text: 'Longo verticalizza per Fontana.' },
+  { at: 256, duration: 5, type: 'DRIBBLE_COMPLETED', side: HOME, zone: 4, primary: 'H10', secondary: 'A3',
+    text: 'Fontana punta V. Basile, lo salta ed entra in area.' },
+  { at: 261, duration: 4, type: 'GOAL', side: HOME, zone: 4, primary: 'H10', secondary: 'A1', special: 'goal', score: [1, 0],
+    text: 'GOL! Fontana incrocia sul secondo palo: Atletico Mare 1 - 0.' },
+  { at: 330, duration: 3, type: 'KICK_OFF_AFTER_GOAL', side: AWAY, zone: 2, primary: 'A10', recipient: 'A8', special: 'kickoff',
+    text: 'Si riparte: Caruso tocca per Bruno.' },
+  { at: 333, duration: 20, type: 'BALL_CIRCULATED', side: AWAY, zone: 2, primary: 'A8', secondary: 'H8',
+    text: 'Bruno gestisce il pallone, Rinaldi lo segue.' },
+];
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const attackingGoalY = side => side === HOME ? 1 : 0;
+const opponentOf = side => side === HOME ? AWAY : HOME;
+const zoneCenter = zone => (zone + 0.5) / 5;
+const toAbsolute = (side, x, y) => side === HOME ? { x, y } : { x: 1 - x, y: 1 - y };
+const toTeamFrame = (side, point) => side === HOME ? point : { x: 1 - point.x, y: 1 - point.y };
+const minuteOf = event => Math.floor(event.at / 60) + 1 + "'";
+
+function lineHeights(progress, inPossession, kickoff) {
+  if (kickoff) return { P: 0.03, D: 0.14, C: 0.29, A: 0.44 };
+  const defence = clamp(0.08 + 0.5 * progress - (inPossession ? 0 : 0.06), 0.1, 0.52);
+  const midfield = defence + (inPossession ? 0.2 : 0.14);
+  const attack = midfield + (inPossession ? 0.2 : 0.12);
+  return { P: 0.03 + 0.06 * progress, D: defence, C: midfield, A: attack };
+}
+
+function teamHeights(ball, possession, kickoff) {
+  const heights = {};
+  for (const side of [HOME, AWAY]) heights[side] = lineHeights(toTeamFrame(side, ball).y, side === possession, kickoff);
+  if (!kickoff) {
+    const lastLine = 1 - heights[opponentOf(possession)].D;
+    heights[possession].A = Math.min(heights[possession].A, lastLine - 0.025);
+  }
+  return heights;
+}
+
+function formation(ball, possession, kickoff) {
+  const positions = {};
+  const allHeights = teamHeights(ball, possession, kickoff);
+  for (const player of PLAYERS) {
+    const inPossession = player.side === possession;
+    const teamBall = toTeamFrame(player.side, ball);
+    const width = inPossession ? 1 : 0.78;
+    const drift = player.role === 'P' ? 0 : 0.18 * (teamBall.x - 0.5);
+    const x = clamp(0.5 + (player.slot - 0.5) * width + drift, 0.04, 0.96);
+    const y = clamp(allHeights[player.side][player.role], 0.02, 0.97);
+    positions[player.id] = toAbsolute(player.side, x, y);
+  }
+  return positions;
+}
+
+function placeOpponentNear(positions, opponentId, ball) {
+  const towardOwnGoal = BY_ID[opponentId].side === AWAY ? 0.035 : -0.035;
+  positions[opponentId] = { x: clamp(ball.x + 0.025, 0.03, 0.97), y: ball.y + towardOwnGoal };
+}
+
+function copyScene(scene, changes) {
+  return { positions: { ...scene.positions }, ball: { ...scene.ball }, holder: scene.holder, ...changes };
+}
+
+function sceneFor(event, previous) {
+  const attacker = BY_ID[event.primary].side;
+  if (event.special === 'static') return copyScene(previous, {});
+  if (event.special === 'goal') return copyScene(previous, { ball: { x: 0.46, y: attackingGoalY(attacker) === 1 ? 1.012 : -0.012 }, holder: null });
+  if (event.special === 'wide') return copyScene(previous, { ball: { x: 0.62, y: attackingGoalY(attacker) === 1 ? 1.02 : -0.02 }, holder: null });
+  if (event.special === 'kickoff') {
+    const positions = formation({ x: 0.5, y: 0.5 }, event.side, true);
+    positions[event.primary] = { x: 0.52, y: 0.5 };
+    return { positions, ball: { ...positions[event.recipient] }, holder: event.recipient };
+  }
+  if (event.special === 'save') {
+    const keeper = event.secondary;
+    const ball = { x: 0.5, y: attackingGoalY(attacker) === 1 ? 0.96 : 0.04 };
+    const positions = formation(ball, event.side, false);
+    positions[keeper] = { ...ball };
+    positions[event.primary] = { ...previous.positions[event.primary] };
+    return { positions, ball, holder: keeper };
+  }
+  const holder = event.holder || event.recipient || event.primary;
+  const lateral = formation({ x: 0.5, y: zoneCenter(event.zone) }, event.side, false)[holder].x;
+  const ball = { x: lateral, y: zoneCenter(event.zone) };
+  const positions = formation(ball, event.side, false);
+  positions[holder] = { ...ball };
+  const near = event.near || (!event.recipient && event.secondary);
+  if (near) placeOpponentNear(positions, near, ball);
+  return { positions, ball, holder };
+}
+
+function buildScenes() {
+  const first = EVENTS[0];
+  const start = formation({ x: 0.5, y: 0.5 }, first.side, true);
+  start[first.primary] = { x: 0.5, y: 0.5 };
+  const scenes = [{ positions: start, ball: { x: 0.5, y: 0.5 }, holder: first.primary }];
+  for (const event of EVENTS) scenes.push(sceneFor(event, scenes[scenes.length - 1]));
+  return scenes;
+}
+const SCENES = buildScenes();
+
+function replayOf(chanceIndex) {
+  const attacker = BY_ID[EVENTS[chanceIndex].primary].side;
+  const preparation = [];
+  for (let j = chanceIndex - 1; j >= 0 && preparation.length < HIGHLIGHTS.maxPreparation; j--) {
+    const event = EVENTS[j];
+    if (event.side !== attacker) break;
+    if (kindOf(event) !== 'ONE_LINE') preparation.unshift(j);
+    if (RECOVERY_TYPES.includes(event.type)) break;
+  }
+  return [...preparation, chanceIndex];
+}
+
+function setupCanvas(canvas, width, height) {
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = width * ratio; canvas.height = height * ratio;
+  canvas.style.width = width + 'px'; canvas.style.height = height + 'px';
+  const context = canvas.getContext('2d');
+  context.scale(ratio, ratio);
+  return context;
+}
+
+const PITCH_WIDTH = 280, PITCH_HEIGHT = 420, MARGIN = 12;
+const pitch = setupCanvas(document.getElementById('pitch'), PITCH_WIDTH, PITCH_HEIGHT);
+const FIELD = { left: MARGIN, top: MARGIN, width: PITCH_WIDTH - 2 * MARGIN, height: PITCH_HEIGHT - 2 * MARGIN };
+const screenX = x => FIELD.left + x * FIELD.width;
+const screenY = y => FIELD.top + (1 - y) * FIELD.height;
+const metresX = m => m / 68 * FIELD.width;
+const metresY = m => m / 105 * FIELD.height;
+
+function drawPitch(showZones) {
+  pitch.fillStyle = '#2f7d4a';
+  pitch.fillRect(0, 0, PITCH_WIDTH, PITCH_HEIGHT);
+  for (let stripe = 0; stripe < 10; stripe += 2) {
+    pitch.fillStyle = '#2b7444';
+    pitch.fillRect(FIELD.left, FIELD.top + stripe * FIELD.height / 10, FIELD.width, FIELD.height / 10);
+  }
+  if (showZones) drawZones();
+  pitch.strokeStyle = 'rgba(255,255,255,.75)';
+  pitch.lineWidth = 1.2;
+  pitch.strokeRect(FIELD.left, FIELD.top, FIELD.width, FIELD.height);
+  const middle = FIELD.top + FIELD.height / 2;
+  pitch.beginPath(); pitch.moveTo(FIELD.left, middle); pitch.lineTo(FIELD.left + FIELD.width, middle); pitch.stroke();
+  pitch.beginPath(); pitch.arc(screenX(0.5), middle, metresX(9.15), 0, Math.PI * 2); pitch.stroke();
+  for (const top of [true, false]) {
+    const edge = top ? FIELD.top : FIELD.top + FIELD.height;
+    const box = { w: metresX(40.3), h: metresY(16.5) }, small = { w: metresX(18.3), h: metresY(5.5) };
+    pitch.strokeRect(screenX(0.5) - box.w / 2, top ? edge : edge - box.h, box.w, box.h);
+    pitch.strokeRect(screenX(0.5) - small.w / 2, top ? edge : edge - small.h, small.w, small.h);
+    const goal = metresX(7.32);
+    pitch.fillStyle = 'rgba(255,255,255,.9)';
+    pitch.fillRect(screenX(0.5) - goal / 2, top ? edge - 5 : edge, goal, 5);
+    pitch.beginPath(); pitch.arc(screenX(0.5), edge + (top ? 1 : -1) * metresY(11), 1.4, 0, Math.PI * 2); pitch.fill();
+  }
+}
+
+function drawZones() {
+  pitch.font = '10px Segoe UI, sans-serif';
+  for (let zone = 0; zone < 5; zone++) {
+    const top = screenY((zone + 1) / 5), height = FIELD.height / 5;
+    pitch.fillStyle = zone % 2 === 0 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.08)';
+    pitch.fillRect(FIELD.left, top, FIELD.width, height);
+    pitch.setLineDash([4, 4]);
+    pitch.strokeStyle = 'rgba(255,255,255,.35)';
+    pitch.beginPath(); pitch.moveTo(FIELD.left, top); pitch.lineTo(FIELD.left + FIELD.width, top); pitch.stroke();
+    pitch.setLineDash([]);
+    pitch.fillStyle = 'rgba(255,255,255,.7)';
+    pitch.fillText('fascia ' + (zone + 1), FIELD.left + 4, top + 12);
+  }
+}
+
+function drawSquare(point, size, fill, outline, outlineWidth) {
+  const x = screenX(point.x) - size / 2, y = screenY(point.y) - size / 2;
+  pitch.fillStyle = fill;
+  pitch.fillRect(x, y, size, size);
+  pitch.lineWidth = outlineWidth;
+  pitch.strokeStyle = outline;
+  pitch.strokeRect(x, y, size, size);
+}
+
+function drawScene(scene) {
+  drawPitch(ui.zones.checked);
+  for (const player of PLAYERS) {
+    const isHolder = player.id === scene.holder;
+    drawSquare(scene.positions[player.id], 10, COLORS[player.side], isHolder ? COLORS.holder : 'rgba(255,255,255,.85)', isHolder ? 2.5 : 1);
+  }
+  drawSquare(scene.ball, 7, COLORS.ball, '#111', 1);
+}
+
+const STRIP_WIDTH = 300, STRIP_HEIGHT = 46;
+const strip = setupCanvas(document.getElementById('strip'), STRIP_WIDTH, STRIP_HEIGHT);
+const columnWidth = STRIP_WIDTH / 5;
+
+function drawStrip(column, possession) {
+  for (let zone = 0; zone < 5; zone++) {
+    strip.fillStyle = zone % 2 === 0 ? '#2f7d4a' : '#2b7444';
+    strip.fillRect(zone * columnWidth, 0, columnWidth, STRIP_HEIGHT);
+    if (zone > 0) { strip.fillStyle = 'rgba(255,255,255,.35)'; strip.fillRect(zone * columnWidth, 0, 1, STRIP_HEIGHT); }
+  }
+  strip.fillStyle = 'rgba(255,255,255,.9)';
+  strip.fillRect(0, STRIP_HEIGHT / 2 - 10, 4, 20);
+  strip.fillRect(STRIP_WIDTH - 4, STRIP_HEIGHT / 2 - 10, 4, 20);
+  const centerX = column * columnWidth + columnWidth / 2;
+  strip.beginPath(); strip.arc(centerX, STRIP_HEIGHT / 2, 14, 0, Math.PI * 2);
+  strip.fillStyle = '#fff'; strip.fill();
+  strip.fillStyle = COLORS[possession];
+  strip.font = 'bold 15px Segoe UI, sans-serif'; strip.textAlign = 'center'; strip.textBaseline = 'middle';
+  strip.fillText(possession === HOME ? '▶' : '◀', centerX, STRIP_HEIGHT / 2 + 1);
+}
+
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+function blend(from, to, progress) {
+  const playersT = ease(progress), ballT = ease(clamp(progress / 0.7, 0, 1));
+  const positions = {};
+  for (const id in to.positions) positions[id] = mix(from.positions[id], to.positions[id], playersT);
+  return { positions, ball: mix(from.ball, to.ball, ballT), holder: progress < 0.7 ? from.holder : to.holder };
+}
+
+const ui = Object.fromEntries(['play', 'restart', 'speed', 'zones', 'narration', 'engine', 'score', 'clock', 'events', 'log',
+  'strip', 'fieldWrap', 'replayBadge', 'pace'].map(id => [id, document.getElementById(id)]));
+const modeNow = () => document.querySelector('input[name=mode]:checked').value;
+const speed = () => Number(ui.speed.value);
+
+EVENTS.forEach(event => {
+  const item = document.createElement('li');
+  const tag = kindOf(event) === 'CHANCE' ? 'occasione' : kindOf(event) === 'ONE_LINE' ? 'riga' : '';
+  item.innerHTML = minuteOf(event) + ' ' + event.text + (tag ? '<span class="tag">· ' + tag + '</span>' : '');
+  ui.events.appendChild(item);
+});
+
+const eventMillis = event => clamp(event.duration * PACE.fullMatchSeconds / PACE.matchGameSeconds * 1000, PACE.minEventMillis, PACE.maxEventMillis);
+(function describePace() {
+  const gameSeconds = EVENTS[EVENTS.length - 1].at + EVENTS[EVENTS.length - 1].duration;
+  const totalMillis = EVENTS.reduce((sum, event) => sum + eventMillis(event), 0);
+  const perSecond = (PACE.fullMatchSeconds / PACE.matchGameSeconds * 1000).toFixed(0);
+  ui.pace.innerHTML = 'Ogni evento dura in proporzione alla sua durata di gioco: 1 secondo di gioco ≈ ' + perSecond + ' ms, '
+    + 'con un minimo di ' + PACE.minEventMillis + ' ms e un massimo di ' + PACE.maxEventMillis + ' ms. '
+    + 'Questi ' + EVENTS.length + ' eventi (' + Math.round(gameSeconds / 60) + ' minuti di gioco) durano circa ' + (totalMillis / 1000).toFixed(0) + ' s: '
+    + 'una partita intera (circa 300 eventi, 95 minuti) sta intorno ai 3 minuti.';
+})();
+
+let generation = 0, paused = true, finished = false;
+const CANCELLED = Symbol('cancelled');
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+async function timeline(run, millis, onProgress) {
+  let elapsed = 0, last = performance.now();
+  for (;;) {
+    const now = await nextFrame();
+    if (run !== generation) throw CANCELLED;
+    if (!paused) elapsed += (now - last) * speed();
+    last = now;
+    const progress = millis <= 0 ? 1 : clamp(elapsed / millis, 0, 1);
+    onProgress(progress);
+    if (progress >= 1) return;
+  }
+}
+const wait = (run, millis) => timeline(run, millis, () => {});
+const animateScene = (run, from, to, millis) => timeline(run, millis, progress => drawScene(blend(from, to, progress)));
+
+function scoreAfter(index) {
+  let score = [0, 0];
+  for (let i = 0; i <= index; i++) if (EVENTS[i].score) score = EVENTS[i].score;
+  return score;
+}
+
+function engineSummary(event) {
+  const lines = ['type:       ' + event.type, 'possession: ' + (event.side === HOME ? 'HOME' : 'AWAY'), 'zone:       fascia ' + (event.zone + 1),
+                 'primary:    ' + nameOf(event.primary)];
+  if (event.secondary) lines.push('secondary:  ' + nameOf(event.secondary));
+  if (event.recipient) lines.push('recipient:  ' + nameOf(event.recipient) + '   ← dato nuovo');
+  return lines.join('\n');
+}
+
+function showEvent(index, replayed) {
+  const event = EVENTS[index];
+  ui.clock.textContent = minuteOf(event);
+  ui.engine.textContent = engineSummary(event);
+  [...ui.events.children].forEach((item, i) => {
+    item.classList.toggle('current', i === index);
+    item.classList.toggle('replayed', (replayed || []).includes(i));
+  });
+}
+
+function showScore(index) {
+  const score = scoreAfter(index);
+  ui.score.textContent = score[0] + ' - ' + score[1];
+}
+
+function narrate(event) {
+  ui.narration.innerHTML = '<span class="minute">' + minuteOf(event) + '</span>' + event.text;
+  ui.narration.className = 'narration' + (event.type === 'GOAL' ? ' goal' : '');
+}
+
+function addToLog(event) {
+  const item = document.createElement('li');
+  item.innerHTML = '<b>' + minuteOf(event) + '</b>' + event.text;
+  if (event.type === 'GOAL') item.className = 'goal';
+  ui.log.prepend(item);
+}
+
+function layout(mode, replaying) {
+  const highlights = mode === 'highlights';
+  ui.strip.classList.toggle('hidden', !highlights);
+  ui.fieldWrap.classList.toggle('hidden', highlights && !replaying);
+  ui.replayBadge.classList.toggle('hidden', !replaying);
+  ui.log.classList.toggle('hidden', !highlights || replaying);
+  ui.narration.classList.toggle('hidden', highlights && !replaying);
+}
+
+async function playFull(run) {
+  for (let i = 0; i < EVENTS.length; i++) {
+    const event = EVENTS[i];
+    showEvent(i);
+    narrate(event);
+    await animateScene(run, SCENES[i], SCENES[i + 1], eventMillis(event));
+    showScore(i);
+    if (event.type === 'GOAL') await wait(run, HIGHLIGHTS.afterGoalMillis);
+  }
+}
+
+async function moveStrip(run, from, to, possession) {
+  await timeline(run, HIGHLIGHTS.frameMillis, progress => drawStrip(from + (to - from) * ease(progress), possession));
+}
+
+async function replayChance(run, chanceIndex) {
+  const replay = replayOf(chanceIndex);
+  layout('highlights', true);
+  const attacker = BY_ID[EVENTS[chanceIndex].primary].side;
+  ui.narration.className = 'narration';
+  ui.narration.textContent = 'Occasione per ' + (attacker === HOME ? "l'Atletico Mare" : 'lo Sporting Collina') + '!';
+  drawScene(SCENES[replay[0]]);
+  await wait(run, HIGHLIGHTS.replayStepPauseMillis * 2);
+  for (const index of replay) {
+    const event = EVENTS[index];
+    showEvent(index, replay);
+    narrate(event);
+    addToLog(event);
+    await animateScene(run, SCENES[index], SCENES[index + 1], HIGHLIGHTS.replayEventMillis);
+    await wait(run, HIGHLIGHTS.replayStepPauseMillis);
+  }
+  showScore(chanceIndex);
+  await wait(run, EVENTS[chanceIndex].type === 'GOAL' ? HIGHLIGHTS.afterGoalMillis : HIGHLIGHTS.afterChanceMillis);
+  layout('highlights', false);
+  await wait(run, HIGHLIGHTS.resumeMillis);
+}
+
+async function playHighlights(run) {
+  let column = 2;
+  for (let i = 0; i < EVENTS.length; i++) {
+    const event = EVENTS[i];
+    showEvent(i);
+    await moveStrip(run, column, event.zone, event.side);
+    column = event.zone;
+    const kind = kindOf(event);
+    if (kind === 'CHANCE') {
+      await replayChance(run, i);
+    } else if (kind === 'ONE_LINE') {
+      addToLog(event);
+      await wait(run, HIGHLIGHTS.eventLineMillis);
+    }
+  }
+}
+
+function reset() {
+  generation++;
+  paused = true;
+  finished = false;
+  ui.play.textContent = '▶ Avvia';
+  ui.log.innerHTML = '';
+  ui.score.textContent = '0 - 0';
+  ui.clock.textContent = "1'";
+  ui.engine.textContent = '—';
+  ui.narration.className = 'narration';
+  ui.narration.textContent = 'Premi ▶ per far partire le azioni.';
+  [...ui.events.children].forEach(item => item.classList.remove('current', 'replayed'));
+  layout(modeNow(), false);
+  drawScene(SCENES[0]);
+  drawStrip(2, HOME);
+  const intro = document.createElement('li');
+  intro.textContent = 'La striscia mostra dove sta il pallone; la partita si ferma sulle occasioni e sugli eventi da raccontare.';
+  if (modeNow() === 'highlights') ui.log.appendChild(intro);
+}
+
+async function start() {
+  const run = generation;
+  try {
+    if (modeNow() === 'full') await playFull(run); else await playHighlights(run);
+    finished = true;
+    paused = true;
+    ui.play.textContent = '▶ Rivedi';
+  } catch (error) {
+    if (error !== CANCELLED) throw error;
+  }
+}
+
+let started = false;
+ui.play.onclick = () => {
+  if (finished) { reset(); started = false; }
+  paused = !paused;
+  ui.play.textContent = paused ? '▶ Riprendi' : '⏸ Pausa';
+  if (!started) { started = true; start(); }
+};
+ui.restart.onclick = () => { reset(); started = false; };
+document.querySelectorAll('input[name=mode]').forEach(radio => radio.onchange = () => { reset(); started = false; });
+ui.zones.onchange = () => { if (paused) drawScene(SCENES[0]); };
+reset();
+</script>
+</body>
+</html>
