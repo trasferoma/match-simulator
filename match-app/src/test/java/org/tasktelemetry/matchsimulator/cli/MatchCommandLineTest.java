@@ -33,6 +33,7 @@ class MatchCommandLineTest {
     private static final Duration LINEUPS_PAUSE = Duration.ofMillis(4000);
     private static final String SCOREBOARD_TITLE = "Tabellino";
     private static final String STYLE_CHANGE_TEXT = " passa da un gioco ";
+    private static final String SEED_WITH_COACH_INTERVENTIONS = "1";
     private static final String NL = System.lineSeparator();
     private static final String CURSOR_UP = "\u001B[1A";
     private static final Pattern REDRAW_CARRIAGE_RETURN = Pattern.compile("\r(?!\n)");
@@ -250,10 +251,12 @@ class MatchCommandLineTest {
 
     @Test
     void everyModePlaysWithTheCoachesAndShowsTheirInterventions() {
-        CliRun brief = CliRun.of(home, away, "--seed", "42");
-        CliRun full = CliRun.of(home, away, "--seed", "42", "--full");
-        CliRun stepByStep = CliRun.withInput(ENTER_KEYS, home, away, "--seed", "42", "--stepByStep");
-        CliRun highlights = CliRun.withTerminal(false, duration -> { }, home, away, "--seed", "42", "--highlights");
+        CliRun brief = CliRun.of(home, away, "--seed", SEED_WITH_COACH_INTERVENTIONS);
+        CliRun full = CliRun.of(home, away, "--seed", SEED_WITH_COACH_INTERVENTIONS, "--full");
+        CliRun stepByStep = CliRun.withInput(ENTER_KEYS, home, away, "--seed", SEED_WITH_COACH_INTERVENTIONS,
+                "--stepByStep");
+        CliRun highlights = CliRun.withTerminal(false, duration -> { }, home, away, "--seed",
+                SEED_WITH_COACH_INTERVENTIONS, "--highlights");
 
         assertThat(List.of(brief, full, stepByStep, highlights)).allSatisfy(run -> {
             assertThat(run.exitCode()).isZero();

@@ -1,13 +1,18 @@
 package org.tasktelemetry.matchsimulator.android.match
 
 import java.util.concurrent.CancellationException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -19,6 +24,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.tasktelemetry.matchsimulator.android.ExampleTeams
+import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.coach.Coach
 import org.tasktelemetry.matchsimulator.coach.MatchMoment
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
@@ -43,6 +49,7 @@ class MatchViewModelTest {
     private val config: HighlightsConfig = HighlightsConfigReader().readDefault()
     private val home = ExampleTeams.home()
     private val away = ExampleTeams.away()
+    private val noFullMatch = FullMatchGame { _, _, _, _, _ -> error("the full match is not played in this test") }
 
     @BeforeEach
     fun installTheVirtualMainThread() {
@@ -66,13 +73,46 @@ class MatchViewModelTest {
         assertThat(finished.lines).isEqualTo(expected)
         assertThat(finished.lines.take(3)).containsExactly(
             "0' L'arbitro dà il via alla partita.",
-            "4' Lorenzo Fabbri (Sporting Collina) calcia, parata normale di Marco Bianchi (Atletico Mare).",
-            "7' Fabio Longo (Atletico Mare) ferma duramente Vincenzo Basile (Sporting Collina).",
+            "3' Davide Serra (Atletico Mare) tocca in modo leggero Leonardo Santoro (Sporting Collina) dentro l'area, ed è rigore.",
+            "*** 5' Gol su rigore per Sporting Collina: Michele Caruso spiazza il portiere.",
         )
         val result = (finished as MatchScreenState.Finished).result
-        assertThat(result.summary.officialScore()).isEqualTo(Score(4, 1))
+        assertThat(result.summary.officialScore()).isEqualTo(Score(1, 1))
         assertThat(home.name()).isEqualTo("Atletico Mare")
         assertThat(away.name()).isEqualTo("Sporting Collina")
+    }
+
+    @Test
+    fun inHighlightsModeEveryReplayShowsTheFieldOnceAndHidesItAgainAndTheLinesStayTheSame() = runTest(main) {
+        val viewModel = MatchViewModel.standard()
+        val recording = recordFieldsOf(viewModel, this)
+
+        viewModel.start(home, away, ReferenceMatch.SEED, null, MatchViewMode.HIGHLIGHTS)
+        val finished = viewModel.state.first { it is MatchScreenState.Finished }
+        recording.cancel()
+
+        val fieldPresence = recording.fields.map { it != null }
+        val shown = fieldPresence.zipWithNext().count { (before, after) -> !before && after }
+        val hidden = fieldPresence.zipWithNext().count { (before, after) -> before && !after }
+        assertThat(finished.lines).isEqualTo(ReferenceMatch.played.toldLines)
+        assertThat(shown).isGreaterThanOrEqualTo(1)
+        assertThat(hidden).isEqualTo(shown)
+        assertThat(recording.fields.last()).isNull()
+    }
+
+    @Test
+    fun inFullMatchModeTheFinalScoreboardEqualsTheSummaryAndTheFieldIsNeverHidden() = runTest(main) {
+        val viewModel = MatchViewModel.standard()
+        val recording = recordFieldsOf(viewModel, this)
+
+        viewModel.start(home, away, ReferenceMatch.SEED, null, MatchViewMode.FULL_MATCH)
+        val finished = viewModel.state.first { it is MatchScreenState.Finished } as MatchScreenState.Finished
+        recording.cancel()
+
+        assertThat(finished.pitch.score()).isEqualTo(finished.result.summary.fieldScore())
+        assertThat(finished.result.summary).isEqualTo(ReferenceMatch.played.summary)
+        assertThat(recording.fields).isNotEmpty()
+        assertThat(recording.fields).doesNotContainNull()
     }
 
     @Test
@@ -91,7 +131,7 @@ class MatchViewModelTest {
     @Test
     fun aSuspendedMatchCarriesTheOfficialScoreAndTheFieldScoreInItsResult() = runTest(main) {
         val suspended = suspendedSummary()
-        val viewModel = MatchViewModel(config, scriptedGame(suspended), main)
+        val viewModel = MatchViewModel(config, scriptedGame(suspended), noFullMatch, main)
 
         viewModel.start(home, away, 7L)
         advanceUntilIdle()
@@ -105,7 +145,7 @@ class MatchViewModelTest {
 
     @Test
     fun theResultAppearsOnlyAfterThePauseThatFollowsALastMinuteGoal() = runTest(main) {
-        val viewModel = MatchViewModel(config, scriptedGame(ReferenceMatch.played.summary), main)
+        val viewModel = MatchViewModel(config, scriptedGame(ReferenceMatch.played.summary), noFullMatch, main)
         val pauses = config.framePause().toMillis() + config.eventLinePause().toMillis() +
             config.afterGoalPause().toMillis()
 
@@ -141,7 +181,7 @@ class MatchViewModelTest {
                 throw stopped
             }
         }
-        val viewModel = MatchViewModel(config, recordingGame, Dispatchers.Default)
+        val viewModel = MatchViewModel(config, recordingGame, noFullMatch, Dispatchers.Default)
 
         viewModel.start(home, away, ReferenceMatch.SEED)
         assertThat(coachDecided.await(SAFETY_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue()
@@ -159,7 +199,7 @@ class MatchViewModelTest {
         val failingGame = HighlightsGame { _, _, _, _, _ ->
             throw IllegalStateException("the match cannot be prepared", IllegalArgumentException("no goalkeeper"))
         }
-        val viewModel = MatchViewModel(config, failingGame, main)
+        val viewModel = MatchViewModel(config, failingGame, noFullMatch, main)
 
         viewModel.start(home, away, 7L)
         advanceUntilIdle()
@@ -169,6 +209,23 @@ class MatchViewModelTest {
             .isEqualTo(ErrorSummary(IllegalStateException::class.java.name, "the match cannot be prepared"))
         assertThat(failed.failure.rootCause)
             .isEqualTo(ErrorSummary(IllegalArgumentException::class.java.name, "no goalkeeper"))
+    }
+
+    private fun recordFieldsOf(viewModel: MatchViewModel, scope: CoroutineScope): FieldRecording {
+        val fields = CopyOnWriteArrayList<FieldFrame?>()
+        val job = scope.launch(UnconfinedTestDispatcher(main.scheduler)) {
+            viewModel.state.collect { state ->
+                if (state is MatchScreenState.Playing) {
+                    fields.add(state.field)
+                }
+            }
+        }
+        return FieldRecording(fields, job)
+    }
+
+    private class FieldRecording(val fields: List<FieldFrame?>, private val job: Job) {
+
+        fun cancel() = job.cancel()
     }
 
     private fun scriptedGame(summary: MatchSummary) = HighlightsGame { _, _, _, listener, _ ->

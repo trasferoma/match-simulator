@@ -3,32 +3,43 @@ package org.tasktelemetry.matchsimulator.narration.highlights;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.live.MatchObserver;
 import org.tasktelemetry.matchsimulator.narration.MatchSetups;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
+import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
 
 public final class LiveHighlights implements MatchObserver {
 
     private static final int NOTHING_NARRATED = -1;
+    private static final Function<List<MatchEvent>, List<PitchScene>> NO_SCENES = events -> List.of();
 
     private final HighlightsSelector selector;
     private final HighlightsNarrator narrator;
     private final TeamNames teamNames;
     private final MatchSetups openingSetups;
     private final HighlightsListener listener;
+    private final Function<List<MatchEvent>, List<PitchScene>> scenesOf;
     private final List<MatchEvent> happenedEvents = new ArrayList<>();
     private int lastNarratedPosition = NOTHING_NARRATED;
     private int selectionStart;
 
     public LiveHighlights(HighlightsSelector selector, HighlightsNarrator narrator, TeamNames teamNames,
             MatchSetups openingSetups, HighlightsListener listener) {
+        this(selector, narrator, teamNames, openingSetups, listener, NO_SCENES);
+    }
+
+    public LiveHighlights(HighlightsSelector selector, HighlightsNarrator narrator, TeamNames teamNames,
+            MatchSetups openingSetups, HighlightsListener listener,
+            Function<List<MatchEvent>, List<PitchScene>> scenesOf) {
         this.selector = Objects.requireNonNull(selector, "selector must not be null");
         this.narrator = Objects.requireNonNull(narrator, "narrator must not be null");
         this.teamNames = Objects.requireNonNull(teamNames, "team names must not be null");
         this.openingSetups = Objects.requireNonNull(openingSetups, "opening setups must not be null");
         this.listener = Objects.requireNonNull(listener, "listener must not be null");
+        this.scenesOf = Objects.requireNonNull(scenesOf, "scenes function must not be null");
     }
 
     @Override
@@ -104,9 +115,19 @@ public final class LiveHighlights implements MatchObserver {
 
     private void deliverTheNotDelivered(List<HighlightSegment> decided, List<MatchEvent> eventsSoFar) {
         List<HighlightSegment> notDelivered = dropAlreadyNarrated(decided);
-        List<NarratedSegment> narrated = narrator.narrate(notDelivered, eventsSoFar, teamNames, openingSetups);
+        List<PitchScene> scenes = findScenesForReplays(notDelivered, eventsSoFar);
+        List<NarratedSegment> narrated = narrator.narrate(notDelivered, eventsSoFar, teamNames, openingSetups,
+                scenes);
         lastNarratedPosition = selectionStart + countEvents(decided) - 1;
         narrated.forEach(listener::segmentNarrated);
+    }
+
+    private List<PitchScene> findScenesForReplays(List<HighlightSegment> segments, List<MatchEvent> eventsSoFar) {
+        boolean containsReplay = segments.stream().anyMatch(HighlightSegment.ReplayStop.class::isInstance);
+        if (!containsReplay) {
+            return List.of();
+        }
+        return scenesOf.apply(eventsSoFar);
     }
 
     private List<HighlightSegment> dropAlreadyNarrated(List<HighlightSegment> segments) {

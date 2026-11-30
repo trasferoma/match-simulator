@@ -10,6 +10,8 @@ import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.HOME_MI
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,10 @@ import org.tasktelemetry.matchsimulator.narration.NarratedEventFilter;
 import org.tasktelemetry.matchsimulator.narration.NarrationEvents;
 import org.tasktelemetry.matchsimulator.narration.ReferenceChronicle;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
+import org.tasktelemetry.matchsimulator.narration.field.ChoreographyConfig;
+import org.tasktelemetry.matchsimulator.narration.field.FieldChoreographer;
+import org.tasktelemetry.matchsimulator.narration.field.PitchPoint;
+import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
 
 class LiveHighlightsTest {
 
@@ -255,6 +261,110 @@ class LiveHighlightsTest {
         assertThat(stops).allSatisfy(stop -> assertThat(stop.lines().get(0).text()).isNotBlank());
     }
 
+    @Test
+    void aReplayAfterThePauseUsesTheScenesOfTheGlobalIndexOfItsEvents() {
+        fixture.add(EventType.KICK_OFF, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(), EventDetail.none());
+        addHomePasses(5);
+        List<MatchEvent> beforeThePause = fixture.list();
+        List<List<MatchEvent>> requestedEvents = new ArrayList<>();
+        LiveHighlights live = newLiveHighlightsWithReplays(NarrationEvents.TEAM_NAMES, NarrationEvents.OPENING_SETUPS,
+                eventsSoFar -> taggedScenesOf(eventsSoFar, requestedEvents));
+        deliverOneAtATime(live, beforeThePause);
+        live.catchUpForPause();
+        addHomeRecovery();
+        addHomePasses(1);
+        addHomeShot();
+        addAwayPasses(8);
+        List<MatchEvent> events = fixture.list();
+
+        deliverOneAtATime(live, events.subList(beforeThePause.size(), events.size()));
+        live.matchFinished();
+
+        List<NarratedSegment.ReplayStop> replays = findReplayStops(listener.segments());
+        int firstEventOfTheReplay = beforeThePause.size();
+        assertThat(replays).hasSize(1);
+        assertThat(replays.get(0).openingScene()).isEqualTo(taggedScene(firstEventOfTheReplay));
+        assertThat(replays.get(0).steps()).extracting(NarratedSegment.ReplayStep::scene).containsExactly(
+                taggedScene(firstEventOfTheReplay + 1), taggedScene(firstEventOfTheReplay + 2),
+                taggedScene(firstEventOfTheReplay + 3));
+        assertThat(requestedEvents).isNotEmpty()
+                .allSatisfy(requested -> assertThat(requested.get(0)).isEqualTo(events.get(0)));
+    }
+
+    @Test
+    void aReplayIsDeliveredOnceAndWholeWithItsLinesAfterTheLastShot() {
+        addHomeRecovery();
+        addHomePasses(1);
+        addHomeShot();
+        addHomeCorner();
+        addAwayPasses(8);
+        List<MatchEvent> events = fixture.list();
+        LiveHighlights live = newLiveHighlightsWithReplays(NarrationEvents.TEAM_NAMES, NarrationEvents.OPENING_SETUPS,
+                sceneryEvents -> taggedScenesOf(sceneryEvents, new ArrayList<>()));
+
+        deliverOneAtATime(live, events);
+
+        List<NarratedSegment.ReplayStop> replays = findReplayStops(listener.segments());
+        assertThat(replays).hasSize(1);
+        assertThat(replays.get(0).steps()).hasSize(3);
+        assertThat(replays.get(0).linesAfter()).hasSize(1);
+        assertThat(listener.eventCounts().get(0)).isEqualTo(9);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {1, 2, 3, 42})
+    void theLiveChronicleWithReplaysEqualsTheEndOfMatchChronicleWithReplays(long seed) {
+        PreparedMatch prepared = prepareReferenceMatch();
+        FieldChoreographer choreographer = new FieldChoreographer(ChoreographyConfig.defaults());
+        Function<List<MatchEvent>, List<PitchScene>> scenesOf = eventsSoFar -> choreographer
+                .scenesOf(prepared.home(), prepared.away(), eventsSoFar);
+        LiveHighlights live = newLiveHighlightsWithReplays(prepared.names(), prepared.openingSetups(), scenesOf);
+
+        List<MatchEvent> events = newLiveMatch().play(prepared, seed, live);
+
+        List<HighlightSegment> selected = replaySelector().select(events);
+        List<PitchScene> scenes = scenesOf.apply(events);
+        List<NarratedSegment> expected = narrator.narrate(selected, events, prepared.names(),
+                prepared.openingSetups(), scenes);
+        assertThat(findReplayStops(expected)).isNotEmpty();
+        assertThat(listener.segments()).isEqualTo(expected);
+        assertThat(listener.calls()).last().isEqualTo(FINISHED);
+    }
+
+    private void addHomeRecovery() {
+        Participants recoverer = NarrationEvents.participantsOf(HOME_MIDFIELDER);
+        fixture.add(EventType.INTERCEPTION, MatchSide.AWAY, ZoneRole.MIDFIELD, recoverer, EventDetail.none());
+    }
+
+    private List<NarratedSegment.ReplayStop> findReplayStops(List<NarratedSegment> segments) {
+        return segments.stream()
+                .filter(NarratedSegment.ReplayStop.class::isInstance)
+                .map(NarratedSegment.ReplayStop.class::cast)
+                .toList();
+    }
+
+    private List<PitchScene> taggedScenesOf(List<MatchEvent> events, List<List<MatchEvent>> requestedEvents) {
+        requestedEvents.add(events);
+        return IntStream.rangeClosed(0, events.size())
+                .mapToObj(LiveHighlightsTest::taggedScene)
+                .toList();
+    }
+
+    private static PitchScene taggedScene(int index) {
+        PitchPoint ball = new PitchPoint(index / 100.0, 0.5);
+        return new PitchScene(List.of(), ball, Optional.empty());
+    }
+
+    private HighlightsSelector replaySelector() {
+        HighlightsConfig config = new HighlightsConfigReader().readDefault();
+        return HighlightsSelector.withReplays(config, new NarratedEventFilter());
+    }
+
+    private LiveHighlights newLiveHighlightsWithReplays(TeamNames teamNames, MatchSetups openingSetups,
+            Function<List<MatchEvent>, List<PitchScene>> scenesOf) {
+        return new LiveHighlights(replaySelector(), narrator, teamNames, openingSetups, listener, scenesOf);
+    }
+
     private void addExampleSequence() {
         fixture.add(EventType.KICK_OFF, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(), EventDetail.none());
         addHomePasses(5);
@@ -335,6 +445,7 @@ class LiveHighlightsTest {
         return switch (segment) {
             case NarratedSegment.Frame frame -> 1;
             case NarratedSegment.Stop stop -> stop.lines().size();
+            case NarratedSegment.ReplayStop replayStop -> replayStop.lines().size();
         };
     }
 

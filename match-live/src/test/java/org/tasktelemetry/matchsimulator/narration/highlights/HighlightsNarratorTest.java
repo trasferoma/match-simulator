@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.narration.highlights;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.AWAY_DEFENDER;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.AWAY_FORWARD;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.AWAY_GOALKEEPER;
@@ -12,6 +13,7 @@ import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.firstHa
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.secondHalf;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -38,6 +40,8 @@ import org.tasktelemetry.matchsimulator.narration.NarrationEvents;
 import org.tasktelemetry.matchsimulator.narration.Narrator;
 import org.tasktelemetry.matchsimulator.narration.PitchDrawing;
 import org.tasktelemetry.matchsimulator.narration.PitchView;
+import org.tasktelemetry.matchsimulator.narration.field.PitchPoint;
+import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
 
 class HighlightsNarratorTest {
 
@@ -280,6 +284,187 @@ class HighlightsNarratorTest {
         assertThat(((NarratedSegment.Stop) segments.get(0)).fieldLine()).isEqualTo(expectedFieldLine);
     }
 
+    @Test
+    void aReplayCarriesTheScenesOfTheGlobalIndexOfItsEventsAndNotOfTheirPositionInTheStop() {
+        List<MatchEvent> events = matchWithAReplayAfterTwoOtherEvents();
+        HighlightSegment replay = new HighlightSegment.ReplayStop(events.subList(2, 6),
+                List.of(events.get(3)), 0, 3);
+
+        List<NarratedSegment> segments = narrator.narrate(List.of(replay), events, TEAM_NAMES, OPENING_SETUPS,
+                scenesOf(events));
+
+        NarratedSegment.ReplayStop narrated = (NarratedSegment.ReplayStop) segments.get(0);
+        assertThat(narrated.openingScene()).isEqualTo(scene(2));
+        assertThat(narrated.steps()).extracting(NarratedSegment.ReplayStep::scene)
+                .containsExactly(scene(3), scene(4), scene(5), scene(6));
+    }
+
+    @Test
+    void anEventNotToldInsideAReplayIsAStepWithoutLinesThatMovesInstantly() {
+        List<MatchEvent> events = matchWithAReplayAfterTwoOtherEvents();
+        HighlightSegment replay = new HighlightSegment.ReplayStop(events.subList(2, 6),
+                List.of(events.get(3)), 0, 3);
+
+        List<NarratedSegment> segments = narrator.narrate(List.of(replay), events, TEAM_NAMES, OPENING_SETUPS,
+                scenesOf(events));
+
+        NarratedSegment.ReplayStop narrated = (NarratedSegment.ReplayStop) segments.get(0);
+        assertThat(narrated.steps()).extracting(NarratedSegment.ReplayStep::isNarrated)
+                .containsExactly(true, false, true, true);
+        assertThat(narrated.steps()).extracting(NarratedSegment.ReplayStep::movement).containsExactly(
+                NarratedSegment.ReplayMovement.PACED, NarratedSegment.ReplayMovement.INSTANT,
+                NarratedSegment.ReplayMovement.PACED, NarratedSegment.ReplayMovement.PACED);
+    }
+
+    @Test
+    void theLinesOfAReplayAreTheLinesOfTheStopsItReplacesInTheSameOrder() {
+        List<MatchEvent> events = matchWithAReplayAfterTwoOtherEvents();
+        HighlightSegment replay = new HighlightSegment.ReplayStop(events.subList(2, 6),
+                List.of(events.get(3)), 0, 3);
+        List<HighlightSegment> standard = List.of(new HighlightSegment.Stop(events.subList(2, 3), false),
+                new HighlightSegment.Frame(events.get(3)), new HighlightSegment.Stop(events.subList(4, 6), true));
+
+        List<NarratedSegment> replayed = narrator.narrate(List.of(replay), events, TEAM_NAMES, OPENING_SETUPS,
+                scenesOf(events));
+        List<NarratedSegment> notReplayed = narrator.narrate(standard, events, TEAM_NAMES, OPENING_SETUPS);
+
+        List<String> replayedTexts = ((NarratedSegment.ReplayStop) replayed.get(0)).lines().stream()
+                .map(NarratedLine::text)
+                .toList();
+        List<String> standardTexts = notReplayed.stream()
+                .filter(NarratedSegment.Stop.class::isInstance)
+                .flatMap(segment -> ((NarratedSegment.Stop) segment).lines().stream())
+                .map(NarratedLine::text)
+                .toList();
+        assertThat(replayedTexts).hasSize(3).containsExactlyElementsOf(standardTexts);
+    }
+
+    @Test
+    void theLinesBeforeAndAfterTheReplayAreToldOutsideItsSteps() {
+        fixture.add(EventType.FOUL, MatchSide.HOME, ZoneRole.MIDFIELD,
+                NarrationEvents.participantsOf(AWAY_DEFENDER, HOME_FORWARD),
+                EventDetail.foul(FoulSeverity.LIGHT, false));
+        fixture.add(EventType.YELLOW_CARD, MatchSide.AWAY, AWAY_DEFENDER);
+        fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
+        fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
+        addSavedShot();
+        fixture.add(EventType.CORNER_KICK, MatchSide.HOME, ZoneRole.OPPONENT_BOX,
+                NarrationEvents.participantsOf(HOME_MIDFIELDER), EventDetail.none());
+        List<MatchEvent> events = fixture.list();
+        HighlightSegment replay = new HighlightSegment.ReplayStop(events, List.of(), 2, 4);
+
+        List<NarratedSegment> segments = narrator.narrate(List.of(replay), events, TEAM_NAMES, OPENING_SETUPS,
+                scenesOf(events));
+
+        NarratedSegment.ReplayStop narrated = (NarratedSegment.ReplayStop) segments.get(0);
+        assertThat(narrated.linesBefore()).hasSize(2);
+        assertThat(narrated.steps()).extracting(step -> step.lines().size()).containsExactly(1, 1, 1);
+        assertThat(narrated.linesAfter()).hasSize(1);
+        assertThat(narrated.lines()).hasSize(6);
+        assertThat(pausesOf(narrated.lines())).containsOnly(LinePause.CHANCE_LINE);
+        assertThat(narrated.openingScene()).isEqualTo(scene(2));
+    }
+
+    @Test
+    void aGoalInsideAReplayHasItsContextLineAndTheKickOffAfterItMovesNormally() {
+        fixture.addGoal(firstHalf(600), MatchSide.HOME, HOME_FORWARD, GoalContext.TAKES_THE_LEAD);
+        fixture.add(EventType.KICK_OFF_AFTER_GOAL, MatchSide.AWAY, ZoneRole.MIDFIELD, Participants.nobody(),
+                EventDetail.none());
+        fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
+        addSavedShot();
+        List<MatchEvent> events = fixture.list();
+        HighlightSegment replay = new HighlightSegment.ReplayStop(events, List.of(), 0, 3);
+
+        List<NarratedSegment> segments = narrator.narrate(List.of(replay), events, TEAM_NAMES, OPENING_SETUPS,
+                scenesOf(events));
+
+        NarratedSegment.ReplayStop narrated = (NarratedSegment.ReplayStop) segments.get(0);
+        assertThat(pausesOf(narrated.steps().get(0).lines())).containsExactly(LinePause.GOAL_LINE,
+                LinePause.GOAL_CONTEXT_LINE);
+        assertThat(narrated.steps().get(1).movement()).isEqualTo(NarratedSegment.ReplayMovement.PACED);
+        assertThat(narrated.steps().get(1).lines()).hasSize(1);
+    }
+
+    @Test
+    void cardsSubstitutionsAndStateChangesInsideAReplayMoveInstantlyAndTheirLineIsToldAnyway() {
+        fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
+        fixture.add(EventType.YELLOW_CARD, MatchSide.AWAY, AWAY_DEFENDER);
+        Deployment deployment = new Deployment(4, 4, 2);
+        EventDetail detail = EventDetail.lineupChange(Role.MIDFIELDER, ChangeReason.MANAGER_DECISION, deployment,
+                deployment);
+        fixture.add(EventType.SUBSTITUTION, MatchSide.HOME, ZoneRole.MIDFIELD,
+                NarrationEvents.participantsOf(HOME_MIDFIELDER, NarrationEvents.HOME_BENCH), detail);
+        fixture.addTired(MatchSide.HOME, HOME_MIDFIELDER, FatigueBand.EXHAUSTED);
+        addSavedShot();
+        List<MatchEvent> events = fixture.list();
+        HighlightSegment replay = new HighlightSegment.ReplayStop(events, List.of(), 0, 4);
+
+        List<NarratedSegment> segments = narrator.narrate(List.of(replay), events, TEAM_NAMES, OPENING_SETUPS,
+                scenesOf(events));
+
+        NarratedSegment.ReplayStop narrated = (NarratedSegment.ReplayStop) segments.get(0);
+        assertThat(narrated.steps()).extracting(NarratedSegment.ReplayStep::movement).containsExactly(
+                NarratedSegment.ReplayMovement.PACED, NarratedSegment.ReplayMovement.INSTANT,
+                NarratedSegment.ReplayMovement.INSTANT, NarratedSegment.ReplayMovement.INSTANT,
+                NarratedSegment.ReplayMovement.PACED);
+        assertThat(narrated.steps()).allSatisfy(step -> assertThat(step.isNarrated()).isTrue());
+    }
+
+    @Test
+    void theLinesInsideAReplayAreDrawnFromTheirOwnEvent() {
+        List<MatchEvent> events = matchWithAReplayAfterTwoOtherEvents();
+        HighlightSegment replay = new HighlightSegment.ReplayStop(events.subList(2, 6),
+                List.of(events.get(3)), 0, 3);
+
+        List<NarratedSegment> segments = narrator.narrate(List.of(replay), events, TEAM_NAMES, OPENING_SETUPS,
+                scenesOf(events));
+
+        NarratedSegment.ReplayStop narrated = (NarratedSegment.ReplayStop) segments.get(0);
+        PitchView recoveryView = narrated.steps().get(0).lines().get(0).view();
+        PitchView shotView = narrated.steps().get(3).lines().get(0).view();
+        assertThat(recoveryView.column()).isEqualTo(2);
+        assertThat(shotView.column()).isEqualTo(4);
+        assertThat(narrated.steps().get(3).lines().get(0).fieldLine()).isEqualTo(drawn(shotView));
+    }
+
+    @Test
+    void aReplayNeedsTheScenesOfTheWholeMatch() {
+        List<MatchEvent> events = matchWithAReplayAfterTwoOtherEvents();
+        List<HighlightSegment> replay = List.of(new HighlightSegment.ReplayStop(events.subList(2, 6),
+                List.of(events.get(3)), 0, 3));
+        List<PitchScene> missingTheLastScene = scenesOf(events).subList(0, events.size());
+
+        assertThatThrownBy(() -> narrator.narrate(replay, events, TEAM_NAMES, OPENING_SETUPS))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> narrator.narrate(replay, events, TEAM_NAMES, OPENING_SETUPS, missingTheLastScene))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("one before the first event");
+    }
+
+    @Test
+    void theSegmentsWithoutReplayAreNarratedTheSameWhateverTheScenesGiven() {
+        List<MatchEvent> events = matchWithManyKindsOfEvents();
+        List<HighlightSegment> stops = singleEventStops(events, false);
+
+        List<NarratedSegment> withoutScenes = narrator.narrate(stops, events, TEAM_NAMES, OPENING_SETUPS);
+        List<NarratedSegment> withScenes = narrator.narrate(stops, events, TEAM_NAMES, OPENING_SETUPS,
+                scenesOf(events));
+
+        assertThat(withScenes).isEqualTo(withoutScenes);
+    }
+
+    @Test
+    void aReplayStopRejectsAReplayOutsideItsEventsOrWithoutEvents() {
+        List<MatchEvent> events = matchWithAReplayAfterTwoOtherEvents();
+
+        assertThatThrownBy(() -> new HighlightSegment.ReplayStop(events, List.of(), 3, 6))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new HighlightSegment.ReplayStop(events, List.of(), 4, 3))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new HighlightSegment.ReplayStop(List.of(), List.of(), 0, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     private List<MatchEvent> matchWithManyKindsOfEvents() {
         fixture.add(EventType.KICK_OFF, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(), EventDetail.none());
         fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
@@ -295,6 +480,35 @@ class HighlightsNarratorTest {
         fixture.addGoal(secondHalf(600), MatchSide.HOME, HOME_MIDFIELDER, GoalContext.EXTENDS_THE_LEAD);
         fixture.addGoal(secondHalf(900), MatchSide.AWAY, AWAY_DEFENDER, GoalContext.CONSOLATION);
         return fixture.list();
+    }
+
+    private List<MatchEvent> matchWithAReplayAfterTwoOtherEvents() {
+        fixture.add(EventType.KICK_OFF, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(), EventDetail.none());
+        fixture.add(EventType.PASS_COMPLETED, MatchSide.AWAY, AWAY_DEFENDER);
+        fixture.add(EventType.INTERCEPTION, MatchSide.HOME, ZoneRole.MIDFIELD,
+                NarrationEvents.participantsOf(HOME_MIDFIELDER), EventDetail.none());
+        fixture.addTired(MatchSide.HOME, HOME_MIDFIELDER, FatigueBand.TIRED);
+        fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
+        addSavedShot();
+        return fixture.list();
+    }
+
+    private void addSavedShot() {
+        EventDetail detail = EventDetail.save(NarrationEvents.shotProfile(ShotKind.FOOT, ShotQuality.HALF_CHANCE),
+                SaveQuality.ROUTINE);
+        fixture.add(EventType.SHOT_SAVED, MatchSide.HOME, ZoneRole.OPPONENT_BOX,
+                NarrationEvents.participantsOf(HOME_FORWARD, AWAY_GOALKEEPER), detail);
+    }
+
+    private List<PitchScene> scenesOf(List<MatchEvent> events) {
+        return IntStream.rangeClosed(0, events.size())
+                .mapToObj(HighlightsNarratorTest::scene)
+                .toList();
+    }
+
+    private static PitchScene scene(int index) {
+        PitchPoint ball = new PitchPoint(index / 100.0, 0.5);
+        return new PitchScene(List.of(), ball, Optional.empty());
     }
 
     private List<Integer> indexesOfGoalsWithContext(List<MatchEvent> events, List<NarratedSegment> segments) {

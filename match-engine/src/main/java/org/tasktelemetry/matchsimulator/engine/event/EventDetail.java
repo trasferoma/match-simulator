@@ -6,6 +6,7 @@ import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 
 public sealed interface EventDetail {
@@ -54,7 +55,19 @@ public sealed interface EventDetail {
         return new Fatigue(band);
     }
 
+    static EventDetail pass(Player receiver, MatchSide receiverSide) {
+        return new Pass(receiver, receiverSide);
+    }
+
     record NoDetail() implements EventDetail {
+    }
+
+    record Pass(Player receiver, MatchSide receiverSide) implements EventDetail {
+
+        public Pass {
+            Objects.requireNonNull(receiver, "pass receiver must not be null");
+            Objects.requireNonNull(receiverSide, "pass receiver side must not be null");
+        }
     }
 
     record StoppageAnnounced(int minutes) implements EventDetail {

@@ -7,4 +7,5 @@ data class MatchRequest(
     val away: BundledTeam.Valid,
     val seed: Long,
     val controlledSide: MatchSide? = null,
+    val viewMode: MatchViewMode = MatchViewMode.HIGHLIGHTS,
 )

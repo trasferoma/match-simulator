@@ -40,6 +40,7 @@ public final class PhraseKeys {
             case EventDetail.StoppageAnnounced announced -> NO_SEGMENT;
             case EventDetail.Suspension suspension -> NO_SEGMENT;
             case EventDetail.PlayerRemoved removal -> NO_SEGMENT;
+            case EventDetail.Pass pass -> NO_SEGMENT;
             case EventDetail.StyleChange styleChange -> segment(styleChange.reason().name());
             case EventDetail.LineupChange lineupChange -> segment(lineupChange.reason().name());
             case EventDetail.Shot shot -> shotSegmentOf(shot.profile());

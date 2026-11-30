@@ -42,7 +42,7 @@ final class ProducibleEvents {
     private static final Set<EventType> WITH_SPECIFIC_DETAIL = EnumSet.of(EventType.STOPPAGE_ANNOUNCED,
             EventType.MATCH_SUSPENDED, EventType.FOUL, EventType.GOAL, EventType.SHOT_SAVED,
             EventType.SHOT_OFF_TARGET, EventType.SHOT_BLOCKED, EventType.STYLE_CHANGED, EventType.SUBSTITUTION,
-            EventType.PLAYER_MOVED, EventType.PLAYER_TIRED, EventType.PLAYER_RECOVERED);
+            EventType.PLAYER_MOVED, EventType.PLAYER_TIRED, EventType.PLAYER_RECOVERED, EventType.PASS_COMPLETED);
 
     private final NarrationEvents fixture = new NarrationEvents();
 
@@ -132,9 +132,17 @@ final class ProducibleEvents {
         Stream<MatchEvent> misses = misses(EventType.SHOT_OFF_TARGET);
         Stream<MatchEvent> blocks = misses(EventType.SHOT_BLOCKED);
         Stream<MatchEvent> penaltyMiss = Stream.of(penaltyMiss());
+        Stream<MatchEvent> passes = Stream.of(completedPass());
         Stream<MatchEvent> firstGroup = Stream.concat(fouls, goals);
         Stream<MatchEvent> secondGroup = Stream.concat(saves, Stream.concat(misses, blocks));
-        return Stream.concat(Stream.concat(firstGroup, secondGroup), penaltyMiss);
+        Stream<MatchEvent> thirdGroup = Stream.concat(penaltyMiss, passes);
+        return Stream.concat(Stream.concat(firstGroup, secondGroup), thirdGroup);
+    }
+
+    private MatchEvent completedPass() {
+        Participants passer = NarrationEvents.participantsOf(HOME_MIDFIELDER);
+        EventDetail detail = EventDetail.pass(HOME_FORWARD, MatchSide.HOME);
+        return eventWithDetail(EventType.PASS_COMPLETED, passer, detail);
     }
 
     private Stream<MatchEvent> fouls() {

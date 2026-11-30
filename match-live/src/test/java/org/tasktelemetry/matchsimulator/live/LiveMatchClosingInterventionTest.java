@@ -54,7 +54,7 @@ class LiveMatchClosingInterventionTest {
 
             List<MatchEvent> events = play(seed, MatchPeriod.FIRST_HALF, FIRST_HALF_FROM_MINUTE, observer);
 
-            if (!isFirstHalfEndedByAVoluntarySubstitution(events)) {
+            if (!isFirstHalfEndedByAVoluntarySubstitution(events) || hasUsedAllTheSubstitutionsBeforeHalfTime(events)) {
                 continue;
             }
             halvesEndedByASubstitution++;
@@ -90,6 +90,15 @@ class LiveMatchClosingInterventionTest {
     private boolean isFirstHalfEndedByAVoluntarySubstitution(List<MatchEvent> events) {
         int end = indexOf(events, EventType.FIRST_HALF_END);
         return isVoluntarySubstitution(events.get(end - 1));
+    }
+
+    private boolean hasUsedAllTheSubstitutionsBeforeHalfTime(List<MatchEvent> events) {
+        int end = indexOf(events, EventType.FIRST_HALF_END);
+        long made = events.subList(0, end).stream()
+                .filter(this::isVoluntarySubstitution)
+                .filter(event -> event.side() == MatchSide.HOME)
+                .count();
+        return made >= EngineConfig.defaults().lineup().maximumSubstitutions();
     }
 
     private boolean isVoluntarySubstitution(MatchEvent event) {

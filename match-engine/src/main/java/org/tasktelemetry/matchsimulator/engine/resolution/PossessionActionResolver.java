@@ -6,7 +6,9 @@ import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.config.DurationRange;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
+import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
+import org.tasktelemetry.matchsimulator.engine.event.Participants;
 import org.tasktelemetry.matchsimulator.engine.event.ShotKind;
 import org.tasktelemetry.matchsimulator.engine.pitch.PitchLayout;
 import org.tasktelemetry.matchsimulator.engine.pitch.Zone;
@@ -48,10 +50,11 @@ public final class PossessionActionResolver {
         if (isOnAttackingThird(state) && decidesToCross(attackers)) {
             return attemptCross(state, attackers, defenders);
         }
-        Player carrier = pickCarrier(state, attackers);
-        Player opponent = pickOpponent(state, defenders);
-        ActionOutcome outcome = resolveDuelAction(state, score, carrier, opponent, attackers, defenders);
-        return involveTheDuelists(state, outcome, carrier, opponent);
+        MatchState current = state.withoutReceiver();
+        Player carrier = findCarrier(state, attackers);
+        Player opponent = pickOpponent(current, defenders);
+        ActionOutcome outcome = resolveDuelAction(current, score, carrier, opponent, attackers, defenders);
+        return involveTheDuelists(current, outcome, carrier, opponent);
     }
 
     public Duel passingDuel(MatchState state, TeamOnPitch attackers, Player passer, TeamOnPitch defenders,
@@ -86,7 +89,7 @@ public final class PossessionActionResolver {
             TeamOnPitch attackers, TeamOnPitch defenders) {
         Duel duel = passingDuel(state, attackers, passer, defenders, interceptor);
         if (attackerWins(duel)) {
-            return completeAction(state, score, EventType.PASS_COMPLETED, attackers, passer, defenders);
+            return completePass(state, score, attackers, passer, defenders);
         }
         return turnOverPossession(state, EventType.INTERCEPTION, interceptor);
     }
@@ -114,7 +117,10 @@ public final class PossessionActionResolver {
 
     private ActionOutcome completeDribble(MatchState state, Score score, TeamOnPitch attackers, Player dribbler,
             TeamOnPitch defenders) {
-        return completeAction(state, score, EventType.DRIBBLE_COMPLETED, attackers, dribbler, defenders);
+        if (isInOpponentBox(state)) {
+            return shotResolver.resolveShot(state, score, attackers, dribbler, ShotKind.FOOT, defenders);
+        }
+        return advanceWithDribble(state, dribbler);
     }
 
     private ActionOutcome loseDribble(MatchState state, TeamOnPitch defenders, Player dribbler, Player tackler) {
@@ -128,28 +134,34 @@ public final class PossessionActionResolver {
                 involved);
     }
 
-    private ActionOutcome completeAction(MatchState state, Score score, EventType type, TeamOnPitch attackers,
-            Player attacker, TeamOnPitch defenders) {
+    private ActionOutcome completePass(MatchState state, Score score, TeamOnPitch attackers, Player passer,
+            TeamOnPitch defenders) {
         if (isInOpponentBox(state)) {
-            return shotResolver.resolveShot(state, score, attackers, attacker, ShotKind.FOOT, defenders);
+            return shotResolver.resolveShot(state, score, attackers, passer, ShotKind.FOOT, defenders);
         }
-        return advancePossession(state, type, attacker);
+        return advanceWithPass(state, attackers, passer);
     }
 
-    private ActionOutcome advancePossession(MatchState state, EventType type, Player attacker) {
-        MatchState next = stateAfterAdvance(state, type, attacker);
+    private ActionOutcome advanceWithDribble(MatchState state, Player dribbler) {
+        Zone target = forwardZone(state);
+        MatchState next = state.movedTo(target);
         int duration = drawDuration(state);
-        InvolvedPlayers involved = InvolvedPlayers.of(attacker, state.possession());
-        return ActionOutcome.byPlayer(type, attacker, state.possession(), next, duration, involved);
+        InvolvedPlayers involved = InvolvedPlayers.of(dribbler, state.possession());
+        return ActionOutcome.byPlayer(EventType.DRIBBLE_COMPLETED, dribbler, state.possession(), next, duration,
+                involved);
     }
 
-    private MatchState stateAfterAdvance(MatchState state, EventType type, Player attacker) {
+    private ActionOutcome advanceWithPass(MatchState state, TeamOnPitch attackers, Player passer) {
+        MatchSide side = state.possession();
         Zone target = forwardZone(state);
         MatchState moved = state.movedTo(target);
-        if (type == EventType.PASS_COMPLETED) {
-            return moved.withLastPasser(attacker);
-        }
-        return moved;
+        int duration = drawDuration(state);
+        Player receiver = pickPassReceiver(moved, attackers, passer);
+        MatchState next = moved.withLastPasser(passer).withReceiver(receiver);
+        Participants participants = Participants.of(passer, side);
+        EventDetail detail = EventDetail.pass(receiver, side);
+        InvolvedPlayers involved = InvolvedPlayers.of(passer, side);
+        return new ActionOutcome(EventType.PASS_COMPLETED, participants, next, duration, detail, involved);
     }
 
     private ActionOutcome loseDuel(MatchState state, EventType recovery, TeamOnPitch defenders, Player attacker,
@@ -198,8 +210,15 @@ public final class PossessionActionResolver {
         };
     }
 
-    private Player pickCarrier(MatchState state, TeamOnPitch attackers) {
+    private Player findCarrier(MatchState state, TeamOnPitch attackers) {
+        if (state.hasReceiver()) {
+            return state.receiver();
+        }
         return matchups.pickAttacker(state, attackers);
+    }
+
+    private Player pickPassReceiver(MatchState arrival, TeamOnPitch attackers, Player passer) {
+        return matchups.pickPassReceiver(arrival, attackers, passer);
     }
 
     private Player pickOpponent(MatchState state, TeamOnPitch defenders) {

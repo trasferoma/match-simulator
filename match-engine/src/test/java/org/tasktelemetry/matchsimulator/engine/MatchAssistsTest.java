@@ -23,7 +23,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Team;
 class MatchAssistsTest {
 
     private static final int MATCHES = 40;
-    private static final int INJURY_PRONE_MATCHES = 300;
+    private static final int INJURY_PRONE_MATCHES = 1500;
     private static final int HOMONYM_MATCHES = 3000;
     private static final double FREQUENT_INJURIES = 0.3;
     private static final double HOMONYM_INJURIES = 0.15;

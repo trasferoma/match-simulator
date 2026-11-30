@@ -1,0 +1,76 @@
+package org.tasktelemetry.matchsimulator.narration.field;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
+
+import org.tasktelemetry.matchsimulator.engine.MatchEngine;
+import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
+import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
+import org.tasktelemetry.matchsimulator.engine.team.Team;
+import org.tasktelemetry.matchsimulator.live.LiveMatch;
+import org.tasktelemetry.matchsimulator.live.PreparedMatch;
+import org.tasktelemetry.matchsimulator.message.UserMessages;
+import org.tasktelemetry.matchsimulator.narration.MatchSetups;
+import org.tasktelemetry.matchsimulator.narration.Narrator;
+import org.tasktelemetry.matchsimulator.narration.PitchDrawing;
+import org.tasktelemetry.matchsimulator.narration.TeamNames;
+import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfig;
+import org.tasktelemetry.matchsimulator.summary.MatchSummary;
+import org.tasktelemetry.matchsimulator.summary.MatchSummaryCalculator;
+
+public final class LiveFullMatch {
+
+    private final LiveMatch liveMatch;
+    private final Narrator narrator;
+    private final PitchDrawing pitchDrawing;
+    private final FieldChoreographer choreographer;
+    private final FullMatchView.Pace pace;
+    private final MatchSummaryCalculator summaryCalculator;
+
+    public LiveFullMatch(LiveMatch liveMatch, Narrator narrator, PitchDrawing pitchDrawing,
+            FieldChoreographer choreographer, FullMatchView.Pace pace, MatchSummaryCalculator summaryCalculator) {
+        this.liveMatch = Objects.requireNonNull(liveMatch, "live match must not be null");
+        this.narrator = Objects.requireNonNull(narrator, "narrator must not be null");
+        this.pitchDrawing = Objects.requireNonNull(pitchDrawing, "pitch drawing must not be null");
+        this.choreographer = Objects.requireNonNull(choreographer, "choreographer must not be null");
+        this.pace = Objects.requireNonNull(pace, "pace must not be null");
+        this.summaryCalculator = Objects.requireNonNull(summaryCalculator, "summary calculator must not be null");
+    }
+
+    public static LiveFullMatch standard(HighlightsConfig config) {
+        EngineConfig engineConfig = EngineConfig.defaults();
+        MatchEngine engine = new MatchEngine(engineConfig);
+        LiveMatch liveMatch = new LiveMatch(engine);
+        Narrator narrator = Narrator.italian();
+        UserMessages messages = UserMessages.italian();
+        PitchDrawing pitchDrawing = new PitchDrawing(messages);
+        ChoreographyConfig choreographyConfig = ChoreographyConfig.defaults();
+        FieldChoreographer choreographer = new FieldChoreographer(choreographyConfig);
+        FieldPace fieldPace = FieldPace.defaults();
+        Duration afterGoalPause = config.afterGoalPause();
+        FullMatchView.Pace pace = new FullMatchView.Pace(fieldPace, afterGoalPause);
+        MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
+        return new LiveFullMatch(liveMatch, narrator, pitchDrawing, choreographer, pace, summaryCalculator);
+    }
+
+    public FullMatchView createView(PreparedMatch match, FullMatchListener listener) {
+        TeamNames teamNames = match.names();
+        MatchSetups openingSetups = match.openingSetups();
+        FullMatchView.Opening opening = new FullMatchView.Opening(teamNames, openingSetups);
+        Function<List<MatchEvent>, List<PitchScene>> scenesOf = events -> findScenesOf(match, events);
+        return new FullMatchView(narrator, pitchDrawing, opening, scenesOf, pace, listener);
+    }
+
+    public MatchSummary play(PreparedMatch match, long seed, FullMatchView view) {
+        List<MatchEvent> events = liveMatch.play(match, seed, view);
+        return summaryCalculator.summarize(events);
+    }
+
+    private List<PitchScene> findScenesOf(PreparedMatch match, List<MatchEvent> events) {
+        Team home = match.home();
+        Team away = match.away();
+        return choreographer.scenesOf(home, away, events);
+    }
+}

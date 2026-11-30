@@ -27,9 +27,12 @@ object ReferenceMatch {
         val toldLines = mutableListOf<String>()
 
         override fun segmentNarrated(segment: NarratedSegment) {
-            if (segment is NarratedSegment.Stop) {
-                segment.lines().forEach { toldLines.add(it.text()) }
+            val lines = when (segment) {
+                is NarratedSegment.Stop -> segment.lines()
+                is NarratedSegment.ReplayStop -> segment.lines()
+                is NarratedSegment.Frame -> emptyList()
             }
+            lines.forEach { toldLines.add(it.text()) }
         }
 
         override fun chronicleFinished() = Unit

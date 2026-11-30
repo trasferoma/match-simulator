@@ -201,7 +201,14 @@ class HalfTimeInterventionTest {
         String primary = describe(event.participants().primary().orElse(null));
         String secondary = describe(event.participants().secondary().orElse(null));
         return List.of(event.time(), event.type(), event.side(), event.zoneRole(), event.ball(), event.phase(),
-                event.durationSeconds(), event.detail(), primary, secondary);
+                event.durationSeconds(), detailShapeOf(event.detail()), primary, secondary);
+    }
+
+    private Object detailShapeOf(EventDetail detail) {
+        if (detail instanceof EventDetail.Pass pass) {
+            return List.of("pass to", describe(pass.receiver()), pass.receiverSide());
+        }
+        return detail;
     }
 
     private String describe(Player player) {

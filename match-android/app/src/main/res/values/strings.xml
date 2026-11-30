@@ -10,6 +10,9 @@
     <string name="controlled_side_none">Nessuna</string>
     <string name="controlled_side_home">Casa</string>
     <string name="controlled_side_away">Ospite</string>
+    <string name="view_mode_label">Vista</string>
+    <string name="view_mode_highlights">Solo azioni importanti</string>
+    <string name="view_mode_full_match">Partita intera</string>
     <string name="seed_label">Seme (facoltativo)</string>
     <string name="seed_invalid">Il seme deve essere un numero intero.</string>
     <string name="play">Gioca</string>
@@ -20,6 +23,8 @@
     <string name="ball_moving_right">›</string>
     <string name="ball_moving_left">‹</string>
     <string name="ball_stopped">●</string>
+
+    <string name="field_replay_label">Rivediamo l\'azione</string>
 
     <string name="dugout_request">Panchina</string>
     <string name="dugout_requested">Panchina richiesta…</string>

@@ -16,6 +16,10 @@ data class MatchDimensions(
     val goalPostWidth: Dp,
     val goalPostHeight: Dp,
     val lastLineBarWidth: Dp,
+    val fieldPlayerSize: Dp,
+    val fieldBallSize: Dp,
+    val fieldHolderRingWidth: Dp,
+    val fieldLineWidth: Dp,
 ) {
 
     companion object {
@@ -31,6 +35,10 @@ data class MatchDimensions(
             goalPostWidth = 6.dp,
             goalPostHeight = 28.dp,
             lastLineBarWidth = 3.dp,
+            fieldPlayerSize = 14.dp,
+            fieldBallSize = 8.dp,
+            fieldHolderRingWidth = 2.dp,
+            fieldLineWidth = 1.dp,
         )
     }
 }

@@ -42,6 +42,7 @@ class PossessionActionResolverTest {
 
     private static final long SEED = 11L;
     private static final int TRIALS = 20_000;
+    private static final int MANY_TRIALS = 100_000;
     private static final double TOO_MANY_TEAMMATES_REQUIRED = 3.0;
     private static final Set<EventType> COMPLETED = EnumSet.of(EventType.PASS_COMPLETED, EventType.DRIBBLE_COMPLETED);
     private static final Set<EventType> TURNOVERS = EnumSet.of(EventType.INTERCEPTION, EventType.TACKLE);
@@ -267,10 +268,10 @@ void aDribbleIsChosenWithTheConfiguredProbability() {
         MatchState state = new MatchState(MatchSide.HOME, layout.kickOffZone(), PlayPhase.BUILD_UP);
         EngineConfig config = TestConfigs.withoutFouls(EngineConfig.defaults());
 
-        List<ActionOutcome> outcomes = resolveMany(resolverFor(config, layout, SEED), state, TRIALS);
+        List<ActionOutcome> outcomes = resolveMany(resolverFor(config, layout, SEED), state, MANY_TRIALS);
 
         long dribbles = outcomes.stream().filter(this::isDribbleAttempt).count();
-        assertThat((double) dribbles / TRIALS).isCloseTo(config.dribbleProbability(), within(0.01));
+        assertThat((double) dribbles / MANY_TRIALS).isCloseTo(config.dribbleProbability(), within(0.01));
     }
 
     @Test
@@ -856,5 +857,157 @@ void aDribbleIsChosenWithTheConfiguredProbability() {
                     .allSatisfy(player -> assertThat(defenders.players()).contains(player));
         });
         assertThat(shots).anyMatch(outcome -> involvedOn(outcome, side.opposite()).size() == 2);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ZoneRole.class, names = {"OWN_BOX", "DEFENCE", "MIDFIELD", "ATTACKING_THIRD"})
+    void aCompletedPassNamesAReceiverOtherThanThePasserWhoIsPresentInTheArrivalZone(ZoneRole departureRole) {
+        PitchLayout layout = PitchLayout.standard();
+        EngineConfig config = onlyPassChosenByTheDraw();
+        MatchState state = new MatchState(MatchSide.HOME, zoneWithRole(layout, MatchSide.HOME, departureRole),
+                PlayPhase.BUILD_UP);
+        ZonePresence presence = TestResolvers.zonePresence(config);
+
+        List<ActionOutcome> passes = resolveMany(resolverFor(config, layout, SEED), state, 1_000).stream()
+                .filter(outcome -> outcome.type() == EventType.PASS_COMPLETED)
+                .toList();
+
+        assertThat(passes).isNotEmpty().allSatisfy(outcome -> {
+            Player passer = primaryPlayerOf(outcome);
+            Player receiver = receiverOf(outcome);
+            ZoneRole arrivalRole = layout.roleOf(outcome.next().zone(), MatchSide.HOME);
+            assertThat(outcome.detail()).isEqualTo(EventDetail.pass(receiver, MatchSide.HOME));
+            assertThat(receiver).isNotEqualTo(passer);
+            assertThat(presence.playersPresentIn(home, arrivalRole)).contains(receiver);
+            assertThat(outcome.next().receiver()).isEqualTo(receiver);
+            assertThat(outcome.next().lastPasser()).isEqualTo(passer);
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(MatchSide.class)
+    void theReceiverOfThePassPlaysTheNextActionWithoutDrawingTheCarrierAndIsInvolvedWhateverTheOutcome(
+            MatchSide side) {
+        PitchLayout layout = PitchLayout.standard();
+        Player receiver = teamOf(side).playersIn(Role.DEFENDER).getFirst();
+        MatchState state = new MatchState(side, zoneWithRole(layout, side, ZoneRole.MIDFIELD), PlayPhase.BUILD_UP)
+                .withReceiver(receiver);
+
+        List<ActionOutcome> outcomes = resolveMany(resolverFor(EngineConfig.defaults(), layout, SEED), state, 2_000);
+
+        assertThat(outcomes).extracting(ActionOutcome::type).contains(EventType.PASS_COMPLETED,
+                EventType.DRIBBLE_COMPLETED, EventType.INTERCEPTION, EventType.TACKLE);
+        assertThat(outcomes).allSatisfy(outcome -> {
+            assertThat(involvedOn(outcome, side)).containsExactly(receiver);
+            assertThat(involvedOn(outcome, side.opposite())).hasSize(1)
+                    .allSatisfy(opponent -> assertThat(teamOf(side.opposite()).players()).contains(opponent));
+            assertThat(outcome.next().receiver()).isNotEqualTo(receiver);
+        });
+        assertThat(outcomes).filteredOn(outcome -> COMPLETED.contains(outcome.type()))
+                .allSatisfy(outcome -> assertThat(primaryPlayerOf(outcome)).isEqualTo(receiver));
+        assertThat(outcomes).filteredOn(outcome -> TURNOVERS.contains(outcome.type()))
+                .allSatisfy(outcome -> assertThat(teamOf(side.opposite()).players())
+                        .contains(primaryPlayerOf(outcome)));
+    }
+
+    @Test
+    void aBallCirculatedByTheReceiverIsTheActionOfTheReceiverAndLeavesNoReceiverInTheState() {
+        PitchLayout layout = PitchLayout.standard();
+        Zone midfield = zoneWithRole(layout, MatchSide.HOME, ZoneRole.MIDFIELD);
+        TeamOnPitch attackers = teamWithoutForwards(dribblerAttributes(10));
+        Player receiver = attackers.playersIn(Role.DEFENDER).getFirst();
+        MatchState state = new MatchState(MatchSide.HOME, midfield, PlayPhase.BUILD_UP).withReceiver(receiver);
+
+        List<ActionOutcome> outcomes = resolveMany(resolverFor(withTooFewTeammatesToPassTo(), layout, SEED), state,
+                attackers, tacklerTeam(90), 500);
+
+        assertThat(outcomes).allSatisfy(outcome -> {
+            assertThat(outcome.type()).isEqualTo(EventType.BALL_CIRCULATED);
+            assertThat(primaryPlayerOf(outcome)).isEqualTo(receiver);
+            assertThat(outcome.next()).isEqualTo(state.withoutReceiver());
+        });
+    }
+
+    @Test
+    void aFoulOnTheReceiverNamesTheReceiverAsTheFouled() {
+        EngineConfig defaults = EngineConfig.defaults();
+        FoulConfig alwaysFouling = TestConfigs.withBaseFoulProbability(defaults.foul(), 0.99);
+        EngineConfig config = TestConfigs.withFoul(defaults, alwaysFouling);
+        PitchLayout layout = PitchLayout.standard();
+        Player receiver = home.playersIn(Role.DEFENDER).getFirst();
+        MatchState state = new MatchState(MatchSide.HOME, zoneWithRole(layout, MatchSide.HOME, ZoneRole.MIDFIELD),
+                PlayPhase.BUILD_UP).withReceiver(receiver);
+
+        List<ActionOutcome> fouls = resolveMany(resolverFor(config, layout, SEED), state, 500).stream()
+                .filter(outcome -> outcome.type() == EventType.FOUL)
+                .toList();
+
+        assertThat(fouls).isNotEmpty().allSatisfy(outcome -> {
+            assertThat(outcome.participants().secondary()).contains(receiver);
+            assertThat(outcome.next().hasReceiver()).isFalse();
+        });
+    }
+
+    @Test
+    void inTheOpponentBoxTheReceiverIsTheShooter() {
+        PitchLayout layout = PitchLayout.standard();
+        Player receiver = home.playersIn(Role.DEFENDER).getFirst();
+        Zone box = zoneWithRole(layout, MatchSide.HOME, ZoneRole.OPPONENT_BOX);
+        MatchState state = new MatchState(MatchSide.HOME, box, PlayPhase.BUILD_UP).withReceiver(receiver);
+
+        List<ActionOutcome> shots = resolveMany(resolverFor(EngineConfig.defaults(), layout, SEED), state, 1_000)
+                .stream()
+                .filter(outcome -> SHOT_TYPES.contains(outcome.type()))
+                .toList();
+
+        assertThat(shots).isNotEmpty().allSatisfy(outcome -> {
+            assertThat(primaryPlayerOf(outcome)).isEqualTo(receiver);
+            assertThat(involvedOn(outcome, MatchSide.HOME)).containsExactly(receiver);
+            assertThat(outcome.next().hasReceiver()).isFalse();
+        });
+    }
+
+    @Test
+    void onTheAttackingThirdTheReceiverCrossesWhenHeIsAllowedToCrossAndNeverWhenHeIsTheGoalkeeper() {
+        PitchLayout layout = PitchLayout.standard();
+        Zone attackingThird = zoneWithRole(layout, MatchSide.HOME, ZoneRole.ATTACKING_THIRD);
+        Player outfielder = home.playersIn(Role.DEFENDER).getFirst();
+        Player goalkeeper = home.goalkeeper();
+        MatchState withOutfielder = new MatchState(MatchSide.HOME, attackingThird, PlayPhase.BUILD_UP)
+                .withReceiver(outfielder);
+        MatchState withGoalkeeper = new MatchState(MatchSide.HOME, attackingThird, PlayPhase.BUILD_UP)
+                .withReceiver(goalkeeper);
+        PossessionActionResolver resolver = resolverFor(EngineConfig.defaults(), layout, SEED);
+
+        List<ActionOutcome> crossesOfTheOutfielder = resolveMany(resolver, withOutfielder, 2_000).stream()
+                .filter(outcome -> CROSS_TYPES.contains(outcome.type()))
+                .toList();
+        List<ActionOutcome> crossesWithTheGoalkeeperReceiving = resolveMany(resolver, withGoalkeeper, 2_000)
+                .stream()
+                .filter(outcome -> CROSS_TYPES.contains(outcome.type()))
+                .toList();
+
+        assertThat(crossesOfTheOutfielder).isNotEmpty()
+                .allSatisfy(outcome -> assertThat(crosserOf(outcome)).isEqualTo(outfielder));
+        assertThat(crossesWithTheGoalkeeperReceiving).isNotEmpty()
+                .allSatisfy(outcome -> assertThat(crosserOf(outcome)).isNotEqualTo(goalkeeper));
+    }
+
+    @Test
+    void withoutAReceiverTheCarrierIsDrawnAsBeforeAndEveryoneOfTheZoneCanBeIt() {
+        PitchLayout layout = PitchLayout.standard();
+        MatchState state = new MatchState(MatchSide.HOME, zoneWithRole(layout, MatchSide.HOME, ZoneRole.MIDFIELD),
+                PlayPhase.BUILD_UP);
+
+        List<ActionOutcome> outcomes = resolveMany(resolverFor(EngineConfig.defaults(), layout, SEED), state, 1_000);
+
+        assertThat(outcomes).filteredOn(outcome -> COMPLETED.contains(outcome.type()))
+                .extracting(outcome -> primaryPlayerOf(outcome).role())
+                .contains(Role.DEFENDER, Role.MIDFIELDER, Role.FORWARD);
+    }
+
+    private Player receiverOf(ActionOutcome outcome) {
+        EventDetail.Pass pass = (EventDetail.Pass) outcome.detail();
+        return pass.receiver();
     }
 }

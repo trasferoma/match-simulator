@@ -122,6 +122,11 @@ Nelle fonti, «SPEC» è la specifica della prima versione, `C:\build\git\spec\m
   l'anteprima vale solo durante la decisione e su uno stato che un altro thread possiede, e la cancellazione di una
   coroutine non interrompe un'attesa bloccante: senza uno sblocco esplicito il motore resta acceso. Fonte: specifica
   «app Android: allenatore umano»; `PhoneDugout`, `MatchViewModel`.
+- **D64. Le posizioni del campo visto dall'alto sono una scenografia ricavata dagli eventi in `match-live`:**
+  nessuna regola del motore le legge e il motore non le produce; il front-end le disegna e le interpola, senza
+  calcolarle. Perché: il motore resta una catena di stati statistica (D1); se una regola dovesse leggere le
+  posizioni servirebbe una simulazione spaziale, e la scenografia si prova da sola, sugli eventi, senza il motore.
+  Fonte: specifica «campo dall'alto»; `FieldChoreographer`, `PitchScene`.
 
 ### Tecnologia
 

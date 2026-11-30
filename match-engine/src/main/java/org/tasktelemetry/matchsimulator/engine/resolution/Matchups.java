@@ -38,6 +38,11 @@ public final class Matchups {
         return picker.pickFrom(attackers, zoneRole);
     }
 
+    public Player pickPassReceiver(MatchState arrival, TeamOnPitch attackers, Player passer) {
+        ZoneRole arrivalRole = layout.roleOf(arrival.zone(), arrival.possession());
+        return picker.pickOtherThan(attackers, arrivalRole, passer);
+    }
+
     public Player pickDefender(MatchState state, TeamOnPitch defenders) {
         MatchSide defendingSide = state.possession().opposite();
         ZoneRole zoneRole = layout.roleOf(state.zone(), defendingSide);

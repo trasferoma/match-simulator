@@ -439,10 +439,18 @@ public final class Match {
         return beforeInjury;
     }
 
-    private void forgetPassOf(MatchSide side, Player injured) {
-        if (isLastPasserOfThePossessingSide(side, injured)) {
+    private void forgetPassOf(MatchSide side, Player leaving) {
+        if (isLastPasserOfThePossessingSide(side, leaving)) {
             state = state.withoutLastPasser();
         }
+        if (isReceiverOfThePossessingSide(side, leaving)) {
+            state = state.withoutReceiver();
+        }
+    }
+
+    private boolean isReceiverOfThePossessingSide(MatchSide side, Player player) {
+        boolean isPossessingSide = side == state.possession();
+        return isPossessingSide && player.equals(state.receiver());
     }
 
     private boolean isLastPasserOfThePossessingSide(MatchSide side, Player player) {

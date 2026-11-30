@@ -52,7 +52,7 @@ public final class OffsideRule {
             return outcome;
         }
         Player passer = passerOf(outcome);
-        Player receiver = pickReceiver(outcome, attackers, passer);
+        Player receiver = receiverOf(outcome);
         Player defender = pickDefender(outcome, defenders);
         ActionOutcome withTheCheckedPlayers = involveTheCheckedPlayers(outcome, receiver, defender);
         if (!isCaughtOffside(attackers, receiver, defenders, defender)) {
@@ -91,9 +91,11 @@ public final class OffsideRule {
         return arrivalRole == ZoneRole.ATTACKING_THIRD || arrivalRole == ZoneRole.OPPONENT_BOX;
     }
 
-    private Player pickReceiver(ActionOutcome pass, TeamOnPitch attackers, Player passer) {
-        ZoneRole arrivalRole = arrivalRoleOf(pass);
-        return picker.pickOtherThan(attackers, arrivalRole, passer);
+    private Player receiverOf(ActionOutcome pass) {
+        if (pass.detail() instanceof EventDetail.Pass detail) {
+            return detail.receiver();
+        }
+        throw new IllegalArgumentException("a completed pass must name the receiver");
     }
 
     private Player pickDefender(ActionOutcome pass, TeamOnPitch defenders) {

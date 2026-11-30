@@ -664,6 +664,143 @@ class HighlightsSelectorTest {
     }
 
     @Test
+    void aStateNotToldBetweenTheRecoveryAndThePassStaysInsideOneReplayThatStartsFromTheRecovery() {
+        addHomeRecovery();
+        fixture.addTired(MatchSide.HOME, HOME_MIDFIELDER, FatigueBand.TIRED);
+        addHomePasses(1);
+        addHomeShot(EventType.SHOT_SAVED);
+        List<MatchEvent> events = fixture.list();
+
+        List<HighlightSegment> standard = selectWithDefaults();
+        List<HighlightSegment> withReplays = selectWithReplaysAndDefaults();
+
+        assertThat(standard).containsExactly(stop(false, events.subList(0, 1)), frame(events.get(1)),
+                stop(true, events.subList(2, 4)));
+        assertThat(withReplays).containsExactly(replayStop(events, List.of(events.get(1)), 0, 3));
+    }
+
+    @Test
+    void aReplayHoldsTheRecoveryAndFourPreparationLinesUpToTheShot() {
+        addHomeRecovery();
+        addHomePasses(3);
+        addHomeShot(EventType.SHOT_OFF_TARGET);
+        List<MatchEvent> events = fixture.list();
+
+        List<HighlightSegment> segments = selectWithReplaysAndDefaults();
+
+        assertThat(segments).containsExactly(replayStop(events, List.of(), 0, 4));
+    }
+
+    @Test
+    void aReplayOfAPenaltyStartsFromTheFoulThatAwardsIt() {
+        addAwayPass();
+        addPenaltyFoul();
+        addPenaltyKick();
+        List<MatchEvent> events = fixture.list();
+
+        List<HighlightSegment> segments = selectWithReplaysAndDefaults();
+
+        assertThat(segments).containsExactly(frame(events.get(0)), replayStop(events.subList(1, 3), List.of(), 0, 1));
+    }
+
+    @Test
+    void theLinesBeforeTheRecoveryAndAfterTheLastShotStayInTheStopButOutsideTheReplay() {
+        addLightFoulBy(AWAY_DEFENDER);
+        fixture.add(EventType.YELLOW_CARD, MatchSide.AWAY, AWAY_DEFENDER);
+        addHomePasses(2);
+        addHomeShot(EventType.SHOT_SAVED);
+        addHomeCorner();
+        List<MatchEvent> events = fixture.list();
+
+        List<HighlightSegment> segments = selectWithReplaysAndDefaults();
+
+        assertThat(segments).containsExactly(replayStop(events, List.of(), 2, 4));
+        HighlightSegment.ReplayStop replay = (HighlightSegment.ReplayStop) segments.get(0);
+        assertThat(replay.eventsBeforeReplay()).containsExactlyElementsOf(events.subList(0, 2));
+        assertThat(replay.replayEvents()).containsExactlyElementsOf(events.subList(2, 5));
+        assertThat(replay.eventsAfterReplay()).containsExactlyElementsOf(events.subList(5, 6));
+    }
+
+    @Test
+    void twoChancesInTheSameStopWithACornerAndACardBetweenThemAreOneReplay() {
+        addHomeRecovery();
+        addHomePasses(1);
+        addHomeShot(EventType.SHOT_SAVED);
+        addHomeCorner();
+        fixture.add(EventType.YELLOW_CARD, MatchSide.AWAY, AWAY_DEFENDER);
+        addHomePasses(1);
+        addHomeShot(EventType.SHOT_OFF_TARGET);
+        List<MatchEvent> events = fixture.list();
+
+        List<HighlightSegment> standard = selectWithDefaults();
+        List<HighlightSegment> withReplays = selectWithReplaysAndDefaults();
+
+        assertThat(standard).containsExactly(stop(true, events));
+        assertThat(withReplays).containsExactly(replayStop(events, List.of(), 0, 6));
+    }
+
+    @Test
+    void twoChancesSeparatedByAFrameStayTwoReplaysAndTheFrameStaysAFrame() {
+        addHomePasses(2);
+        addHomeShot(EventType.SHOT_OFF_TARGET);
+        addAwayPass();
+        addHomePasses(2);
+        addHomeShot(EventType.SHOT_OFF_TARGET);
+        List<MatchEvent> events = fixture.list();
+
+        List<HighlightSegment> segments = selectWithReplaysAndDefaults();
+
+        assertThat(segments).containsExactly(replayStop(events.subList(0, 3), List.of(), 0, 2),
+                frame(events.get(3)), replayStop(events.subList(4, 7), List.of(), 0, 2));
+    }
+
+    @Test
+    void framesAndStopsWithoutAChanceAreTheSameWithAndWithoutReplays() {
+        addMatchFlow(EventType.KICK_OFF, MatchSide.HOME);
+        addHomePasses(2);
+        addLightFoulBy(AWAY_DEFENDER);
+        fixture.add(EventType.YELLOW_CARD, MatchSide.AWAY, AWAY_DEFENDER);
+        addOffside(ZoneRole.ATTACKING_THIRD);
+        addHomePasses(1);
+
+        List<HighlightSegment> standard = selectWithDefaults();
+        List<HighlightSegment> withReplays = selectWithReplaysAndDefaults();
+
+        assertThat(withReplays).isEqualTo(standard);
+        assertThat(standard).anyMatch(HighlightSegment.Stop.class::isInstance);
+    }
+
+    @Test
+    void theStandardSelectionNeverProducesAReplay() {
+        addHomeRecovery();
+        addHomePasses(1);
+        addHomeShot(EventType.SHOT_SAVED);
+        addHomeCorner();
+
+        List<HighlightSegment> segments = selectWithDefaults();
+
+        assertThat(segments).noneMatch(HighlightSegment.ReplayStop.class::isInstance);
+    }
+
+    @Test
+    void aReplaySpansTheSameEventsAsTheSegmentsItReplaces() {
+        addMatchFlow(EventType.KICK_OFF, MatchSide.HOME);
+        addHomeRecovery();
+        fixture.addTired(MatchSide.HOME, HOME_MIDFIELDER, FatigueBand.TIRED);
+        addHomePasses(1);
+        addHomeShot(EventType.SHOT_SAVED);
+        addHomeCorner();
+        addAwayPass();
+        addHomePasses(3);
+
+        List<HighlightSegment> standard = selectWithDefaults();
+        List<HighlightSegment> withReplays = selectWithReplaysAndDefaults();
+
+        assertThat(eventsOf(withReplays)).containsExactlyElementsOf(fixture.list());
+        assertThat(eventsOf(withReplays)).isEqualTo(eventsOf(standard));
+    }
+
+    @Test
     void theLookAheadIsTheLargestReachOfTheSelectorRulesAndAtLeastOne() throws IOException {
         HighlightsConfig wideWindow = configWith(Map.of("chance.consequenceWindow", "6"), Set.of());
         HighlightsConfig noReach = configWith(
@@ -683,6 +820,46 @@ class HighlightsSelectorTest {
                 .filter(index -> segments.get(index) instanceof HighlightSegment.Stop
                         && segments.get(index - 1) instanceof HighlightSegment.Stop)
                 .count();
+    }
+
+    private List<MatchEvent> eventsOf(List<HighlightSegment> segments) {
+        return segments.stream().flatMap(segment -> segment.events().stream()).toList();
+    }
+
+    private List<HighlightSegment> selectWithReplaysAndDefaults() {
+        HighlightsSelector selector = HighlightsSelector.withReplays(reader.readDefault(), new NarratedEventFilter());
+        return selector.select(fixture.list());
+    }
+
+    private HighlightSegment replayStop(List<MatchEvent> events, List<MatchEvent> silentEvents, int replayStart,
+            int replayEnd) {
+        List<HighlightSegment> replaced = selectWithDefaults().stream()
+                .filter(segment -> events.containsAll(segment.events()))
+                .toList();
+        return new HighlightSegment.ReplayStop(events, silentEvents, replayStart, replayEnd, replaced);
+    }
+
+    @Test
+    void aReplayKeepsTheSegmentsItReplacesSoThatTheirLinesAreToldAsInTheirOwnStop() {
+        addLightFoulBy(AWAY_DEFENDER);
+        fixture.add(EventType.YELLOW_CARD, MatchSide.AWAY, AWAY_DEFENDER);
+        addHomeRecovery();
+        fixture.addTired(MatchSide.HOME, HOME_MIDFIELDER, FatigueBand.TIRED);
+        addHomePasses(1);
+        addHomeShot(EventType.SHOT_SAVED);
+        List<MatchEvent> events = fixture.list();
+
+        List<HighlightSegment> segments = selectWithReplaysAndDefaults();
+
+        HighlightSegment.ReplayStop replay = (HighlightSegment.ReplayStop) segments.get(0);
+        assertThat(replay.replacedSegments()).containsExactlyElementsOf(selectWithDefaults());
+        assertThat(replay.originalStopOf(events.get(0)).orElseThrow().containsChance()).isFalse();
+        assertThat(replay.originalStopOf(events.get(5)).orElseThrow().containsChance()).isTrue();
+    }
+
+    private void addHomeRecovery() {
+        Participants recoverer = NarrationEvents.participantsOf(HOME_MIDFIELDER);
+        fixture.add(EventType.INTERCEPTION, MatchSide.AWAY, ZoneRole.MIDFIELD, recoverer, NO_DETAIL);
     }
 
     private List<HighlightSegment> selectWithDefaults() {

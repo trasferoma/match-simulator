@@ -1,9 +1,11 @@
 package org.tasktelemetry.matchsimulator.narration.highlights;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.narration.PitchView;
+import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
 
 public sealed interface NarratedSegment {
 
@@ -27,5 +29,50 @@ public sealed interface NarratedSegment {
             }
             lines = List.copyOf(lines);
         }
+    }
+
+    record ReplayStop(String fieldLine, PitchView view, List<NarratedLine> linesBefore, PitchScene openingScene,
+            List<ReplayStep> steps, List<NarratedLine> linesAfter) implements NarratedSegment {
+
+        public ReplayStop {
+            Objects.requireNonNull(fieldLine, "replay stop field line must not be null");
+            Objects.requireNonNull(view, "replay stop view must not be null");
+            Objects.requireNonNull(linesBefore, "replay stop lines before must not be null");
+            Objects.requireNonNull(openingScene, "replay stop opening scene must not be null");
+            Objects.requireNonNull(steps, "replay stop steps must not be null");
+            Objects.requireNonNull(linesAfter, "replay stop lines after must not be null");
+            if (steps.isEmpty()) {
+                throw new IllegalArgumentException("a replay stop needs at least one step");
+            }
+            linesBefore = List.copyOf(linesBefore);
+            steps = List.copyOf(steps);
+            linesAfter = List.copyOf(linesAfter);
+        }
+
+        public List<NarratedLine> lines() {
+            List<NarratedLine> lines = new ArrayList<>(linesBefore);
+            steps.forEach(step -> lines.addAll(step.lines()));
+            lines.addAll(linesAfter);
+            return List.copyOf(lines);
+        }
+    }
+
+    record ReplayStep(PitchScene scene, ReplayMovement movement, List<NarratedLine> lines) {
+
+        public ReplayStep {
+            Objects.requireNonNull(scene, "replay step scene must not be null");
+            Objects.requireNonNull(movement, "replay step movement must not be null");
+            Objects.requireNonNull(lines, "replay step lines must not be null");
+            lines = List.copyOf(lines);
+        }
+
+        public boolean isNarrated() {
+            return !lines.isEmpty();
+        }
+    }
+
+    enum ReplayMovement {
+        PACED,
+        INSTANT
     }
 }

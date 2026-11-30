@@ -76,7 +76,7 @@ public final class CrossResolver {
     }
 
     public ActionOutcome resolveCross(MatchState state, TeamOnPitch attackers, TeamOnPitch defenders) {
-        Player crosser = pickCrosser(attackers);
+        Player crosser = findCrosser(state, attackers);
         Player defender = pickDefender(state, defenders);
         if (crossReachesTheBox(state, attackers, crosser, defenders, defender)) {
             return deliverCross(state, crosser, defender);
@@ -198,6 +198,18 @@ public final class CrossResolver {
         MatchSide defendingSide = state.possession().opposite();
         ZoneRole zoneRole = layout.roleOf(state.zone(), defendingSide);
         return picker.pickFrom(defenders, zoneRole);
+    }
+
+    private Player findCrosser(MatchState state, TeamOnPitch attackers) {
+        if (state.hasReceiver() && isAllowedToCross(state.receiver(), attackers)) {
+            return state.receiver();
+        }
+        return pickCrosser(attackers);
+    }
+
+    private boolean isAllowedToCross(Player player, TeamOnPitch attackers) {
+        List<Player> candidates = listCrosserCandidates(attackers);
+        return candidates.contains(player);
     }
 
     private List<Player> listCrosserCandidates(TeamOnPitch attackers) {

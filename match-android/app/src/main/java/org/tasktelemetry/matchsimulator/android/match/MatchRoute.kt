@@ -56,6 +56,6 @@ private fun KeepScreenOnWhile(running: Boolean) {
 
 private fun startedMatchFor(request: MatchRequest): MatchViewModel {
     val viewModel = MatchViewModel.standard()
-    viewModel.start(request.home.squad, request.away.squad, request.seed, request.controlledSide)
+    viewModel.start(request.home.squad, request.away.squad, request.seed, request.controlledSide, request.viewMode)
     return viewModel
 }

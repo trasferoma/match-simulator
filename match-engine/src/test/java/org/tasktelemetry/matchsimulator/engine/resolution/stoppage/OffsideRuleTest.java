@@ -284,23 +284,26 @@ class OffsideRuleTest {
         Player offsidePlayer = outcome.participants().primary().orElseThrow();
         assertThat(attackers.players()).contains(offsidePlayer);
         assertThat(attackers.roleOf(offsidePlayer)).isNotEqualTo(Role.GOALKEEPER);
+        assertThat(offsidePlayer).isEqualTo(receiverOf(pass));
         assertThat(offsidePlayer).isNotEqualTo(passer);
         assertThat(outcome.participants().secondary()).contains(passer);
         assertThat(outcome.participants()).isEqualTo(Participants.of(offsidePlayer, MatchSide.HOME, passer, MatchSide.HOME));
     }
 
     @Test
-    void theOffsidePlayerIsNeverThePasserEvenWhenBothBelongToTheArrivalSector() {
+    void theOffsidePlayerIsAlwaysTheReceiverNamedByThePassWithoutDrawingHimAgain() {
         TeamOnPitch attackers = attackersWithOutfield(ordinary);
         OffsideRule rule = ruleWith(offsideAlmostCertain(), SEED);
         Player passer = attackers.playersIn(Role.FORWARD).getFirst();
-        ActionOutcome pass = passFrom(passer, MatchSide.HOME, ZoneRole.OPPONENT_BOX);
+        Player receiver = attackers.playersIn(Role.DEFENDER).getFirst();
+        ActionOutcome pass = passTo(passer, receiver, MatchSide.HOME, ZoneRole.OPPONENT_BOX);
 
         List<ActionOutcome> outcomes = callMany(rule, pass, attackers, defenders, 500);
 
         assertThat(outcomes).allSatisfy(outcome -> {
             assertThat(outcome.type()).isEqualTo(EventType.OFFSIDE);
-            assertThat(outcome.participants().primary()).isNotEmpty().isNotEqualTo(Optional.of(passer));
+            assertThat(outcome.participants().primary()).isEqualTo(Optional.of(receiver));
+            assertThat(outcome.participants().secondary()).isEqualTo(Optional.of(passer));
         });
     }
 
@@ -341,9 +344,8 @@ class OffsideRuleTest {
         Player passer = pass.participants().primary().orElseThrow();
         assertThat(involvements).hasSize(3);
         assertThat(involvements.get(0)).isEqualTo(new InvolvedPlayers.Involvement(passer, MatchSide.HOME));
-        assertThat(involvements.get(1).side()).isEqualTo(MatchSide.HOME);
+        assertThat(involvements.get(1)).isEqualTo(new InvolvedPlayers.Involvement(receiverOf(pass), MatchSide.HOME));
         assertThat(involvements.get(2).side()).isEqualTo(MatchSide.AWAY);
-        assertThat(attackers.players()).contains(involvements.get(1).player());
         assertThat(defenders.players()).contains(involvements.get(2).player());
     }
 
@@ -372,6 +374,21 @@ class OffsideRuleTest {
                 .hasMessageContaining("must name the passer");
     }
 
+    @Test
+    void aCompletedPassWithoutTheReceiverIsRejected() {
+        TeamOnPitch attackers = attackersWithOutfield(ordinary);
+        OffsideRule rule = ruleWith(offsideAlmostCertain(), SEED);
+        Player passer = attackers.playersIn(Role.MIDFIELDER).getFirst();
+        Zone arrival = zoneWithRole(MatchSide.HOME, ZoneRole.ATTACKING_THIRD);
+        MatchState next = MatchState.openPlay(MatchSide.HOME, arrival);
+        ActionOutcome passWithoutReceiver = ActionOutcome.byPlayer(EventType.PASS_COMPLETED, passer, MatchSide.HOME,
+                next, PASS_SECONDS, InvolvedPlayers.of(passer, MatchSide.HOME));
+
+        assertThatThrownBy(() -> rule.callOffsideIfCaught(passWithoutReceiver, attackers, defenders))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must name the receiver");
+    }
+
     private double offsideShare(OffsideRule rule, TeamOnPitch attackers, TeamOnPitch backline, MatchSide side,
             ZoneRole arrivalRole) {
         ActionOutcome pass = passArrivingIn(side, arrivalRole, attackers);
@@ -388,19 +405,24 @@ class OffsideRuleTest {
                 .toList();
     }
 
-    private ActionOutcome passFrom(Player passer, MatchSide side, ZoneRole arrivalRole) {
+    private ActionOutcome passTo(Player passer, Player receiver, MatchSide side, ZoneRole arrivalRole) {
         Zone arrival = zoneWithRole(side, arrivalRole);
         MatchState next = MatchState.openPlay(side, arrival);
-        return ActionOutcome.byPlayer(EventType.PASS_COMPLETED, passer, side, next, PASS_SECONDS,
+        Participants participants = Participants.of(passer, side);
+        EventDetail detail = EventDetail.pass(receiver, side);
+        return new ActionOutcome(EventType.PASS_COMPLETED, participants, next, PASS_SECONDS, detail,
                 InvolvedPlayers.of(passer, side));
     }
 
     private ActionOutcome passArrivingIn(MatchSide side, ZoneRole arrivalRole, TeamOnPitch attackers) {
         Player passer = attackers.playersIn(Role.MIDFIELDER).getFirst();
-        Zone arrival = zoneWithRole(side, arrivalRole);
-        MatchState next = MatchState.openPlay(side, arrival);
-        return ActionOutcome.byPlayer(EventType.PASS_COMPLETED, passer, side, next, PASS_SECONDS,
-                InvolvedPlayers.of(passer, side));
+        Player receiver = attackers.playersIn(Role.FORWARD).getFirst();
+        return passTo(passer, receiver, side, arrivalRole);
+    }
+
+    private Player receiverOf(ActionOutcome pass) {
+        EventDetail.Pass detail = (EventDetail.Pass) pass.detail();
+        return detail.receiver();
     }
 
     private Zone zoneWithRole(MatchSide side, ZoneRole role) {
@@ -473,6 +495,7 @@ class OffsideRuleTest {
 
         Player receiver = offside.participants().primary().orElseThrow();
         assertThat(offside.type()).isEqualTo(EventType.OFFSIDE);
+        assertThat(receiver).isEqualTo(receiverOf(pass));
         assertThat(involvedOn(offside, MatchSide.HOME)).containsExactly(passer, receiver);
         assertThat(involvedOn(offside, MatchSide.AWAY)).hasSize(1)
                 .allSatisfy(defender -> assertThat(defenders.players()).contains(defender));

@@ -3,7 +3,9 @@ package org.tasktelemetry.matchsimulator.android.match
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,13 +52,51 @@ fun MatchScreen(
     moveMillis: Int,
     onRequestDugout: () -> Unit,
 ) {
+    val layout = MatchLayout.of(request.viewMode, playing.field != null, request.controlledSide != null)
     ScreenColumn {
-        Scoreboard(request, playing.pitch, setupDescription)
-        PitchBar(playing.pitch, moveMillis)
-        SidesUnderThePitch(request)
-        DugoutButton(playing.dugoutRequest, onRequestDugout)
-        ToldLines(playing.lines)
+        if (layout.scoreboard) {
+            Scoreboard(request, playing.pitch, setupDescription)
+        }
+        if (layout.strip) {
+            PitchBar(playing.pitch, moveMillis)
+            SidesUnderThePitch(request)
+        }
+        if (layout.dugoutButton) {
+            DugoutButton(playing.dugoutRequest, onRequestDugout)
+        }
+        if (layout.replayLabel) {
+            ReplayLabel()
+        }
+        if (layout.field) {
+            FieldPanel(playing.field)
+        }
+        if (layout.currentLine) {
+            CurrentLine(playing.lines)
+        }
+        if (layout.lineList) {
+            ToldLines(playing.lines)
+        }
     }
+}
+
+@Composable
+private fun ReplayLabel() {
+    val label = stringResource(R.string.field_replay_label)
+    Text(label, style = MaterialTheme.typography.labelMedium, color = MatchTheme.colors.mutedText)
+}
+
+@Composable
+private fun ColumnScope.FieldPanel(frame: FieldFrame?) {
+    val shown = checkNotNull(frame) { "the layout asks for the field, but none is shown" }
+    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        FieldCanvas(shown)
+    }
+}
+
+@Composable
+private fun CurrentLine(lines: List<String>) {
+    val current = lines.lastOrNull() ?: return
+    LastToldLine(current)
 }
 
 @Composable

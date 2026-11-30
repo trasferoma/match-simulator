@@ -12,7 +12,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Team;
 
 public final class BaselineWriter {
 
-    private static final List<Long> BASELINE_SEEDS = List.of(1L, 2L, 3L, 4L, 5L, 42L, 78L);
+    private static final List<Long> BASELINE_SEEDS = List.of(1L, 2L, 3L, 4L, 5L, 42L, 78L, 1575L);
     private static final Path BASELINE_FOLDER = Path.of("match-engine", "src", "test", "resources", "baseline");
 
     private BaselineWriter() {

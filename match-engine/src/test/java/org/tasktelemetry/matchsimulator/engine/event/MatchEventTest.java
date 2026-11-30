@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
+import org.tasktelemetry.matchsimulator.engine.TestTeams;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
 import org.tasktelemetry.matchsimulator.engine.pitch.ZoneRole;
 import org.tasktelemetry.matchsimulator.engine.state.MatchPeriod;
 import org.tasktelemetry.matchsimulator.engine.state.PlayPhase;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 
 class MatchEventTest {
@@ -51,6 +53,23 @@ class MatchEventTest {
                 .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> EventDetail.styleChange(PlayStyle.BALANCED, PlayStyle.ATTACKING, null))
                 .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void passCarriesItsReceiverAndTheReceiverSide() {
+        Player receiver = TestTeams.player("Gallo", Role.FORWARD, TestTeams.uniform(50));
+
+        EventDetail detail = EventDetail.pass(receiver, MatchSide.HOME);
+
+        assertThat(detail).isEqualTo(new EventDetail.Pass(receiver, MatchSide.HOME));
+    }
+
+    @Test
+    void passRejectsAMissingReceiverOrReceiverSide() {
+        Player receiver = TestTeams.player("Gallo", Role.FORWARD, TestTeams.uniform(50));
+
+        assertThatThrownBy(() -> EventDetail.pass(null, MatchSide.HOME)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> EventDetail.pass(receiver, null)).isInstanceOf(NullPointerException.class);
     }
 
     @Test

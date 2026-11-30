@@ -52,6 +52,10 @@ fun TeamSelectionScreen(
         val changed = choice.withControlledSide(side)
         onChoice(changed)
     }
+    val chooseViewMode = { mode: MatchViewMode ->
+        val changed = choice.withViewMode(mode)
+        onChoice(changed)
+    }
     val typeSeed = { text: String ->
         val changed = choice.withSeedText(text)
         onChoice(changed)
@@ -66,6 +70,7 @@ fun TeamSelectionScreen(
         TeamPicker(awayLabel, teams, choice.awayFileName, chooseAway)
         Text(sameTeamHint, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
         ControlledSidePicker(choice.controlledSide, chooseControlledSide)
+        ViewModePicker(choice.viewMode, chooseViewMode)
         SeedField(choice.seedText, seedRejected, typeSeed)
         Button(onClick = onPlay, enabled = canPlay, modifier = Modifier.fillMaxWidth()) {
             Text(playLabel)
@@ -100,10 +105,35 @@ private fun ControlledSideOptionRow(
     isSelected: Boolean,
     onSelected: (MatchSide?) -> Unit,
 ) {
-    val optionLabel = stringResource(option.labelResource)
+    RadioOptionRow(option.labelResource, isSelected) { onSelected(option.side) }
+}
+
+private data class ViewModeOption(val mode: MatchViewMode, @StringRes val labelResource: Int)
+
+private val viewModeOptions = listOf(
+    ViewModeOption(MatchViewMode.HIGHLIGHTS, R.string.view_mode_highlights),
+    ViewModeOption(MatchViewMode.FULL_MATCH, R.string.view_mode_full_match),
+)
+
+@Composable
+private fun ViewModePicker(selected: MatchViewMode, onSelected: (MatchViewMode) -> Unit) {
+    val label = stringResource(R.string.view_mode_label)
+    Column(verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MatchTheme.colors.mutedText)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            viewModeOptions.forEach { option ->
+                RadioOptionRow(option.labelResource, option.mode == selected) { onSelected(option.mode) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RadioOptionRow(@StringRes labelResource: Int, isSelected: Boolean, onSelect: () -> Unit) {
+    val optionLabel = stringResource(labelResource)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.selectable(selected = isSelected, role = Role.RadioButton) { onSelected(option.side) },
+        modifier = Modifier.selectable(selected = isSelected, role = Role.RadioButton, onClick = onSelect),
     ) {
         RadioButton(selected = isSelected, onClick = null)
         Text(optionLabel, modifier = Modifier.padding(start = MatchTheme.dimensions.smallSpacing))

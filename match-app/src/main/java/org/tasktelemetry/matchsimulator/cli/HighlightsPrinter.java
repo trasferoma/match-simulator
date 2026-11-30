@@ -85,6 +85,12 @@ final class HighlightsPrinter {
             switch (beat) {
                 case HighlightBeat.Show show -> rows.show(show.fieldLine(), show.text());
                 case HighlightBeat.Wait wait -> waitFor(wait.duration());
+                case HighlightBeat.FieldShown shown -> {
+                }
+                case HighlightBeat.FieldMove move -> {
+                }
+                case HighlightBeat.FieldHidden hidden -> {
+                }
             }
         }
     }

@@ -711,4 +711,51 @@ class CrossResolverTest {
         assertThat(outcomes).filteredOn(outcome -> outcome.type() == EventType.CROSS_FAILED)
                 .allSatisfy(outcome -> assertThat(involvedOn(outcome, MatchSide.HOME)).containsExactly(taker));
     }
+
+    @Test
+    void theReceiverOfThePassCrossesWithoutDrawingAnotherCrosserWhenHeIsAllowedToCross() {
+        Player receiver = home.playersIn(Role.DEFENDER).get(0);
+        MatchState state = openPlayOnTheAttackingThird(MatchSide.HOME).withReceiver(receiver);
+
+        List<ActionOutcome> outcomes = resolveCrosses(resolverWith(config), state, 500);
+
+        assertThat(outcomes).extracting(ActionOutcome::type).contains(EventType.CROSS_COMPLETED,
+                EventType.CROSS_FAILED, EventType.CROSS_DEFLECTED_TO_CORNER);
+        assertThat(outcomes).allSatisfy(outcome -> assertThat(crosserOf(outcome)).isEqualTo(receiver));
+    }
+
+    @Test
+    void aReceiverWhoIsTheGoalkeeperDoesNotCrossAndTheCrosserIsDrawnAsBefore() {
+        Player goalkeeper = home.goalkeeper();
+        MatchState state = openPlayOnTheAttackingThird(MatchSide.HOME).withReceiver(goalkeeper);
+
+        List<ActionOutcome> outcomes = resolveCrosses(resolverWith(config), state, 500);
+
+        assertThat(outcomes).allSatisfy(outcome -> assertThat(crosserOf(outcome)).isNotEqualTo(goalkeeper));
+        assertThat(outcomes).extracting(outcome -> crosserOf(outcome).role())
+                .contains(Role.DEFENDER, Role.MIDFIELDER, Role.FORWARD);
+    }
+
+    @Test
+    void aReceiverWhoIsTheOnlyPlayerWithPresenceInTheOpponentBoxDoesNotCross() {
+        List<Player> starters = TestTeams.squad("Solo", "S", playerAttributes(50, 50), 1, 4, 5, 1);
+        TeamOnPitch soloForward = TeamOnPitch.startingWith(TestTeams.teamOf("Solo", starters));
+        Player forward = soloForward.playersIn(Role.FORWARD).get(0);
+        EngineConfig onlyForwardsInTheBox = TestConfigs.withZonePresence(engineConfig, onlyForwardsInTheOpponentBox());
+        CrossResolver resolver = resolverFor(onlyForwardsInTheBox, SEED);
+        MatchState state = openPlayOnTheAttackingThird(MatchSide.HOME).withReceiver(forward);
+
+        List<ActionOutcome> outcomes = IntStream.range(0, 500)
+                .mapToObj(index -> resolver.resolveCross(state, soloForward, away))
+                .toList();
+
+        assertThat(outcomes).allSatisfy(outcome -> assertThat(crosserOf(outcome)).isNotEqualTo(forward));
+    }
+
+    private Player crosserOf(ActionOutcome outcome) {
+        if (outcome.type() == EventType.CROSS_DEFLECTED_TO_CORNER) {
+            return outcome.participants().secondary().orElseThrow();
+        }
+        return outcome.participants().primary().orElseThrow();
+    }
 }

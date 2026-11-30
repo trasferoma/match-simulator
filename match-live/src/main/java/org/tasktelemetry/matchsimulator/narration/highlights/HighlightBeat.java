@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.narration.PitchView;
+import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
 
 public sealed interface HighlightBeat {
 
@@ -34,5 +35,27 @@ public sealed interface HighlightBeat {
                 throw new IllegalArgumentException("wait duration must not be negative, was " + duration.toMillis());
             }
         }
+    }
+
+    record FieldShown(PitchScene scene) implements HighlightBeat {
+
+        public FieldShown {
+            Objects.requireNonNull(scene, "shown field scene must not be null");
+        }
+    }
+
+    record FieldMove(PitchScene scene, Duration duration) implements HighlightBeat {
+
+        public FieldMove {
+            Objects.requireNonNull(scene, "field move scene must not be null");
+            Objects.requireNonNull(duration, "field move duration must not be null");
+            if (duration.isNegative()) {
+                throw new IllegalArgumentException(
+                        "field move duration must not be negative, was " + duration.toMillis());
+            }
+        }
+    }
+
+    record FieldHidden() implements HighlightBeat {
     }
 }

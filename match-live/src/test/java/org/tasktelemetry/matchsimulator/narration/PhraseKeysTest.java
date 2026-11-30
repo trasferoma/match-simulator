@@ -35,6 +35,16 @@ class PhraseKeysTest {
     }
 
     @Test
+    void theReceiverOfACompletedPassDoesNotChangeItsKey() {
+        Participants passer = NarrationEvents.participantsOf(HOME_MIDFIELDER);
+        EventDetail detail = EventDetail.pass(HOME_FORWARD, MatchSide.HOME);
+
+        MatchEvent pass = fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, ZoneRole.MIDFIELD, passer, detail);
+
+        assertThat(keys.keyOf(pass)).isEqualTo("PASS_COMPLETED");
+    }
+
+    @Test
     void theSecondaryPlayerAddsASegment() {
         Participants participants = NarrationEvents.participantsOf(AWAY_DEFENDER, HOME_FORWARD);
         MatchEvent offside = fixture.add(EventType.OFFSIDE, MatchSide.HOME, ZoneRole.ATTACKING_THIRD, participants,

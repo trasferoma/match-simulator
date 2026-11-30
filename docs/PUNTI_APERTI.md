@@ -99,8 +99,9 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Dal:** 2026-11-13.
 
 ### Il motore fa fare allo stesso giocatore due azioni uguali di fila
-- **Oggi:** succede in molte partite (stesso passaggio o dribbling due volte); la cronaca lo maschera scegliendo
-  un'altra variante della frase.
+- **Oggi:** succedeva in molte partite (stesso passaggio o dribbling due volte); la cronaca lo maschera scegliendo
+  un'altra variante della frase. Dopo un passaggio riuscito l'azione successiva la gioca ora il destinatario, diverso
+  dal passatore: resta possibile dopo un dribbling o una palla fatta girare, e dopo un cambio di possesso.
 - **Alternative:** impedirlo nel motore (cambia le partite simulate e richiede una nuova taratura); lasciare com'è.
 - **Dal:** 2026-11-13.
 
@@ -153,10 +154,11 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Dal:** 2026-11-28.
 
 ### Uno stato salvato da una versione precedente dell'app farebbe fallire il ripristino della scelta delle squadre
-- **Oggi:** `TeamChoice` ora salva quattro valori (con la squadra guidata) e li legge per posizione: uno stato salvato
-  con tre valori lancerebbe un errore al ripristino. Succede solo se lo stato sopravvive a un aggiornamento dell'app,
+- **Oggi:** `TeamChoice` ora salva cinque valori (con la squadra guidata e la modalità di vista) e li legge per
+  posizione: uno stato salvato con quattro valori o meno lancerebbe un errore al ripristino.
+  Succede solo se lo stato sopravvive a un aggiornamento dell'app,
   cosa che Android di norma non fa.
-- **Alternative:** leggere il quarto valore solo se c'è, con un test; lasciare com'è.
+- **Alternative:** leggere il quarto e il quinto valore solo se ci sono, con un test; lasciare com'è.
 - **Dal:** 2026-11-28.
 
 ### Un comando della panchina non valido si ignora in silenzio
@@ -165,3 +167,48 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
   ogni errore di argomento del desk, anche uno inatteso.
 - **Alternative:** catturare solo gli errori attesi e far fallire gli altri; mostrare un avviso all'utente.
 - **Dal:** 2026-11-28.
+
+## Campo dall'alto
+
+### La frase del passaggio non nomina il destinatario, né quella di cross, rimesse, punizioni e calci d'inizio
+- **Oggi:** il motore scrive il destinatario nel dettaglio del passaggio, ma la cronaca non lo usa («passa a X» non
+  esiste); per cross, rimesse dal fondo, punizioni, calci d'inizio e rinvii il destinatario resta quello che l'evento
+  successivo nomina già. Dribbling e intercetto non nominano l'avversario.
+- **Alternative:** frasi nuove con il destinatario e l'avversario, dove il motore li ha; lasciare com'è.
+- **Dal:** 2026-11-30.
+
+### Quale bandierina e dove parte l'angolo
+- **Oggi:** sul cross deviato in angolo la palla sta sempre sulla bandierina del lato `x = 1`, qualunque sia il lato
+  dell'azione; sul calcio d'angolo la palla sta al centro dell'area, come dice la specifica, quindi non parte dalla
+  bandierina.
+- **Alternative:** scegliere la bandierina dal lato dell'azione, che il motore non registra; far partire l'angolo dalla
+  bandierina; lasciare com'è.
+- **Dal:** 2026-11-30.
+
+### Dentro il replay la striscia si muove evento per evento
+- **Oggi:** le righe del replay si disegnano dalla posizione del proprio evento (la specifica dice che la striscia
+  passa da un evento all'altro); l'apertura del campo non ha la riga d'apertura se non ci sono righe prima della
+  finestra. Fuori dal replay valgono le viste di prima.
+- **Alternative:** tenere la posizione della fermata come prima; far comparire sempre la riga d'apertura.
+- **Dal:** 2026-11-30.
+
+### Un tipo di evento nuovo si anima in silenzio nel replay
+- **Oggi:** il replay distingue gli eventi istantanei (cartellini, cambi, stati) elencandoli; tutto il resto, anche un
+  tipo di evento aggiunto in futuro, si anima. Il coreografo invece non compila senza il caso per ogni tipo.
+- **Alternative:** elencare anche i tipi animati, così il compilatore ferma chi aggiunge un evento; lasciare com'è.
+- **Dal:** 2026-11-30.
+
+### Codice da estrarre dopo il campo dall'alto
+- **Oggi:** la fusione dei segmenti per il replay sta dentro `HighlightsSelector` (circa 130 righe senza campi
+  condivisi) e la riga del campo (`drawFieldLine`, tre righe) è copiata in `HighlightsNarrator` e `FullMatchView`.
+  I pacchetti `narration.field` e `narration.highlights` si importano a vicenda, come previsto dal piano.
+- **Alternative:** una classe `ReplayFusion` e un metodo `PitchDrawing.fieldLineOf`; spostare `HighlightBeat` o la
+  partita intera per togliere il ciclo; lasciare com'è.
+- **Dal:** 2026-11-30.
+
+### Il costo della partita intera sul telefono non è misurato
+- **Oggi:** a ogni consegna di eventi le scene e il contesto si ricalcolano sull'intera lista (costo quadratico);
+  sul PC una partita costa circa 1,5 secondi, sul telefono è una stima.
+- **Alternative:** calcolo incrementale delle scene (cambia il contratto del coreografo); misurare sul telefono e
+  lasciare com'è se regge.
+- **Dal:** 2026-11-30.

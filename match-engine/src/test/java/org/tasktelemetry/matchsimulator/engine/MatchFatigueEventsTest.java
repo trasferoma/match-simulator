@@ -40,6 +40,7 @@ class MatchFatigueEventsTest {
     private static final double EXACT = 1e-9;
     private static final int SEEDS = 12;
     private static final int MANY_SEEDS = 400;
+    private static final int SEEDS_FOR_SUSPENSIONS_WITH_TIRED_EVENTS = 3000;
     private static final double BASE_DRAIN_PER_MINUTE = 0.45;
     private static final double GOALKEEPER_FACTOR = 0.3;
     private static final double PARTICIPATION_COST = 0.25;
@@ -304,7 +305,7 @@ class MatchFatigueEventsTest {
     void theTiredEventsOfTheActionThatSuspendsTheMatchComeBeforeTheCardAndTheSuspensionIsTheLastEvent() {
         EngineConfig config = TestConfigs.withFatigue(everyFoulCarded(1.0, 0.0), firstParticipationTires());
         int suspensionsWithTiredEvents = 0;
-        for (long seed = 1; seed <= MANY_SEEDS; seed++) {
+        for (long seed = 1; seed <= SEEDS_FOR_SUSPENSIONS_WITH_TIRED_EVENTS; seed++) {
             Match match = start(config, seed, home, away);
             while (!match.isFinished()) {
                 match.step();

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
+import java.time.Duration
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -34,6 +35,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.tasktelemetry.matchsimulator.android.ExampleTeams
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutRequest
+import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.coach.Coach
 import org.tasktelemetry.matchsimulator.coach.MatchMoment
 import org.tasktelemetry.matchsimulator.coach.decision.AutomaticCoach
@@ -44,17 +46,27 @@ import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.dugout.DugoutView
 import org.tasktelemetry.matchsimulator.dugout.RosterKind
 import org.tasktelemetry.matchsimulator.dugout.RosterRow
+import org.tasktelemetry.matchsimulator.engine.MatchEngine
 import org.tasktelemetry.matchsimulator.engine.MatchSide
+import org.tasktelemetry.matchsimulator.engine.config.EngineConfig
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent
 import org.tasktelemetry.matchsimulator.engine.intervention.Intervention
 import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle
+import org.tasktelemetry.matchsimulator.live.LiveMatch
+import org.tasktelemetry.matchsimulator.live.MatchObserver
 import org.tasktelemetry.matchsimulator.live.MatchPreparation
 import org.tasktelemetry.matchsimulator.live.PreparedMatch
 import org.tasktelemetry.matchsimulator.narration.PitchView
+import org.tasktelemetry.matchsimulator.narration.field.ChoreographyConfig
+import org.tasktelemetry.matchsimulator.narration.field.FieldChoreographer
+import org.tasktelemetry.matchsimulator.narration.field.LiveFullMatch
+import org.tasktelemetry.matchsimulator.narration.field.PitchScene
+import org.tasktelemetry.matchsimulator.narration.highlights.HighlightBeat
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfigReader
 import org.tasktelemetry.matchsimulator.narration.highlights.LiveHighlightsMatch
 import org.tasktelemetry.matchsimulator.summary.MatchSummary
+import org.tasktelemetry.matchsimulator.summary.MatchSummaryCalculator
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MatchViewModelDugoutTest {
@@ -66,6 +78,8 @@ class MatchViewModelDugoutTest {
     private val engineExecutor: ExecutorService = Executors.newCachedThreadPool { Thread(it, ENGINE_THREAD) }
     private val engineDispatcher = engineExecutor.asCoroutineDispatcher()
     private val summaryOfAnyMatch: MatchSummary = ReferenceMatch.played.summary
+    private val noHighlights = HighlightsGame { _, _, _, _, _ -> error("the highlights are not played in this test") }
+    private val noFullMatch = FullMatchGame { _, _, _, _, _ -> error("the full match is not played in this test") }
 
     @BeforeEach
     fun installTheVirtualMainThread() {
@@ -352,8 +366,127 @@ class MatchViewModelDugoutTest {
         assertThat(viewModel.state.value).isEqualTo(before)
     }
 
-    private suspend fun openTheDugoutWithAnAcceptedSubstitution(viewModel: MatchViewModel): MatchScreenState {
+    @Test
+    fun inHighlightsModeTheDugoutAppearsAfterTheReplayThatWasBeingShownHasEnded() = runTest(main) {
+        val sheet = ScriptedDugout.sheetAtTheEngineMinute()
+        val viewModel = viewModelPlaying(gameOpeningTheDugoutAfterAReplay(sheet))
+        val recording = recordStatesOf(viewModel, this)
+
+        viewModel.start(home, away, 7L, MatchSide.HOME)
+        val inDugout = viewModel.state.first { it is MatchScreenState.InDugout } as MatchScreenState.InDugout
+        viewModel.resume()
+        viewModel.state.first { it is MatchScreenState.Finished }
+        recording.stop()
+
+        val beforeTheDugout = recording.states().takeWhile { it !is MatchScreenState.InDugout }
+            .filterIsInstance<MatchScreenState.Playing>()
+        assertThat(beforeTheDugout.first().field).isNotNull()
+        assertThat(beforeTheDugout.last().field).isNull()
+        assertThat(inDugout.lines).containsExactly(ScriptedSegments.CHANCE_TEXT)
+    }
+
+    @Test
+    fun inFullMatchModeTheDugoutAppearsAfterTheDeliveredEventsAndTheFieldStaysShown() = runTest(main) {
+        val sheet = ScriptedDugout.sheetAtTheEngineMinute()
+        val viewModel = viewModelPlayingFullMatch(fullMatchGameOpeningTheDugoutAfterTwoDeliveries(sheet))
+        val recording = recordStatesOf(viewModel, this)
+
+        viewModel.start(home, away, 7L, MatchSide.HOME, MatchViewMode.FULL_MATCH)
+        val inDugout = viewModel.state.first { it is MatchScreenState.InDugout } as MatchScreenState.InDugout
+        viewModel.resume()
+        viewModel.state.first { it is MatchScreenState.Finished }
+        recording.stop()
+
+        val beforeTheDugout = recording.states().takeWhile { it !is MatchScreenState.InDugout }
+            .filterIsInstance<MatchScreenState.Playing>()
+        assertThat(beforeTheDugout.map { it.pitch }.distinct())
+            .containsExactly(ScriptedSegments.viewAt(1), ScriptedSegments.viewAt(2))
+        assertThat(beforeTheDugout.map { it.field }).doesNotContainNull()
+        assertThat(inDugout.pitch).isEqualTo(ScriptedSegments.viewAt(2))
+        val afterTheDugout = recording.states().dropWhile { it !is MatchScreenState.InDugout }
+            .filterIsInstance<MatchScreenState.Playing>()
+        assertThat(afterTheDugout.map { it.pitch }).contains(ScriptedSegments.viewAt(3))
+    }
+
+    @Test
+    fun inFullMatchModeLeavingTheMatchWithTheDugoutOpenStopsTheEngineClosesTheCoachesAndDeliversNoMoves() =
+        runTest(main) {
+            val observation = EngineObservation()
+            val viewModel = viewModelPlayingFullMatch(fullMatchGameObserving(observation))
+
+            val before = openTheDugoutWithAnAcceptedSubstitution(viewModel, MatchViewMode.FULL_MATCH)
+            viewModel.leaveMatch()
+
+            assertTheEngineStoppedWithoutMoves(observation, viewModel, before)
+        }
+
+    @Test
+    fun inFullMatchModeClearingTheViewModelWithTheDugoutOpenStopsTheEngine() = runTest(main) {
+        val observation = EngineObservation()
+        val viewModel = viewModelPlayingFullMatch(fullMatchGameObserving(observation))
+
+        val before = openTheDugoutWithAnAcceptedSubstitution(viewModel, MatchViewMode.FULL_MATCH)
+        clearTheViewModel(viewModel)
+
+        assertTheEngineStoppedWithoutMoves(observation, viewModel, before)
+    }
+
+    @Test
+    fun aReplayAfterTheClosingOfTheDugoutShowsTheScenesOfTheWholeMatchAtTheirGlobalIndex() = runTest(main) {
+        val wholeMatch = WholeMatch()
+        val viewModel = viewModelPlaying(gameKeepingTheScenesOfTheWholeMatch(wholeMatch))
+        val recording = recordStatesOf(viewModel, this)
+
         viewModel.start(home, away, ReferenceMatch.SEED, MatchSide.HOME)
+        viewModel.state.first { it is MatchScreenState.Playing }
+        viewModel.requestDugout()
+        viewModel.state.first { it is MatchScreenState.InDugout }
+        viewModel.resume()
+        viewModel.state.first { it is MatchScreenState.Finished }
+        recording.stop()
+
+        val afterTheDugout = recording.states().dropWhile { it !is MatchScreenState.InDugout }
+            .filterIsInstance<MatchScreenState.Playing>()
+        val replay = framesOfTheFirstReplayIn(afterTheDugout)
+        val scenes = wholeMatch.scenes.get()
+        val deliveredAtThePause = wholeMatch.deliveredAtTheFirstPause.get()
+        assertThat(replay).hasSizeGreaterThanOrEqualTo(2)
+        assertThat(deliveredAtThePause).isGreaterThan(0)
+        val replayScenes = replay.map { it.scene }
+        val firstGlobalIndex = (deliveredAtThePause until scenes.size - replayScenes.size)
+            .firstOrNull { start -> replayScenes.indices.all { scenes[start + it] == replayScenes[it] } }
+        assertThat(firstGlobalIndex).isNotNull()
+        assertThat(replayScenes.first()).isNotIn(scenes.subList(0, deliveredAtThePause))
+    }
+
+    private class WholeMatch {
+
+        val scenes = AtomicReference<List<PitchScene>>()
+        val deliveredAtTheFirstPause = AtomicInteger(-1)
+    }
+
+    private fun assertTheEngineStoppedWithoutMoves(
+        observation: EngineObservation,
+        viewModel: MatchViewModel,
+        before: MatchScreenState,
+    ) {
+        observation.awaitTheEngineStopped()
+        main.scheduler.advanceUntilIdle()
+        assertThat(observation.stoppedBy.get()).isInstanceOf(CancellationException::class.java)
+        assertThat(observation.settledMoves.get()).isZero()
+        assertThat(viewModel.state.value).isEqualTo(before)
+    }
+
+    private fun framesOfTheFirstReplayIn(playing: List<MatchScreenState.Playing>): List<FieldFrame> {
+        val frames = playing.map { it.field }.dropWhile { it == null }.takeWhile { it != null }.filterNotNull()
+        return frames.filterIndexed { index, frame -> index == 0 || frame !== frames[index - 1] }
+    }
+
+    private suspend fun openTheDugoutWithAnAcceptedSubstitution(
+        viewModel: MatchViewModel,
+        viewMode: MatchViewMode = MatchViewMode.HIGHLIGHTS,
+    ): MatchScreenState {
+        viewModel.start(home, away, ReferenceMatch.SEED, MatchSide.HOME, viewMode)
         viewModel.state.first { it is MatchScreenState.Playing }
         viewModel.requestDugout()
         val opened = viewModel.state.first { it is MatchScreenState.InDugout } as MatchScreenState.InDugout
@@ -362,7 +495,11 @@ class MatchViewModelDugoutTest {
         return viewModel.state.first { it is MatchScreenState.InDugout && it.dugout.lastReply != null }
     }
 
-    private fun viewModelPlaying(game: HighlightsGame) = MatchViewModel(config, game, engineDispatcher)
+    private fun viewModelPlaying(game: HighlightsGame) =
+        MatchViewModel(config, game, noFullMatch, engineDispatcher)
+
+    private fun viewModelPlayingFullMatch(game: FullMatchGame) =
+        MatchViewModel(config, noHighlights, game, engineDispatcher)
 
     private fun aSubstitutionIn(view: DugoutView): Pair<RosterRow, RosterRow> {
         val onPitch = view.sections.first { it.kind == RosterKind.ON_PITCH }.rows
@@ -435,11 +572,7 @@ class MatchViewModelDugoutTest {
 
     private fun gameObserving(observation: EngineObservation): HighlightsGame {
         val preparation = MatchPreparation.standard()
-        val handControl = { prepared: PreparedMatch, side: MatchSide, session: DugoutSession ->
-            val handedOver = preparation.handControlTo(prepared, side, session)
-            val human = handedOver.coaches().home()
-            handedOver.withCoach(side, ObservedCoach(human, observation))
-        }
+        val handControl = observingHandControl(preparation, observation)
         val live = LiveHighlightsGame(preparation::prepare, handControl, LiveHighlightsMatch.standard(config))
         return HighlightsGame { homeSquad, awaySquad, seed, listener, control ->
             try {
@@ -484,6 +617,92 @@ class MatchViewModelDugoutTest {
         check(refused.dugout.lastReply.text.contains("in porta non ci sarebbe esattamente un portiere"))
         viewModel.resume()
     }
+
+    private fun observingHandControl(
+        preparation: MatchPreparation,
+        observation: EngineObservation,
+    ): (PreparedMatch, MatchSide, DugoutSession) -> PreparedMatch = { prepared, side, session ->
+        val handedOver = preparation.handControlTo(prepared, side, session)
+        val human = handedOver.coaches().home()
+        handedOver.withCoach(side, ObservedCoach(human, observation))
+    }
+
+    private fun fullMatchGameObserving(observation: EngineObservation): FullMatchGame {
+        val preparation = MatchPreparation.standard()
+        val handControl = observingHandControl(preparation, observation)
+        val live = LiveFullMatchGame(preparation::prepare, handControl, LiveFullMatch.standard(config))
+        return FullMatchGame { homeSquad, awaySquad, seed, listener, control ->
+            try {
+                live.play(homeSquad, awaySquad, seed, listener, control)
+            } catch (stopped: CancellationException) {
+                observation.engineStoppedBy(stopped)
+                throw stopped
+            }
+        }
+    }
+
+    private fun gameKeepingTheScenesOfTheWholeMatch(wholeMatch: WholeMatch): HighlightsGame {
+        val preparation = MatchPreparation.standard()
+        val liveMatch = LiveMatch(MatchEngine(EngineConfig.defaults()))
+        val match = LiveHighlightsMatch.standardWithReplays(config, liveMatch)
+        val choreographer = FieldChoreographer(ChoreographyConfig.defaults())
+        return HighlightsGame { homeSquad, awaySquad, seed, listener, control ->
+            val prepared = preparation.prepare(homeSquad, awaySquad)
+            val liveHighlights = match.createLiveHighlights(prepared, listener)
+            val coachName = prepared.names().coachOf(control!!.side)
+            val delivered = AtomicInteger()
+            val countingObserver = object : MatchObserver {
+                override fun eventsHappened(newEvents: List<MatchEvent>) {
+                    delivered.addAndGet(newEvents.size)
+                    liveHighlights.eventsHappened(newEvents)
+                }
+
+                override fun matchFinished() = liveHighlights.matchFinished()
+            }
+            val alignAndRememberThePause = {
+                wholeMatch.deliveredAtTheFirstPause.compareAndSet(-1, delivered.get())
+                liveHighlights.catchUpForPause()
+            }
+            val session = control.sessionFor(coachName, alignAndRememberThePause)
+            val playable = preparation.handControlTo(prepared, control.side, session)
+            val events = liveMatch.play(playable, seed, countingObserver)
+            wholeMatch.scenes.set(choreographer.scenesOf(prepared.home(), prepared.away(), events))
+            MatchSummaryCalculator().summarize(events)
+        }
+    }
+
+    private fun gameOpeningTheDugoutAfterAReplay(sheet: TeamSheet) = HighlightsGame { _, _, _, listener, control ->
+        val session = control!!.sessionFor(COACH_NAME) { listener.chroniclePaused() }
+        listener.segmentNarrated(ScriptedSegments.replayStop())
+        session.prepareForPause()
+        session.open(sheet, ScriptedDugout.plannedMovesAcceptingEverything(sheet))
+        listener.chronicleFinished()
+        summaryOfAnyMatch
+    }
+
+    private fun fullMatchGameOpeningTheDugoutAfterTwoDeliveries(sheet: TeamSheet) =
+        FullMatchGame { _, _, _, listener, control ->
+            val session = control!!.sessionFor(COACH_NAME) { listener.matchPaused() }
+            val startingScene = ScriptedSegments.sceneWithBallAt(0.5)
+            val movedScene = ScriptedSegments.sceneWithBallAt(0.8)
+            val movement = Duration.ofMillis(100)
+            val firstDelivery = listOf(
+                HighlightBeat.FieldShown(startingScene),
+                HighlightBeat.Show.field("frame 1", ScriptedSegments.viewAt(1)),
+            )
+            val secondDelivery = listOf(
+                HighlightBeat.FieldMove(movedScene, movement),
+                HighlightBeat.Show.field("frame 2", ScriptedSegments.viewAt(2)),
+            )
+            val thirdDelivery = listOf(HighlightBeat.Show.field("frame 3", ScriptedSegments.viewAt(3)))
+            listener.beatsReady(firstDelivery)
+            listener.beatsReady(secondDelivery)
+            session.prepareForPause()
+            session.open(sheet, ScriptedDugout.plannedMovesAcceptingEverything(sheet))
+            listener.beatsReady(thirdDelivery)
+            listener.matchFinished()
+            summaryOfAnyMatch
+        }
 
     private fun gameOpeningTheDugoutAfterTwoFrames(
         sheet: TeamSheet,

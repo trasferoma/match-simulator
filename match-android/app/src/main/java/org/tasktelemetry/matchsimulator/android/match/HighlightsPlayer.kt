@@ -13,6 +13,8 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
 
     private val screen = MutableStateFlow<MatchScreenState>(MatchScreenState.Starting)
 
+    private var field: FieldFrame? = null
+
     val state: StateFlow<MatchScreenState> = screen.asStateFlow()
 
     suspend fun play(steps: ReceiveChannel<MatchStep>) {
@@ -64,6 +66,9 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
         when (beat) {
             is HighlightBeat.Show -> show(beat)
             is HighlightBeat.Wait -> waitFor(beat)
+            is HighlightBeat.FieldShown -> showField(beat)
+            is HighlightBeat.FieldMove -> moveField(beat)
+            is HighlightBeat.FieldHidden -> hideField()
         }
     }
 
@@ -71,12 +76,38 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
         val toldSoFar = screen.value.lines
         val told = if (show.hasText()) toldSoFar + show.text() else toldSoFar
         val request = gate.currentRequest()
-        screen.value = MatchScreenState.Playing(show.view(), told, request)
+        screen.value = MatchScreenState.Playing(show.view(), told, request, field)
     }
 
     private suspend fun waitFor(wait: HighlightBeat.Wait) {
         val millis = wait.duration().toMillis()
         delay(millis)
+    }
+
+    private fun showField(shown: HighlightBeat.FieldShown) {
+        val frame = FieldFrame(shown.scene(), 0)
+        publishField(frame)
+    }
+
+    private suspend fun moveField(move: HighlightBeat.FieldMove) {
+        check(field != null) { "the field moved, but it was not shown" }
+        val millis = move.duration().toMillis()
+        val frame = FieldFrame(move.scene(), millis)
+        publishField(frame)
+        delay(millis)
+    }
+
+    private fun hideField() {
+        check(field != null) { "the field was hidden, but it was not shown" }
+        publishField(null)
+    }
+
+    private fun publishField(frame: FieldFrame?) {
+        field = frame
+        val current = screen.value
+        if (current is MatchScreenState.Playing) {
+            screen.value = current.copy(field = frame)
+        }
     }
 
     private fun openDugout(dugout: DugoutState) {
@@ -104,6 +135,6 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
         check(current is MatchScreenState.InDugout) { "the dugout closed while it was not open" }
         gate.dugoutClosed()
         val request = gate.currentRequest()
-        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request)
+        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request, field)
     }
 }

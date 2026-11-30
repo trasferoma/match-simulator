@@ -45,8 +45,17 @@ class LiveHighlightsGame(
     companion object {
 
         fun standard(config: HighlightsConfig): LiveHighlightsGame {
-            val preparation = MatchPreparation.standard()
             val match = LiveHighlightsMatch.standard(config)
+            return around(match)
+        }
+
+        fun standardWithReplays(config: HighlightsConfig): LiveHighlightsGame {
+            val match = LiveHighlightsMatch.standardWithReplays(config)
+            return around(match)
+        }
+
+        private fun around(match: LiveHighlightsMatch): LiveHighlightsGame {
+            val preparation = MatchPreparation.standard()
             return LiveHighlightsGame(preparation::prepare, preparation::handControlTo, match)
         }
     }

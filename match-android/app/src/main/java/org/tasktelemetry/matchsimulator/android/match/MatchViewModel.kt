@@ -16,6 +16,7 @@ import org.tasktelemetry.matchsimulator.android.dugout.DugoutControls
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutGate
 import org.tasktelemetry.matchsimulator.android.dugout.HumanControl
 import org.tasktelemetry.matchsimulator.android.dugout.PhoneDugout
+import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.dugout.DugoutPresenter
 import org.tasktelemetry.matchsimulator.engine.MatchSide
@@ -28,7 +29,8 @@ import org.tasktelemetry.matchsimulator.summary.MatchSummary
 
 class MatchViewModel(
     private val config: HighlightsConfig,
-    private val game: HighlightsGame,
+    private val highlightsGame: HighlightsGame,
+    private val fullMatchGame: FullMatchGame,
     private val engineDispatcher: CoroutineDispatcher,
 ) : ViewModel(), DugoutControls {
 
@@ -44,7 +46,13 @@ class MatchViewModel(
 
     val frameMillis: Int = config.framePause().toMillis().toInt()
 
-    fun start(home: Squad, away: Squad, seed: Long, controlledSide: MatchSide? = null) {
+    fun start(
+        home: Squad,
+        away: Squad,
+        seed: Long,
+        controlledSide: MatchSide? = null,
+        viewMode: MatchViewMode = MatchViewMode.HIGHLIGHTS,
+    ) {
         check(!started) { "the match has already been started" }
         started = true
         val control = controlledSide?.let(::createHumanControl)
@@ -52,7 +60,7 @@ class MatchViewModel(
         if (isControlled) {
             watchTheEndOfTheMatch()
         }
-        viewModelScope.launch(engineDispatcher) { playTheMatch(home, away, seed, control) }
+        viewModelScope.launch(engineDispatcher) { playTheMatch(home, away, seed, control, viewMode) }
         viewModelScope.launch { showTheMatch(seed, isControlled) }
     }
 
@@ -129,11 +137,9 @@ class MatchViewModel(
         player.announceMatchOver()
     }
 
-    private fun playTheMatch(home: Squad, away: Squad, seed: Long, control: HumanControl?) {
-        val pace = HighlightsPace(config)
-        val listener = ChannelHighlightsListener(pace, steps)
+    private fun playTheMatch(home: Squad, away: Squad, seed: Long, control: HumanControl?, viewMode: MatchViewMode) {
         try {
-            val matchSummary = game.play(home, away, seed, listener, control)
+            val matchSummary = playInTheMode(viewMode, home, away, seed, control)
             gate.matchOver()
             summary.complete(matchSummary)
             steps.close()
@@ -143,6 +149,29 @@ class MatchViewModel(
         } catch (failure: Throwable) {
             steps.close(failure)
         }
+    }
+
+    private fun playInTheMode(
+        viewMode: MatchViewMode,
+        home: Squad,
+        away: Squad,
+        seed: Long,
+        control: HumanControl?,
+    ): MatchSummary =
+        when (viewMode) {
+            MatchViewMode.HIGHLIGHTS -> playHighlightsWithReplays(home, away, seed, control)
+            MatchViewMode.FULL_MATCH -> playFullMatch(home, away, seed, control)
+        }
+
+    private fun playHighlightsWithReplays(home: Squad, away: Squad, seed: Long, control: HumanControl?): MatchSummary {
+        val pace = HighlightsPace.withReplays(config)
+        val listener = ChannelHighlightsListener(pace, steps)
+        return highlightsGame.play(home, away, seed, listener, control)
+    }
+
+    private fun playFullMatch(home: Squad, away: Squad, seed: Long, control: HumanControl?): MatchSummary {
+        val listener = ChannelFullMatchListener(steps)
+        return fullMatchGame.play(home, away, seed, listener, control)
     }
 
     private suspend fun showTheMatch(seed: Long, controlled: Boolean) {
@@ -169,8 +198,9 @@ class MatchViewModel(
 
         fun standard(): MatchViewModel {
             val config = HighlightsConfigReader().readDefault()
-            val game = LiveHighlightsGame.standard(config)
-            return MatchViewModel(config, game, Dispatchers.Default)
+            val highlightsGame = LiveHighlightsGame.standardWithReplays(config)
+            val fullMatchGame = LiveFullMatchGame.standard(config)
+            return MatchViewModel(config, highlightsGame, fullMatchGame, Dispatchers.Default)
         }
     }
 }

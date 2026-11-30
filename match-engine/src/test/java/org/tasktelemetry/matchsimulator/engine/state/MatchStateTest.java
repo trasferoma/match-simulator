@@ -207,4 +207,66 @@ void rejectsMissingValues() {
         assertThatThrownBy(() -> MatchState.openPlay(MatchSide.HOME, zone).withLastPasser(null))
                 .isInstanceOf(NullPointerException.class);
     }
+
+    @Test
+    void anOpenPlayStateRemembersTheReceiverAndMovingKeepsHimWhileTheLastPasserStaysApart() {
+        Player passer = TestTeams.player("Rossi", Role.MIDFIELDER, TestTeams.uniform(60));
+        Player receiver = TestTeams.player("Bianchi", Role.FORWARD, TestTeams.uniform(60));
+        Zone other = PitchLayout.standard().zones().getFirst();
+
+        MatchState afterPass = MatchState.openPlay(MatchSide.HOME, zone).withLastPasser(passer)
+                .withReceiver(receiver);
+
+        assertThat(afterPass.hasReceiver()).isTrue();
+        assertThat(afterPass.receiver()).isEqualTo(receiver);
+        assertThat(afterPass.lastPasser()).isEqualTo(passer);
+        assertThat(afterPass.movedTo(other).receiver()).isEqualTo(receiver);
+        assertThat(afterPass.withoutLastPasser().receiver()).isEqualTo(receiver);
+        assertThat(MatchState.openPlay(MatchSide.HOME, zone).hasReceiver()).isFalse();
+    }
+
+    @Test
+    void consumingTheReceiverLeavesTheStateAsItWasWithoutHim() {
+        Player passer = TestTeams.player("Rossi", Role.MIDFIELDER, TestTeams.uniform(60));
+        Player receiver = TestTeams.player("Bianchi", Role.FORWARD, TestTeams.uniform(60));
+        MatchState afterPass = MatchState.openPlay(MatchSide.HOME, zone).withLastPasser(passer)
+                .withReceiver(receiver);
+
+        MatchState consumed = afterPass.withoutReceiver();
+
+        assertThat(consumed.hasReceiver()).isFalse();
+        assertThat(consumed).isEqualTo(MatchState.openPlay(MatchSide.HOME, zone).withLastPasser(passer));
+    }
+
+    @Test
+    void openingPlayAgainStartingACounterAttackOrStartingACrossForgetsTheReceiver() {
+        Player receiver = TestTeams.player("Bianchi", Role.FORWARD, TestTeams.uniform(60));
+        MatchState afterPass = MatchState.openPlay(MatchSide.HOME, zone).withReceiver(receiver);
+
+        assertThat(afterPass.inOpenPlay().hasReceiver()).isFalse();
+        assertThat(afterPass.inCounterAttack().hasReceiver()).isFalse();
+        assertThat(afterPass.withCrossInFlightFrom(receiver).hasReceiver()).isFalse();
+    }
+
+    @Test
+    void rejectsAReceiverOutsideOpenBuildUpPlayOrWithACrossInFlight() {
+        Player receiver = TestTeams.player("Bianchi", Role.FORWARD, TestTeams.uniform(60));
+
+        assertThatThrownBy(() -> MatchState.forSetPiece(MatchSide.HOME, zone, SetPieceKind.CORNER)
+                .withReceiver(receiver))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("a pass receiver can be remembered only in open build-up play");
+        assertThatThrownBy(() -> MatchState.openPlay(MatchSide.HOME, zone).inCounterAttack()
+                .withReceiver(receiver))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> MatchState.openPlay(MatchSide.HOME, zone).withCrossInFlightFrom(receiver)
+                .withReceiver(receiver))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void rejectsANullReceiver() {
+        assertThatThrownBy(() -> MatchState.openPlay(MatchSide.HOME, zone).withReceiver(null))
+                .isInstanceOf(NullPointerException.class);
+    }
 }

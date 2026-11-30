@@ -92,4 +92,43 @@ class TeamChoiceTest {
             assertThat(saved?.let(TeamChoice.Saver::restore)).isEqualTo(choice)
         }
     }
+
+    @Test
+    fun theHighlightsViewIsTheDefaultAndTheRequestCarriesIt() {
+        val choice = TeamChoice.initial(teams)
+
+        assertThat(choice.viewMode).isEqualTo(MatchViewMode.HIGHLIGHTS)
+        assertThat(choice.requestFor(teams, 1L)!!.viewMode).isEqualTo(MatchViewMode.HIGHLIGHTS)
+    }
+
+    @Test
+    fun theRequestCarriesTheChosenViewMode() {
+        val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.FULL_MATCH)
+
+        val request = choice.requestFor(teams, 5L)
+
+        assertThat(request).isEqualTo(MatchRequest(valid, valid, 5L, null, MatchViewMode.FULL_MATCH))
+    }
+
+    @Test
+    fun theViewModeSurvivesChangingTeamsSeedAndControlledSide() {
+        val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.FULL_MATCH)
+
+        val changed = choice.withAway(other.fileName).withSeedText("9").withControlledSide(MatchSide.HOME)
+
+        assertThat(changed.viewMode).isEqualTo(MatchViewMode.FULL_MATCH)
+    }
+
+    @Test
+    fun theViewModeIsSavedAndRestoredTogetherWithTheOtherValues() {
+        val allowEverything = SaverScope { true }
+        MatchViewMode.entries.forEach { mode ->
+            val choice = TeamChoice.initial(teams).withControlledSide(MatchSide.AWAY).withViewMode(mode)
+
+            val saved = with(TeamChoice.Saver) { allowEverything.save(choice) }
+
+            assertThat(saved as List<*>).hasSize(5)
+            assertThat(saved?.let(TeamChoice.Saver::restore)).isEqualTo(choice)
+        }
+    }
 }
