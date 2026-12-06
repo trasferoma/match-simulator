@@ -24,13 +24,4 @@ class DugoutTextMessagesTest {
             assertThat(italian.text(text, NINE_ARGUMENTS)).as(text.name()).isNotBlank().doesNotContain("{");
         }
     }
-
-    @Test
-    void everyAttributeAbbreviationIsThreeCapitalLetters() {
-        for (DugoutText text : DugoutText.values()) {
-            if (text.name().endsWith("_ABBREVIATION")) {
-                assertThat(italian.text(text)).as(text.name()).matches("[A-Z]{3}");
-            }
-        }
-    }
 }

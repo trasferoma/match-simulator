@@ -33,6 +33,8 @@
     <string name="dugout_formation_list">Modulo</string>
     <string name="dugout_style_list">Stile</string>
     <string name="dugout_substitution_hint">Tocca prima chi esce fra i giocatori in campo, poi chi entra fra quelli in panchina.</string>
+    <string name="dugout_stars_description">Valutazione: %1$d stelle su %2$d</string>
+    <string name="dugout_out_of_position">Fuori ruolo</string>
     <string name="dugout_undo">Annulla mosse</string>
     <string name="dugout_resume">Riprendi</string>
     <string name="dugout_proposal_title">Cambio di modulo</string>

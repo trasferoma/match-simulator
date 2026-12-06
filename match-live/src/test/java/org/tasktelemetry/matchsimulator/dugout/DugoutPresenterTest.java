@@ -19,7 +19,6 @@ import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult;
 import org.tasktelemetry.matchsimulator.engine.intervention.RefusalReason;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
-import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
@@ -111,15 +110,32 @@ class DugoutPresenterTest {
     }
 
     @Test
-    void aPlayerOutOfPositionKeepsHisBaseRoleAndIsMarkedInThePosition() {
+    void aPlayerOutOfPositionKeepsHisBaseRoleAndIsFlaggedOutOfPosition() {
         Player defenderPlayingUpFront = fixture.starter(Role.DEFENDER, 0);
+        Player defenderInPlace = fixture.starter(Role.DEFENDER, 1);
         TeamSheet sheet = fixture.sheetAfter(fixture.kickOff(),
                 fixture.moved(defenderPlayingUpFront, Role.FORWARD, 40));
 
-        RosterRow row = rowOf(viewOf(sheet), fixture.numberOf(sheet, defenderPlayingUpFront));
+        DugoutView view = viewOf(sheet);
 
-        assertThat(row.position()).isEqualTo("in attacco (difensore, fuori ruolo)");
-        assertThat(row.role()).isEqualTo("difensore");
+        RosterRow movedRow = rowOf(view, fixture.numberOf(sheet, defenderPlayingUpFront));
+        assertThat(movedRow.position()).isEqualTo("in attacco (difensore)");
+        assertThat(movedRow.role()).isEqualTo("difensore");
+        assertThat(movedRow.outOfPosition()).isTrue();
+        assertThat(rowOf(view, fixture.numberOf(sheet, defenderInPlace)).outOfPosition()).isFalse();
+    }
+
+    @Test
+    void onlyThePlayersOnThePitchCanBeFlaggedOutOfPosition() {
+        TeamSheet sheet = fixture.sheetAtKickOff();
+
+        DugoutView view = viewOf(sheet);
+
+        RosterSection bench = view.sections().stream()
+                .filter(section -> section.kind() == RosterKind.ON_BENCH)
+                .findFirst()
+                .orElseThrow();
+        assertThat(bench.rows()).extracting(RosterRow::outOfPosition).containsOnly(false);
     }
 
     @Test
@@ -148,18 +164,15 @@ class DugoutPresenterTest {
     }
 
     @Test
-    void everyRowHasTheNineAttributesInOrderWithTheirAbbreviations() {
+    void everyRowCarriesTheStarsOfThePlayerComputedOnHisNaturalRole() {
         Player defender = fixture.starter(Role.DEFENDER, 0);
         TeamSheet sheet = fixture.sheetAtKickOff();
-        PlayerAttributes attributes = defender.attributes();
+        int expectedStars = new StarRater().starsOf(defender);
 
         RosterRow row = rowOf(viewOf(sheet), fixture.numberOf(sheet, defender));
 
-        assertThat(row.attributes()).containsExactly(new AttributeValue("PAS", attributes.passing()),
-                new AttributeValue("DRI", attributes.dribbling()), new AttributeValue("TIR", attributes.shooting()),
-                new AttributeValue("CON", attributes.tackling()), new AttributeValue("POS", attributes.positioning()),
-                new AttributeValue("VEL", attributes.pace()), new AttributeValue("AER", attributes.aerial()),
-                new AttributeValue("POR", attributes.goalkeeping()), new AttributeValue("RES", attributes.stamina()));
+        assertThat(row.stars()).isEqualTo(expectedStars);
+        assertThat(row.stars()).isBetween(1, StarRater.MAX_STARS);
     }
 
     @Test

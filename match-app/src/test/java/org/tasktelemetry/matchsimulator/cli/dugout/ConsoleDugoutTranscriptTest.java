@@ -273,25 +273,25 @@ class ConsoleDugoutTranscriptTest {
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
-             1 Marco Bianchi      in porta (portiere)             PAS  58 DRI  55 TIR  52 CON  55 POS  78 VEL  56 AER  69 POR  84 RES  60  fresco
-             2 Luca Ferri         in difesa (difensore)           PAS  63 DRI  58 TIR  50 CON  75 POS  76 VEL  65 AER  76 POR  32 RES  58  fresco
-             3 Paolo Greco        in difesa (difensore)           PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  52  fresco
-             4 Davide Serra       in difesa (difensore)           PAS  62 DRI  57 TIR  54 CON  74 POS  75 VEL  64 AER  75 POR  36 RES  70  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  PAS  77 DRI  72 TIR  62 CON  67 POS  68 VEL  67 AER  62 POR  30 RES  74  fresco
-             6 Matteo Gallo       a centrocampo (centrocampista)  PAS  78 DRI  68 TIR  63 CON  68 POS  69 VEL  68 AER  58 POR  31 RES  68  fresco
-             7 Simone Fontana     in attacco (attaccante)         PAS  66 DRI  77 TIR  80 CON  42 POS  65 VEL  74 AER  71 POR  34 RES  48  fresco
-             8 Enrico Pellegrini  in difesa (difensore)           PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  45  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  PAS  76 DRI  71 TIR  66 CON  66 POS  67 VEL  66 AER  61 POR  34 RES  79  fresco
-            10 Daniele Costa      in attacco (attaccante)         PAS  67 DRI  78 TIR  76 CON  43 POS  66 VEL  75 AER  72 POR  30 RES  40  fresco
-            11 Emanuele Sala      in attacco (attaccante)         PAS  65 DRI  76 TIR  79 CON  46 POS  64 VEL  73 AER  70 POR  33 RES  31  fresco
+             1 Marco Bianchi      in porta (portiere)             ****-  fresco
+             2 Luca Ferri         in difesa (difensore)           ****-  fresco
+             3 Paolo Greco        in difesa (difensore)           ****-  fresco
+             4 Davide Serra       in difesa (difensore)           ****-  fresco
+             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
+             6 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
+             7 Simone Fontana     in attacco (attaccante)         ****-  fresco
+             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+            10 Daniele Costa      in attacco (attaccante)         ****-  fresco
+            11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  66
-            13 Stefano Moretti    centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  82
-            14 Nicola Rinaldi     centrocampista  PAS  75 DRI  70 TIR  65 CON  70 POS  66 VEL  65 AER  60 POR  33 RES  88
-            15 Roberto Villa      attaccante      PAS  64 DRI  75 TIR  78 CON  45 POS  68 VEL  72 AER  69 POR  32 RES  33
-            16 Giorgio Neri       portiere        PAS  61 DRI  58 TIR  50 CON  53 POS  76 VEL  59 AER  72 POR  82 RES  55
-            17 Claudio Riva       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  62
-            18 Alessio Marini     centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  85
+            12 Andrea Conti       difensore       ****-
+            13 Stefano Moretti    centrocampista  ****-
+            14 Nicola Rinaldi     centrocampista  ****-
+            15 Roberto Villa      attaccante      ****-
+            16 Giorgio Neri       portiere        ****-
+            17 Claudio Riva       difensore       ****-
+            18 Alessio Marini     centrocampista  ****-
             """;
 
     private static final String FULL_SHEET_SESSION = """
@@ -299,24 +299,24 @@ class ConsoleDugoutTranscriptTest {
             Gioco offensivo, modulo 3-3-4, cambi 1 di 5
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
-             1 Marco Bianchi      in porta (portiere)                  PAS  58 DRI  55 TIR  52 CON  55 POS  78 VEL  56 AER  69 POR  84 RES  60  fresco
-             2 Luca Ferri         in difesa (difensore)                PAS  63 DRI  58 TIR  50 CON  75 POS  76 VEL  65 AER  76 POR  32 RES  58  stanco
-             3 Paolo Greco        in attacco (difensore, fuori ruolo)  PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  52  fresco
-             4 Davide Serra       in difesa (difensore)                PAS  62 DRI  57 TIR  54 CON  74 POS  75 VEL  64 AER  75 POR  36 RES  70  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)       PAS  77 DRI  72 TIR  62 CON  67 POS  68 VEL  67 AER  62 POR  30 RES  74  fresco  ammonito
-             7 Simone Fontana     in attacco (attaccante)              PAS  66 DRI  77 TIR  80 CON  42 POS  65 VEL  74 AER  71 POR  34 RES  48  sfinito
-             8 Enrico Pellegrini  in difesa (difensore)                PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  45  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)       PAS  76 DRI  71 TIR  66 CON  66 POS  67 VEL  66 AER  61 POR  34 RES  79  fresco
-            10 Daniele Costa      in attacco (attaccante)              PAS  67 DRI  78 TIR  76 CON  43 POS  66 VEL  75 AER  72 POR  30 RES  40  fresco
-            11 Emanuele Sala      in attacco (attaccante)              PAS  65 DRI  76 TIR  79 CON  46 POS  64 VEL  73 AER  70 POR  33 RES  31  fresco
-            13 Stefano Moretti    a centrocampo (centrocampista)       PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  82  fresco
+             1 Marco Bianchi      in porta (portiere)             ****-  fresco
+             2 Luca Ferri         in difesa (difensore)           ****-  stanco
+             3 Paolo Greco      ! in attacco (difensore)          ****-  fresco
+             4 Davide Serra       in difesa (difensore)           ****-  fresco
+             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco  ammonito
+             7 Simone Fontana     in attacco (attaccante)         ****-  sfinito
+             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+            10 Daniele Costa      in attacco (attaccante)         ****-  fresco
+            11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
+            13 Stefano Moretti    a centrocampo (centrocampista)  ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  66
-            14 Nicola Rinaldi     centrocampista  PAS  75 DRI  70 TIR  65 CON  70 POS  66 VEL  65 AER  60 POR  33 RES  88
-            15 Roberto Villa      attaccante      PAS  64 DRI  75 TIR  78 CON  45 POS  68 VEL  72 AER  69 POR  32 RES  33
-            16 Giorgio Neri       portiere        PAS  61 DRI  58 TIR  50 CON  53 POS  76 VEL  59 AER  72 POR  82 RES  55
-            17 Claudio Riva       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  62
-            18 Alessio Marini     centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  85
+            12 Andrea Conti       difensore       ****-
+            14 Nicola Rinaldi     centrocampista  ****-
+            15 Roberto Villa      attaccante      ****-
+            16 Giorgio Neri       portiere        ****-
+            17 Claudio Riva       difensore       ****-
+            18 Alessio Marini     centrocampista  ****-
             Non più disponibili
              6 Matteo Gallo       sostituito
             Mosse accettate: nessuna
@@ -336,25 +336,25 @@ class ConsoleDugoutTranscriptTest {
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
-             1 Marco Bianchi      in porta (portiere)             PAS  58 DRI  55 TIR  52 CON  55 POS  78 VEL  56 AER  69 POR  84 RES  60  fresco
-             2 Luca Ferri         in difesa (difensore)           PAS  63 DRI  58 TIR  50 CON  75 POS  76 VEL  65 AER  76 POR  32 RES  58  fresco
-             3 Paolo Greco        in difesa (difensore)           PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  52  fresco
-             4 Davide Serra       in difesa (difensore)           PAS  62 DRI  57 TIR  54 CON  74 POS  75 VEL  64 AER  75 POR  36 RES  70  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  PAS  77 DRI  72 TIR  62 CON  67 POS  68 VEL  67 AER  62 POR  30 RES  74  fresco
-             6 Matteo Gallo       a centrocampo (centrocampista)  PAS  78 DRI  68 TIR  63 CON  68 POS  69 VEL  68 AER  58 POR  31 RES  68  fresco
-             7 Simone Fontana     in attacco (attaccante)         PAS  66 DRI  77 TIR  80 CON  42 POS  65 VEL  74 AER  71 POR  34 RES  48  fresco
-             8 Enrico Pellegrini  in difesa (difensore)           PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  45  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  PAS  76 DRI  71 TIR  66 CON  66 POS  67 VEL  66 AER  61 POR  34 RES  79  fresco
-            10 Daniele Costa      in attacco (attaccante)         PAS  67 DRI  78 TIR  76 CON  43 POS  66 VEL  75 AER  72 POR  30 RES  40  fresco
-            11 Emanuele Sala      in attacco (attaccante)         PAS  65 DRI  76 TIR  79 CON  46 POS  64 VEL  73 AER  70 POR  33 RES  31  fresco
+             1 Marco Bianchi      in porta (portiere)             ****-  fresco
+             2 Luca Ferri         in difesa (difensore)           ****-  fresco
+             3 Paolo Greco        in difesa (difensore)           ****-  fresco
+             4 Davide Serra       in difesa (difensore)           ****-  fresco
+             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
+             6 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
+             7 Simone Fontana     in attacco (attaccante)         ****-  fresco
+             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+            10 Daniele Costa      in attacco (attaccante)         ****-  fresco
+            11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  66
-            13 Stefano Moretti    centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  82
-            14 Nicola Rinaldi     centrocampista  PAS  75 DRI  70 TIR  65 CON  70 POS  66 VEL  65 AER  60 POR  33 RES  88
-            15 Roberto Villa      attaccante      PAS  64 DRI  75 TIR  78 CON  45 POS  68 VEL  72 AER  69 POR  32 RES  33
-            16 Giorgio Neri       portiere        PAS  61 DRI  58 TIR  50 CON  53 POS  76 VEL  59 AER  72 POR  82 RES  55
-            17 Claudio Riva       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  62
-            18 Alessio Marini     centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  85
+            12 Andrea Conti       difensore       ****-
+            13 Stefano Moretti    centrocampista  ****-
+            14 Nicola Rinaldi     centrocampista  ****-
+            15 Roberto Villa      attaccante      ****-
+            16 Giorgio Neri       portiere        ****-
+            17 Claudio Riva       difensore       ****-
+            18 Alessio Marini     centrocampista  ****-
             Mosse accettate:
             1. cambio, fuori Luca Ferri e dentro Andrea Conti
             2. gioco offensivo
@@ -375,25 +375,25 @@ class ConsoleDugoutTranscriptTest {
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
-             1 Marco Bianchi      in porta (portiere)             PAS  58 DRI  55 TIR  52 CON  55 POS  78 VEL  56 AER  69 POR  84 RES  60  fresco
-             2 Luca Ferri         in difesa (difensore)           PAS  63 DRI  58 TIR  50 CON  75 POS  76 VEL  65 AER  76 POR  32 RES  58  fresco
-             3 Paolo Greco        in difesa (difensore)           PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  52  fresco
-             4 Davide Serra       in difesa (difensore)           PAS  62 DRI  57 TIR  54 CON  74 POS  75 VEL  64 AER  75 POR  36 RES  70  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  PAS  77 DRI  72 TIR  62 CON  67 POS  68 VEL  67 AER  62 POR  30 RES  74  fresco
-             6 Matteo Gallo       a centrocampo (centrocampista)  PAS  78 DRI  68 TIR  63 CON  68 POS  69 VEL  68 AER  58 POR  31 RES  68  fresco
-             7 Simone Fontana     in attacco (attaccante)         PAS  66 DRI  77 TIR  80 CON  42 POS  65 VEL  74 AER  71 POR  34 RES  48  fresco
-             8 Enrico Pellegrini  in difesa (difensore)           PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  45  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  PAS  76 DRI  71 TIR  66 CON  66 POS  67 VEL  66 AER  61 POR  34 RES  79  fresco
-            10 Daniele Costa      in attacco (attaccante)         PAS  67 DRI  78 TIR  76 CON  43 POS  66 VEL  75 AER  72 POR  30 RES  40  fresco
-            11 Emanuele Sala      in attacco (attaccante)         PAS  65 DRI  76 TIR  79 CON  46 POS  64 VEL  73 AER  70 POR  33 RES  31  fresco
+             1 Marco Bianchi      in porta (portiere)             ****-  fresco
+             2 Luca Ferri         in difesa (difensore)           ****-  fresco
+             3 Paolo Greco        in difesa (difensore)           ****-  fresco
+             4 Davide Serra       in difesa (difensore)           ****-  fresco
+             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
+             6 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
+             7 Simone Fontana     in attacco (attaccante)         ****-  fresco
+             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+            10 Daniele Costa      in attacco (attaccante)         ****-  fresco
+            11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  66
-            13 Stefano Moretti    centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  82
-            14 Nicola Rinaldi     centrocampista  PAS  75 DRI  70 TIR  65 CON  70 POS  66 VEL  65 AER  60 POR  33 RES  88
-            15 Roberto Villa      attaccante      PAS  64 DRI  75 TIR  78 CON  45 POS  68 VEL  72 AER  69 POR  32 RES  33
-            16 Giorgio Neri       portiere        PAS  61 DRI  58 TIR  50 CON  53 POS  76 VEL  59 AER  72 POR  82 RES  55
-            17 Claudio Riva       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  62
-            18 Alessio Marini     centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  85
+            12 Andrea Conti       difensore       ****-
+            13 Stefano Moretti    centrocampista  ****-
+            14 Nicola Rinaldi     centrocampista  ****-
+            15 Roberto Villa      attaccante      ****-
+            16 Giorgio Neri       portiere        ****-
+            17 Claudio Riva       difensore       ****-
+            18 Alessio Marini     centrocampista  ****-
             Mosse accettate:
             1. spostamenti: Daniele Costa in difesa
             Dopo le mosse: gioco offensivo, modulo 5-3-2
@@ -422,25 +422,25 @@ class ConsoleDugoutTranscriptTest {
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
-             1 Marco Bianchi      in porta (portiere)             PAS  58 DRI  55 TIR  52 CON  55 POS  78 VEL  56 AER  69 POR  84 RES  60  fresco
-             2 Luca Ferri         in difesa (difensore)           PAS  63 DRI  58 TIR  50 CON  75 POS  76 VEL  65 AER  76 POR  32 RES  58  fresco
-             3 Paolo Greco        in difesa (difensore)           PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  52  fresco
-             4 Davide Serra       in difesa (difensore)           PAS  62 DRI  57 TIR  54 CON  74 POS  75 VEL  64 AER  75 POR  36 RES  70  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  PAS  77 DRI  72 TIR  62 CON  67 POS  68 VEL  67 AER  62 POR  30 RES  74  fresco
-             6 Matteo Gallo       a centrocampo (centrocampista)  PAS  78 DRI  68 TIR  63 CON  68 POS  69 VEL  68 AER  58 POR  31 RES  68  fresco
-             7 Simone Fontana     in attacco (attaccante)         PAS  66 DRI  77 TIR  80 CON  42 POS  65 VEL  74 AER  71 POR  34 RES  48  fresco
-             8 Enrico Pellegrini  in difesa (difensore)           PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  45  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  PAS  76 DRI  71 TIR  66 CON  66 POS  67 VEL  66 AER  61 POR  34 RES  79  fresco
-            10 Daniele Costa      in attacco (attaccante)         PAS  67 DRI  78 TIR  76 CON  43 POS  66 VEL  75 AER  72 POR  30 RES  40  fresco
-            11 Emanuele Sala      in attacco (attaccante)         PAS  65 DRI  76 TIR  79 CON  46 POS  64 VEL  73 AER  70 POR  33 RES  31  fresco
+             1 Marco Bianchi      in porta (portiere)             ****-  fresco
+             2 Luca Ferri         in difesa (difensore)           ****-  fresco
+             3 Paolo Greco        in difesa (difensore)           ****-  fresco
+             4 Davide Serra       in difesa (difensore)           ****-  fresco
+             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
+             6 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
+             7 Simone Fontana     in attacco (attaccante)         ****-  fresco
+             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+            10 Daniele Costa      in attacco (attaccante)         ****-  fresco
+            11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  66
-            13 Stefano Moretti    centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  82
-            14 Nicola Rinaldi     centrocampista  PAS  75 DRI  70 TIR  65 CON  70 POS  66 VEL  65 AER  60 POR  33 RES  88
-            15 Roberto Villa      attaccante      PAS  64 DRI  75 TIR  78 CON  45 POS  68 VEL  72 AER  69 POR  32 RES  33
-            16 Giorgio Neri       portiere        PAS  61 DRI  58 TIR  50 CON  53 POS  76 VEL  59 AER  72 POR  82 RES  55
-            17 Claudio Riva       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  62
-            18 Alessio Marini     centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  85
+            12 Andrea Conti       difensore       ****-
+            13 Stefano Moretti    centrocampista  ****-
+            14 Nicola Rinaldi     centrocampista  ****-
+            15 Roberto Villa      attaccante      ****-
+            16 Giorgio Neri       portiere        ****-
+            17 Claudio Riva       difensore       ****-
+            18 Alessio Marini     centrocampista  ****-
             Mosse accettate: nessuna
             >\s""";
 
@@ -475,25 +475,25 @@ class ConsoleDugoutTranscriptTest {
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
             Moduli disponibili: 4-3-3
             In campo
-             1 Marco Bianchi      in porta (portiere)             PAS  58 DRI  55 TIR  52 CON  55 POS  78 VEL  56 AER  69 POR  84 RES  60  fresco
-             2 Luca Ferri         in difesa (difensore)           PAS  63 DRI  58 TIR  50 CON  75 POS  76 VEL  65 AER  76 POR  32 RES  58  fresco
-             3 Paolo Greco        in difesa (difensore)           PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  52  fresco
-             4 Davide Serra       in difesa (difensore)           PAS  62 DRI  57 TIR  54 CON  74 POS  75 VEL  64 AER  75 POR  36 RES  70  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  PAS  77 DRI  72 TIR  62 CON  67 POS  68 VEL  67 AER  62 POR  30 RES  74  fresco
-             6 Matteo Gallo       a centrocampo (centrocampista)  PAS  78 DRI  68 TIR  63 CON  68 POS  69 VEL  68 AER  58 POR  31 RES  68  fresco
-             7 Simone Fontana     in attacco (attaccante)         PAS  66 DRI  77 TIR  80 CON  42 POS  65 VEL  74 AER  71 POR  34 RES  48  fresco
-             8 Enrico Pellegrini  in difesa (difensore)           PAS  64 DRI  54 TIR  51 CON  76 POS  77 VEL  66 AER  72 POR  33 RES  45  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  PAS  76 DRI  71 TIR  66 CON  66 POS  67 VEL  66 AER  61 POR  34 RES  79  fresco
-            10 Daniele Costa      in attacco (attaccante)         PAS  67 DRI  78 TIR  76 CON  43 POS  66 VEL  75 AER  72 POR  30 RES  40  fresco
-            11 Emanuele Sala      in attacco (attaccante)         PAS  65 DRI  76 TIR  79 CON  46 POS  64 VEL  73 AER  70 POR  33 RES  31  fresco
+             1 Marco Bianchi      in porta (portiere)             ****-  fresco
+             2 Luca Ferri         in difesa (difensore)           ****-  fresco
+             3 Paolo Greco        in difesa (difensore)           ****-  fresco
+             4 Davide Serra       in difesa (difensore)           ****-  fresco
+             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
+             6 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
+             7 Simone Fontana     in attacco (attaccante)         ****-  fresco
+             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+            10 Daniele Costa      in attacco (attaccante)         ****-  fresco
+            11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  66
-            13 Stefano Moretti    centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  82
-            14 Nicola Rinaldi     centrocampista  PAS  75 DRI  70 TIR  65 CON  70 POS  66 VEL  65 AER  60 POR  33 RES  88
-            15 Roberto Villa      attaccante      PAS  64 DRI  75 TIR  78 CON  45 POS  68 VEL  72 AER  69 POR  32 RES  33
-            16 Giorgio Neri       portiere        PAS  61 DRI  58 TIR  50 CON  53 POS  76 VEL  59 AER  72 POR  82 RES  55
-            17 Claudio Riva       difensore       PAS  61 DRI  56 TIR  53 CON  78 POS  74 VEL  63 AER  74 POR  35 RES  62
-            18 Alessio Marini     centrocampista  PAS  74 DRI  69 TIR  64 CON  69 POS  70 VEL  64 AER  59 POR  32 RES  85
+            12 Andrea Conti       difensore       ****-
+            13 Stefano Moretti    centrocampista  ****-
+            14 Nicola Rinaldi     centrocampista  ****-
+            15 Roberto Villa      attaccante      ****-
+            16 Giorgio Neri       portiere        ****-
+            17 Claudio Riva       difensore       ****-
+            18 Alessio Marini     centrocampista  ****-
             Mosse accettate: nessuna
             > non c'è un modulo diverso da quello in campo fra i disponibili
             >\s""";

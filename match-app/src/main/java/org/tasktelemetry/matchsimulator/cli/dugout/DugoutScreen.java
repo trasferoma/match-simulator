@@ -6,19 +6,21 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.tasktelemetry.matchsimulator.dugout.AttributeValue;
 import org.tasktelemetry.matchsimulator.dugout.DugoutView;
 import org.tasktelemetry.matchsimulator.dugout.FormationProposal;
 import org.tasktelemetry.matchsimulator.dugout.RosterKind;
 import org.tasktelemetry.matchsimulator.dugout.RosterRow;
 import org.tasktelemetry.matchsimulator.dugout.RosterSection;
+import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 final class DugoutScreen {
 
     private static final int NUMBER_WIDTH = 2;
-    private static final int ATTRIBUTE_WIDTH = 3;
+    private static final String FILLED_STAR = "*";
+    private static final String EMPTY_STAR = "-";
+    private static final String OUT_OF_POSITION_MARK = "!";
     private static final String SPACE = " ";
     private static final String LIST_SEPARATOR = ", ";
 
@@ -103,8 +105,9 @@ final class DugoutScreen {
         String number = describeNumber(row);
         String name = padRight(row.name(), widths.name());
         String position = padRight(row.position(), widths.position());
-        String attributes = describeAttributes(row.attributes());
-        String line = messages.text(DugoutLabel.PITCH_ROW, number, name, position, attributes, row.fatigue(),
+        String mark = describeOutOfPositionMark(row);
+        String stars = describeStars(row);
+        String line = messages.text(DugoutLabel.PITCH_ROW, number, name, mark, position, stars, row.fatigue(),
                 row.caution());
         return line.stripTrailing();
     }
@@ -113,8 +116,8 @@ final class DugoutScreen {
         String number = describeNumber(row);
         String name = padRight(row.name(), widths.name());
         String role = padRight(row.role(), widths.role());
-        String attributes = describeAttributes(row.attributes());
-        return messages.text(DugoutLabel.BENCH_ROW, number, name, role, attributes);
+        String stars = describeStars(row);
+        return messages.text(DugoutLabel.BENCH_ROW, number, name, role, stars);
     }
 
     private String describeUnavailableRow(RosterRow row, RosterWidths widths) {
@@ -128,16 +131,16 @@ final class DugoutScreen {
         return padLeft(number, NUMBER_WIDTH);
     }
 
-    private String describeAttributes(List<AttributeValue> attributes) {
-        return attributes.stream()
-                .map(this::describeAttribute)
-                .collect(Collectors.joining(SPACE));
+    private String describeOutOfPositionMark(RosterRow row) {
+        if (row.outOfPosition()) {
+            return OUT_OF_POSITION_MARK;
+        }
+        return SPACE;
     }
 
-    private String describeAttribute(AttributeValue attribute) {
-        String value = String.valueOf(attribute.value());
-        String paddedValue = padLeft(value, ATTRIBUTE_WIDTH);
-        return attribute.abbreviation() + SPACE + paddedValue;
+    private String describeStars(RosterRow row) {
+        int emptyStars = StarRater.MAX_STARS - row.stars();
+        return FILLED_STAR.repeat(row.stars()) + EMPTY_STAR.repeat(emptyStars);
     }
 
     private RosterWidths measureRoster(List<RosterSection> sections) {

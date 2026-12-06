@@ -58,7 +58,7 @@ class ConsoleDugoutTest {
     }
 
     @Test
-    void theRosterShowsSectorBaseRoleAttributesFatigueAndCautionForThePlayersOnThePitch() {
+    void theRosterShowsSectorBaseRoleStarsFatigueAndCautionForThePlayersOnThePitch() {
         Player tiredDefender = fixture.starter(Role.DEFENDER, 0);
         Player exhaustedForward = fixture.starter(Role.FORWARD, 0);
         Player cautionedMidfielder = fixture.starter(Role.MIDFIELDER, 0);
@@ -72,7 +72,7 @@ class ConsoleDugoutTest {
         String screen = output();
         assertThat(screen).contains("In campo");
         assertThat(rowOf(screen, tiredDefender)).contains("in difesa (difensore)").contains("stanco")
-                .containsPattern("PAS +\\d+ DRI +\\d+ TIR +\\d+ CON +\\d+ POS +\\d+ VEL +\\d+ AER +\\d+ POR +\\d+ RES +\\d+");
+                .containsPattern("[*-]{5}");
         assertThat(rowOf(screen, exhaustedForward)).contains("in attacco (attaccante)").contains("sfinito")
                 .doesNotContain("ammonito");
         assertThat(rowOf(screen, cautionedMidfielder)).contains("a centrocampo (centrocampista)").contains("fresco")
@@ -106,7 +106,7 @@ class ConsoleDugoutTest {
 
         dugout.open(sheet, moves);
 
-        assertThat(rowOf(output(), defenderPlayingUpFront)).contains("in attacco (difensore, fuori ruolo)");
+        assertThat(rowOf(output(), defenderPlayingUpFront)).contains("!").contains("in attacco (difensore)");
     }
 
     @Test

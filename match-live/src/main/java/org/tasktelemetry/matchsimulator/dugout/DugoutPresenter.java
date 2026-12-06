@@ -16,7 +16,6 @@ import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.intervention.Intervention;
 import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
-import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 public final class DugoutPresenter {
@@ -28,12 +27,14 @@ public final class DugoutPresenter {
     private final String coachName;
     private final MoveWording wording;
     private final RoleWording roleWording;
+    private final StarRater starRater;
 
     public DugoutPresenter(UserMessages messages, String coachName) {
         this.messages = Objects.requireNonNull(messages, "messages must not be null");
         this.coachName = Objects.requireNonNull(coachName, "coach name must not be null");
         this.wording = new MoveWording(messages);
         this.roleWording = new RoleWording(messages);
+        this.starRater = new StarRater();
     }
 
     public static DugoutPresenter italian(String coachName) {
@@ -177,17 +178,19 @@ public final class DugoutPresenter {
     private RosterRow describeRow(SheetPlayer player, String position, String fatigue, String caution,
             String unavailableReason) {
         String role = roleWording.describe(player.player().role());
-        List<AttributeValue> attributes = describeAttributes(player.player().attributes());
-        return new RosterRow(player.number(), player.player().name(), position, role, attributes, fatigue, caution,
-                unavailableReason);
+        int stars = starRater.starsOf(player.player());
+        boolean outOfPosition = isOutOfPositionOnPitch(player);
+        return new RosterRow(player.number(), player.player().name(), position, role, stars, outOfPosition, fatigue,
+                caution, unavailableReason);
+    }
+
+    private boolean isOutOfPositionOnPitch(SheetPlayer player) {
+        return player.isOnPitch() && player.isOutOfPosition();
     }
 
     private String describePosition(SheetPlayer player) {
         String sectorText = messages.text(player.sector());
         String baseRole = roleWording.describe(player.player().role());
-        if (player.isOutOfPosition()) {
-            return messages.text(DugoutText.POSITION_OUT_OF_ROLE, sectorText, baseRole);
-        }
         return messages.text(DugoutText.POSITION, sectorText, baseRole);
     }
 
@@ -196,26 +199,6 @@ public final class DugoutPresenter {
             return messages.text(DugoutText.CAUTIONED);
         }
         return NO_TEXT;
-    }
-
-    private List<AttributeValue> describeAttributes(PlayerAttributes attributes) {
-        AttributeValue passing = describeAttribute(DugoutText.PASSING_ABBREVIATION, attributes.passing());
-        AttributeValue dribbling = describeAttribute(DugoutText.DRIBBLING_ABBREVIATION, attributes.dribbling());
-        AttributeValue shooting = describeAttribute(DugoutText.SHOOTING_ABBREVIATION, attributes.shooting());
-        AttributeValue tackling = describeAttribute(DugoutText.TACKLING_ABBREVIATION, attributes.tackling());
-        AttributeValue positioning = describeAttribute(DugoutText.POSITIONING_ABBREVIATION,
-                attributes.positioning());
-        AttributeValue pace = describeAttribute(DugoutText.PACE_ABBREVIATION, attributes.pace());
-        AttributeValue aerial = describeAttribute(DugoutText.AERIAL_ABBREVIATION, attributes.aerial());
-        AttributeValue goalkeeping = describeAttribute(DugoutText.GOALKEEPING_ABBREVIATION,
-                attributes.goalkeeping());
-        AttributeValue stamina = describeAttribute(DugoutText.STAMINA_ABBREVIATION, attributes.stamina());
-        return List.of(passing, dribbling, shooting, tackling, positioning, pace, aerial, goalkeeping, stamina);
-    }
-
-    private AttributeValue describeAttribute(DugoutText abbreviation, int value) {
-        String text = messages.text(abbreviation);
-        return new AttributeValue(text, value);
     }
 
     private List<String> describePlannedMoves(PlannedMoves moves) {

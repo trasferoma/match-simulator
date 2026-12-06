@@ -26,19 +26,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
-import org.tasktelemetry.matchsimulator.dugout.AttributeValue
 import org.tasktelemetry.matchsimulator.dugout.DugoutView
 import org.tasktelemetry.matchsimulator.dugout.MoveReply
 import org.tasktelemetry.matchsimulator.dugout.RosterKind
 import org.tasktelemetry.matchsimulator.dugout.RosterRow
 import org.tasktelemetry.matchsimulator.dugout.RosterSection
+import org.tasktelemetry.matchsimulator.dugout.StarRater
 
 private const val PART_SEPARATOR = " · "
-private const val ATTRIBUTE_SEPARATOR = "  "
+private const val FILLED_STAR = "★"
+private const val EMPTY_STAR = "☆"
+private const val OUT_OF_POSITION_MARK = "!"
 
 @Composable
 fun DugoutScreen(dugout: DugoutState, controls: DugoutControls) {
@@ -187,10 +191,13 @@ private fun RosterRowItem(
     val dimensions = MatchTheme.dimensions
     val shape = RoundedCornerShape(dimensions.smallSpacing)
     val background = if (pick.isLeaving(row.number())) MatchTheme.colors.selectedRowBackground else Color.Transparent
-    val attributes = row.attributes().joinToString(ATTRIBUTE_SEPARATOR, transform = ::attributeText)
+    val starsDescription = stringResource(R.string.dugout_stars_description, row.stars(), StarRater.MAX_STARS)
+    val outOfPositionDescription = stringResource(R.string.dugout_out_of_position)
     val description = row.position().ifBlank { row.role() }
     val status = listOf(row.fatigue(), row.caution(), row.unavailableReason()).filter(String::isNotBlank)
-    val statusText = status.joinToString(PART_SEPARATOR)
+    val detailParts = listOf(starsOf(row), description) + status
+    val detailText = detailParts.joinToString(PART_SEPARATOR)
+    val detailDescription = (listOf(starsDescription, description) + status).joinToString(PART_SEPARATOR)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -198,16 +205,27 @@ private fun RosterRowItem(
             .clickable(enabled = kind != RosterKind.UNAVAILABLE) { onRowTap(kind, row.number()) }
             .padding(dimensions.smallSpacing),
     ) {
-        Text("${row.number()}  ${row.name()}", fontWeight = FontWeight.SemiBold)
-        Text(description, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
-        Text(attributes, style = MaterialTheme.typography.bodySmall)
-        if (status.isNotEmpty()) {
-            Text(statusText, style = MaterialTheme.typography.bodySmall)
+        Row {
+            Text("${row.number()}  ${row.name()}", fontWeight = FontWeight.SemiBold)
+            if (row.outOfPosition()) {
+                Text(
+                    " $OUT_OF_POSITION_MARK",
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { contentDescription = outOfPositionDescription },
+                )
+            }
         }
+        Text(
+            detailText,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.semantics { contentDescription = detailDescription },
+        )
     }
 }
 
-private fun attributeText(attribute: AttributeValue): String = "${attribute.abbreviation()} ${attribute.value()}"
+private fun starsOf(row: RosterRow): String =
+    FILLED_STAR.repeat(row.stars()) + EMPTY_STAR.repeat(StarRater.MAX_STARS - row.stars())
 
 @Composable
 private fun DugoutActions(controls: DugoutControls) {
