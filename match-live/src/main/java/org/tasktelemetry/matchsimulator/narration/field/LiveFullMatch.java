@@ -23,17 +23,15 @@ import org.tasktelemetry.matchsimulator.summary.MatchSummaryCalculator;
 public final class LiveFullMatch {
 
     private final LiveMatch liveMatch;
-    private final Narrator narrator;
-    private final PitchDrawing pitchDrawing;
+    private final FullMatchView.Wording wording;
     private final FieldChoreographer choreographer;
     private final FullMatchView.Pace pace;
     private final MatchSummaryCalculator summaryCalculator;
 
-    public LiveFullMatch(LiveMatch liveMatch, Narrator narrator, PitchDrawing pitchDrawing,
-            FieldChoreographer choreographer, FullMatchView.Pace pace, MatchSummaryCalculator summaryCalculator) {
+    public LiveFullMatch(LiveMatch liveMatch, FullMatchView.Wording wording, FieldChoreographer choreographer,
+            FullMatchView.Pace pace, MatchSummaryCalculator summaryCalculator) {
         this.liveMatch = Objects.requireNonNull(liveMatch, "live match must not be null");
-        this.narrator = Objects.requireNonNull(narrator, "narrator must not be null");
-        this.pitchDrawing = Objects.requireNonNull(pitchDrawing, "pitch drawing must not be null");
+        this.wording = Objects.requireNonNull(wording, "wording must not be null");
         this.choreographer = Objects.requireNonNull(choreographer, "choreographer must not be null");
         this.pace = Objects.requireNonNull(pace, "pace must not be null");
         this.summaryCalculator = Objects.requireNonNull(summaryCalculator, "summary calculator must not be null");
@@ -46,13 +44,15 @@ public final class LiveFullMatch {
         Narrator narrator = Narrator.italian();
         UserMessages messages = UserMessages.italian();
         PitchDrawing pitchDrawing = new PitchDrawing(messages);
+        PossessionWording possessionWording = PossessionWording.italian();
+        FullMatchView.Wording wording = new FullMatchView.Wording(narrator, pitchDrawing, possessionWording);
         ChoreographyConfig choreographyConfig = ChoreographyConfig.defaults();
         FieldChoreographer choreographer = new FieldChoreographer(choreographyConfig);
         FieldPace fieldPace = FieldPace.defaults();
         Duration afterGoalPause = config.afterGoalPause();
         FullMatchView.Pace pace = new FullMatchView.Pace(fieldPace, afterGoalPause);
         MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
-        return new LiveFullMatch(liveMatch, narrator, pitchDrawing, choreographer, pace, summaryCalculator);
+        return new LiveFullMatch(liveMatch, wording, choreographer, pace, summaryCalculator);
     }
 
     public FullMatchView createView(PreparedMatch match, FullMatchListener listener) {
@@ -60,7 +60,7 @@ public final class LiveFullMatch {
         MatchSetups openingSetups = match.openingSetups();
         FullMatchView.Opening opening = new FullMatchView.Opening(teamNames, openingSetups);
         Function<List<MatchEvent>, List<PitchScene>> scenesOf = events -> findScenesOf(match, events);
-        return new FullMatchView(narrator, pitchDrawing, opening, scenesOf, pace, listener);
+        return new FullMatchView(wording, opening, scenesOf, pace, listener);
     }
 
     public MatchSummary play(PreparedMatch match, long seed, FullMatchView view) {

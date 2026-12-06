@@ -25,16 +25,19 @@ public final class FullMatchView implements MatchObserver {
 
     private final Narrator narrator;
     private final PitchDrawing pitchDrawing;
+    private final PossessionWording possessionWording;
     private final Opening opening;
     private final Function<List<MatchEvent>, List<PitchScene>> scenesOf;
     private final Pace pace;
     private final FullMatchListener listener;
     private final List<MatchEvent> happenedEvents = new ArrayList<>();
 
-    public FullMatchView(Narrator narrator, PitchDrawing pitchDrawing, Opening opening,
-            Function<List<MatchEvent>, List<PitchScene>> scenesOf, Pace pace, FullMatchListener listener) {
-        this.narrator = Objects.requireNonNull(narrator, "narrator must not be null");
-        this.pitchDrawing = Objects.requireNonNull(pitchDrawing, "pitch drawing must not be null");
+    public FullMatchView(Wording wording, Opening opening, Function<List<MatchEvent>, List<PitchScene>> scenesOf,
+            Pace pace, FullMatchListener listener) {
+        Objects.requireNonNull(wording, "wording must not be null");
+        this.narrator = wording.narrator();
+        this.pitchDrawing = wording.pitchDrawing();
+        this.possessionWording = wording.possessionWording();
         this.opening = Objects.requireNonNull(opening, "opening must not be null");
         this.scenesOf = Objects.requireNonNull(scenesOf, "scenes function must not be null");
         this.pace = Objects.requireNonNull(pace, "pace must not be null");
@@ -129,11 +132,25 @@ public final class FullMatchView implements MatchObserver {
     private List<HighlightBeat> animateEvent(MatchEvent event, PitchScene sceneAfter, NarrationContext context) {
         PitchView view = findViewAfter(event, context);
         String fieldLine = drawFieldLine(view);
-        HighlightBeat eventShow = showEventLine(event, fieldLine, view, context);
+        HighlightBeat eventShow = showEvent(event, fieldLine, view, sceneAfter, context);
         HighlightBeat move = moveTo(sceneAfter, event);
         List<HighlightBeat> afterTheMove = animateGoalAftermath(event, fieldLine, view, context);
         List<HighlightBeat> eventAndMove = List.of(eventShow, move);
         return joinInSequence(eventAndMove, afterTheMove);
+    }
+
+    private HighlightBeat showEvent(MatchEvent event, String fieldLine, PitchView view, PitchScene sceneAfter,
+            NarrationContext context) {
+        GameFlow flow = GameFlow.of(event.type());
+        return switch (flow) {
+            case ACTION -> showPossession(view, sceneAfter);
+            case STOPPED -> showEventLine(event, fieldLine, view, context);
+        };
+    }
+
+    private HighlightBeat showPossession(PitchView view, PitchScene sceneAfter) {
+        String possession = possessionWording.describe(sceneAfter);
+        return new HighlightBeat.Possession(view, possession);
     }
 
     private PitchView findViewAfter(MatchEvent event, NarrationContext context) {
@@ -175,6 +192,15 @@ public final class FullMatchView implements MatchObserver {
 
     private boolean isGoal(MatchEvent event) {
         return event.type() == EventType.GOAL;
+    }
+
+    public record Wording(Narrator narrator, PitchDrawing pitchDrawing, PossessionWording possessionWording) {
+
+        public Wording {
+            Objects.requireNonNull(narrator, "narrator must not be null");
+            Objects.requireNonNull(pitchDrawing, "pitch drawing must not be null");
+            Objects.requireNonNull(possessionWording, "possession wording must not be null");
+        }
     }
 
     public record Opening(TeamNames teamNames, MatchSetups setups) {

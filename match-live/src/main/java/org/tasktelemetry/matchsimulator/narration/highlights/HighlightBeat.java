@@ -27,6 +27,14 @@ public sealed interface HighlightBeat {
         }
     }
 
+    record Possession(PitchView view, String text) implements HighlightBeat {
+
+        public Possession {
+            Objects.requireNonNull(view, "possession view must not be null");
+            Objects.requireNonNull(text, "possession text must not be null");
+        }
+    }
+
     record Wait(Duration duration) implements HighlightBeat {
 
         public Wait {

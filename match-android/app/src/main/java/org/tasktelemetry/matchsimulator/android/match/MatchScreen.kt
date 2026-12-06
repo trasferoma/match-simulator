@@ -71,7 +71,7 @@ fun MatchScreen(
             FieldPanel(playing.field)
         }
         if (layout.currentLine) {
-            CurrentLine(playing.lines)
+            CurrentLine(playing.currentLine)
         }
         if (layout.lineList) {
             ToldLines(playing.lines)
@@ -94,8 +94,8 @@ private fun ColumnScope.FieldPanel(frame: FieldFrame?) {
 }
 
 @Composable
-private fun CurrentLine(lines: List<String>) {
-    val current = lines.lastOrNull() ?: return
+private fun CurrentLine(line: String?) {
+    val current = line ?: return
     LastToldLine(current)
 }
 

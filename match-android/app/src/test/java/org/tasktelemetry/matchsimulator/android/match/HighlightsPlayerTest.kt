@@ -74,6 +74,55 @@ class HighlightsPlayerTest {
     }
 
     @Test
+    fun aPossessionIsTheCurrentLineWithoutEnteringTheToldLines() = runTest {
+        val player = HighlightsPlayer()
+        val beats = Channel<MatchStep>(Channel.UNLIMITED)
+        beats.sendBeat(HighlightBeat.Show("field 1", secondView, "a stop"))
+        beats.sendBeat(HighlightBeat.Possession(thirdView, "Rossi (attaccante)"))
+        beats.close()
+
+        player.play(beats)
+
+        val state = player.state.value as MatchScreenState.Playing
+        assertThat(state.pitch).isEqualTo(thirdView)
+        assertThat(state.possession).isEqualTo("Rossi (attaccante)")
+        assertThat(state.currentLine).isEqualTo("Rossi (attaccante)")
+        assertThat(state.lines).containsExactly("a stop")
+    }
+
+    @Test
+    fun aShowWithTextReplacesThePossessionAsTheCurrentLine() = runTest {
+        val player = HighlightsPlayer()
+        val beats = Channel<MatchStep>(Channel.UNLIMITED)
+        beats.sendBeat(HighlightBeat.Possession(secondView, "Rossi (attaccante)"))
+        beats.sendBeat(HighlightBeat.Possession(thirdView, "Bianchi (difensore)"))
+        beats.sendBeat(HighlightBeat.Show("field 3", fourthView, "a stop"))
+        beats.close()
+
+        player.play(beats)
+
+        val state = player.state.value as MatchScreenState.Playing
+        assertThat(state.possession).isNull()
+        assertThat(state.currentLine).isEqualTo("a stop")
+        assertThat(state.lines).containsExactly("a stop")
+    }
+
+    @Test
+    fun aShowWithoutTextKeepsThePossession() = runTest {
+        val player = HighlightsPlayer()
+        val beats = Channel<MatchStep>(Channel.UNLIMITED)
+        beats.sendBeat(HighlightBeat.Possession(secondView, "Rossi (attaccante)"))
+        beats.sendBeat(HighlightBeat.Show.field("field 3", thirdView))
+        beats.close()
+
+        player.play(beats)
+
+        val state = player.state.value as MatchScreenState.Playing
+        assertThat(state.pitch).isEqualTo(thirdView)
+        assertThat(state.currentLine).isEqualTo("Rossi (attaccante)")
+    }
+
+    @Test
     fun theStateBeforeTheFirstShowHasNoLines() {
         val player = HighlightsPlayer()
 

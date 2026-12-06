@@ -18,7 +18,11 @@ sealed interface MatchScreenState {
         override val lines: List<String>,
         val dugoutRequest: DugoutRequest = DugoutRequest.UNAVAILABLE,
         val field: FieldFrame? = null,
-    ) : MatchScreenState
+        val possession: String? = null,
+    ) : MatchScreenState {
+
+        val currentLine: String? get() = possession ?: lines.lastOrNull()
+    }
 
     data class InDugout(val pitch: PitchView, override val lines: List<String>, val dugout: DugoutState) :
         MatchScreenState

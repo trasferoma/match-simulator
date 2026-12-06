@@ -36,6 +36,7 @@ class FullMatchViewTest {
 
     private static final Duration AFTER_GOAL_PAUSE = Duration.ofMillis(3500);
     private static final Duration MOVE_OF_TWENTY_SECONDS = Duration.ofMillis(560);
+    private static final String LOOSE_BALL = "Palla libera";
     private static final String BEATS = "beats";
     private static final String FINISHED = "finished";
     private static final String PAUSED = "paused";
@@ -47,7 +48,7 @@ class FullMatchViewTest {
     private final List<List<MatchEvent>> requestedEvents = new ArrayList<>();
 
     @Test
-    void aPassIsShownWithItsLineAndTheFieldMovesForTheProportionalDuration() {
+    void aPassShowsTheLooseBallAndTheFieldMovesForTheProportionalDuration() {
         fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
         List<MatchEvent> events = fixture.list();
         FullMatchView view = newView(listener);
@@ -56,9 +57,35 @@ class FullMatchViewTest {
 
         assertThat(listener.beats()).containsExactly(
                 new HighlightBeat.FieldShown(taggedScene(0)),
-                expectedShow(events, 0),
+                expectedPossession(events, 0, LOOSE_BALL),
                 new HighlightBeat.FieldMove(taggedScene(1), MOVE_OF_TWENTY_SECONDS));
         assertThat(listener.deliveries()).hasSize(1);
+    }
+
+    @Test
+    void anActionShowsWhoHoldsTheBallAndNotTheNarratedLine() {
+        fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
+        List<MatchEvent> events = fixture.list();
+        FullMatchView view = new FullMatchView(wording(), new FullMatchView.Opening(TEAM_NAMES, OPENING_SETUPS),
+                this::scenesWithTheMidfielderHoldingTheBall, pace(), listener);
+
+        view.eventsHappened(events);
+
+        List<HighlightBeat.Possession> possessions = possessionsOf(listener.beats());
+        assertThat(possessions).containsExactly(expectedPossession(events, 0, "Bianchi (centrocampista)"));
+        assertThat(listener.beats()).noneMatch(HighlightBeat.Show.class::isInstance);
+    }
+
+    @Test
+    void aStoppedGameShowsTheNarratedLineAndNoPossession() {
+        fixture.add(EventType.KICK_OFF, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(), EventDetail.none());
+        List<MatchEvent> events = fixture.list();
+        FullMatchView view = newView(listener);
+
+        view.eventsHappened(events);
+
+        assertThat(listener.beats()).contains(expectedShow(events, 0));
+        assertThat(possessionsOf(listener.beats())).isEmpty();
     }
 
     @Test
@@ -78,7 +105,7 @@ class FullMatchViewTest {
         assertThat(contextShow.text()).isNotEqualTo(goalShow.text());
         assertThat(listener.beats()).containsExactly(
                 new HighlightBeat.FieldShown(taggedScene(0)),
-                expectedShow(events, 0),
+                expectedPossession(events, 0, LOOSE_BALL),
                 new HighlightBeat.FieldMove(taggedScene(1), MOVE_OF_TWENTY_SECONDS),
                 goalShow,
                 new HighlightBeat.FieldMove(taggedScene(2), MOVE_OF_TWENTY_SECONDS),
@@ -127,7 +154,7 @@ class FullMatchViewTest {
         fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
         fixture.add(EventType.SUBSTITUTION, MatchSide.HOME, ZoneRole.MIDFIELD, substituted, lineup);
         List<MatchEvent> events = fixture.list();
-        FullMatchView view = new FullMatchView(narrator, pitchDrawing, new FullMatchView.Opening(TEAM_NAMES,
+        FullMatchView view = new FullMatchView(wording(), new FullMatchView.Opening(TEAM_NAMES,
                 OPENING_SETUPS), this::scenesWithTheSubstitutionAtIndexOne, pace(), listener);
 
         view.eventsHappened(events);
@@ -192,7 +219,7 @@ class FullMatchViewTest {
         view.eventsHappened(events.subList(1, 2));
 
         List<HighlightBeat> afterThePause = listener.deliveries().get(1);
-        assertThat(afterThePause).containsExactly(expectedShow(events, 1),
+        assertThat(afterThePause).containsExactly(expectedPossession(events, 1, LOOSE_BALL),
                 new HighlightBeat.FieldMove(taggedScene(2), MOVE_OF_TWENTY_SECONDS));
     }
 
@@ -209,7 +236,34 @@ class FullMatchViewTest {
 
     private FullMatchView newView(FullMatchListener target) {
         FullMatchView.Opening opening = new FullMatchView.Opening(TEAM_NAMES, OPENING_SETUPS);
-        return new FullMatchView(narrator, pitchDrawing, opening, this::taggedScenesOf, pace(), target);
+        return new FullMatchView(wording(), opening, this::taggedScenesOf, pace(), target);
+    }
+
+    private FullMatchView.Wording wording() {
+        return new FullMatchView.Wording(narrator, pitchDrawing, PossessionWording.italian());
+    }
+
+    private List<PitchScene> scenesWithTheMidfielderHoldingTheBall(List<MatchEvent> events) {
+        FieldPlayer holder = new FieldPlayer(HOME_MIDFIELDER, MatchSide.HOME);
+        PlayerSpot spot = new PlayerSpot(holder, new PitchPoint(0.5, 0.5));
+        PitchScene scene = new PitchScene(List.of(spot), new PitchPoint(0.5, 0.5), Optional.of(holder));
+        return IntStream.rangeClosed(0, events.size())
+                .mapToObj(index -> scene)
+                .toList();
+    }
+
+    private HighlightBeat.Possession expectedPossession(List<MatchEvent> events, int index, String text) {
+        NarrationContext context = new NarrationContext(events, TEAM_NAMES, OPENING_SETUPS);
+        MatchEvent event = events.get(index);
+        PitchView view = pitchDrawing.view(event, context.scoreAfter(event), context.setupsAfter(event));
+        return new HighlightBeat.Possession(view, text);
+    }
+
+    private List<HighlightBeat.Possession> possessionsOf(List<HighlightBeat> beats) {
+        return beats.stream()
+                .filter(HighlightBeat.Possession.class::isInstance)
+                .map(HighlightBeat.Possession.class::cast)
+                .toList();
     }
 
     private FullMatchView.Pace pace() {

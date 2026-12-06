@@ -84,6 +84,8 @@ final class HighlightsPrinter {
         private void play(HighlightBeat beat) {
             switch (beat) {
                 case HighlightBeat.Show show -> rows.show(show.fieldLine(), show.text());
+                case HighlightBeat.Possession possession -> {
+                }
                 case HighlightBeat.Wait wait -> waitFor(wait.duration());
                 case HighlightBeat.FieldShown shown -> {
                 }

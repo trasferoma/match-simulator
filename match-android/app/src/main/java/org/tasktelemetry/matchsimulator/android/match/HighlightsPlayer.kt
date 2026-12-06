@@ -65,6 +65,7 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
     private suspend fun playBeat(beat: HighlightBeat) {
         when (beat) {
             is HighlightBeat.Show -> show(beat)
+            is HighlightBeat.Possession -> showPossession(beat)
             is HighlightBeat.Wait -> waitFor(beat)
             is HighlightBeat.FieldShown -> showField(beat)
             is HighlightBeat.FieldMove -> moveField(beat)
@@ -75,8 +76,20 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
     private fun show(show: HighlightBeat.Show) {
         val toldSoFar = screen.value.lines
         val told = if (show.hasText()) toldSoFar + show.text() else toldSoFar
+        val possession = if (show.hasText()) null else possessionNow()
         val request = gate.currentRequest()
-        screen.value = MatchScreenState.Playing(show.view(), told, request, field)
+        screen.value = MatchScreenState.Playing(show.view(), told, request, field, possession)
+    }
+
+    private fun showPossession(shown: HighlightBeat.Possession) {
+        val toldSoFar = screen.value.lines
+        val request = gate.currentRequest()
+        screen.value = MatchScreenState.Playing(shown.view(), toldSoFar, request, field, shown.text())
+    }
+
+    private fun possessionNow(): String? {
+        val current = screen.value
+        return (current as? MatchScreenState.Playing)?.possession
     }
 
     private suspend fun waitFor(wait: HighlightBeat.Wait) {

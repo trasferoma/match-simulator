@@ -17,7 +17,6 @@ import org.tasktelemetry.matchsimulator.engine.intervention.Intervention;
 import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
-import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 public final class DugoutPresenter {
@@ -28,11 +27,13 @@ public final class DugoutPresenter {
     private final UserMessages messages;
     private final String coachName;
     private final MoveWording wording;
+    private final RoleWording roleWording;
 
     public DugoutPresenter(UserMessages messages, String coachName) {
         this.messages = Objects.requireNonNull(messages, "messages must not be null");
         this.coachName = Objects.requireNonNull(coachName, "coach name must not be null");
         this.wording = new MoveWording(messages);
+        this.roleWording = new RoleWording(messages);
     }
 
     public static DugoutPresenter italian(String coachName) {
@@ -175,7 +176,7 @@ public final class DugoutPresenter {
 
     private RosterRow describeRow(SheetPlayer player, String position, String fatigue, String caution,
             String unavailableReason) {
-        String role = describeBaseRole(player.player().role());
+        String role = roleWording.describe(player.player().role());
         List<AttributeValue> attributes = describeAttributes(player.player().attributes());
         return new RosterRow(player.number(), player.player().name(), position, role, attributes, fatigue, caution,
                 unavailableReason);
@@ -183,7 +184,7 @@ public final class DugoutPresenter {
 
     private String describePosition(SheetPlayer player) {
         String sectorText = messages.text(player.sector());
-        String baseRole = describeBaseRole(player.player().role());
+        String baseRole = roleWording.describe(player.player().role());
         if (player.isOutOfPosition()) {
             return messages.text(DugoutText.POSITION_OUT_OF_ROLE, sectorText, baseRole);
         }
@@ -195,16 +196,6 @@ public final class DugoutPresenter {
             return messages.text(DugoutText.CAUTIONED);
         }
         return NO_TEXT;
-    }
-
-    private String describeBaseRole(Role role) {
-        DugoutText text = switch (role) {
-            case GOALKEEPER -> DugoutText.ROLE_GOALKEEPER;
-            case DEFENDER -> DugoutText.ROLE_DEFENDER;
-            case MIDFIELDER -> DugoutText.ROLE_MIDFIELDER;
-            case FORWARD -> DugoutText.ROLE_FORWARD;
-        };
-        return messages.text(text);
     }
 
     private List<AttributeValue> describeAttributes(PlayerAttributes attributes) {
