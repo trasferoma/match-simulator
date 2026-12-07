@@ -84,7 +84,7 @@ class RoleSkillsTest {
     }
 
     private int starsOf(Role role, PlayerAttributes attributes) {
-        Player player = new Player("Giocatore Prova", role, attributes);
+        Player player = new Player("Giocatore Prova", role, Player.DEFAULT_AGE, attributes);
         return rater.starsOf(player);
     }
 }

@@ -65,6 +65,15 @@ class TeamRuleViolationTest {
                 TeamRule.ATTRIBUTE_OUT_OF_SCALE, "pace", PlayerAttributes.MIN_VALUE, PlayerAttributes.MAX_VALUE, 101);
     }
 
+    @Test
+    void anAgeOutOfRangeNamesTheRuleWithBoundsAndValue() {
+        PlayerAttributes attributes = new PlayerAttributes(50, 50, 50, 50, 50, 50, 50, 50, 50);
+        int tooOld = Player.MAX_AGE + 1;
+
+        assertViolation(() -> new Player("Marco Rossi", Role.DEFENDER, tooOld, attributes),
+                TeamRule.PLAYER_AGE_OUT_OF_RANGE, Player.MIN_AGE, Player.MAX_AGE, tooOld);
+    }
+
     private void assertViolation(Runnable action, TeamRule rule, Object... arguments) {
         assertThatThrownBy(action::run)
                 .isInstanceOf(IllegalArgumentException.class)

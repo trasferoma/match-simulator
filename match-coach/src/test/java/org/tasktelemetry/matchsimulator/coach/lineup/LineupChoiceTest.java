@@ -235,7 +235,7 @@ class LineupChoiceTest {
 
     private Player movementPlayer(String name, Role role, int[] a) {
         PlayerAttributes attributes = new PlayerAttributes(a[0], a[1], a[2], a[3], a[4], a[5], a[6], 1, 50);
-        return new Player(name, role, attributes);
+        return new Player(name, role, Player.DEFAULT_AGE, attributes);
     }
 
     private List<Player> interleavedRoster() {

@@ -13,6 +13,7 @@ class LeagueProfileTest {
     private static final int COACH_READING_FROM = 40;
     private static final int COACH_READING_TO = 70;
     private static final int TEAMS_IN_THE_BAND = 20;
+    private static final AgeProfile AGE_PROFILE = AgeProfile.defaults();
 
     @Test
     void theDefaultProfileHasTheWeakestTypicalStrengthInTheLowestSeriesAndTheStrongestInTheFirst() {
@@ -55,6 +56,7 @@ class LeagueProfileTest {
         TierBand band = new TierBand(TeamTier.MEDIUM, TEAMS_IN_THE_BAND, weakest, strongest);
         DivisionProfile first = new DivisionProfile("A", 1, List.of(band), 0);
         DivisionProfile second = DivisionProfile.lowerThan(first, "B", levelShift);
-        return new LeagueProfile(List.of(first, second), INDIVIDUAL_VARIATION, COACH_READING_FROM, COACH_READING_TO);
+        List<DivisionProfile> divisions = List.of(first, second);
+        return new LeagueProfile(divisions, INDIVIDUAL_VARIATION, COACH_READING_FROM, COACH_READING_TO, AGE_PROFILE);
     }
 }

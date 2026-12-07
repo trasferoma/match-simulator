@@ -19,6 +19,7 @@ import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.AttributeOffsets;
 import org.tasktelemetry.matchsimulator.league.generation.RoleProfiles;
 
@@ -28,48 +29,53 @@ class LeagueGeneratorTest {
             71, 72, 73, 75, 76, 77, 79, 80);
 
     private static final List<List<Integer>> WEAKEST_SQUAD_ATTRIBUTES_OF_SEED_7 = List.of(
-            List.of(53, 52, 45, 48, 62, 47, 57, 71),
-            List.of(52, 47, 49, 66, 68, 56, 63, 40),
-            List.of(51, 49, 50, 63, 66, 54, 60, 45),
-            List.of(55, 49, 49, 66, 62, 57, 61, 40),
-            List.of(55, 51, 50, 67, 63, 58, 61, 44),
-            List.of(64, 58, 54, 58, 59, 55, 49, 28),
-            List.of(66, 58, 55, 61, 57, 60, 48, 33),
-            List.of(64, 62, 54, 57, 61, 54, 53, 30),
-            List.of(68, 59, 54, 60, 59, 60, 49, 29),
-            List.of(54, 62, 69, 44, 58, 65, 60, 29),
-            List.of(54, 67, 67, 43, 57, 61, 60, 28),
-            List.of(51, 46, 46, 46, 60, 49, 56, 72),
-            List.of(53, 47, 46, 64, 64, 52, 60, 46),
-            List.of(56, 52, 50, 67, 66, 55, 61, 44),
-            List.of(68, 62, 57, 57, 60, 55, 48, 33),
-            List.of(70, 63, 54, 62, 60, 58, 50, 34),
-            List.of(60, 66, 65, 38, 59, 61, 57, 34),
-            List.of(60, 66, 70, 41, 58, 64, 62, 29));
+            List.of(55, 48, 50, 49, 61, 52, 62, 73),
+            List.of(49, 44, 38, 61, 57, 46, 59, 39),
+            List.of(52, 47, 41, 64, 59, 52, 56, 36),
+            List.of(55, 51, 50, 66, 66, 55, 65, 43),
+            List.of(49, 47, 41, 64, 58, 53, 56, 40),
+            List.of(61, 54, 52, 51, 56, 51, 47, 24),
+            List.of(69, 65, 58, 65, 60, 58, 51, 31),
+            List.of(67, 62, 54, 59, 58, 53, 46, 31),
+            List.of(69, 65, 57, 59, 62, 56, 53, 30),
+            List.of(58, 65, 67, 44, 57, 66, 62, 32),
+            List.of(55, 63, 65, 37, 53, 65, 61, 33),
+            List.of(57, 54, 52, 52, 64, 53, 63, 76),
+            List.of(52, 44, 45, 60, 59, 54, 63, 42),
+            List.of(53, 53, 49, 67, 65, 59, 67, 45),
+            List.of(66, 59, 58, 58, 58, 61, 55, 33),
+            List.of(72, 63, 58, 62, 64, 57, 56, 34),
+            List.of(56, 66, 70, 40, 59, 64, 61, 32),
+            List.of(58, 65, 70, 45, 60, 64, 58, 35)
+);
 
     private static final List<List<Integer>> STRONGEST_SQUAD_ATTRIBUTES_OF_SEED_7 = List.of(
-            List.of(73, 75, 72, 77, 86, 75, 84, 96),
-            List.of(80, 73, 71, 91, 93, 78, 90, 71),
-            List.of(78, 76, 72, 88, 92, 78, 90, 70),
-            List.of(78, 72, 70, 88, 91, 83, 91, 70),
-            List.of(80, 77, 75, 88, 89, 81, 86, 65),
-            List.of(95, 84, 77, 82, 86, 83, 73, 57),
-            List.of(93, 87, 78, 83, 87, 84, 73, 54),
-            List.of(92, 85, 77, 81, 85, 82, 73, 55),
-            List.of(95, 86, 78, 85, 83, 81, 76, 54),
-            List.of(83, 93, 95, 69, 80, 90, 83, 55),
-            List.of(82, 92, 92, 63, 79, 90, 86, 54),
-            List.of(75, 75, 71, 71, 90, 72, 87, 100),
-            List.of(81, 75, 71, 92, 91, 80, 85, 67),
-            List.of(76, 76, 73, 89, 87, 80, 85, 67),
-            List.of(93, 86, 83, 86, 87, 84, 76, 59),
-            List.of(90, 86, 82, 81, 85, 83, 76, 58),
-            List.of(83, 87, 93, 66, 85, 88, 82, 53),
-            List.of(80, 91, 94, 64, 79, 85, 81, 55));
+            List.of(76, 77, 78, 76, 93, 74, 84, 100),
+            List.of(77, 74, 69, 87, 87, 76, 89, 64),
+            List.of(78, 74, 77, 95, 92, 79, 87, 69),
+            List.of(82, 77, 72, 93, 93, 81, 87, 69),
+            List.of(81, 78, 77, 91, 90, 85, 90, 72),
+            List.of(90, 86, 79, 84, 80, 77, 75, 53),
+            List.of(92, 85, 82, 83, 85, 82, 78, 57),
+            List.of(85, 84, 75, 82, 76, 77, 71, 53),
+            List.of(91, 83, 77, 79, 78, 80, 74, 55),
+            List.of(83, 93, 91, 65, 86, 87, 89, 55),
+            List.of(84, 89, 96, 70, 86, 88, 84, 60),
+            List.of(73, 68, 71, 73, 87, 74, 83, 92),
+            List.of(78, 74, 73, 91, 90, 80, 87, 66),
+            List.of(79, 79, 74, 91, 89, 81, 91, 70),
+            List.of(93, 90, 80, 86, 89, 82, 80, 58),
+            List.of(86, 78, 76, 78, 77, 77, 68, 49),
+            List.of(81, 90, 90, 69, 82, 88, 84, 57),
+            List.of(87, 94, 95, 68, 84, 93, 84, 60)
+);
+
+    private static final AgeProfile NO_AGE_EFFECT = new AgeProfile(17, 36, 26, 31, 0, 0);
 
     private final BenchConfig config = BenchConfig.defaults();
     private final RoleProfiles profiles = RoleProfiles.defaults();
     private final LeagueGenerator generator = new LeagueGenerator(config, profiles);
+    private final LeagueGenerator noAgeEffectGenerator = new LeagueGenerator(config, profiles, NO_AGE_EFFECT);
 
     @Test
     void theStrengthsAreTheIntegersOfTheSpecification() {
@@ -148,7 +154,7 @@ class LeagueGeneratorTest {
     @Test
     void theStaminaOfEveryPlayerIsTheStrengthOfTheSquadPlusTheOffsetOfTheRole() {
         BenchConfig strengthSeventy = new BenchConfig(2, 70, 71, 1, 42L, 3, 3.0, 50);
-        LeagueGenerator seventyGenerator = new LeagueGenerator(strengthSeventy, profiles);
+        LeagueGenerator seventyGenerator = new LeagueGenerator(strengthSeventy, profiles, NO_AGE_EFFECT);
 
         Squad squad = seventyGenerator.generateSquad(0, 70, new MatchRandom(7L));
 
@@ -164,7 +170,7 @@ class LeagueGeneratorTest {
 
     @Test
     void theDefaultStaminaStaysInTheScaleFromTheWeakestForwardToTheStrongestMidfielder() {
-        List<Squad> squads = generator.generate(11L);
+        List<Squad> squads = noAgeEffectGenerator.generate(11L);
         List<Integer> staminas = squads.stream()
                 .flatMap(squad -> squad.players().stream())
                 .map(player -> player.attributes().stamina())
@@ -219,16 +225,16 @@ class LeagueGeneratorTest {
     @Test
     void everyAttributeStaysWithinTheVariationAroundStrengthPlusOffset() {
         for (long seed = 1; seed <= 20; seed++) {
-            List<Squad> squads = generator.generate(seed);
+            List<Squad> squads = noAgeEffectGenerator.generate(seed);
             for (int index = 0; index < squads.size(); index++) {
-                assertVariationWithinBound(squads.get(index), generator.strengthOf(index));
+                assertVariationWithinBound(squads.get(index), noAgeEffectGenerator.strengthOf(index));
             }
         }
     }
 
     @Test
     void everyAttributeIsInTheScaleWithoutAnyClippingAtTheWeakestAndStrongestStrength() {
-        List<Squad> squads = generator.generate(11L);
+        List<Squad> squads = noAgeEffectGenerator.generate(11L);
         Squad weakest = squads.get(0);
         Squad strongest = squads.get(squads.size() - 1);
 
@@ -243,7 +249,7 @@ class LeagueGeneratorTest {
     }
 
     @Test
-    void theEightExistingAttributesOfTheWeakestAndStrongestSquadAreTheOnesFixedBeforeStamina() {
+    void theEightAttributesOfTheWeakestAndStrongestSquadAreTheOnesFixedWithTheAgeOfTheStart() {
         List<Squad> squads = generator.generate(7L);
 
         assertThat(attributeRows(squads.get(0))).isEqualTo(WEAKEST_SQUAD_ATTRIBUTES_OF_SEED_7);

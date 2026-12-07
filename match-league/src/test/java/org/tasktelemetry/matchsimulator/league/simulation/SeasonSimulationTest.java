@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
@@ -129,7 +130,8 @@ class SeasonSimulationTest {
         TierBand medium = new TierBand(TeamTier.MEDIUM, 2, 62, 69);
         TierBand weak = new TierBand(TeamTier.WEAK, 2, 55, 61);
         DivisionProfile division = new DivisionProfile("A", 2, List.of(strong, medium, weak), 0);
-        LeagueProfile profile = new LeagueProfile(List.of(division), 3, 40, 70);
+        AgeProfile ageProfile = AgeProfile.defaults();
+        LeagueProfile profile = new LeagueProfile(List.of(division), 3, 40, 70, ageProfile);
         return LeagueFactory.standard().create(profile, LEAGUE_SEED);
     }
 }

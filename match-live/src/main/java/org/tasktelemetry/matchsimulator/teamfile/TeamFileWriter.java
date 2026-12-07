@@ -59,7 +59,7 @@ public final class TeamFileWriter {
     private PlayerEntry toPlayerEntry(Player player) {
         String role = terms.termOf(player.role());
         AttributesEntry attributes = toAttributesEntry(player.attributes());
-        return new PlayerEntry(player.name(), role, attributes);
+        return new PlayerEntry(player.name(), role, player.age(), attributes);
     }
 
     private AttributesEntry toAttributesEntry(PlayerAttributes attributes) {

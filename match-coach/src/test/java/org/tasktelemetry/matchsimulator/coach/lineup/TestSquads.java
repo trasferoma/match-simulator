@@ -20,7 +20,7 @@ final class TestSquads {
     static Player outfield(String name, Role role, int movement) {
         PlayerAttributes attributes = new PlayerAttributes(movement, movement, movement, movement, movement,
                 movement, movement, NEUTRAL_VALUE, 50);
-        return new Player(name, role, attributes);
+        return new Player(name, role, Player.DEFAULT_AGE, attributes);
     }
 
     static Player goalkeeper(String name, int goalkeeping) {
@@ -30,13 +30,13 @@ final class TestSquads {
     static Player goalkeeper(String name, int goalkeeping, int movement) {
         PlayerAttributes attributes = new PlayerAttributes(movement, movement, movement, movement, movement,
                 movement, movement, goalkeeping, 50);
-        return new Player(name, Role.GOALKEEPER, attributes);
+        return new Player(name, Role.GOALKEEPER, Player.DEFAULT_AGE, attributes);
     }
 
     static Player uniform(String name, Role role, int rating) {
         PlayerAttributes attributes = new PlayerAttributes(rating, rating, rating, rating, rating, rating, rating,
                 rating, 50);
-        return new Player(name, role, attributes);
+        return new Player(name, role, Player.DEFAULT_AGE, attributes);
     }
 
     static Squad squad(String name, List<Player> players) {

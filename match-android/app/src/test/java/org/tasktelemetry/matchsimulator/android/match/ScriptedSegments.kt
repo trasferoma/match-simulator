@@ -65,6 +65,6 @@ object ScriptedSegments {
 
     private fun keeper(name: String, side: MatchSide): FieldPlayer {
         val attributes = PlayerAttributes(50, 50, 50, 50, 50, 50, 50, 50, 50)
-        return FieldPlayer(Player(name, Role.GOALKEEPER, attributes), side)
+        return FieldPlayer(Player(name, Role.GOALKEEPER, Player.DEFAULT_AGE, attributes), side)
     }
 }

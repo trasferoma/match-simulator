@@ -260,6 +260,7 @@ class FormationShiftPlannerTest {
     private static Player player(int number, Role base, int average) {
         PlayerAttributes attributes = new PlayerAttributes(average, average, average, average, average, average,
                 average, average, average);
-        return new Player("P" + number, base, attributes);
+        String playerName = "P" + number;
+        return new Player(playerName, base, Player.DEFAULT_AGE, attributes);
     }
 }

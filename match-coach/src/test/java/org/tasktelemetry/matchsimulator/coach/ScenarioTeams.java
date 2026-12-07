@@ -72,7 +72,7 @@ public final class ScenarioTeams {
     public static Player rated(String name, Role role, int rating) {
         PlayerAttributes attributes = new PlayerAttributes(rating, rating, rating, rating, rating, rating, rating,
                 rating, 50);
-        return new Player(name, role, attributes);
+        return new Player(name, role, Player.DEFAULT_AGE, attributes);
     }
 
     public static Player starter(Team team, Role role, int number) {
@@ -102,6 +102,7 @@ public final class ScenarioTeams {
     private static Player player(String teamName, String label, Role role) {
         PlayerAttributes attributes = new PlayerAttributes(RATING, RATING, RATING, RATING, RATING, RATING, RATING,
                 RATING, 50);
-        return new Player(teamName + "-" + label, role, attributes);
+        String playerName = teamName + "-" + label;
+        return new Player(playerName, role, Player.DEFAULT_AGE, attributes);
     }
 }

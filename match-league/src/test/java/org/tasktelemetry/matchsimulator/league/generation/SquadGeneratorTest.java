@@ -29,8 +29,9 @@ class SquadGeneratorTest {
             Role.MIDFIELDER, Role.MIDFIELDER,
             Role.FORWARD, Role.FORWARD);
 
+    private final AgeProfile noAgeEffect = new AgeProfile(17, 36, 26, 31, 0, 0);
     private final RoleProfiles profiles = RoleProfiles.defaults();
-    private final SquadGenerator generator = new SquadGenerator(VARIATION, profiles);
+    private final SquadGenerator generator = new SquadGenerator(VARIATION, profiles, noAgeEffect);
 
     @Test
     void theRosterHasTheRolesInTheFixedOrderAndTheNamesOfTheSpecification() {
@@ -55,6 +56,7 @@ class SquadGeneratorTest {
         Squad squad = generator.generate(specification, new MatchRandom(7L));
 
         MatchRandom replay = new MatchRandom(7L);
+        new RosterAgeSelector(noAgeEffect).select(SquadGenerator.ROSTER_SIZE, replay);
         for (Player player : squad.players()) {
             AttributeOffsets offsets = profiles.offsetsOf(player.role());
             PlayerAttributes attributes = player.attributes();
@@ -121,7 +123,7 @@ class SquadGeneratorTest {
         Map<Role, Integer> staminaOffsets = new EnumMap<>(profiles.staminaOffsetByRole());
         staminaOffsets.put(Role.MIDFIELDER, 41);
         RoleProfiles tooTiring = new RoleProfiles(profiles.offsetsByRole(), staminaOffsets);
-        SquadGenerator tiringGenerator = new SquadGenerator(VARIATION, tooTiring);
+        SquadGenerator tiringGenerator = new SquadGenerator(VARIATION, tooTiring, noAgeEffect);
 
         assertThatThrownBy(() -> tiringGenerator.requireStrengthInScale(60))
                 .isInstanceOf(IllegalArgumentException.class)

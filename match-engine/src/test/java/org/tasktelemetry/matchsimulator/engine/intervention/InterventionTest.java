@@ -156,6 +156,6 @@ class InterventionTest {
     }
 
     private Player player(String name) {
-        return new Player(name, Role.MIDFIELDER, TestTeams.uniform(50));
+        return new Player(name, Role.MIDFIELDER, Player.DEFAULT_AGE, TestTeams.uniform(50));
     }
 }

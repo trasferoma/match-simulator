@@ -8,19 +8,26 @@ import java.util.stream.IntStream;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
+import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.RoleProfiles;
 import org.tasktelemetry.matchsimulator.league.generation.SquadGenerator;
 import org.tasktelemetry.matchsimulator.league.generation.SquadSpecification;
 
 public final class LeagueGenerator {
 
+    private static final AgeProfile DEFAULT_AGE_PROFILE = AgeProfile.defaults();
+
     private final BenchConfig config;
     private final SquadGenerator squadGenerator;
 
     public LeagueGenerator(BenchConfig config, RoleProfiles profiles) {
+        this(config, profiles, DEFAULT_AGE_PROFILE);
+    }
+
+    public LeagueGenerator(BenchConfig config, RoleProfiles profiles, AgeProfile ageProfile) {
         this.config = Objects.requireNonNull(config, "config must not be null");
         int individualVariation = config.individualVariation();
-        this.squadGenerator = new SquadGenerator(individualVariation, profiles);
+        this.squadGenerator = new SquadGenerator(individualVariation, profiles, ageProfile);
         squadGenerator.requireStrengthInScale(config.weakestStrength());
         squadGenerator.requireStrengthInScale(config.strongestStrength());
     }

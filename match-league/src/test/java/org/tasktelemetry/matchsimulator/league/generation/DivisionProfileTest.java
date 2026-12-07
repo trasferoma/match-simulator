@@ -11,6 +11,8 @@ import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 
 class DivisionProfileTest {
 
+    private static final AgeProfile AGE_PROFILE = AgeProfile.defaults();
+
     @Test
     void aBandWithOneTeamTakesTheMeanOfTheExtremesRoundedUp() {
         TierBand evenSum = new TierBand(TeamTier.MEDIUM, 1, 60, 66);
@@ -127,7 +129,7 @@ class DivisionProfileTest {
         DivisionProfile division = new DivisionProfile("A", 1, List.of(tooStrong), 0);
 
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new LeagueProfile(List.of(division), 3, 40, 70))
+                .isThrownBy(() -> new LeagueProfile(List.of(division), 3, 40, 70, AGE_PROFILE))
                 .withMessageContaining("division A")
                 .withMessageContaining("STRONG")
                 .withMessageContaining("strength 81");
@@ -139,7 +141,7 @@ class DivisionProfileTest {
         DivisionProfile tooLow = DivisionProfile.lowerThan(first, "B", -60);
 
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new LeagueProfile(List.of(first, tooLow), 3, 40, 70))
+                .isThrownBy(() -> new LeagueProfile(List.of(first, tooLow), 3, 40, 70, AGE_PROFILE))
                 .withMessageContaining("division B");
     }
 
@@ -149,7 +151,7 @@ class DivisionProfileTest {
         DivisionProfile unshifted = new DivisionProfile("B", 1, first.bands(), 0);
 
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new LeagueProfile(List.of(first, unshifted), 3, 40, 70))
+                .isThrownBy(() -> new LeagueProfile(List.of(first, unshifted), 3, 40, 70, AGE_PROFILE))
                 .withMessageContaining("division B");
     }
 
@@ -158,9 +160,9 @@ class DivisionProfileTest {
         DivisionProfile first = referenceDivision();
         List<DivisionProfile> divisions = List.of(first);
 
-        assertThatIllegalArgumentException().isThrownBy(() -> new LeagueProfile(divisions, 3, 70, 40));
-        assertThatIllegalArgumentException().isThrownBy(() -> new LeagueProfile(divisions, 3, 0, 40));
-        assertThatIllegalArgumentException().isThrownBy(() -> new LeagueProfile(divisions, 3, 40, 101));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LeagueProfile(divisions, 3, 70, 40, AGE_PROFILE));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LeagueProfile(divisions, 3, 0, 40, AGE_PROFILE));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LeagueProfile(divisions, 3, 40, 101, AGE_PROFILE));
     }
 
     @Test
@@ -170,7 +172,7 @@ class DivisionProfileTest {
         DivisionProfile other = new DivisionProfile("B", 1, List.of(smaller), -5);
 
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new LeagueProfile(List.of(first, other), 3, 40, 70))
+                .isThrownBy(() -> new LeagueProfile(List.of(first, other), 3, 40, 70, AGE_PROFILE))
                 .withMessageContaining("division B");
     }
 

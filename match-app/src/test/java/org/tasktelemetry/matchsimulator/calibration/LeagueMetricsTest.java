@@ -26,7 +26,7 @@ class LeagueMetricsTest {
     private static final double TOLERANCE = 1e-9;
 
     private final LeagueMetrics metrics = new LeagueMetrics();
-    private final Player scorer = new Player("Rossi", Role.FORWARD,
+    private final Player scorer = new Player("Rossi", Role.FORWARD, Player.DEFAULT_AGE,
             new PlayerAttributes(50, 50, 50, 50, 50, 50, 50, 50, 50));
 
     @Test

@@ -86,7 +86,7 @@ class LeagueFactoryTest {
 
     @Test
     void lowerDivisionsHaveTheStrengthsOfTheFirstShiftedByTheirLevelShift() {
-        LeagueProfile profile = LeagueProfile.defaults();
+        LeagueProfile profile = defaultsWithoutAgeEffect();
         League league = factory.create(profile, SEED);
         LeagueGroup first = league.groups().get(0);
 
@@ -149,7 +149,8 @@ class LeagueFactoryTest {
         TierBand medium = new TierBand(TeamTier.MEDIUM, 3, 62, 68);
         TierBand weak = new TierBand(TeamTier.WEAK, 1, 55, 59);
         DivisionProfile division = new DivisionProfile("X", 2, List.of(strong, medium, weak), 0);
-        LeagueProfile profile = new LeagueProfile(List.of(division), 3, 40, 70);
+        AgeProfile ageProfile = AgeProfile.defaults();
+        LeagueProfile profile = new LeagueProfile(List.of(division), 3, 40, 70, ageProfile);
 
         League league = factory.create(profile, SEED);
 
@@ -163,6 +164,13 @@ class LeagueFactoryTest {
     @Test
     void aNullProfileIsRejected() {
         assertThatNullPointerException().isThrownBy(() -> factory.create(null, SEED));
+    }
+
+    private LeagueProfile defaultsWithoutAgeEffect() {
+        LeagueProfile defaults = LeagueProfile.defaults();
+        AgeProfile noAgeEffect = new AgeProfile(17, 36, 26, 31, 0, 0);
+        return new LeagueProfile(defaults.divisions(), defaults.individualVariation(), defaults.minimumCoachReading(),
+                defaults.maximumCoachReading(), noAgeEffect);
     }
 
     private Map<TeamTier, Integer> teamCountByTier(LeagueGroup group) {

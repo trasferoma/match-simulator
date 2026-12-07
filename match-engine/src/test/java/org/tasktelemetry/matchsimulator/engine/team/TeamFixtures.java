@@ -11,7 +11,7 @@ final class TeamFixtures {
     }
 
     static Player player(String name, Role role) {
-        return new Player(name, role, DEFAULT_ATTRIBUTES);
+        return new Player(name, role, Player.DEFAULT_AGE, DEFAULT_ATTRIBUTES);
     }
 
     static List<Player> lineup(String prefix, int goalkeepers, int defenders, int midfielders, int forwards) {

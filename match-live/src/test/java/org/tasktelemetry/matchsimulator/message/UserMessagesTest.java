@@ -10,6 +10,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.narration.StyleAbbreviation;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.engine.team.TeamRule;
 
@@ -55,6 +56,13 @@ class UserMessagesTest {
         String text = italian.text(TeamRule.PLAYER_NAME_BLANK);
 
         assertThat(text).contains("può");
+    }
+
+    @Test
+    void theAgeOutOfRangeMessageNamesTheBoundsAndTheValue() {
+        String text = italian.text(TeamRule.PLAYER_AGE_OUT_OF_RANGE, Player.MIN_AGE, Player.MAX_AGE, 14);
+
+        assertThat(text).isEqualTo("l'età di un giocatore deve essere compresa tra 15 e 45, ma vale 14");
     }
 
     @Test

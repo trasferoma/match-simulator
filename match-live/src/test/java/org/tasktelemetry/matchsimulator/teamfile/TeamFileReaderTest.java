@@ -16,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 
 import tools.jackson.databind.JsonNode;
@@ -458,6 +459,94 @@ class TeamFileReaderTest {
     }
 
     @Test
+    void anAgeIsReadAsTheAgeOfThePlayer() {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 5).put("age", 33);
+
+        Squad squad = reader.read(TeamFileFixture.write(directory, team));
+
+        assertThat(squad.players().get(5).age()).isEqualTo(33);
+        assertThat(squad.players().get(4).age()).isEqualTo(Player.DEFAULT_AGE);
+    }
+
+    @Test
+    void aFileWithoutAnyAgeGivesEveryPlayerTheDefaultAge() {
+        Squad squad = reader.read(TeamFileFixture.homeExample());
+
+        assertThat(squad.players()).allMatch(player -> player.age() == Player.DEFAULT_AGE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {Player.MIN_AGE, Player.MAX_AGE})
+    void anAgeOnTheEdgesOfTheValidRangeIsAccepted(int age) {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 0).put("age", age);
+
+        Squad squad = reader.read(TeamFileFixture.write(directory, team));
+
+        assertThat(squad.players().get(0).age()).isEqualTo(age);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {Player.MIN_AGE - 1, Player.MAX_AGE + 1, 3000, 0, -27})
+    void anAgeOutOfRangeIsRefusedNamingThePlayerAndTheRule(int age) {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 7).put("age", age);
+
+        assertRefused(team, "players[7].age", "l'età di un giocatore deve essere compresa tra "
+                + Player.MIN_AGE + " e " + Player.MAX_AGE, "vale " + age);
+    }
+
+    @Test
+    void anAgeWithADecimalPartIsRefusedAsOfTheWrongType() {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 2).put("age", 27.5);
+
+        assertRefused(team, "players[2].age", "il tipo atteso");
+    }
+
+    @Test
+    void anAgeWrittenAsNonNumericTextIsRefusedAsOfTheWrongType() {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 2).put("age", "ventisette");
+
+        assertRefused(team, "players[2].age", "il tipo atteso");
+    }
+
+    @Test
+    void anExplicitNullAgeIsRefusedAsOfTheWrongTypeNotReadAsAbsent() {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 9).putNull("age");
+
+        assertRefused(team, "players[9].age", "il tipo atteso");
+    }
+
+    @Test
+    void anAgeTooBigForAnIntegerIsRefusedAsOfTheWrongTypeNotAsOutOfRange() {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 0).put("age", 3_000_000_000L);
+
+        assertThatThrownBy(() -> reader.read(TeamFileFixture.write(directory, team)))
+                .isInstanceOfSatisfying(InvalidTeamFileException.class,
+                        exception -> assertThat(exception.field()).contains("players[0].age"))
+                .hasMessageContaining("il tipo atteso")
+                .message().doesNotContain("deve essere compresa");
+    }
+
+    @Test
+    void anAgeWrittenAsNumericTextIsTreatedLikeAnAttributeWrittenAsNumericText() {
+        ObjectNode ageAsText = TeamFileFixture.validTeam();
+        playerOf(ageAsText, 1).put("age", "27");
+        ObjectNode attributeAsText = TeamFileFixture.validTeam();
+        attributesOf(attributeAsText, 1).put("passing", "70");
+
+        boolean ageAccepted = isAccepted(ageAsText);
+        boolean attributeAccepted = isAccepted(attributeAsText);
+
+        assertThat(ageAccepted).isEqualTo(attributeAccepted);
+    }
+
+    @Test
     void aBlankSquadNameIsRefusedNamingTheField() {
         ObjectNode team = TeamFileFixture.validTeam();
         team.put("name", "  ");
@@ -564,6 +653,16 @@ class TeamFileReaderTest {
         attributesOf(team, 0).put("speed", 70);
 
         assertRefused(team, "players[0].attributes.speed", "il campo non è previsto");
+    }
+
+    private boolean isAccepted(ObjectNode team) {
+        Path file = TeamFileFixture.write(directory, team);
+        try {
+            reader.read(file);
+            return true;
+        } catch (InvalidTeamFileException exception) {
+            return false;
+        }
     }
 
     private String messageOf(Runnable action) {

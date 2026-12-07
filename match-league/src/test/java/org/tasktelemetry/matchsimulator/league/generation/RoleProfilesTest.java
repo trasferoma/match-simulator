@@ -18,13 +18,14 @@ import org.tasktelemetry.matchsimulator.engine.team.Role;
 class RoleProfilesTest {
 
     private static final int STRENGTH = 60;
+    private static final AgeProfile NO_AGE_EFFECT = new AgeProfile(17, 36, 26, 31, 0, 0);
 
     private final RoleProfiles profiles = RoleProfiles.defaults();
 
     @ParameterizedTest
     @EnumSource(Role.class)
     void theTypicalAttributesAreTheOnesOfARosterGeneratedWithoutVariation(Role role) {
-        SquadGenerator generator = new SquadGenerator(0, profiles);
+        SquadGenerator generator = new SquadGenerator(0, profiles, NO_AGE_EFFECT);
         SquadSpecification specification = specification(STRENGTH);
         Squad squad = generator.generate(specification, new MatchRandom(7L));
 

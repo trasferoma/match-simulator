@@ -25,10 +25,10 @@ public final class TestSquads {
     public static Squad squad(String name) {
         CoachProfile coach = new CoachProfile(name + " coach", new CoachAttributes(TACTICAL_READING));
         List<Player> players = List.of(
-                new Player(name + " goalkeeper", Role.GOALKEEPER, ATTRIBUTES),
-                new Player(name + " defender", Role.DEFENDER, ATTRIBUTES),
-                new Player(name + " midfielder", Role.MIDFIELDER, ATTRIBUTES),
-                new Player(name + " forward", Role.FORWARD, ATTRIBUTES));
+                new Player(name + " goalkeeper", Role.GOALKEEPER, Player.DEFAULT_AGE, ATTRIBUTES),
+                new Player(name + " defender", Role.DEFENDER, Player.DEFAULT_AGE, ATTRIBUTES),
+                new Player(name + " midfielder", Role.MIDFIELDER, Player.DEFAULT_AGE, ATTRIBUTES),
+                new Player(name + " forward", Role.FORWARD, Player.DEFAULT_AGE, ATTRIBUTES));
         return new Squad(name, coach, players);
     }
 

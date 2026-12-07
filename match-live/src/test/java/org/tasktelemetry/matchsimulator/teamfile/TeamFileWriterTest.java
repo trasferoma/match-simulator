@@ -6,10 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -55,7 +58,51 @@ class TeamFileWriterTest {
     }
 
     @Test
+    void everyPlayerIsWrittenWithItsAge() {
+        Squad squad = squadWithDifferentAges();
+
+        JsonNode written = JsonMapper.builder().build().readTree(writer.toText(squad));
+
+        for (int index = 0; index < squad.players().size(); index++) {
+            JsonNode age = written.get("players").get(index).get("age");
+            assertThat(age.intValue()).isEqualTo(squad.players().get(index).age());
+        }
+    }
+
+    @Test
+    void aSquadWithDifferentAgesIsReadBackEqualWithTheSameAges() {
+        Squad squad = squadWithDifferentAges();
+
+        Squad readBack = reader.readText(writer.toText(squad), "round trip");
+
+        assertThat(readBack).isEqualTo(squad);
+        assertThat(readBack.players().stream().map(Player::age).distinct().count()).isGreaterThan(1);
+    }
+
+    @Test
+    void aSquadReadFromAFileWithoutAgesIsWrittenWithTheDefaultAge() {
+        Squad squad = reader.read(TeamFileFixture.homeExample());
+
+        JsonNode written = JsonMapper.builder().build().readTree(writer.toText(squad));
+
+        for (int index = 0; index < squad.players().size(); index++) {
+            JsonNode age = written.get("players").get(index).get("age");
+            assertThat(age.intValue()).isEqualTo(Player.DEFAULT_AGE);
+        }
+    }
+
+    @Test
     void aNullSquadIsRefused() {
         assertThatNullPointerException().isThrownBy(() -> writer.toText(null));
+    }
+
+    private Squad squadWithDifferentAges() {
+        Squad squad = reader.read(TeamFileFixture.homeExample());
+        List<Player> players = new ArrayList<>();
+        for (int index = 0; index < squad.players().size(); index++) {
+            Player player = squad.players().get(index);
+            players.add(new Player(player.name(), player.role(), Player.MIN_AGE + index, player.attributes()));
+        }
+        return new Squad(squad.name(), squad.coach(), players);
     }
 }

@@ -33,6 +33,7 @@ record TeamFileDocument(
     record PlayerEntry(
             @JsonProperty("name") String name,
             @JsonProperty("role") String role,
+            @JsonProperty("age") Integer age,
             @JsonProperty("attributes") AttributesEntry attributes) {
 
         @JsonCreator

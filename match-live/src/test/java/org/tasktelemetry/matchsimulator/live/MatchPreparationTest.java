@@ -196,7 +196,8 @@ class MatchPreparationTest {
         for (int index = 1; index <= count; index++) {
             PlayerAttributes attributes = new PlayerAttributes(RATING, RATING, RATING, RATING, RATING, RATING,
                     RATING, RATING, 50);
-            players.add(new Player(squadName + " " + role + " " + index, role, attributes));
+            String playerName = squadName + " " + role + " " + index;
+            players.add(new Player(playerName, role, Player.DEFAULT_AGE, attributes));
         }
         return players;
     }

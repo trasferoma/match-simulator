@@ -9,6 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
+import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.RoleProfiles;
@@ -105,6 +106,7 @@ class StarScaleDeriverTest {
         TierBand band = new TierBand(TeamTier.MEDIUM, TEAMS_IN_THE_BAND, weakest, strongest);
         DivisionProfile first = new DivisionProfile("A", 1, List.of(band), 0);
         DivisionProfile second = DivisionProfile.lowerThan(first, "B", lowerSeriesShift);
-        return new LeagueProfile(List.of(first, second), 3, 40, 70);
+        AgeProfile ageProfile = AgeProfile.defaults();
+        return new LeagueProfile(List.of(first, second), 3, 40, 70, ageProfile);
     }
 }

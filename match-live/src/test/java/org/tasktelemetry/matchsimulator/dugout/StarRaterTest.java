@@ -26,7 +26,7 @@ class StarRaterTest {
     @Test
     void aGoalkeeperIsJudgedOnGoalkeepingPositioningAndAerialAndNotOnShooting() {
         PlayerAttributes attributes = new PlayerAttributes(10, 10, 1, 10, 90, 10, 90, 90, 10);
-        Player goalkeeper = new Player("Portiere Prova", Role.GOALKEEPER, attributes);
+        Player goalkeeper = new Player("Portiere Prova", Role.GOALKEEPER, Player.DEFAULT_AGE, attributes);
 
         int stars = rater.starsOf(goalkeeper);
 
@@ -36,8 +36,9 @@ class StarRaterTest {
     @Test
     void theNaturalRoleDecidesWhichAttributesCountNotTheSectorWhereThePlayerPlays() {
         PlayerAttributes strongInDefence = new PlayerAttributes(10, 10, 10, 90, 90, 90, 90, 10, 10);
-        Player defender = new Player("Difensore Prova", Role.DEFENDER, strongInDefence);
-        Player forwardWithTheSameAttributes = new Player("Attaccante Prova", Role.FORWARD, strongInDefence);
+        Player defender = new Player("Difensore Prova", Role.DEFENDER, Player.DEFAULT_AGE, strongInDefence);
+        Player forwardWithTheSameAttributes = new Player("Attaccante Prova", Role.FORWARD, Player.DEFAULT_AGE,
+                strongInDefence);
 
         int defenderStars = rater.starsOf(defender);
         int forwardStars = rater.starsOf(forwardWithTheSameAttributes);
@@ -50,8 +51,8 @@ class StarRaterTest {
     void theAverageIsRoundedToTheNearestIntegerBeforeTheBandIsChosen() {
         PlayerAttributes justAboveTheFirstBand = new PlayerAttributes(1, 20, 21, 1, 20, 21, 1, 1, 1);
         PlayerAttributes justInsideTheFirstBand = new PlayerAttributes(1, 20, 21, 1, 20, 20, 1, 1, 1);
-        Player above = new Player("Attaccante Alto", Role.FORWARD, justAboveTheFirstBand);
-        Player inside = new Player("Attaccante Basso", Role.FORWARD, justInsideTheFirstBand);
+        Player above = new Player("Attaccante Alto", Role.FORWARD, Player.DEFAULT_AGE, justAboveTheFirstBand);
+        Player inside = new Player("Attaccante Basso", Role.FORWARD, Player.DEFAULT_AGE, justInsideTheFirstBand);
 
         int starsAbove = rater.starsOf(above);
         int starsInside = rater.starsOf(inside);
@@ -63,7 +64,7 @@ class StarRaterTest {
     @Test
     void theRatingIsTheUnroundedAverageOfTheAttributesOfTheNaturalRole() {
         PlayerAttributes attributes = new PlayerAttributes(1, 20, 21, 1, 20, 20, 1, 1, 1);
-        Player forward = new Player("Attaccante Prova", Role.FORWARD, attributes);
+        Player forward = new Player("Attaccante Prova", Role.FORWARD, Player.DEFAULT_AGE, attributes);
 
         double rating = rater.ratingOf(forward);
 
@@ -97,6 +98,6 @@ class StarRaterTest {
     private Player playerWithEveryAttributeAt(Role role, int value) {
         PlayerAttributes attributes = new PlayerAttributes(value, value, value, value, value, value, value, value,
                 value);
-        return new Player("Giocatore Prova", role, attributes);
+        return new Player("Giocatore Prova", role, Player.DEFAULT_AGE, attributes);
     }
 }

@@ -31,7 +31,7 @@ public final class TestTeams {
     }
 
     public static Player player(String name, Role role, PlayerAttributes attributes) {
-        return new Player(name, role, attributes);
+        return new Player(name, role, Player.DEFAULT_AGE, attributes);
     }
 
     public static Team uniformTeam(String name, int rating) {
@@ -74,7 +74,7 @@ public final class TestTeams {
         List<Player> players = new ArrayList<>();
         for (int number = 1; number <= count; number++) {
             String name = teamName + "-" + group + "-" + role + "-" + number;
-            players.add(new Player(name, role, attributes));
+            players.add(new Player(name, role, Player.DEFAULT_AGE, attributes));
         }
         return players;
     }

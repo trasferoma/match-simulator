@@ -62,7 +62,8 @@ public final class LeagueFactory {
         NameSelector names = new NameSelector(catalog, namesRandom);
         long squadsSeed = streamSeed(seed, SQUADS_STREAM);
         MatchRandom squadsRandom = new MatchRandom(squadsSeed);
-        SquadGenerator squadGenerator = new SquadGenerator(profile.individualVariation(), roleProfiles);
+        SquadGenerator squadGenerator = new SquadGenerator(
+                profile.individualVariation(), roleProfiles, profile.ageProfile());
         return new Generation(profile, seed, names, squadsRandom, squadGenerator);
     }
 

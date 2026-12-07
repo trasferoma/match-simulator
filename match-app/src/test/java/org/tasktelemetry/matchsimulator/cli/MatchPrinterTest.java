@@ -29,7 +29,7 @@ class MatchPrinterTest {
 
     private static final int SECONDS_PER_MINUTE = 60;
     private static final PlayerAttributes ATTRIBUTES = new PlayerAttributes(60, 60, 60, 60, 60, 60, 60, 60, 50);
-    private static final Player SCORER = new Player("Nicolò Pàstina", Role.FORWARD, ATTRIBUTES);
+    private static final Player SCORER = new Player("Nicolò Pàstina", Role.FORWARD, Player.DEFAULT_AGE, ATTRIBUTES);
 
     private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     private final EnterKeyProbe enterKey = new EnterKeyProbe();

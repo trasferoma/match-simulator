@@ -23,7 +23,9 @@ class TuningConstantsTest {
         STARTERS_PER_TEAM(11, "starters of a team"),
         MINUTES_PER_HALF(45, "minutes of a half"),
         SECONDS_PER_MINUTE(60, "seconds in a minute"),
-        SCALE_MAXIMUM(100, "maximum of the attribute scale");
+        SCALE_MAXIMUM(100, "maximum of the attribute scale"),
+        MINIMUM_PLAYER_AGE(15, "youngest age a player can have"),
+        DEFAULT_PLAYER_AGE(27, "age of a player whose age is not given");
 
         private final long value;
         private final String meaning;
@@ -99,7 +101,7 @@ class TuningConstantsTest {
 
     @Test
     void allowedIntegersAreTheNeutralOnesAndTheRegulationConstants() {
-        assertThat(allowedIntegers()).containsExactlyInAnyOrder(0L, 1L, 2L, 3L, 5L, 7L, 11L, 45L, 60L, 100L);
+        assertThat(allowedIntegers()).containsExactlyInAnyOrder(0L, 1L, 2L, 3L, 5L, 7L, 11L, 15L, 27L, 45L, 60L, 100L);
     }
 
     @ParameterizedTest

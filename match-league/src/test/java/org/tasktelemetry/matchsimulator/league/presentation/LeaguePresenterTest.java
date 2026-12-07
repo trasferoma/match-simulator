@@ -19,6 +19,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
@@ -276,7 +277,8 @@ class LeaguePresenterTest {
 
     @Test
     void theSamePlayerShowsTheSameStarsInTheSquadOfTwoLeaguesOfDifferentSeries() {
-        Player player = new Player("Fuoriclasse", Role.FORWARD, new PlayerAttributes(70, 80, 85, 50, 80, 80, 50, 20, 60));
+        PlayerAttributes attributes = new PlayerAttributes(70, 80, 85, 50, 80, 80, 50, 20, 60);
+        Player player = new Player("Fuoriclasse", Role.FORWARD, Player.DEFAULT_AGE, attributes);
         Season firstSeriesSeason = new Season(leagueWithTheUserPlayer("A", TeamTier.STRONG, player));
         Season thirdSeriesSeason = new Season(leagueWithTheUserPlayer("C", TeamTier.WEAK, player));
 
@@ -526,7 +528,8 @@ class LeaguePresenterTest {
         TierBand medium = new TierBand(TeamTier.MEDIUM, 2, 62, 69);
         TierBand weak = new TierBand(TeamTier.WEAK, 2, 55, 61);
         DivisionProfile division = new DivisionProfile("A", 2, List.of(strong, medium, weak), 0);
-        LeagueProfile profile = new LeagueProfile(List.of(division), 3, 40, 70);
+        AgeProfile ageProfile = AgeProfile.defaults();
+        LeagueProfile profile = new LeagueProfile(List.of(division), 3, 40, 70, ageProfile);
         return LeagueFactory.standard().create(profile, LEAGUE_SEED);
     }
 

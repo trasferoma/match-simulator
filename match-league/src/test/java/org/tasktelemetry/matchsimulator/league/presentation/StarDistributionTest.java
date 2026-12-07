@@ -58,7 +58,7 @@ class StarDistributionTest {
 
     @ParameterizedTest
     @CsvSource({
-        "C, WEAK, 1", "C, MEDIUM, 1", "C, STRONG, 2",
+        "C, WEAK, 1", "C, MEDIUM, 2", "C, STRONG, 2",
         "A, WEAK, 3", "A, MEDIUM, 3", "A, STRONG, 4"})
     void theMedianStarsOfEachSeriesAndBandAreTheExpectedOnes(String division, TeamTier tier, int expectedMedian) {
         Cell cell = new Cell(division, tier);

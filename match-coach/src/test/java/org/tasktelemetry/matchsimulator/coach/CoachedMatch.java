@@ -145,7 +145,8 @@ public final class CoachedMatch {
         for (int number = 1; number <= count; number++) {
             PlayerAttributes attributes = new PlayerAttributes(rating, rating, rating, rating, rating, rating,
                     rating, rating, stamina);
-            players.add(new Player(squadName + " " + role + " " + number, role, attributes));
+            String playerName = squadName + " " + role + " " + number;
+            players.add(new Player(playerName, role, Player.DEFAULT_AGE, attributes));
         }
         return players;
     }

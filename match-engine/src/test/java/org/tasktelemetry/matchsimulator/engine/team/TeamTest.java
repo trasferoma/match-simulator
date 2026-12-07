@@ -166,7 +166,7 @@ class TeamTest {
     void rejectsAPlayerWithABlankName() {
         PlayerAttributes attributes = new PlayerAttributes(50, 50, 50, 50, 50, 50, 50, 50, 50);
 
-        assertThatThrownBy(() -> new Player("  ", Role.FORWARD, attributes))
+        assertThatThrownBy(() -> new Player("  ", Role.FORWARD, Player.DEFAULT_AGE, attributes))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("player name must not be blank");
     }

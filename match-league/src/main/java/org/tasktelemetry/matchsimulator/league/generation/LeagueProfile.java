@@ -11,19 +11,21 @@ public record LeagueProfile(
         List<DivisionProfile> divisions,
         int individualVariation,
         int minimumCoachReading,
-        int maximumCoachReading) {
+        int maximumCoachReading,
+        AgeProfile ageProfile) {
 
     private static final int NO_INDIVIDUAL_SHIFT = 0;
 
     public LeagueProfile {
         Objects.requireNonNull(divisions, "league divisions must not be null");
+        Objects.requireNonNull(ageProfile, "age profile must not be null");
         divisions = List.copyOf(divisions);
         requireAtLeastOneDivision(divisions);
         requireUniqueCodes(divisions);
         requireLowerDivisionsShifted(divisions);
         requireSameTeamsPerGroup(divisions);
         requireValidCoachReadingRange(minimumCoachReading, maximumCoachReading);
-        requireStrengthsInScale(divisions, individualVariation);
+        requireStrengthsInScale(divisions, individualVariation, ageProfile);
     }
 
     public static LeagueProfile defaults() {
@@ -35,7 +37,8 @@ public record LeagueProfile(
         DivisionProfile second = DivisionProfile.lowerThan(first, "B", -10);
         DivisionProfile third = DivisionProfile.lowerThan(first, "C", -20);
         List<DivisionProfile> divisions = List.of(first, second, third);
-        return new LeagueProfile(divisions, 3, 40, 70);
+        AgeProfile ageProfile = AgeProfile.defaults();
+        return new LeagueProfile(divisions, 3, 40, 70, ageProfile);
     }
 
     public int weakestTypicalStrength() {
@@ -124,9 +127,10 @@ public record LeagueProfile(
         }
     }
 
-    private static void requireStrengthsInScale(List<DivisionProfile> divisions, int individualVariation) {
+    private static void requireStrengthsInScale(
+            List<DivisionProfile> divisions, int individualVariation, AgeProfile ageProfile) {
         RoleProfiles roleProfiles = RoleProfiles.defaults();
-        SquadGenerator generator = new SquadGenerator(individualVariation, roleProfiles);
+        SquadGenerator generator = new SquadGenerator(individualVariation, roleProfiles, ageProfile);
         for (DivisionProfile division : divisions) {
             for (TierBand band : division.bands()) {
                 requireStrengthInScale(generator, division, band, band.weakestStrength());

@@ -34,6 +34,7 @@ import tools.jackson.core.TokenStreamLocation;
 import tools.jackson.core.exc.InputCoercionException;
 import tools.jackson.core.exc.StreamReadException;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -41,6 +42,7 @@ public final class TeamFileReader {
 
     private static final String NAME_FIELD = "name";
     private static final String ROLE_FIELD = "role";
+    private static final String AGE_FIELD = "age";
     private static final String ATTRIBUTES_FIELD = "attributes";
     private static final String COACH_FIELD = "coach";
     private static final String COACH_ATTRIBUTES_FIELD = COACH_FIELD + "." + ATTRIBUTES_FIELD;
@@ -113,6 +115,7 @@ public final class TeamFileReader {
 
     private Squad translate(String content, Origin origin) {
         TeamFileDocument document = parse(content, origin);
+        requireNoExplicitNullAges(content, origin);
         String name = requireText(document.name(), SquadRuleFields.SQUAD_NAME_FIELD, origin);
         CoachProfile coach = translateCoach(document.coach(), origin);
         List<Player> players = translatePlayers(document.players(), SquadRuleFields.PLAYERS_FIELD, origin);
@@ -128,6 +131,17 @@ public final class TeamFileReader {
             return document;
         } catch (JacksonException exception) {
             throw translateParsingFailure(exception, origin);
+        }
+    }
+
+    private void requireNoExplicitNullAges(String content, Origin origin) {
+        JsonNode players = mapper.readTree(content).path(SquadRuleFields.PLAYERS_FIELD);
+        for (int index = 0; index < players.size(); index++) {
+            JsonNode age = players.get(index).path(AGE_FIELD);
+            if (age.isNull()) {
+                String ageField = playerFieldAt(SquadRuleFields.PLAYERS_FIELD, index) + "." + AGE_FIELD;
+                throw errors.inField(origin, ageField, TeamFileProblem.WRONG_VALUE_TYPE);
+            }
         }
     }
 
@@ -221,22 +235,44 @@ public final class TeamFileReader {
         requirePresent(entries, listField, origin);
         List<Player> players = new ArrayList<>();
         for (int index = 0; index < entries.size(); index++) {
-            String playerField = listField + "[" + index + "]";
+            String playerField = playerFieldAt(listField, index);
             Player player = translatePlayer(entries.get(index), playerField, origin);
             players.add(player);
         }
         return players;
     }
 
+    private String playerFieldAt(String listField, int index) {
+        return listField + "[" + index + "]";
+    }
+
     private Player translatePlayer(PlayerEntry entry, String playerField, Origin origin) {
         requirePresent(entry, playerField, origin);
         String nameField = playerField + "." + NAME_FIELD;
         String roleField = playerField + "." + ROLE_FIELD;
+        String ageField = playerField + "." + AGE_FIELD;
         String attributesField = playerField + "." + ATTRIBUTES_FIELD;
         String name = requireText(entry.name(), nameField, origin);
         Role role = translateRole(entry.role(), roleField, origin);
+        int age = ageOrDefault(entry.age());
         PlayerAttributes attributes = translateAttributes(entry.attributes(), attributesField, origin);
-        return new Player(name, role, attributes);
+        return createPlayer(name, role, age, attributes, ageField, origin);
+    }
+
+    private int ageOrDefault(Integer age) {
+        if (age == null) {
+            return Player.DEFAULT_AGE;
+        }
+        return age;
+    }
+
+    private Player createPlayer(String name, Role role, int age, PlayerAttributes attributes, String ageField,
+            Origin origin) {
+        try {
+            return new Player(name, role, age, attributes);
+        } catch (TeamRuleViolation violation) {
+            throw errors.inField(origin, ageField, violation);
+        }
     }
 
     private PlayerAttributes translateAttributes(AttributesEntry entry, String attributesField, Origin origin) {
