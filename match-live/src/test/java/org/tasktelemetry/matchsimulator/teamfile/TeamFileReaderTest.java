@@ -106,6 +106,72 @@ class TeamFileReaderTest {
     }
 
     @Test
+    void aTextReadWithALabelGivesTheSameSquadAsTheFileWithTheSameContent() throws IOException {
+        Path file = TeamFileFixture.homeExample();
+        String content = Files.readString(file);
+
+        Squad fromText = reader.readText(content, "campionato, squadra 1");
+
+        assertThat(fromText).isEqualTo(reader.read(file));
+    }
+
+    @Test
+    void aTextRefusedBySquadRulesGivesTheSameMessageAsTheFileWithTheLabelInPlaceOfThePath() {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 12).put("name", "Marco Bianchi");
+        Path file = TeamFileFixture.write(directory, team);
+        String label = "campionato, squadra 7";
+
+        String fromFile = messageOf(() -> reader.read(file));
+        String fromText = messageOf(() -> reader.readText(team.toString(), label));
+
+        assertThat(fromText).isEqualTo(fromFile.replace(file.toString(), label));
+        assertThat(fromText).contains(label).contains("i nomi dei giocatori devono essere unici");
+    }
+
+    @Test
+    void aTextWithAnUnknownFieldIsRefusedNamingTheLabelAndTheField() {
+        ObjectNode team = TeamFileFixture.validTeam();
+        team.put("tier", "STRONG");
+        String label = "campionato, squadra 2";
+
+        assertThatThrownBy(() -> reader.readText(team.toString(), label))
+                .isInstanceOfSatisfying(InvalidTeamFileException.class, exception -> {
+                    assertThat(exception.file()).isNull();
+                    assertThat(exception.source()).isEqualTo(label);
+                    assertThat(exception.field()).contains("tier");
+                })
+                .hasMessageContaining(label)
+                .hasMessageContaining("campo tier")
+                .hasMessageContaining("il campo non è previsto");
+    }
+
+    @Test
+    void aTextThatIsNotJsonIsRefusedNamingTheLabelWithoutAFile() {
+        String label = "campionato, squadra 3";
+
+        assertThatThrownBy(() -> reader.readText("{ non json", label))
+                .isInstanceOfSatisfying(InvalidTeamFileException.class, exception -> {
+                    assertThat(exception.file()).isNull();
+                    assertThat(exception.source()).isEqualTo(label);
+                    assertThat(exception.field()).isEmpty();
+                })
+                .hasMessageContaining(label)
+                .hasMessageContaining("non è un JSON valido");
+    }
+
+    @Test
+    void aFileReadRefusalKeepsThePathAndExposesItAsTheSource() {
+        Path file = directory.resolve("does-not-exist.json");
+
+        assertThatThrownBy(() -> reader.read(file))
+                .isInstanceOfSatisfying(InvalidTeamFileException.class, exception -> {
+                    assertThat(exception.file()).isEqualTo(file);
+                    assertThat(exception.source()).isEqualTo(file.toString());
+                });
+    }
+
+    @Test
     void aStreamThatIsNotValidUtf8IsRefusedAsNotReadableLikeTheSameFileOnDisk() throws IOException {
         byte[] content = {'{', '"', 'n', (byte) 0xC3, (byte) 0x28, '"', '}'};
         Path file = directory.resolve("non-utf8.json");

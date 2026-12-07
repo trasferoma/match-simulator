@@ -1,4 +1,4 @@
-package org.tasktelemetry.matchsimulator.calibration;
+package org.tasktelemetry.matchsimulator.league.generation;
 
 import java.util.stream.IntStream;
 

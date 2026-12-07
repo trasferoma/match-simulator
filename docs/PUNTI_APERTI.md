@@ -212,3 +212,104 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Alternative:** calcolo incrementale delle scene (cambia il contratto del coreografo); misurare sul telefono e
   lasciare com'è se regge.
 - **Dal:** 2026-11-30.
+
+## Campionato motore: modello
+
+### Il campionato non controlla che ogni squadra giochi una volta per giornata
+- **Oggi:** `League` verifica che ogni calendario nomini esattamente le squadre del proprio girone, non che in ogni giornata ogni squadra giochi una sola volta; lo garantisce `CalendarBuilder`.
+- **Provato dalla revisione finale (2026-12-06):** un salvataggio manomesso con una squadra che gioca due volte nella stessa giornata (e un'altra assente) viene accettato; due gironi con la stessa sigla serie-indice vengono accettati; un girone senza squadre e senza calendario viene accettato e dà una stagione già finita con zero squadre; una partita duplicata nella stessa giornata renderebbe quella giornata impossibile da chiudere.
+- **Alternative:** controllarlo nel modello e nella lettura (squadre pari e almeno 2, una partita per squadra per giornata, nessuna partita duplicata, gironi unici), per proteggere i salvataggi manomessi; lasciarlo a `SeasonReader`; dichiarare che il modulo si fida del file.
+- **Dal:** 2026-12-06.
+
+### Il risultato esterno accetta gol negativi
+- **Oggi:** `ExternalMatchResult` controlla solo i `null`; il rifiuto dei gol negativi sta in `LeagueSimulator.playRound`, mentre `MatchResult` li rifiuta già nel costruttore.
+- **Alternative:** spostare l'invariante nel record; lasciarlo nel simulatore.
+- **Dal:** 2026-12-06.
+
+### `MatchResult` non rifiuta nomi di squadra vuoti o uguali
+- **Oggi:** lo fa `Fixture`, e `Season` converte il risultato in `Fixture`, quindi il rifiuto avviene comunque ma con il messaggio del fixture.
+- **Alternative:** uniformare le guardie di `MatchResult` a quelle di `Fixture`; lasciare com'è.
+- **Dal:** 2026-12-06.
+
+### Luoghi dei cataloghi con base reale e qualificatore
+- **Oggi:** nessun luogo o formula coincide con un comune o un club reale, ma alcuni suonano reali (base reale più qualificatore: «Solferino Basso», «Mirabello Sud», «Falconara Mare», «Vallombrosa Alta» e simili).
+- **Segnalato anche dalla revisione finale:** Tavolara, Rondinara, Falconara, Solferino e Vallombrosa sono toponimi reali, e «Borgoluce» è un marchio reale; il rischio è l'omonimia con club minori (per esempio «AS Tavolara»), che `FictionalNamesTest` non copre perché confronta solo i club del file dei dati.
+- **Alternative:** sostituirli con nomi interamente inventati; lasciarli.
+- **Dal:** 2026-12-06.
+
+### Il tetto della forza generabile è 80
+- **Oggi:** la guardia del generatore tiene conto di scarto di ruolo e scarto individuale: la forza massima generabile è 80 (portiere a 100 con il suo scarto di ruolo e quello individuale). Se la curva della Serie A ne chiedesse di più, il tetto è già punto aperto della SPEC.
+- **Da decidere:** se la taratura lo richiede, come si alza il tetto.
+- **Dal:** 2026-12-06.
+
+### `StandingsRow` non controlla la coerenza interna
+- **Oggi:** non verifica che le partite siano V+N+P né che i punti siano 3V+N; la classifica nasce solo dal calcolatore, che costruisce le righe con una posizione provvisoria poi riscritta.
+- **Alternative:** guardia nel tipo; tipo di conteggio separato dalla riga ordinata; lasciare com'è.
+- **Dal:** 2026-12-06.
+
+### Profilo del campionato e profili di ruolo della factory
+- **Oggi:** `LeagueProfile` controlla le forze con `RoleProfiles.defaults()`, mentre `LeagueFactory` riceve i profili di ruolo nel costruttore; con profili diversi un profilo valido in costruzione potrebbe fallire in generazione con un messaggio senza la serie. `standard()` usa i default, quindi oggi non succede.
+- **Alternative:** spostare il controllo delle forze nella factory; lasciare com'è.
+- **Dal:** 2026-12-06.
+
+### Le guardie di `TierBand` non nominano la serie
+- **Oggi:** conteggio e ordine degli estremi nominano la fascia ma non la serie, perché la fascia non conosce la sua serie; sulle forze fuori scala il messaggio nomina serie, fascia e valore.
+- **Alternative:** far avvolgere l'eccezione a `DivisionProfile` aggiungendo la serie; lasciare com'è.
+- **Dal:** 2026-12-06.
+
+### Squadre per girone uguali in tutte le serie
+- **Oggi:** `LeagueProfile` rifiuta serie con un numero di squadre per girone diverso, perché `League` richiede lo stesso numero in tutti i gironi.
+- **Alternative:** togliere il vincolo da `League`; lasciarlo (serie tutte da 20).
+- **Dal:** 2026-12-06.
+
+### La derivazione dei semi interni fa parte del contratto di riproducibilità?
+- **Oggi:** nomi, rose e calendari usano flussi derivati dal seme con etichette fisse; cambiarle cambia il campionato «nuovo» e i valori fissati nei test.
+- **Alternative:** dichiararle stabili (vanno nella specifica); lasciarle modificabili finché non c'è un salvataggio in circolazione.
+- **Dal:** 2026-12-06.
+
+## Campionato motore: salvataggio
+
+### Il salvataggio con campi in più viene accettato
+- **Oggi:** il lettore del salvataggio ignora i campi sconosciuti; il lettore delle squadre li rifiuta. Un file di versione 1 con campi extra passa.
+- **Alternative:** rifiutarli (serve una costante nuova in `SaveFileProblem`, cioè un cambio del contratto); lasciare com'è.
+- **Dal:** 2026-12-06.
+
+### Il messaggio di contenuto incoerente porta il dettaglio tecnico in inglese
+- **Oggi:** `INCONSISTENT_CONTENT` dice in italiano dove (per esempio `closedRounds[1].round`) e riporta in inglese il motivo preso dalle guardie di `League`, `Season` e `MatchResult`.
+- **Provato dalla revisione finale:** con una squadra utente inesistente esce «il contenuto del file di salvataggio è incoerente nel punto league: user team is not in the league: …». Il seme scritto come stringa (`"seed":"123"`) viene accettato per coercione dei tipi scalari di Jackson.
+- **Alternative:** una frase italiana per ogni regola violata, con più costanti nell'enum; rifiutare i tipi scalari coerciti; lasciare com'è.
+- **Dal:** 2026-12-06.
+
+### Le squadre non valide nel salvataggio si chiamano «file squadra»
+- **Oggi:** un errore su una squadra dentro il salvataggio compare come «file squadra groups[0].teams[2].squad»: la dicitura è del lettore delle squadre e vale anche per una lettura da testo.
+- **Alternative:** una cornice diversa per le letture da testo (cambia i messaggi del lettore esistente); lasciare com'è.
+- **Dal:** 2026-12-06.
+
+## Campionato motore: taratura
+
+### La curva della Serie A ha poco margine su due posizioni
+- **Oggi:** con il seme base fisso la curva simulata esce dalla sola forbice reale alla posizione 9 (+1,38 punti) e alla 13 (+0,50), restando dentro la tolleranza di 3 punti; con un altro seme e 16 stagioni esce solo la posizione 9 (+0,75). I conteggi per fascia e le forze di orientamento non sono stati ritoccati.
+- **Alternative:** registrare lo scarto massimo su altri semi una volta per tutte; lasciare il solo seme fisso.
+- **Dal:** 2026-12-06.
+
+### Il lettore della curva reale non controlla che ogni stagione abbia 380 partite
+- **Oggi:** lo garantisce il file congelato; il lettore rifiuta solo un numero di squadre diverso fra stagioni.
+- **Alternative:** una guardia nel lettore; lasciare com'è.
+- **Dal:** 2026-12-06.
+
+### Duplicazioni minori nel banco della curva
+- **Oggi:** i tre test di `calibration.league` ricopiano la lettura di `calibration.dir` perché `CalibrationDirectory` è package-private; la tolleranza di 3 punti è scritta nel test e nel banco; il seme base della taratura è dichiarato solo nel piano.
+- **Alternative:** rendere pubblico `CalibrationDirectory` o creare un helper di test condiviso; esporre la tolleranza in un punto solo; scrivere il seme in `data/calibration/README.md`.
+- **Dal:** 2026-12-06.
+
+## Campionato motore: misura del tempo
+
+### Il tempo di una stagione intera sul telefono non è misurato
+- **Oggi:** sul PC (Intel Core i7-1355U, JDK 21, un solo thread) una serie da 380 partite costa 2,4-3,6 s, una giornata di tutte le serie 0,17-0,30 s, la stagione intera da 1140 partite circa 7 s; sul telefono non è misurato e potrebbe essere molto più lento.
+- **Da decidere:** se il tempo sia accettabile per l'app o se serva simulare in background o a giornate; si decide nella specifica `campionato-app` dopo la misura sul telefono.
+- **Dal:** 2026-12-06.
+
+### Il banco dei tempi: riscaldamento, etichette e allarme
+- **Oggi:** sei giornate di riscaldamento e tre misure ripetute, senza tetto nel build; il banco non scrive che il tempo sul telefono non è misurato (sta nel registro del piano); alcune etichette di stampa sono inline.
+- **Alternative:** verificare che il riscaldamento basti guardando le tre ripetizioni; stampare la dicitura sul telefono nel banco; un confine di allarme (oggi escluso dalla specifica).
+- **Dal:** 2026-12-06.

@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.teamfile;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.coach.squad.SquadRuleViolation;
 import org.tasktelemetry.matchsimulator.engine.team.TeamRuleViolation;
@@ -17,37 +18,37 @@ final class TeamFileErrors {
         this.messages = messages;
     }
 
-    InvalidTeamFileException inFile(Path file, TeamFileProblem problem, Object... arguments) {
-        return inFileCausedBy(file, null, problem, arguments);
+    InvalidTeamFileException inFile(Origin origin, TeamFileProblem problem, Object... arguments) {
+        return inFileCausedBy(origin, null, problem, arguments);
     }
 
-    InvalidTeamFileException inFileCausedBy(Path file, Throwable cause, TeamFileProblem problem,
+    InvalidTeamFileException inFileCausedBy(Origin origin, Throwable cause, TeamFileProblem problem,
             Object... arguments) {
         String reason = messages.text(problem, arguments);
-        String message = messages.text(TeamFileErrorFrame.WHOLE_FILE, file, reason);
-        return InvalidTeamFileException.forFile(file, message, cause);
+        String message = messages.text(TeamFileErrorFrame.WHOLE_FILE, origin.label(), reason);
+        return InvalidTeamFileException.forFile(origin.file(), origin.label(), message, cause);
     }
 
-    InvalidTeamFileException inField(Path file, String field, TeamFileProblem problem, Object... arguments) {
+    InvalidTeamFileException inField(Origin origin, String field, TeamFileProblem problem, Object... arguments) {
         String reason = messages.text(problem, arguments);
-        return inField(file, field, reason);
+        return inField(origin, field, reason);
     }
 
-    InvalidTeamFileException inField(Path file, String field, TeamRuleViolation violation) {
+    InvalidTeamFileException inField(Origin origin, String field, TeamRuleViolation violation) {
         Object[] reasonArguments = readableArguments(violation.arguments());
         String reason = messages.text(violation.rule(), reasonArguments);
-        return inField(file, field, reason);
+        return inField(origin, field, reason);
     }
 
-    InvalidTeamFileException inField(Path file, String field, SquadRuleViolation violation) {
+    InvalidTeamFileException inField(Origin origin, String field, SquadRuleViolation violation) {
         Object[] reasonArguments = readableArguments(violation.arguments());
         String reason = messages.text(violation.rule(), reasonArguments);
-        return inField(file, field, reason);
+        return inField(origin, field, reason);
     }
 
-    private InvalidTeamFileException inField(Path file, String field, String reason) {
-        String message = messages.text(TeamFileErrorFrame.SINGLE_FIELD, file, field, reason);
-        return InvalidTeamFileException.forField(file, field, message);
+    private InvalidTeamFileException inField(Origin origin, String field, String reason) {
+        String message = messages.text(TeamFileErrorFrame.SINGLE_FIELD, origin.label(), field, reason);
+        return InvalidTeamFileException.forField(origin.file(), origin.label(), field, message);
     }
 
     private Object[] readableArguments(List<Object> arguments) {
@@ -64,5 +65,21 @@ final class TeamFileErrors {
             return String.join(LIST_SEPARATOR, texts);
         }
         return argument;
+    }
+
+    record Origin(Path file, String label) {
+
+        Origin {
+            Objects.requireNonNull(label, "team file origin label must not be null");
+        }
+
+        static Origin ofFile(Path file) {
+            String label = file.toString();
+            return new Origin(file, label);
+        }
+
+        static Origin ofText(String label) {
+            return new Origin(null, label);
+        }
     }
 }

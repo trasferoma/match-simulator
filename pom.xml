@@ -13,6 +13,7 @@
         <module>match-engine</module>
         <module>match-coach</module>
         <module>match-live</module>
+        <module>match-league</module>
         <module>match-app</module>
     </modules>
 
@@ -63,6 +64,11 @@
             <dependency>
                 <groupId>${project.groupId}</groupId>
                 <artifactId>match-live</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>match-league</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

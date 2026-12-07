@@ -137,8 +137,10 @@ Nelle fonti, «SPEC» è la specifica della prima versione, `C:\build\git\spec\m
   Vincoli.
 - **D31. Nome:** artifactId `match-simulator` (`match-misulator` era un refuso), package radice
   `org.tasktelemetry.matchsimulator`. Le cartelle del repository e delle spec non cambiano nome. Fonte: SPEC.
-- **D33. JSON letto con Jackson databind, solo in `match-live`.** Perché: un solo parser per tutti gli ingressi, e le
-  forbici di taratura restano nei loro file. Fonte: SPEC, Vincoli.
+- **D33. JSON letto con Jackson databind, solo in `match-live` e `match-league`.** Perché: un solo parser per tutti gli
+  ingressi, e le forbici di taratura restano nei loro file; `match-league` lo usa per il salvataggio del campionato,
+  che sta insieme ai tipi del campionato. Fonte: SPEC, Vincoli; `spec-campionato-motore.md`, «Decisioni prese»
+  (decisione dell'utente del 2026-12-06).
 - **D35. Test con JUnit 5 e AssertJ, solo nello scope test.** Fonte: SPEC, Vincoli.
 
 ### Taratura e dati

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
+import org.tasktelemetry.matchsimulator.league.generation.RoleProfiles;
 import org.tasktelemetry.matchsimulator.live.MatchPreparation;
 
 @Tag("calibration")

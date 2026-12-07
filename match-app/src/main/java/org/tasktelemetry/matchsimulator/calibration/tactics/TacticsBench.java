@@ -7,10 +7,10 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.calibration.BenchConfig;
 import org.tasktelemetry.matchsimulator.calibration.LeagueGenerator;
-import org.tasktelemetry.matchsimulator.calibration.RoleProfiles;
 import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
+import org.tasktelemetry.matchsimulator.league.generation.RoleProfiles;
 import org.tasktelemetry.matchsimulator.live.LiveMatch;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 

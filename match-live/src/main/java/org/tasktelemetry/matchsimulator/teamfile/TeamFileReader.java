@@ -27,6 +27,7 @@ import org.tasktelemetry.matchsimulator.teamfile.TeamFileDocument.AttributesEntr
 import org.tasktelemetry.matchsimulator.teamfile.TeamFileDocument.CoachAttributesEntry;
 import org.tasktelemetry.matchsimulator.teamfile.TeamFileDocument.CoachEntry;
 import org.tasktelemetry.matchsimulator.teamfile.TeamFileDocument.PlayerEntry;
+import org.tasktelemetry.matchsimulator.teamfile.TeamFileErrors.Origin;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.TokenStreamLocation;
@@ -82,55 +83,65 @@ public final class TeamFileReader {
 
     public Squad read(Path file) {
         Objects.requireNonNull(file, "team file must not be null");
-        requireRegularFile(file);
-        String content = readContent(() -> Files.newInputStream(file), file);
-        return translate(content, file);
+        Origin origin = Origin.ofFile(file);
+        requireRegularFile(file, origin);
+        String content = readContent(() -> Files.newInputStream(file), origin);
+        return translate(content, origin);
     }
 
     public Squad read(String content, Path source) {
         Objects.requireNonNull(content, "team file content must not be null");
         Objects.requireNonNull(source, "team file source must not be null");
-        return translate(content, source);
+        Origin origin = Origin.ofFile(source);
+        return translate(content, origin);
     }
 
     public Squad read(TeamFileOpening opening, Path source) {
         Objects.requireNonNull(opening, "team file opening must not be null");
         Objects.requireNonNull(source, "team file source must not be null");
-        String content = readContent(opening, source);
-        return translate(content, source);
+        Origin origin = Origin.ofFile(source);
+        String content = readContent(opening, origin);
+        return translate(content, origin);
     }
 
-    private Squad translate(String content, Path source) {
-        TeamFileDocument document = parse(content, source);
-        String name = requireText(document.name(), SquadRuleFields.SQUAD_NAME_FIELD, source);
-        CoachProfile coach = translateCoach(document.coach(), source);
-        List<Player> players = translatePlayers(document.players(), SquadRuleFields.PLAYERS_FIELD, source);
-        return createSquad(name, coach, players, source);
+    public Squad readText(String content, String sourceLabel) {
+        Objects.requireNonNull(content, "team file content must not be null");
+        Objects.requireNonNull(sourceLabel, "team file source label must not be null");
+        Origin origin = Origin.ofText(sourceLabel);
+        return translate(content, origin);
     }
 
-    private TeamFileDocument parse(String content, Path file) {
+    private Squad translate(String content, Origin origin) {
+        TeamFileDocument document = parse(content, origin);
+        String name = requireText(document.name(), SquadRuleFields.SQUAD_NAME_FIELD, origin);
+        CoachProfile coach = translateCoach(document.coach(), origin);
+        List<Player> players = translatePlayers(document.players(), SquadRuleFields.PLAYERS_FIELD, origin);
+        return createSquad(name, coach, players, origin);
+    }
+
+    private TeamFileDocument parse(String content, Origin origin) {
         try {
             TeamFileDocument document = mapper.readValue(content, TeamFileDocument.class);
             if (document == null) {
-                throw errors.inFile(file, TeamFileProblem.NOT_A_TEAM_OBJECT);
+                throw errors.inFile(origin, TeamFileProblem.NOT_A_TEAM_OBJECT);
             }
             return document;
         } catch (JacksonException exception) {
-            throw translateParsingFailure(exception, file);
+            throw translateParsingFailure(exception, origin);
         }
     }
 
-    private void requireRegularFile(Path file) {
+    private void requireRegularFile(Path file, Origin origin) {
         if (!Files.isRegularFile(file)) {
-            throw errors.inFile(file, TeamFileProblem.NOT_FOUND);
+            throw errors.inFile(origin, TeamFileProblem.NOT_FOUND);
         }
     }
 
-    private String readContent(TeamFileOpening opening, Path source) {
+    private String readContent(TeamFileOpening opening, Origin origin) {
         try (InputStream input = opening.open()) {
             return decodeStrictUtf8(input);
         } catch (IOException exception) {
-            throw errors.inFileCausedBy(source, exception, TeamFileProblem.NOT_READABLE);
+            throw errors.inFileCausedBy(origin, exception, TeamFileProblem.NOT_READABLE);
         }
     }
 
@@ -142,27 +153,27 @@ public final class TeamFileReader {
         return decoder.decode(bytes).toString();
     }
 
-    private InvalidTeamFileException translateParsingFailure(JacksonException exception, Path file) {
+    private InvalidTeamFileException translateParsingFailure(JacksonException exception, Origin origin) {
         if (isSyntaxError(exception)) {
-            return describeSyntaxError(exception, file);
+            return describeSyntaxError(exception, origin);
         }
         String field = describePath(exception);
         if (field.isEmpty()) {
-            return errors.inFileCausedBy(file, exception, TeamFileProblem.NOT_A_TEAM_OBJECT);
+            return errors.inFileCausedBy(origin, exception, TeamFileProblem.NOT_A_TEAM_OBJECT);
         }
         if (exception instanceof UnrecognizedPropertyException) {
-            return errors.inField(file, field, TeamFileProblem.UNKNOWN_FIELD);
+            return errors.inField(origin, field, TeamFileProblem.UNKNOWN_FIELD);
         }
-        return errors.inField(file, field, TeamFileProblem.WRONG_VALUE_TYPE);
+        return errors.inField(origin, field, TeamFileProblem.WRONG_VALUE_TYPE);
     }
 
     private boolean isSyntaxError(JacksonException exception) {
         return exception instanceof StreamReadException && !(exception instanceof InputCoercionException);
     }
 
-    private InvalidTeamFileException describeSyntaxError(JacksonException exception, Path file) {
+    private InvalidTeamFileException describeSyntaxError(JacksonException exception, Origin origin) {
         TokenStreamLocation location = exception.getLocation();
-        return errors.inFileCausedBy(file, exception, TeamFileProblem.NOT_JSON, location.getLineNr(),
+        return errors.inFileCausedBy(origin, exception, TeamFileProblem.NOT_JSON, location.getLineNr(),
                 location.getColumnNr());
     }
 
@@ -181,104 +192,104 @@ public final class TeamFileReader {
         return path.toString();
     }
 
-    private CoachProfile translateCoach(CoachEntry entry, Path file) {
-        requirePresent(entry, COACH_FIELD, file);
-        String name = requireText(entry.name(), SquadRuleFields.COACH_NAME_FIELD, file);
-        CoachAttributes attributes = translateCoachAttributes(entry.attributes(), file);
+    private CoachProfile translateCoach(CoachEntry entry, Origin origin) {
+        requirePresent(entry, COACH_FIELD, origin);
+        String name = requireText(entry.name(), SquadRuleFields.COACH_NAME_FIELD, origin);
+        CoachAttributes attributes = translateCoachAttributes(entry.attributes(), origin);
         return new CoachProfile(name, attributes);
     }
 
-    private CoachAttributes translateCoachAttributes(CoachAttributesEntry entry, Path file) {
-        requirePresent(entry, COACH_ATTRIBUTES_FIELD, file);
+    private CoachAttributes translateCoachAttributes(CoachAttributesEntry entry, Origin origin) {
+        requirePresent(entry, COACH_ATTRIBUTES_FIELD, origin);
         Integer tacticalReading = entry.tacticalReading();
-        requirePresent(tacticalReading, SquadRuleFields.TACTICAL_READING_FIELD, file);
+        requirePresent(tacticalReading, SquadRuleFields.TACTICAL_READING_FIELD, origin);
         try {
             return new CoachAttributes(tacticalReading);
         } catch (SquadRuleViolation violation) {
-            throw errorOf(violation, file);
+            throw errorOf(violation, origin);
         }
     }
 
-    private Role translateRole(String term, String field, Path file) {
-        String text = requireText(term, field, file);
+    private Role translateRole(String term, String field, Origin origin) {
+        String text = requireText(term, field, origin);
         String allowedValues = terms.allowedRoles();
         return terms.role(text).orElseThrow(
-                () -> errors.inField(file, field, TeamFileProblem.UNKNOWN_VALUE, text, allowedValues));
+                () -> errors.inField(origin, field, TeamFileProblem.UNKNOWN_VALUE, text, allowedValues));
     }
 
-    private List<Player> translatePlayers(List<PlayerEntry> entries, String listField, Path file) {
-        requirePresent(entries, listField, file);
+    private List<Player> translatePlayers(List<PlayerEntry> entries, String listField, Origin origin) {
+        requirePresent(entries, listField, origin);
         List<Player> players = new ArrayList<>();
         for (int index = 0; index < entries.size(); index++) {
             String playerField = listField + "[" + index + "]";
-            Player player = translatePlayer(entries.get(index), playerField, file);
+            Player player = translatePlayer(entries.get(index), playerField, origin);
             players.add(player);
         }
         return players;
     }
 
-    private Player translatePlayer(PlayerEntry entry, String playerField, Path file) {
-        requirePresent(entry, playerField, file);
+    private Player translatePlayer(PlayerEntry entry, String playerField, Origin origin) {
+        requirePresent(entry, playerField, origin);
         String nameField = playerField + "." + NAME_FIELD;
         String roleField = playerField + "." + ROLE_FIELD;
         String attributesField = playerField + "." + ATTRIBUTES_FIELD;
-        String name = requireText(entry.name(), nameField, file);
-        Role role = translateRole(entry.role(), roleField, file);
-        PlayerAttributes attributes = translateAttributes(entry.attributes(), attributesField, file);
+        String name = requireText(entry.name(), nameField, origin);
+        Role role = translateRole(entry.role(), roleField, origin);
+        PlayerAttributes attributes = translateAttributes(entry.attributes(), attributesField, origin);
         return new Player(name, role, attributes);
     }
 
-    private PlayerAttributes translateAttributes(AttributesEntry entry, String attributesField, Path file) {
-        requirePresent(entry, attributesField, file);
-        int passing = requireInteger(entry.passing(), attributesField, PASSING_FIELD, file);
-        int dribbling = requireInteger(entry.dribbling(), attributesField, DRIBBLING_FIELD, file);
-        int shooting = requireInteger(entry.shooting(), attributesField, SHOOTING_FIELD, file);
-        int tackling = requireInteger(entry.tackling(), attributesField, TACKLING_FIELD, file);
-        int positioning = requireInteger(entry.positioning(), attributesField, POSITIONING_FIELD, file);
-        int pace = requireInteger(entry.pace(), attributesField, PACE_FIELD, file);
-        int aerial = requireInteger(entry.aerial(), attributesField, AERIAL_FIELD, file);
-        int goalkeeping = requireInteger(entry.goalkeeping(), attributesField, GOALKEEPING_FIELD, file);
-        int stamina = requireInteger(entry.stamina(), attributesField, STAMINA_FIELD, file);
+    private PlayerAttributes translateAttributes(AttributesEntry entry, String attributesField, Origin origin) {
+        requirePresent(entry, attributesField, origin);
+        int passing = requireInteger(entry.passing(), attributesField, PASSING_FIELD, origin);
+        int dribbling = requireInteger(entry.dribbling(), attributesField, DRIBBLING_FIELD, origin);
+        int shooting = requireInteger(entry.shooting(), attributesField, SHOOTING_FIELD, origin);
+        int tackling = requireInteger(entry.tackling(), attributesField, TACKLING_FIELD, origin);
+        int positioning = requireInteger(entry.positioning(), attributesField, POSITIONING_FIELD, origin);
+        int pace = requireInteger(entry.pace(), attributesField, PACE_FIELD, origin);
+        int aerial = requireInteger(entry.aerial(), attributesField, AERIAL_FIELD, origin);
+        int goalkeeping = requireInteger(entry.goalkeeping(), attributesField, GOALKEEPING_FIELD, origin);
+        int stamina = requireInteger(entry.stamina(), attributesField, STAMINA_FIELD, origin);
         try {
             return new PlayerAttributes(passing, dribbling, shooting, tackling, positioning, pace, aerial,
                     goalkeeping, stamina);
         } catch (TeamRuleViolation violation) {
-            throw errors.inField(file, attributesField, violation);
+            throw errors.inField(origin, attributesField, violation);
         }
     }
 
-    private Squad createSquad(String name, CoachProfile coach, List<Player> players, Path file) {
+    private Squad createSquad(String name, CoachProfile coach, List<Player> players, Origin origin) {
         try {
             Squad squad = new Squad(name, coach, players);
             feasibleFormations.requireAtLeastOne(squad.players());
             return squad;
         } catch (SquadRuleViolation violation) {
-            throw errorOf(violation, file);
+            throw errorOf(violation, origin);
         }
     }
 
-    private InvalidTeamFileException errorOf(SquadRuleViolation violation, Path file) {
+    private InvalidTeamFileException errorOf(SquadRuleViolation violation, Origin origin) {
         String field = ruleFields.fieldOf(violation.rule());
-        return errors.inField(file, field, violation);
+        return errors.inField(origin, field, violation);
     }
 
-    private void requirePresent(Object value, String field, Path file) {
+    private void requirePresent(Object value, String field, Origin origin) {
         if (value == null) {
-            throw errors.inField(file, field, TeamFileProblem.MISSING);
+            throw errors.inField(origin, field, TeamFileProblem.MISSING);
         }
     }
 
-    private String requireText(String value, String field, Path file) {
-        requirePresent(value, field, file);
+    private String requireText(String value, String field, Origin origin) {
+        requirePresent(value, field, origin);
         if (value.isBlank()) {
-            throw errors.inField(file, field, TeamFileProblem.BLANK);
+            throw errors.inField(origin, field, TeamFileProblem.BLANK);
         }
         return value;
     }
 
-    private int requireInteger(Integer value, String attributesField, String attribute, Path file) {
+    private int requireInteger(Integer value, String attributesField, String attribute, Origin origin) {
         String field = attributesField + "." + attribute;
-        requirePresent(value, field, file);
+        requirePresent(value, field, origin);
         return value;
     }
 }

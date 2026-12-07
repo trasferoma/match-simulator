@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
+import org.tasktelemetry.matchsimulator.league.generation.RoleProfiles;
 import org.tasktelemetry.matchsimulator.live.MatchPreparation;
 
 class LeagueSimulationTest {

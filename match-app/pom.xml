@@ -30,6 +30,10 @@
             <artifactId>match-live</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.tasktelemetry</groupId>
+            <artifactId>match-league</artifactId>
+        </dependency>
+        <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>

@@ -19,6 +19,8 @@ import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.generation.AttributeOffsets;
+import org.tasktelemetry.matchsimulator.league.generation.RoleProfiles;
 
 class LeagueGeneratorTest {
 
