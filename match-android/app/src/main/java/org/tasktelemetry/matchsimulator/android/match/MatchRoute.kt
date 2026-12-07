@@ -16,15 +16,11 @@ fun MatchRoute(
     request: MatchRequest,
     matchKey: String,
     setupDescription: SetupDescription,
-    onBackToSelection: () -> Unit,
+    exit: MatchExit,
 ) {
-    val viewModel = viewModel<MatchViewModel>(key = matchKey) { startedMatchFor(request) }
+    val viewModel = viewModel<MatchViewModel>(key = matchKey) { startedMatchFor(request, exit.onMatchOver) }
     val state by viewModel.state.collectAsState()
-    val leaveMatch = {
-        viewModel.leaveMatch()
-        onBackToSelection()
-    }
-    BackHandler(onBack = leaveMatch)
+    BackHandler { goBack(viewModel, exit, state) }
     val isMatchRunning = isMatchRunning(state)
     KeepScreenOnWhile(isMatchRunning)
     when (val current = state) {
@@ -37,9 +33,35 @@ fun MatchRoute(
             viewModel::requestDugout,
         )
         is MatchScreenState.InDugout -> DugoutScreen(current.dugout, viewModel)
-        is MatchScreenState.Finished -> ResultScreen(request, current.result, leaveMatch)
-        is MatchScreenState.Failed -> FailureScreen(current.failure, leaveMatch)
+        is MatchScreenState.Finished -> ResultScreen(
+            request,
+            current.result,
+            exit.finishedActionLabel,
+            exit.resultPendingNotice,
+        ) { leaveResult(viewModel, exit) }
+        is MatchScreenState.Failed -> FailureScreen(
+            current.failure,
+            exit.failureActionLabel,
+        ) { leaveAfterFailure(viewModel, exit) }
     }
+}
+
+private fun goBack(viewModel: MatchViewModel, exit: MatchExit, state: MatchScreenState) {
+    if (!exit.acceptsBack(state)) {
+        return
+    }
+    viewModel.leaveMatch()
+    exit.onBack(state)
+}
+
+private fun leaveResult(viewModel: MatchViewModel, exit: MatchExit) {
+    viewModel.leaveMatch()
+    exit.onLeaveResult()
+}
+
+private fun leaveAfterFailure(viewModel: MatchViewModel, exit: MatchExit) {
+    viewModel.leaveMatch()
+    exit.onFailureAction()
 }
 
 private fun isMatchRunning(state: MatchScreenState): Boolean =
@@ -54,8 +76,15 @@ private fun KeepScreenOnWhile(running: Boolean) {
     }
 }
 
-private fun startedMatchFor(request: MatchRequest): MatchViewModel {
+private fun startedMatchFor(request: MatchRequest, onMatchOver: (MatchResult) -> Unit): MatchViewModel {
     val viewModel = MatchViewModel.standard()
-    viewModel.start(request.home.squad, request.away.squad, request.seed, request.controlledSide, request.viewMode)
+    viewModel.start(
+        request.home,
+        request.away,
+        request.seed,
+        request.controlledSide,
+        request.viewMode,
+        onMatchOver,
+    )
     return viewModel
 }

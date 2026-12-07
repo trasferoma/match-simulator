@@ -2,7 +2,9 @@ package org.tasktelemetry.matchsimulator.android.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @Immutable
 data class MatchDimensions(
@@ -20,6 +22,18 @@ data class MatchDimensions(
     val fieldBallSize: Dp,
     val fieldHolderRingWidth: Dp,
     val fieldLineWidth: Dp,
+    val tileCornerRadius: Dp,
+    val tileMinHeight: Dp,
+    val tileBevel: Dp,
+    val tileTextShadowOffset: Dp,
+    val tileTextSize: TextUnit,
+    val titleBarHeight: Dp,
+    val titleLeadingWeight: Float,
+    val titleTrailingWeight: Float,
+    val standingsPositionWidth: Dp,
+    val standingsNumberWidth: Dp,
+    val standingsGoalsWidth: Dp,
+    val standingsPointsWidth: Dp,
 ) {
 
     companion object {
@@ -39,6 +53,18 @@ data class MatchDimensions(
             fieldBallSize = 8.dp,
             fieldHolderRingWidth = 2.dp,
             fieldLineWidth = 1.dp,
+            tileCornerRadius = 0.dp,
+            tileMinHeight = 88.dp,
+            tileBevel = 3.dp,
+            tileTextShadowOffset = 2.dp,
+            tileTextSize = 20.sp,
+            titleBarHeight = 48.dp,
+            titleLeadingWeight = 2f,
+            titleTrailingWeight = 1f,
+            standingsPositionWidth = 24.dp,
+            standingsNumberWidth = 24.dp,
+            standingsGoalsWidth = 48.dp,
+            standingsPointsWidth = 32.dp,
         )
     }
 }

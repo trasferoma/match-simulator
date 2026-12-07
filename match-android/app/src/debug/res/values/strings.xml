@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timing_title">Tempi del campionato</string>
+    <string name="timing_device">Telefono: %1$s, Android %2$s (API %3$d)</string>
+    <string name="timing_running">Misura in corso</string>
+    <string name="timing_done">Misura finita</string>
+    <string name="timing_failed">Misura interrotta: %1$s</string>
+    <string name="timing_line">%1$s: %2$.3f s</string>
+    <string name="timing_size">Dimensione del salvataggio: %1$d byte</string>
+    <string name="timing_label_generation">Generazione del campionato</string>
+    <string name="timing_label_round">Giornata di tutte le serie, prova %1$d</string>
+    <string name="timing_label_round_average">Giornata di tutte le serie, media</string>
+    <string name="timing_label_save">Salvataggio su memoria, prova %1$d</string>
+    <string name="timing_label_save_average">Salvataggio su memoria, media</string>
+    <string name="timing_label_load">Caricamento da memoria, prova %1$d</string>
+    <string name="timing_label_load_average">Caricamento da memoria, media</string>
+</resources>

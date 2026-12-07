@@ -1,0 +1,84 @@
+package org.tasktelemetry.matchsimulator.league.presentation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
+import org.tasktelemetry.matchsimulator.league.model.Ambition;
+import org.tasktelemetry.matchsimulator.league.model.TeamTier;
+import org.tasktelemetry.matchsimulator.message.UserMessages;
+
+class LeagueTextMessagesTest {
+
+    private static final Object[] FOUR_ARGUMENTS = {"uno", "due", "tre", "quattro"};
+
+    private final UserMessages italian = LeaguePresenter.italianMessages();
+
+    @Test
+    void everyLeagueTextHasItsItalianMessage() {
+        for (LeagueText text : LeagueText.values()) {
+            assertThat(italian.has(text)).as(text.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyTeamTierHasItsItalianMessage() {
+        for (TeamTier tier : TeamTier.values()) {
+            assertThat(italian.has(tier)).as(tier.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyAmbitionHasItsItalianMessage() {
+        for (Ambition ambition : Ambition.values()) {
+            assertThat(italian.has(ambition)).as(ambition.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyMessageIsFilledWithoutLeavingPlaceholders() {
+        for (LeagueText text : LeagueText.values()) {
+            assertThat(italian.text(text, FOUR_ARGUMENTS)).as(text.name()).doesNotContain("{");
+        }
+    }
+
+    @Test
+    void theMessageFileHasNoKeyBeyondTheThreeEnums() {
+        int expected = LeagueText.values().length + TeamTier.values().length + Ambition.values().length;
+
+        assertThat(italian.keys()).hasSize(expected);
+    }
+
+    @Test
+    void theLeagueTextsAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(LeagueText.DIVISION_TITLE, "A")).isEqualTo("Serie A");
+        assertThat(italian.text(LeagueText.GROUP_TITLE, "C", 2)).isEqualTo("Serie C - girone 2");
+        assertThat(italian.text(LeagueText.ROUND_HEADING, 10)).isEqualTo("Giornata 10");
+        assertThat(italian.text(LeagueText.SEASON_OVER_HEADING)).isEqualTo("Fine stagione");
+        assertThat(italian.text(LeagueText.NEXT_MATCH_HOME, "Verdi"))
+                .isEqualTo("Prossima partita: in casa contro Verdi");
+        assertThat(italian.text(LeagueText.NEXT_MATCH_AWAY, "Verdi"))
+                .isEqualTo("Prossima partita: in trasferta contro Verdi");
+        assertThat(italian.text(LeagueText.FINAL_POSITION, 3, "Serie B"))
+                .isEqualTo("Stagione finita: 3° posto in Serie B");
+        assertThat(italian.text(LeagueText.COACH_LINE, "Bianchi")).isEqualTo("Allenatore: Bianchi");
+    }
+
+    @Test
+    void theTierAndAmbitionLabelsAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(TeamTier.STRONG)).isEqualTo("forte");
+        assertThat(italian.text(TeamTier.MEDIUM)).isEqualTo("media");
+        assertThat(italian.text(TeamTier.WEAK)).isEqualTo("debole");
+        assertThat(italian.text(Ambition.TITLE)).isEqualTo("lotta per il titolo");
+        assertThat(italian.text(Ambition.BEST_POSITION)).isEqualTo("punta alla miglior posizione");
+        assertThat(italian.text(Ambition.SURVIVAL)).isEqualTo("lotta per la salvezza");
+    }
+
+    @Test
+    void aMissingMessageFileIsReportedWithItsName() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> LeagueMessages.italian("/league/message/missing_it.properties"))
+                .withMessageContaining("/league/message/missing_it.properties");
+    }
+}

@@ -304,12 +304,34 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 
 ## Campionato motore: misura del tempo
 
-### Il tempo di una stagione intera sul telefono non è misurato
-- **Oggi:** sul PC (Intel Core i7-1355U, JDK 21, un solo thread) una serie da 380 partite costa 2,4-3,6 s, una giornata di tutte le serie 0,17-0,30 s, la stagione intera da 1140 partite circa 7 s; sul telefono non è misurato e potrebbe essere molto più lento.
-- **Da decidere:** se il tempo sia accettabile per l'app o se serva simulare in background o a giornate; si decide nella specifica `campionato-app` dopo la misura sul telefono.
-- **Dal:** 2026-12-06.
-
 ### Il banco dei tempi: riscaldamento, etichette e allarme
 - **Oggi:** sei giornate di riscaldamento e tre misure ripetute, senza tetto nel build; il banco non scrive che il tempo sul telefono non è misurato (sta nel registro del piano); alcune etichette di stampa sono inline.
 - **Alternative:** verificare che il riscaldamento basti guardando le tre ripetizioni; stampare la dicitura sul telefono nel banco; un confine di allarme (oggi escluso dalla specifica).
 - **Dal:** 2026-12-06.
+
+## Campionato app
+
+### La costruzione del ViewModel del campionato e la lettura dei messaggi avvengono nel thread dell'interfaccia
+- **Oggi:** `LeagueViewModel` e `LeaguePresenter.italian()` leggono risorse (circa 3,5 KB) quando si costruiscono, nel thread dell'interfaccia; sul telefono non è misurato. Il lavoro pesante (giornata, salvataggio, caricamento) gira già nel thread di lavoro.
+- **Alternative:** spostare la lettura nel thread di lavoro; misurarla sul telefono e lasciarla se è trascurabile.
+- **Dal:** 2026-12-07.
+
+### Le schermate d'errore del campionato non hanno un pulsante per uscire
+- **Oggi:** `LeagueErrorScreen` e le schermate d'errore si lasciano solo con il tasto indietro del sistema; non c'è un pulsante «Torna all'avvio».
+- **Alternative:** un pulsante che porta all'avvio, come l'indietro; lasciare l'indietro come unica uscita.
+- **Dal:** 2026-12-07.
+
+### Le viste della squadra e della classifica non hanno guardie sui casi limite
+- **Oggi:** `SquadView` accetta un massimo di stelle inferiore a 1 senza giocatori; `StandingsBoardView` rifiuta sempre una lista di tabelle vuota.
+- **Da decidere:** quali casi limite sono ammessi e quali devono fallire con un messaggio che nomina la regola.
+- **Dal:** 2026-12-07.
+
+### Il simbolo delle stelle è scritto due volte
+- **Oggi:** la resa ★/☆ è duplicata fra `SquadScreen` e `DugoutScreen`.
+- **Alternative:** un solo componente condiviso nel tema; lasciare la duplicazione finché le due schermate restano uguali.
+- **Dal:** 2026-12-07.
+
+### In orizzontale il campo «Rivediamo l'azione» diventa una striscia minuscola
+- **Oggi:** con il telefono ruotato il campo occupa poca altezza e non si legge; il limite c'era già prima del campionato e la rotazione non fa perdere la partita.
+- **Alternative:** altezza minima del campo in orizzontale; bloccare la partita in verticale.
+- **Dal:** 2026-12-07.

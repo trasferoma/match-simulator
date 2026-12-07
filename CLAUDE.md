@@ -18,8 +18,6 @@ d'ingresso, formato, cosa contiene e cosa no).
 |---|---|---|---|
 | [docs/DECISIONI.md](docs/DECISIONI.md) | principi validi per ogni funzionalità, presente o futura | prima di scrivere una specifica e prima di una scelta che tocca dominio, architettura, tecnologia o dati | la sessione principale, solo con il sì dell'utente: quando una scelta nata in una specifica o in una revisione si rivela generale, o quando un principio cambia |
 | [docs/ESEMPI.md](docs/ESEMPI.md) | quale classe imitare per ogni tipo di compito | prima di scrivere una classe | la sessione principale, a chiusura di un lavoro verificato: quando nasce il primo buon esempio di un tipo di compito, o uno migliore di quello indicato |
-| [docs/DEVIAZIONI.md](docs/DEVIAZIONI.md) | cosa c'è nel codice da non imitare | prima di imitare codice esistente | chi accetta un compromesso nel codice, nella stessa modifica; la riga si toglie quando il compromesso sparisce |
-| [docs/CONTROLLI.md](docs/CONTROLLI.md) | quale test o struttura fa rispettare ogni principio | quando si aggiunge un principio o si trova un errore tardi | la sessione principale: una riga per ogni principio nuovo; `fatto` quando il controllo esiste; una riga nuova quando un errore trovato tardi poteva essere fermato da un controllo |
 | [docs/PUNTI_APERTI.md](docs/PUNTI_APERTI.md) | domande nate durante lo sviluppo che non bloccano, da decidere tutte insieme alla fine | prima di aggiungere una voce, per non ripeterla; alla revisione di fine sviluppo | la sessione principale, alla chiusura di ogni fase o lavoro, anche con le domande segnalate dai subagent; l'utente, alla revisione di fine sviluppo, decide ogni voce (va nella specifica, in DECISIONI.md o si scarta) e la voce si toglie |
 | questo file | regole sempre attive e indice | a ogni sessione | la sessione principale; «Comandi» quando nasce il build; le regole sempre attive solo con il sì dell'utente |
 | SPEC (cartella sopra) | comportamento di una funzionalità: valori, regole di dettaglio, criteri di accettazione | prima di implementare | la sessione di specifica, con la conferma dell'utente; durante l'implementazione solo con una decisione esplicita (regole del piano) |
@@ -44,7 +42,7 @@ d'ingresso, formato, cosa contiene e cosa no).
 
 ## Comandi
 
-Maven a quattro moduli: `match-engine` (motore), `match-coach` (allenatore, dipende solo dal motore), `match-live` (partita in diretta, cronaca, messaggi, lettura del file squadra: le parti di ogni front-end) e `match-app` (riga di comando e banco). Accanto, `match-android` è l'app Android (Gradle, Kotlin, Jetpack Compose) che usa `match-live`. I comandi Maven si lanciano dalla radice del repository, quelli Gradle da `match-android`.
+Maven a cinque moduli: `match-engine` (motore), `match-coach` (allenatore, dipende solo dal motore), `match-live` (partita in diretta, cronaca, messaggi, lettura del file squadra: le parti di ogni front-end), `match-league` (campionato: generazione, calendario, classifica, simulazione, salvataggio, schermate come dati pronti) e `match-app` (riga di comando e banco). Accanto, `match-android` è l'app Android (Gradle, Kotlin, Jetpack Compose) che usa `match-live` e `match-league`. I comandi Maven si lanciano dalla radice del repository, quelli Gradle da `match-android`.
 
 **JDK 21 obbligatorio.** Il Java predefinito della macchina è il 17: la build si ferma subito all'enforcer con un messaggio che lo spiega. Per il comando si imposta `JAVA_HOME` sul JDK 21, senza toccare l'ambiente permanente (in bash):
 

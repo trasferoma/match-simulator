@@ -1,5 +1,6 @@
 package org.tasktelemetry.matchsimulator.android.match
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -12,16 +13,16 @@ import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 
 @Composable
-fun FailureScreen(failure: MatchFailure, onBackToSelection: () -> Unit) {
+fun FailureScreen(failure: MatchFailure, @StringRes actionLabel: Int, onAction: () -> Unit) {
     val title = stringResource(R.string.failure_title)
     val errorText = failure.error.text()
-    val backLabel = stringResource(R.string.back_to_selection)
+    val actionText = stringResource(actionLabel)
     ScreenColumn {
         Text(title, style = MaterialTheme.typography.headlineSmall)
         Text(errorText, color = MaterialTheme.colorScheme.error)
         failure.rootCause?.let { RootCause(it) }
-        Button(onClick = onBackToSelection, modifier = Modifier.fillMaxWidth()) {
-            Text(backLabel)
+        Button(onClick = onAction, modifier = Modifier.fillMaxWidth()) {
+            Text(actionText)
         }
     }
 }

@@ -9,7 +9,7 @@ non dalla classe più vicina che trova: la più vicina può essere un caso stort
 - **Solo classi che esistono.** Una classe prevista ma non ancora scritta non entra: il suo nome e il suo package
   possono cambiare prima che esista.
 - **Una riga per tipo di compito**, con il percorso reale e il motivo per cui è un buon modello.
-- Una classe che esiste ma non va imitata non sta qui: sta in [DEVIAZIONI.md](DEVIAZIONI.md).
+- Una classe che esiste ma non va imitata non sta qui.
 - **Chi aggiorna e quando:** `CLAUDE.md`, sezione «Documenti».
 
 | Per fare | Guarda | Perché è un buon modello |

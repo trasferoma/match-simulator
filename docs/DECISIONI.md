@@ -83,11 +83,12 @@ Nelle fonti, «SPEC» è la specifica della prima versione, `C:\build\git\spec\m
   stile neutro gioca come senza stile, e ogni tattica si prova da sola. Fonte: analisi §4.3.
 - **D32. Moduli:** `match-engine`, il motore senza dipendenze di runtime; `match-coach`, l'allenatore, che dipende
   solo dal motore; `match-live`, ciò che ogni front-end condivide (partita in diretta, cronaca, messaggi, lettura del
-  file squadra, riepilogo); `match-app`, riga di comando e banco di taratura; `match-android`, l'app Android (progetto
-  Gradle) che usa `match-live`. Altri moduli si aggiungono quando una responsabilità nuova lo richiede. Perché:
-  l'isolamento del motore (D8) e quello dell'allenatore (D59) li garantisce il compilatore, e un front-end nuovo riusa
-  le parti condivise invece di ricopiarle. Fonte: SPEC, Vincoli; specifica «allenatore automatico»; specifica «app
-  Android v1».
+  file squadra, riepilogo); `match-league`, il campionato (generazione, calendario, classifica, simulazione invisibile,
+  salvataggio), che dipende da motore, allenatore e diretta; `match-app`, riga di comando e banco di taratura;
+  `match-android`, l'app Android (progetto Gradle) che usa `match-live` e `match-league`. Altri moduli si aggiungono
+  quando una responsabilità nuova lo richiede. Perché: l'isolamento del motore (D8) e quello dell'allenatore (D59) li
+  garantisce il compilatore, e un front-end nuovo riusa le parti condivise invece di ricopiarle. Fonte: SPEC, Vincoli;
+  specifica «allenatore automatico»; specifica «app Android v1»; specifiche «campionato-motore» e «campionato-app».
 - **D49. Il motore vede solo le proprie costanti;** i valori dei file d'ingresso si traducono nel modulo che legge
   il file. Perché: il formato dei file delle squadre, compresi i termini in italiano, può cambiare senza toccare il
   motore (D8). Fonte: SPEC, "Riga di comando".
@@ -112,10 +113,10 @@ Nelle fonti, «SPEC» è la specifica della prima versione, `C:\build\git\spec\m
   stessa panchina, e una regola cambia in un solo punto. Fonte: specifica «app Android v1» e specifica «app Android:
   allenatore umano»; `LiveHighlightsMatch`, `HighlightsPace`, `HighlightBeat`, `PitchView`, `DugoutPresenter`,
   `DugoutDesk`.
-- **D62. Il codice di `match-engine`, `match-coach` e `match-live` gira anche su Android, alla versione minima
+- **D62. Il codice di `match-engine`, `match-coach`, `match-live` e `match-league` gira anche su Android, alla versione minima
   dell'app:** niente API del JDK assenti su Android né comportamenti che lì cambiano (sintassi delle regex, riflessione
   sui record). Perché: il telefono usa gli stessi jar della riga di comando. Fonte: specifica «app Android v1», registro
-  del piano (compatibilità Android).
+  del piano (compatibilità Android); `spec-campionato-app.md` per `match-league` (decisione dell'utente del 2026-12-07).
 - **D63. Un front-end con un decisore interattivo lascia il motore nel suo thread:** l'attesa dell'utente sta
   in quel thread, che è l'unico a usare l'anteprima e le mosse pianificate; l'interfaccia manda comandi e riceve viste
   già composte, e la chiusura dell'interfaccia, anche senza il tasto indietro, deve sbloccare l'attesa. Perché:

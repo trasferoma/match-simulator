@@ -1,0 +1,209 @@
+package org.tasktelemetry.matchsimulator.android.league
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.OutputStream
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
+import org.tasktelemetry.matchsimulator.league.model.Season
+import org.tasktelemetry.matchsimulator.league.save.InvalidSaveFileException
+import org.tasktelemetry.matchsimulator.league.save.SaveFileProblem
+import org.tasktelemetry.matchsimulator.league.save.SeasonWriter
+import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
+
+class FileSeasonRepositoryTest {
+
+    @TempDir
+    lateinit var root: File
+
+    private lateinit var saveDirectory: File
+    private lateinit var saveFile: File
+    private lateinit var temporaryFile: File
+
+    @BeforeEach
+    fun locateTheSaveFiles() {
+        saveDirectory = File(root, "campionato")
+        saveFile = File(saveDirectory, "stagione.json")
+        temporaryFile = File(saveDirectory, "stagione.json.tmp")
+    }
+
+    @Test
+    fun withoutAFileThereIsNoSave() {
+        val repository = FileSeasonRepository(saveDirectory)
+
+        assertThat(repository.hasSave()).isFalse()
+    }
+
+    @Test
+    fun savingCreatesTheDirectoryAndTheSavedSeasonReadsBackEqual() {
+        val repository = FileSeasonRepository(saveDirectory)
+        val season = seasonWithOneClosedRound()
+
+        repository.save(season)
+        val loaded = repository.load()
+
+        assertThat(repository.hasSave()).isTrue()
+        assertThat(bytesOf(loaded)).isEqualTo(bytesOf(season))
+        assertThat(loaded.closedRoundCount()).isEqualTo(1)
+    }
+
+    @Test
+    fun theTemporaryFileIsGoneAfterASuccessfulSave() {
+        val repository = FileSeasonRepository(saveDirectory)
+
+        repository.save(seasonWithOneClosedRound())
+
+        assertThat(temporaryFile).doesNotExist()
+        assertThat(saveDirectory.list()).containsExactly("stagione.json")
+    }
+
+    @Test
+    fun aSecondSaveReplacesTheFirst() {
+        val repository = FileSeasonRepository(saveDirectory)
+        val season = seasonWithOneClosedRound()
+        repository.save(season)
+        LeagueSimulator.standard().simulateRound(season)
+
+        repository.save(season)
+
+        assertThat(repository.load().closedRoundCount()).isEqualTo(2)
+        assertThat(temporaryFile).doesNotExist()
+    }
+
+    @Test
+    fun aWriterFailingHalfwayLeavesThePreviousFileUntouchedAndNoTemporaryFile() {
+        val season = seasonWithOneClosedRound()
+        FileSeasonRepository(saveDirectory).save(season)
+        val previousBytes = saveFile.readBytes()
+        val failing = FileSeasonRepository(saveDirectory, write = this::writeHalfThenFail)
+
+        assertThatThrownBy { failing.save(season) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("the disk is full")
+
+        assertThat(saveFile.readBytes()).isEqualTo(previousBytes)
+        assertThat(temporaryFile).doesNotExist()
+    }
+
+    @Test
+    fun aWriterFailingOnTheFirstSaveLeavesNoFileAtAll() {
+        val failing = FileSeasonRepository(saveDirectory, write = this::writeHalfThenFail)
+
+        assertThatThrownBy { failing.save(seasonWithOneClosedRound()) }
+            .isInstanceOf(IllegalStateException::class.java)
+
+        assertThat(saveFile).doesNotExist()
+        assertThat(temporaryFile).doesNotExist()
+        assertThat(failing.hasSave()).isFalse()
+    }
+
+    @Test
+    fun aFailureWhileReplacingTheSaveFileRemovesTheTemporaryFile() {
+        val blockingDirectory = File(saveFile, "occupied")
+        blockingDirectory.mkdirs()
+        val repository = FileSeasonRepository(saveDirectory)
+
+        assertThatThrownBy { repository.save(seasonWithOneClosedRound()) }
+            .isInstanceOf(IOException::class.java)
+
+        assertThat(temporaryFile).doesNotExist()
+        assertThat(blockingDirectory).isDirectory()
+    }
+
+    @Test
+    fun loadingWithoutAFileFails() {
+        val repository = FileSeasonRepository(saveDirectory)
+
+        assertThatThrownBy { repository.load() }.isInstanceOf(IllegalStateException::class.java)
+    }
+
+    @Test
+    fun aFileThatIsNotJsonIsRefusedAndLeftIdentical() {
+        val content = "questo non è un salvataggio".toByteArray()
+
+        val problem = problemOfLoadingTheFileWith(content)
+
+        assertThat(problem).isEqualTo(SaveFileProblem.NOT_JSON)
+        assertThat(saveFile.readBytes()).isEqualTo(content)
+        assertThat(temporaryFile).doesNotExist()
+    }
+
+    @Test
+    fun anUnknownFormatVersionIsRefusedAndLeftIdentical() {
+        val saved = savedText()
+        val content = saved.replace("\"formatVersion\":1", "\"formatVersion\":2").toByteArray()
+
+        val problem = problemOfLoadingTheFileWith(content)
+
+        assertThat(problem).isEqualTo(SaveFileProblem.UNKNOWN_VERSION)
+        assertThat(saveFile.readBytes()).isEqualTo(content)
+    }
+
+    @Test
+    fun anInconsistentContentIsRefusedAndLeftIdentical() {
+        val saved = savedText()
+        val userTeam = seasonWithOneClosedRound().league().userTeamName()
+        val content = saved.replace("\"userTeam\":\"$userTeam\"", "\"userTeam\":\"Squadra Inesistente\"").toByteArray()
+
+        val problem = problemOfLoadingTheFileWith(content)
+
+        assertThat(problem).isEqualTo(SaveFileProblem.INCONSISTENT_CONTENT)
+        assertThat(saveFile.readBytes()).isEqualTo(content)
+    }
+
+    @Test
+    fun aCorruptedFileStillCountsAsASave() {
+        saveDirectory.mkdirs()
+        saveFile.writeText("{")
+        val repository = FileSeasonRepository(saveDirectory)
+
+        assertThat(repository.hasSave()).isTrue()
+    }
+
+    private fun problemOfLoadingTheFileWith(content: ByteArray): SaveFileProblem {
+        saveDirectory.mkdirs()
+        saveFile.writeBytes(content)
+        val repository = FileSeasonRepository(saveDirectory)
+        val failure = catchThrowable { repository.load() }
+        assertThat(failure).isInstanceOf(InvalidSaveFileException::class.java)
+        return (failure as InvalidSaveFileException).problem()
+    }
+
+    private fun catchThrowable(action: () -> Unit): Throwable? =
+        try {
+            action()
+            null
+        } catch (failure: Exception) {
+            failure
+        }
+
+    private fun savedText(): String {
+        FileSeasonRepository(saveDirectory).save(seasonWithOneClosedRound())
+        return saveFile.readText()
+    }
+
+    private fun writeHalfThenFail(season: Season, output: OutputStream) {
+        val complete = bytesOf(season)
+        output.write(complete, 0, complete.size / 2)
+        throw IllegalStateException("the disk is full")
+    }
+
+    private fun bytesOf(season: Season): ByteArray {
+        val output = ByteArrayOutputStream()
+        SeasonWriter().write(season, output)
+        return output.toByteArray()
+    }
+
+    private fun seasonWithOneClosedRound(): Season {
+        val league = LeagueFactory.standard().bundled()
+        val userTeam = league.groups().first().teamNames().first()
+        val season = Season(league.withUserTeam(userTeam))
+        LeagueSimulator.standard().simulateRound(season)
+        return season
+    }
+}

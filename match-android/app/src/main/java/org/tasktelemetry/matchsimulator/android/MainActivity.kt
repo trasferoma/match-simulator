@@ -3,6 +3,9 @@ package org.tasktelemetry.matchsimulator.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import java.io.File
+import org.tasktelemetry.matchsimulator.android.league.FileSeasonRepository
+import org.tasktelemetry.matchsimulator.android.league.SeasonRepository
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
 import org.tasktelemetry.matchsimulator.android.selection.AndroidTeamAssets
 import org.tasktelemetry.matchsimulator.android.selection.BundledTeam
@@ -20,16 +23,27 @@ class MainActivity : ComponentActivity() {
         val seedInput = SeedInput()
         val messages = UserMessages.italian()
         val setupDescription = SetupDescription(messages)
+        val repository = seasonRepository()
         setContent {
             MatchSimulatorTheme {
-                MatchSimulatorApp(teams, seedInput, setupDescription)
+                MatchSimulatorApp(teams, seedInput, setupDescription, repository)
             }
         }
+    }
+
+    private fun seasonRepository(): SeasonRepository {
+        val directory = File(filesDir, SAVE_DIRECTORY_NAME)
+        return FileSeasonRepository(directory)
     }
 
     private fun loadBundledTeams(): List<BundledTeam> {
         val teamAssets = AndroidTeamAssets(assets)
         val reader = TeamFileReader.italian()
         return BundledTeams(teamAssets, reader).list()
+    }
+
+    private companion object {
+
+        const val SAVE_DIRECTORY_NAME = "campionato"
     }
 }

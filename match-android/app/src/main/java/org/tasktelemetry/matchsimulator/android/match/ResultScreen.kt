@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +25,13 @@ import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.engine.state.Score
 
 @Composable
-fun ResultScreen(request: MatchRequest, result: MatchResult, onNewMatch: () -> Unit) {
+fun ResultScreen(
+    request: MatchRequest,
+    result: MatchResult,
+    @StringRes actionLabel: Int,
+    @StringRes pendingNotice: Int?,
+    onAction: () -> Unit,
+) {
     val summary = result.summary
     val fieldScoreLabel = stringResource(R.string.field_score_label)
     val fieldScore = formatted(summary.fieldScore())
@@ -32,7 +39,7 @@ fun ResultScreen(request: MatchRequest, result: MatchResult, onNewMatch: () -> U
     val seed = result.seed.toString()
     val officialScore = summary.officialScore()
     val seedNotEnough = stringResource(R.string.seed_not_enough)
-    val newMatchLabel = stringResource(R.string.new_match)
+    val actionText = stringResource(actionLabel)
     ScreenColumn {
         if (summary.isSuspended) {
             SuspendedResult(request, officialScore, fieldScoreLabel, fieldScore)
@@ -43,9 +50,23 @@ fun ResultScreen(request: MatchRequest, result: MatchResult, onNewMatch: () -> U
         if (result.controlled) {
             Text(seedNotEnough, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
         }
-        Button(onClick = onNewMatch, modifier = Modifier.fillMaxWidth()) {
-            Text(newMatchLabel)
+        pendingNotice?.let { PendingNotice(it) }
+        Button(onClick = onAction, enabled = pendingNotice == null, modifier = Modifier.fillMaxWidth()) {
+            Text(actionText)
         }
+    }
+}
+
+@Composable
+private fun PendingNotice(@StringRes noticeResource: Int) {
+    val notice = stringResource(noticeResource)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.spacing),
+    ) {
+        CircularProgressIndicator()
+        Text(notice, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
     }
 }
 
@@ -83,9 +104,9 @@ private fun OfficialResult(request: MatchRequest, score: Score, @StringRes label
 @Composable
 private fun TeamNames(request: MatchRequest) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(request.home.displayName, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(request.home.name(), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Text(
-            request.away.displayName,
+            request.away.name(),
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),

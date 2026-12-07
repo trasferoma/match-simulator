@@ -1,11 +1,6 @@
 package org.tasktelemetry.matchsimulator.league.save;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
-import java.nio.charset.StandardCharsets;
-
+import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 import org.tasktelemetry.matchsimulator.teamfile.InvalidTeamFileException;
 
@@ -25,15 +20,7 @@ final class SaveFileErrors {
     }
 
     static UserMessages italianMessages() {
-        InputStream stream = SaveFileErrors.class.getResourceAsStream(ITALIAN_RESOURCE);
-        if (stream == null) {
-            throw new IllegalStateException("message file not found in the classpath: " + ITALIAN_RESOURCE);
-        }
-        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-            return UserMessages.read(reader);
-        } catch (IOException exception) {
-            throw new IllegalStateException("message file cannot be read: " + ITALIAN_RESOURCE, exception);
-        }
+        return LeagueMessages.italian(ITALIAN_RESOURCE);
     }
 
     InvalidSaveFileException notReadable(Throwable cause) {

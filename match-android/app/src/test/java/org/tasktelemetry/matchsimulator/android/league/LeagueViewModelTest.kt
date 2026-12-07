@@ -1,0 +1,1461 @@
+package org.tasktelemetry.matchsimulator.android.league
+
+import java.io.IOException
+import java.util.concurrent.Callable
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlinx.coroutines.asCoroutineDispatcher
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Preparing
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standings
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
+import org.tasktelemetry.matchsimulator.android.match.MatchNavigationViewModel
+import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.engine.state.Score
+import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
+import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult
+import org.tasktelemetry.matchsimulator.league.model.Fixture
+import org.tasktelemetry.matchsimulator.league.model.League
+import org.tasktelemetry.matchsimulator.league.model.MatchResult
+import org.tasktelemetry.matchsimulator.league.model.Season
+import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
+import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
+import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
+
+private const val WAIT_SECONDS = 10L
+private const val WAIT_MILLIS = 10_000L
+private const val WORKER_NAME = "league-test-worker"
+private const val DISK_FULL = "the disk is full"
+private const val SEED = 12345L
+private const val KEY_PREFIX = "league-"
+
+private val sharedLeagueFactory: LeagueFactory by lazy { LeagueFactory.standard() }
+private val bundledLeague: League by lazy { sharedLeagueFactory.bundled() }
+
+private data class ClosingCall(
+    val userResult: ExternalMatchResult,
+    val stateAtEntry: LeagueScreenState,
+    val thread: Thread,
+)
+
+private class RoundCloser(private val observeState: () -> LeagueScreenState) {
+
+    val calls = CopyOnWriteArrayList<ClosingCall>()
+
+    @Volatile
+    var failure: Throwable? = null
+
+    fun close(season: Season, userResult: ExternalMatchResult) {
+        calls.add(ClosingCall(userResult, observeState(), Thread.currentThread()))
+        failure?.let { programmed -> throw programmed }
+        closeWithQuietRound(season, userResult)
+    }
+}
+
+private class SeedSource(private val observeState: () -> LeagueScreenState) {
+
+    val statesAtCall = CopyOnWriteArrayList<LeagueScreenState>()
+
+    @Volatile
+    var failure: Throwable? = null
+
+    fun next(): Long {
+        statesAtCall.add(observeState())
+        failure?.let { programmed -> throw programmed }
+        return SEED
+    }
+}
+
+private fun workerThreadFor(task: Runnable): Thread {
+    val worker = Thread(task, WORKER_NAME)
+    worker.isDaemon = true
+    return worker
+}
+
+private fun closeWithQuietRound(season: Season, userResult: ExternalMatchResult) {
+    val round = season.nextRound()
+    val fixtures = season.league().groups().flatMap { group -> group.calendar().fixturesOf(round) }
+    val results = fixtures.map { fixture -> quietResultOf(round, fixture, userResult) }
+    season.closeRound(results)
+}
+
+private fun quietResultOf(round: Int, fixture: Fixture, userResult: ExternalMatchResult): MatchResult {
+    val isUserFixture = fixture.home() == userResult.home() && fixture.away() == userResult.away()
+    if (isUserFixture) {
+        return MatchResult(round, fixture.home(), fixture.away(), userResult.homeGoals(), userResult.awayGoals())
+    }
+    return MatchResult(round, fixture.home(), fixture.away(), 0, 0)
+}
+
+private fun closeRoundWithoutGoals(season: Season) {
+    val fixture = season.userFixtureOfNextRound().orElseThrow()
+    val userResult = ExternalMatchResult(fixture.home(), fixture.away(), 0, 0)
+    closeWithQuietRound(season, userResult)
+}
+
+private fun seasonWithUser(closedRounds: Int = 0): Season {
+    val userTeam = bundledLeague.groups().first().teamNames().first()
+    val season = Season(bundledLeague.withUserTeam(userTeam))
+    repeat(closedRounds) { closeRoundWithoutGoals(season) }
+    return season
+}
+
+private fun finishedSeason(): Season {
+    val season = seasonWithUser()
+    while (!season.isOver()) {
+        closeRoundWithoutGoals(season)
+    }
+    return season
+}
+
+@Timeout(120)
+class LeagueViewModelTest {
+
+    private val executor = Executors.newSingleThreadExecutor { task -> workerThreadFor(task) }
+    private val worker = executor.asCoroutineDispatcher()
+    private val statesAtSaving = CopyOnWriteArrayList<LeagueScreenState>()
+    private val closer = RoundCloser { model.state.value }
+    private val seeds = SeedSource { model.state.value }
+    private lateinit var repository: InMemorySeasonRepository
+    private lateinit var model: LeagueViewModel
+
+    @AfterEach
+    fun stopTheWorker() {
+        executor.shutdownNow()
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class StartingTheLeague {
+
+        @Test
+        fun theStartScreenOffersNoContinueWithoutASave() {
+            newModel()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = false, pendingOverwrite = null))
+        }
+
+        @Test
+        fun theStartScreenOffersContinueWithASave() {
+            newModel(seasonWithUser())
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = true, pendingOverwrite = null))
+        }
+
+        @Test
+        fun aNewLeagueWithoutASaveGeneratesTheBundledLeagueAndOffersEveryTeam() {
+            newModel()
+
+            model.start(LeagueStart.BUNDLED)
+            settle()
+
+            val choosing = stateAs<ChoosingTeam>()
+            val expected = LeaguePresenter.italian().teamChoice(bundledLeague)
+            assertThat(choosing.choice).isEqualTo(expected)
+            assertThat(choosing.selectedTeam).isNull()
+        }
+
+        @Test
+        fun aGeneratedLeagueUsesTheSeedOfTheGeneratorWhilePreparing() {
+            newModel()
+
+            model.start(LeagueStart.GENERATED)
+            settle()
+
+            val choosing = stateAs<ChoosingTeam>()
+            val expected = LeaguePresenter.italian().teamChoice(sharedLeagueFactory.generated(SEED))
+            assertThat(choosing.choice).isEqualTo(expected)
+            assertThat(seeds.statesAtCall).containsExactly(Preparing(Preparation.GENERATING))
+        }
+
+        @Test
+        fun withASaveANewLeagueAsksConfirmationAndGeneratesNothing() {
+            newModel(seasonWithUser())
+
+            model.start(LeagueStart.GENERATED)
+            settle()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = true, pendingOverwrite = LeagueStart.GENERATED))
+            assertThat(seeds.statesAtCall).isEmpty()
+        }
+
+        @Test
+        fun cancellingTheConfirmationReturnsToTheStartScreenAndTouchesNothing() {
+            newModel(seasonWithUser())
+            val before = repository.savedFileContent()
+            model.start(LeagueStart.BUNDLED)
+
+            model.cancelOverwrite()
+            settle()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = true, pendingOverwrite = null))
+            assertThat(repository.savedFileContent()).isEqualTo(before)
+            assertThat(repository.saveAttemptCount).isZero()
+        }
+
+        @Test
+        fun confirmingTheReplacementGeneratesTheLeagueButSavesNothingYet() {
+            newModel(seasonWithUser())
+            val before = repository.savedFileContent()
+            model.start(LeagueStart.BUNDLED)
+
+            model.confirmOverwrite()
+            settle()
+
+            assertThat(state()).isInstanceOf(ChoosingTeam::class.java)
+            assertThat(repository.savedFileContent()).isEqualTo(before)
+            assertThat(repository.saveAttemptCount).isZero()
+        }
+
+        @Test
+        fun confirmingWithoutAPendingReplacementDoesNothing() {
+            newModel(seasonWithUser())
+
+            model.confirmOverwrite()
+            settle()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = true, pendingOverwrite = null))
+        }
+
+        @Test
+        fun startingAgainOutsideTheStartScreenDoesNothing() {
+            newModel()
+            model.start(LeagueStart.BUNDLED)
+            settle()
+            val choosing = state()
+
+            model.start(LeagueStart.GENERATED)
+            settle()
+
+            assertThat(state()).isSameAs(choosing)
+            assertThat(seeds.statesAtCall).isEmpty()
+        }
+
+        @Test
+        fun continueIsIgnoredWhenThereIsNoSave() {
+            newModel()
+
+            model.continueSaved()
+            settle()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = false, pendingOverwrite = null))
+            assertThat(repository.threadsThatLoaded).isEmpty()
+        }
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class ChoosingTheTeam {
+
+        @Test
+        fun selectingAnOfferedTeamMarksIt() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            val team = firstTeamOffered(choosing)
+
+            assertThat(stateAs<ChoosingTeam>().selectedTeam).isEqualTo(team)
+        }
+
+        @Test
+        fun selectingANameThatIsNotOfferedChangesNothing() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            val team = firstTeamOffered(choosing)
+
+            model.selectTeam("Squadra Inesistente")
+            settle()
+
+            assertThat(stateAs<ChoosingTeam>().selectedTeam).isEqualTo(team)
+        }
+
+        @Test
+        fun confirmingWithoutASelectedTeamDoesNothing() {
+            newModel()
+            model.start(LeagueStart.BUNDLED)
+            settle()
+
+            model.confirmTeam()
+            settle()
+
+            assertThat(state()).isInstanceOf(ChoosingTeam::class.java)
+            assertThat(repository.saveAttemptCount).isZero()
+        }
+
+        @Test
+        fun confirmingTheTeamSavesTheNewSeasonAndOpensTheHomeAtTheFirstRound() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            val team = firstTeamOffered(choosing)
+
+            model.confirmTeam()
+            settle()
+
+            val home = stateAs<Home>()
+            assertThat(home.home.teamName()).isEqualTo(team)
+            assertThat(home.home.roundHeading()).isEqualTo("Giornata 1")
+            assertThat(home.saveFailure).isNull()
+            assertThat(repository.savedCount).isEqualTo(1)
+            assertThat(repository.savedSeason().league().userTeamName()).isEqualTo(team)
+            assertThat(repository.savedSeason().closedRoundCount()).isZero()
+        }
+
+        @Test
+        fun goingBackDiscardsTheLeagueAndLeavesTheExistingSaveUntouched() {
+            newModel(seasonWithUser())
+            val before = repository.savedFileContent()
+            model.start(LeagueStart.BUNDLED)
+            model.confirmOverwrite()
+            settle()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = true, pendingOverwrite = null))
+            assertThat(repository.savedFileContent()).isEqualTo(before)
+            assertThat(repository.saveAttemptCount).isZero()
+        }
+
+        @Test
+        fun afterTheFirstSaveTheStartScreenOffersContinueReadFromTheRepository() {
+            chooseFirstTeamOfAFreshLeague()
+            model.confirmTeam()
+            settle()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = true, pendingOverwrite = null))
+        }
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class ContinuingASavedSeason {
+
+        @Test
+        fun continueOpensTheHomeAtTheSavedRound() {
+            newModel(seasonWithUser(closedRounds = 2))
+
+            model.continueSaved()
+            settle()
+
+            val home = stateAs<Home>()
+            assertThat(home.home.roundHeading()).isEqualTo("Giornata 3")
+            assertThat(home.saveFailure).isNull()
+            assertThat(home.exitWithoutSaveRequested).isFalse()
+        }
+
+        @Test
+        fun continueOnAFinishedSeasonOpensTheEndOfSeasonHome() {
+            newModel(finishedSeason())
+
+            model.continueSaved()
+            settle()
+
+            val home = stateAs<Home>()
+            assertThat(home.home.seasonOver()).isTrue()
+            assertThat(home.home.roundHeading()).isEqualTo("Fine stagione")
+        }
+
+        @Test
+        fun aCorruptedFileGivesUnreadableWithTheItalianMessageAndTheFileStaysIdentical() {
+            newModel(seasonWithUser())
+            val before = repository.savedFileContent()
+            val corrupted = InMemorySeasonRepository.corruptedFileFailure()
+            repository.failLoadingWith(corrupted)
+
+            model.continueSaved()
+            settle()
+
+            assertThat(state()).isEqualTo(LoadFailed(LoadProblem.UNREADABLE, corrupted.message!!))
+            assertThat(repository.savedFileContent()).isEqualTo(before)
+            assertThat(repository.saveAttemptCount).isZero()
+        }
+
+        @Test
+        fun aReadErrorGivesUnreadableWithItsMessage() {
+            newModel(seasonWithUser())
+            repository.failLoadingWith(IOException("read error"))
+
+            model.continueSaved()
+            settle()
+
+            assertThat(state()).isEqualTo(LoadFailed(LoadProblem.UNREADABLE, "read error"))
+        }
+
+        @Test
+        fun aReadErrorWithoutAMessageGivesTheNameOfTheClass() {
+            newModel(seasonWithUser())
+            repository.failLoadingWith(IOException())
+
+            model.continueSaved()
+            settle()
+
+            assertThat(state()).isEqualTo(LoadFailed(LoadProblem.UNREADABLE, "IOException"))
+        }
+
+        @Test
+        fun aSeasonWithoutAUserTeamGivesNoUserTeamWithAnEmptyDetail() {
+            newModel(Season(bundledLeague))
+
+            model.continueSaved()
+            settle()
+
+            assertThat(state()).isEqualTo(LoadFailed(LoadProblem.NO_USER_TEAM, ""))
+        }
+
+        @Test
+        fun goingBackFromALoadFailureReturnsToTheStartScreen() {
+            newModel(seasonWithUser())
+            repository.failLoadingWith(IOException("read error"))
+            model.continueSaved()
+            settle()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = true, pendingOverwrite = null))
+        }
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class MovingAroundTheHome {
+
+        @Test
+        fun nextMatchOpensWithTheHighlightsViewAndTheViewCanBeChosen() {
+            val home = openHomeOnSavedSeason()
+
+            model.openNextMatch()
+            settle()
+            assertThat(state()).isEqualTo(NextMatch(home.home, MatchViewMode.HIGHLIGHTS))
+
+            model.chooseViewMode(MatchViewMode.FULL_MATCH)
+            settle()
+            assertThat(state()).isEqualTo(NextMatch(home.home, MatchViewMode.FULL_MATCH))
+        }
+
+        @Test
+        fun nextMatchDoesNotOpenWhenTheSeasonIsOver() {
+            newModel(finishedSeason())
+            model.continueSaved()
+            settle()
+            val home = state()
+
+            model.openNextMatch()
+            settle()
+
+            assertThat(state()).isEqualTo(home)
+        }
+
+        @Test
+        fun standingsOpenOnTheTableOfTheUserAndATableCanBeSelected() {
+            openHomeOnSavedSeason()
+
+            model.openStandings()
+            settle()
+            val standings = stateAs<Standings>()
+            assertThat(standings.selectedTable).isEqualTo(standings.board.userTableIndex())
+
+            model.selectTable(2)
+            settle()
+            assertThat(stateAs<Standings>().selectedTable).isEqualTo(2)
+        }
+
+        @Test
+        fun aTableOutsideTheBoardIsIgnored() {
+            openHomeOnSavedSeason()
+            model.openStandings()
+            settle()
+            val standings = stateAs<Standings>()
+            val outside = standings.board.tables().size
+
+            model.selectTable(outside)
+            model.selectTable(-1)
+            settle()
+
+            assertThat(state()).isEqualTo(standings)
+        }
+
+        @Test
+        fun theSquadOpensWithTheSheetOfTheUserTeam() {
+            val home = openHomeOnSavedSeason()
+
+            model.openSquad()
+            settle()
+
+            assertThat(stateAs<TeamSheet>().squad.teamName()).isEqualTo(home.home.teamName())
+        }
+
+        @Test
+        fun backFromStandingsReturnsToTheHome() {
+            val home = openHomeOnSavedSeason()
+            model.openStandings()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(home)
+        }
+
+        @Test
+        fun backFromTheSquadReturnsToTheHome() {
+            val home = openHomeOnSavedSeason()
+            model.openSquad()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(home)
+        }
+
+        @Test
+        fun backFromNextMatchReturnsToTheHome() {
+            val home = openHomeOnSavedSeason()
+            model.openNextMatch()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(home)
+        }
+
+        @Test
+        fun backFromTheHomeWithTheLastSaveDoneReturnsToTheStartScreenWithoutSaving() {
+            openHomeOnSavedSeason()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = true, pendingOverwrite = null))
+            assertThat(repository.saveAttemptCount).isZero()
+        }
+
+        @Test
+        fun backFromTheStartScreenDoesNothing() {
+            newModel(seasonWithUser())
+            val start = state()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(start)
+        }
+
+        @Test
+        fun commandsOutOfTheirScreenDoNothing() {
+            val home = openHomeOnSavedSeason()
+
+            model.play()
+            model.chooseViewMode(MatchViewMode.FULL_MATCH)
+            model.selectTable(1)
+            model.leaveResult()
+            model.abandonMatch()
+            model.confirmExitWithoutSave()
+            model.cancelExit()
+            model.finishMatch("${KEY_PREFIX}1-1", Score(1, 0))
+            settle()
+
+            assertThat(state()).isEqualTo(home)
+            assertThat(closer.calls).isEmpty()
+        }
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class PlayingTheMatch {
+
+        @Test
+        fun playOpensTheMatchOfTheCalendarWithItsSeedAndTheSideOfTheUser() {
+            val season = seasonWithUser()
+            val expected = UserMatchPlanner.standard().nextUserMatch(season).orElseThrow()
+            val playing = openPlaying()
+
+            assertThat(playing.match.round()).isEqualTo(expected.round())
+            assertThat(playing.match.seed()).isEqualTo(expected.seed())
+            assertThat(playing.match.userSide()).isEqualTo(expected.userSide())
+            assertThat(playing.match.home().name()).isEqualTo(expected.home().name())
+            assertThat(playing.match.away().name()).isEqualTo(expected.away().name())
+            assertThat(playing.roundClosing).isEqualTo(RoundClosing.NOT_STARTED)
+            assertThat(playing.viewMode).isEqualTo(MatchViewMode.HIGHLIGHTS)
+        }
+
+        @Test
+        fun playKeepsTheChosenView() {
+            openHomeOnSavedSeason()
+            model.openNextMatch()
+            model.chooseViewMode(MatchViewMode.FULL_MATCH)
+            model.play()
+            settle()
+
+            assertThat(stateAs<Playing>().viewMode).isEqualTo(MatchViewMode.FULL_MATCH)
+        }
+
+        @Test
+        fun aSecondPlayOpensNoSecondMatch() {
+            openHomeOnSavedSeason()
+            model.openNextMatch()
+
+            model.play()
+            model.play()
+            settle()
+
+            assertThat(stateAs<Playing>().matchKey).isEqualTo("${KEY_PREFIX}1-1")
+        }
+
+        @Test
+        fun playFromTheHomeOrWhilePlayingDoesNothing() {
+            val home = openHomeOnSavedSeason()
+            model.play()
+            settle()
+            assertThat(state()).isEqualTo(home)
+
+            model.openNextMatch()
+            model.play()
+            settle()
+            val playing = state()
+
+            model.play()
+            settle()
+            assertThat(state()).isSameAs(playing)
+        }
+
+        @Test
+        fun everyMatchHasItsOwnKeyWithTheLeaguePrefixDifferentFromTheFriendlyOnes() {
+            val first = openPlaying()
+            val second = replay()
+            val third = replay()
+
+            val keys = listOf(first.matchKey, second.matchKey, third.matchKey)
+            assertThat(keys).doesNotHaveDuplicates()
+            assertThat(keys).allMatch { key -> key.startsWith(KEY_PREFIX) }
+            assertThat(keys).doesNotContainAnyElementsOf(friendlyKeys())
+        }
+
+        @Test
+        fun aNewStartOfTheLeagueDoesNotRepeatAKeyAlreadyGiven() {
+            val first = openPlaying()
+            model.abandonMatch()
+            model.back()
+            model.continueSaved()
+            model.openNextMatch()
+            model.play()
+            settle()
+            val second = stateAs<Playing>()
+            model.abandonMatch()
+            model.back()
+            model.start(LeagueStart.BUNDLED)
+            model.confirmOverwrite()
+            settle()
+            model.selectTeam(firstTeamOffered(stateAs<ChoosingTeam>()))
+            model.confirmTeam()
+            model.openNextMatch()
+            model.play()
+            settle()
+            val third = stateAs<Playing>()
+
+            val keys = listOf(first.matchKey, second.matchKey, third.matchKey)
+            assertThat(keys).doesNotHaveDuplicates()
+        }
+
+        @Test
+        fun leavingTheMatchBeforeTheResultReturnsToTheHomeAtTheSameRound() {
+            openPlaying()
+
+            model.abandonMatch()
+            settle()
+
+            val home = stateAs<Home>()
+            assertThat(home.home.roundHeading()).isEqualTo("Giornata 1")
+            assertThat(closer.calls).isEmpty()
+            assertThat(repository.saveAttemptCount).isZero()
+        }
+
+        @Test
+        fun backWhilePlayingDoesNothing() {
+            val playing = openPlaying()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isSameAs(playing)
+        }
+
+        @Test
+        fun theReplayOfAnAbandonedMatchHasTheSameSeed() {
+            val first = openPlaying()
+
+            val second = replay()
+
+            assertThat(second.match.seed()).isEqualTo(first.match.seed())
+            assertThat(second.matchKey).isNotEqualTo(first.matchKey)
+        }
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class ClosingTheRound {
+
+        @Test
+        fun theResultDeliveredByAnotherThreadClosesAndSavesTheRoundWithNobodyObservingTheState() {
+            val playing = openPlaying()
+
+            val delivering = thread { model.finishMatch(playing.matchKey, Score(2, 1)) }
+            delivering.join(WAIT_MILLIS)
+            settle()
+
+            assertThat(state()).isEqualTo(playing.copy(roundClosing = RoundClosing.DONE))
+            assertThat(closer.calls.single().userResult).isEqualTo(playing.match.resultWith(Score(2, 1)))
+            assertThat(repository.savedCount).isEqualTo(1)
+            assertThat(repository.savedSeason().closedRoundCount()).isEqualTo(1)
+        }
+
+        @Test
+        fun theRoundIsPublishedAsInProgressBeforeTheSimulationRuns() {
+            val playing = openPlaying()
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            settle()
+
+            val expected = playing.copy(roundClosing = RoundClosing.IN_PROGRESS)
+            assertThat(closer.calls.single().stateAtEntry).isEqualTo(expected)
+        }
+
+        @Test
+        fun theSameResultDeliveredTwiceClosesOneRound() {
+            val playing = openPlaying()
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            settle()
+
+            assertThat(closer.calls).hasSize(1)
+            assertThat(repository.savedCount).isEqualTo(1)
+        }
+
+        @Test
+        fun theSameResultDeliveredByTwoThreadsAtTheSameTimeClosesOneRound() {
+            val playing = openPlaying()
+            val gate = CountDownLatch(1)
+
+            val deliveries = List(2) {
+                thread {
+                    gate.await(WAIT_SECONDS, TimeUnit.SECONDS)
+                    model.finishMatch(playing.matchKey, Score(1, 0))
+                }
+            }
+            gate.countDown()
+            deliveries.forEach { delivery -> delivery.join(WAIT_MILLIS) }
+            settle()
+
+            assertThat(closer.calls).hasSize(1)
+            assertThat(repository.savedCount).isEqualTo(1)
+        }
+
+        @Test
+        fun aDeliveryOfAnEarlierAttemptClosesNothingAndSavesNothing() {
+            val first = openPlaying()
+            val second = replay()
+
+            model.finishMatch(first.matchKey, Score(5, 0))
+            settle()
+
+            assertThat(state()).isSameAs(second)
+            assertThat(second.roundClosing).isEqualTo(RoundClosing.NOT_STARTED)
+            assertThat(closer.calls).isEmpty()
+            assertThat(repository.saveAttemptCount).isZero()
+        }
+
+        @Test
+        fun aDeliveryAfterAbandoningIsIgnoredAndTheNextMatchClosesWithItsOwnScore() {
+            val first = openPlaying()
+            model.abandonMatch()
+            settle()
+            val home = state()
+
+            model.finishMatch(first.matchKey, Score(5, 0))
+            settle()
+            assertThat(state()).isSameAs(home)
+            assertThat(closer.calls).isEmpty()
+
+            model.openNextMatch()
+            model.play()
+            settle()
+            val second = stateAs<Playing>()
+            model.finishMatch(second.matchKey, Score(3, 0))
+            settle()
+
+            assertThat(closer.calls.single().userResult).isEqualTo(second.match.resultWith(Score(3, 0)))
+            assertThat(repository.savedCount).isEqualTo(1)
+        }
+
+        @Test
+        fun leavingTheResultAfterTheClosureOpensTheHomeAtTheNextRound() {
+            val playing = openPlaying()
+            model.finishMatch(playing.matchKey, Score(1, 0))
+
+            model.leaveResult()
+            settle()
+
+            val home = stateAs<Home>()
+            assertThat(home.home.roundHeading()).isEqualTo("Giornata 2")
+            assertThat(home.saveFailure).isNull()
+        }
+
+        @Test
+        fun abandoningAfterTheClosureLeadsToTheSameHomeAsLeavingTheResult() {
+            val playing = openPlaying()
+            model.finishMatch(playing.matchKey, Score(1, 0))
+
+            model.abandonMatch()
+            settle()
+
+            assertThat(stateAs<Home>().home.roundHeading()).isEqualTo("Giornata 2")
+        }
+
+        @Test
+        fun aFailedSimulationLeavesTheSeasonUnchangedAndSavesNothing() {
+            val playing = openPlaying()
+            closer.failure = IllegalArgumentException("simulation failed")
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            settle()
+
+            assertThat(state()).isEqualTo(playing.copy(roundClosing = RoundClosing.FAILED))
+            assertThat(repository.saveAttemptCount).isZero()
+        }
+
+        @Test
+        fun leavingAfterAFailedSimulationShowsTheRoundErrorAndBackReturnsToTheSameRound() {
+            val playing = openPlaying()
+            closer.failure = IllegalArgumentException("simulation failed")
+            model.finishMatch(playing.matchKey, Score(1, 0))
+
+            model.leaveResult()
+            settle()
+            assertThat(state()).isEqualTo(RoundFailed("simulation failed"))
+
+            model.back()
+            settle()
+            assertThat(stateAs<Home>().home.roundHeading()).isEqualTo("Giornata 1")
+        }
+
+        @Test
+        fun abandoningAfterAFailedSimulationShowsTheRoundError() {
+            val playing = openPlaying()
+            closer.failure = IllegalArgumentException("simulation failed")
+            model.finishMatch(playing.matchKey, Score(1, 0))
+
+            model.abandonMatch()
+            settle()
+
+            assertThat(state()).isEqualTo(RoundFailed("simulation failed"))
+        }
+
+        @Test
+        fun theMatchCanBePlayedAgainAfterAFailedSimulation() {
+            val playing = openPlaying()
+            closer.failure = IllegalArgumentException("simulation failed")
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.leaveResult()
+            model.back()
+            settle()
+            closer.failure = null
+
+            val replayed = replay()
+            model.finishMatch(replayed.matchKey, Score(1, 0))
+            settle()
+
+            assertThat(state()).isEqualTo(replayed.copy(roundClosing = RoundClosing.DONE))
+            assertThat(repository.savedSeason().closedRoundCount()).isEqualTo(1)
+        }
+
+        @Test
+        fun aFailedSaveAfterTheClosureKeepsTheClosedRoundAndWarnsOnTheHome() {
+            val playing = openPlaying()
+            repository.failSaving(1)
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.leaveResult()
+            settle()
+
+            val home = stateAs<Home>()
+            assertThat(home.saveFailure).isEqualTo(DISK_FULL)
+            assertThat(home.home.roundHeading()).isEqualTo("Giornata 2")
+        }
+
+        @Test
+        fun theWarningDisappearsAtTheFirstSuccessfulSave() {
+            val playing = openPlaying()
+            repository.failSaving(1)
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.leaveResult()
+            model.openNextMatch()
+            model.play()
+            settle()
+            val second = stateAs<Playing>()
+
+            model.finishMatch(second.matchKey, Score(0, 0))
+            model.leaveResult()
+            settle()
+
+            val home = stateAs<Home>()
+            assertThat(home.saveFailure).isNull()
+            assertThat(home.home.roundHeading()).isEqualTo("Giornata 3")
+        }
+
+        @Test
+        fun theRealSimulatorClosesTheRoundWithTheDeliveredResult() {
+            val season = seasonWithUser()
+            val simulator = LeagueSimulator.standard()
+            newModelWithRealSimulator(season, simulator)
+            model.continueSaved()
+            model.openNextMatch()
+            model.play()
+            settle()
+            val playing = stateAs<Playing>()
+
+            model.finishMatch(playing.matchKey, Score(3, 2))
+            model.leaveResult()
+            settle()
+
+            val saved = repository.savedSeason()
+            assertThat(saved.closedRoundCount()).isEqualTo(1)
+            assertThat(stateAs<Home>().home.roundHeading()).isEqualTo("Giornata 2")
+        }
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class OrderOfTheCommands {
+
+        @Test
+        fun theCommandsAreServedOnTheWorkerThreadAndNotOnTheCallingOne() {
+            val playing = openPlaying()
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            settle()
+
+            val workerThread = workerThread()
+            assertThat(workerThread).isNotSameAs(Thread.currentThread())
+            assertThat(closer.calls.map { call -> call.thread }).containsOnly(workerThread)
+            assertThat(repository.threadsThatSaved).containsOnly(workerThread)
+            assertThat(repository.threadsThatLoaded).containsOnly(workerThread)
+        }
+
+        @Test
+        fun aCommandReturnsBeforeItRunsAndTheStateStaysUntilItsTurn() {
+            val home = openHomeOnSavedSeason()
+            val release = occupyTheWorker()
+
+            model.openStandings()
+            assertThat(state()).isEqualTo(home)
+
+            release.countDown()
+            settle()
+            assertThat(state()).isInstanceOf(Standings::class.java)
+        }
+
+        @Test
+        fun leavingQueuedBeforeTheDeliveryReturnsToTheSameRoundAndTheDeliveryIsIgnored() {
+            val playing = openPlaying()
+            val release = occupyTheWorker()
+
+            model.leaveResult()
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            release.countDown()
+            settle()
+
+            assertThat(stateAs<Home>().home.roundHeading()).isEqualTo("Giornata 1")
+            assertThat(closer.calls).isEmpty()
+            assertThat(repository.saveAttemptCount).isZero()
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            settle()
+            assertThat(closer.calls).isEmpty()
+        }
+
+        @Test
+        fun theDeliveryQueuedBeforeLeavingClosesAndSavesOnceThenOpensTheNextRound() {
+            val playing = openPlaying()
+            val release = occupyTheWorker()
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.leaveResult()
+            release.countDown()
+            settle()
+
+            assertThat(stateAs<Home>().home.roundHeading()).isEqualTo("Giornata 2")
+            assertThat(closer.calls).hasSize(1)
+            assertThat(closer.calls.single().stateAtEntry)
+                .isEqualTo(playing.copy(roundClosing = RoundClosing.IN_PROGRESS))
+            assertThat(repository.savedCount).isEqualTo(1)
+        }
+
+        @Test
+        fun abandoningQueuedAfterTheDeliveryBehavesLikeLeavingTheResult() {
+            val playing = openPlaying()
+            val release = occupyTheWorker()
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.abandonMatch()
+            release.countDown()
+            settle()
+
+            assertThat(stateAs<Home>().home.roundHeading()).isEqualTo("Giornata 2")
+            assertThat(repository.savedCount).isEqualTo(1)
+        }
+
+        @Test
+        fun leavingQueuedAfterAFailedClosureShowsTheRoundErrorAndBackReturnsHome() {
+            val playing = openPlaying()
+            closer.failure = IllegalArgumentException("simulation failed")
+            val release = occupyTheWorker()
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.leaveResult()
+            release.countDown()
+            settle()
+            assertThat(state()).isEqualTo(RoundFailed("simulation failed"))
+
+            model.back()
+            settle()
+            assertThat(stateAs<Home>().home.roundHeading()).isEqualTo("Giornata 1")
+        }
+
+        @Test
+        fun abandoningQueuedAfterAFailedClosureShowsTheRoundError() {
+            val playing = openPlaying()
+            closer.failure = IllegalArgumentException("simulation failed")
+            val release = occupyTheWorker()
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.abandonMatch()
+            release.countDown()
+            settle()
+
+            assertThat(state()).isEqualTo(RoundFailed("simulation failed"))
+        }
+
+        @Test
+        fun leavingQueuedAfterAFailedSaveOpensTheNextRoundWithTheWarning() {
+            val playing = openPlaying()
+            repository.failSaving(1)
+            val release = occupyTheWorker()
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.leaveResult()
+            release.countDown()
+            settle()
+
+            val home = stateAs<Home>()
+            assertThat(home.saveFailure).isEqualTo(DISK_FULL)
+            assertThat(home.home.roundHeading()).isEqualTo("Giornata 2")
+        }
+
+        @Test
+        fun noOrderOfDeliveryAndLeavingLeavesTheUserOnThePlayingScreen() {
+            val orders = listOf(
+                listOf("finish", "leave"),
+                listOf("finish", "abandon"),
+                listOf("leave", "finish"),
+                listOf("abandon", "finish"),
+            )
+            orders.forEach { order ->
+                val playing = openPlaying()
+                val release = occupyTheWorker()
+
+                order.forEach { command -> send(command, playing) }
+                release.countDown()
+                settle()
+
+                assertThat(state()).isInstanceOf(Home::class.java)
+            }
+        }
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class UnexpectedErrors {
+
+        @Test
+        fun anUnexpectedSaveErrorDuringTheClosureKeepsTheRoundClosedWithTheWarning() {
+            val playing = openPlaying()
+            repository.failSaving(1) { IllegalStateException("save broke") }
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            settle()
+            assertThat(state()).isEqualTo(playing.copy(roundClosing = RoundClosing.DONE))
+
+            model.leaveResult()
+            settle()
+            assertThat(stateAs<Home>().saveFailure).isEqualTo("save broke")
+            assertThat(stateAs<Home>().home.roundHeading()).isEqualTo("Giornata 2")
+        }
+
+        @Test
+        fun anUnexpectedSimulationErrorGivesFailedAndThenTheRoundError() {
+            val playing = openPlaying()
+            closer.failure = RuntimeException("sim broke")
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            settle()
+            assertThat(state()).isEqualTo(playing.copy(roundClosing = RoundClosing.FAILED))
+
+            model.leaveResult()
+            settle()
+            assertThat(state()).isEqualTo(RoundFailed("sim broke"))
+        }
+
+        @Test
+        fun anErrorOfTheSeedGeneratorGivesLeagueFailedAndBackReturnsToTheStartScreen() {
+            newModel()
+            seeds.failure = RuntimeException("no seed")
+
+            model.start(LeagueStart.GENERATED)
+            settle()
+            assertThat(state()).isEqualTo(LeagueFailed("no seed"))
+
+            model.back()
+            settle()
+            assertThat(state()).isEqualTo(Start(saveAvailable = false, pendingOverwrite = null))
+        }
+
+        @Test
+        fun anErrorThatIsNotAnExceptionGivesLeagueFailedAndTheWorkerKeepsServing() {
+            newModel()
+            seeds.failure = AssertionError("seed broke")
+
+            model.start(LeagueStart.GENERATED)
+            settle()
+            assertThat(state()).isEqualTo(LeagueFailed("seed broke"))
+
+            model.back()
+            settle()
+            assertThat(state()).isEqualTo(Start(saveAvailable = false, pendingOverwrite = null))
+        }
+
+        @Test
+        fun anErrorThatIsNotAnExceptionInTheSimulationGivesFailed() {
+            val playing = openPlaying()
+            closer.failure = NoClassDefFoundError("missing")
+
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            settle()
+
+            assertThat(state()).isEqualTo(playing.copy(roundClosing = RoundClosing.FAILED))
+        }
+
+        @Test
+        fun anUnexpectedLoadErrorGivesUnreadable() {
+            newModel(seasonWithUser())
+            repository.failLoadingWith(RuntimeException("load broke"))
+
+            model.continueSaved()
+            settle()
+
+            assertThat(state()).isEqualTo(LoadFailed(LoadProblem.UNREADABLE, "load broke"))
+        }
+
+        @Test
+        fun anUnexpectedSaveErrorWhenConfirmingTheTeamOpensTheHomeWithTheWarning() {
+            chooseFirstTeamOfAFreshLeague()
+            repository.failSaving(1) { RuntimeException("save broke") }
+
+            model.confirmTeam()
+            settle()
+
+            assertThat(stateAs<Home>().saveFailure).isEqualTo("save broke")
+        }
+
+        @Test
+        fun afterAnErrorTheNextCommandIsServedAndNoFinalStateIsTransient() {
+            newModel()
+            seeds.failure = RuntimeException("no seed")
+            model.start(LeagueStart.GENERATED)
+            settle()
+            assertThat(isTransient(state())).isFalse()
+
+            model.back()
+            model.start(LeagueStart.BUNDLED)
+            settle()
+
+            assertThat(state()).isInstanceOf(ChoosingTeam::class.java)
+            assertThat(isTransient(state())).isFalse()
+        }
+
+        @Test
+        fun afterAFailedClosureAndAFailedLoadNoFinalStateIsTransient() {
+            val playing = openPlaying()
+            closer.failure = RuntimeException("sim broke")
+            model.finishMatch(playing.matchKey, Score(1, 0))
+            settle()
+            assertThat(isTransient(state())).isFalse()
+
+            model.leaveResult()
+            model.back()
+            model.back()
+            repository.failLoadingWith(RuntimeException("load broke"))
+            model.continueSaved()
+            settle()
+
+            assertThat(state()).isInstanceOf(LoadFailed::class.java)
+            assertThat(isTransient(state())).isFalse()
+        }
+
+        private fun isTransient(current: LeagueScreenState): Boolean =
+            current is Preparing || (current is Playing && current.roundClosing == RoundClosing.IN_PROGRESS)
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class SaveFailures {
+
+        @Test
+        fun backWithAFailedSaveRetriesAndWhenItSucceedsReturnsToTheStartScreenWithTheSeasonSaved() {
+            chooseFirstTeamOfAFreshLeague()
+            repository.failSaving(1)
+            model.confirmTeam()
+            settle()
+            assertThat(stateAs<Home>().saveFailure).isEqualTo(DISK_FULL)
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = true, pendingOverwrite = null))
+            assertThat(repository.savedSeason().league().userTeam()).isPresent()
+        }
+
+        @Test
+        fun backWithAFailedSaveThatFailsAgainAsksConfirmationWithTheNewFailure() {
+            val failed = homeWithAFailedSave()
+
+            model.back()
+            settle()
+
+            val asking = stateAs<Home>()
+            assertThat(asking.exitWithoutSaveRequested).isTrue()
+            assertThat(asking.saveFailure).isEqualTo(DISK_FULL)
+            assertThat(asking.home).isEqualTo(failed.home)
+        }
+
+        @Test
+        fun theRetryShowsPreparingWhileItSaves() {
+            homeWithAFailedSave()
+            statesAtSaving.clear()
+
+            model.back()
+            settle()
+
+            assertThat(statesAtSaving).containsExactly(Preparing(Preparation.SAVING))
+        }
+
+        @Test
+        fun exitingAnywayReturnsToTheStartScreen() {
+            homeWithAFailedSave()
+            model.back()
+            settle()
+
+            model.confirmExitWithoutSave()
+            settle()
+
+            assertThat(state()).isEqualTo(Start(saveAvailable = false, pendingOverwrite = null))
+        }
+
+        @Test
+        fun stayingClosesTheWindowAndKeepsTheWarning() {
+            val failed = homeWithAFailedSave()
+            model.back()
+            settle()
+
+            model.cancelExit()
+            settle()
+
+            assertThat(state()).isEqualTo(failed)
+        }
+
+        @Test
+        fun backOnTheWindowActsLikeStaying() {
+            val failed = homeWithAFailedSave()
+            model.back()
+            settle()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(failed)
+        }
+
+        @Test
+        fun theWarningSurvivesAGiroOnTheStandingsAndTheNextBackRetries() {
+            assertTheWarningSurvivesAndTheNextBackRetries { model.openStandings() }
+        }
+
+        @Test
+        fun theWarningSurvivesAGiroOnTheSquadAndTheNextBackRetries() {
+            assertTheWarningSurvivesAndTheNextBackRetries { model.openSquad() }
+        }
+
+        @Test
+        fun theWarningSurvivesAGiroOnTheNextMatchAndTheNextBackRetries() {
+            assertTheWarningSurvivesAndTheNextBackRetries { model.openNextMatch() }
+        }
+
+        @Test
+        fun theWarningSurvivesAGiroOnTheRoundErrorAndTheNextBackRetries() {
+            assertTheWarningSurvivesAndTheNextBackRetries {
+                model.openNextMatch()
+                model.play()
+                settle()
+                val playing = stateAs<Playing>()
+                closer.failure = IllegalArgumentException("simulation failed")
+                model.finishMatch(playing.matchKey, Score(1, 0))
+                model.leaveResult()
+            }
+        }
+
+        @Test
+        fun theWarningSurvivesAnAbandonedMatch() {
+            val failed = homeWithAFailedSave()
+            model.openNextMatch()
+            model.play()
+            model.abandonMatch()
+            settle()
+
+            assertThat(state()).isEqualTo(failed)
+        }
+
+        private fun assertTheWarningSurvivesAndTheNextBackRetries(giro: () -> Unit) {
+            val failed = homeWithAFailedSave()
+            giro()
+            settle()
+
+            model.back()
+            settle()
+            assertThat(state()).isEqualTo(failed)
+
+            model.back()
+            settle()
+            val asking = stateAs<Home>()
+            assertThat(asking.exitWithoutSaveRequested).isTrue()
+            assertThat(asking.saveFailure).isEqualTo(DISK_FULL)
+        }
+
+        private fun homeWithAFailedSave(): Home {
+            chooseFirstTeamOfAFreshLeague()
+            repository.failSaving(2)
+            model.confirmTeam()
+            settle()
+            return stateAs()
+        }
+    }
+
+    private fun newModel(saved: Season? = null) {
+        repository = InMemorySeasonRepository(saved) { statesAtSaving.add(model.state.value) }
+        val newLeagues = NewLeagueFactory(sharedLeagueFactory) { seeds.next() }
+        val presenter = LeaguePresenter.italian()
+        val planner = UserMatchPlanner.standard()
+        model = LeagueViewModel(repository, newLeagues, closer::close, presenter, planner, worker)
+    }
+
+    private fun newModelWithRealSimulator(saved: Season, simulator: LeagueSimulator) {
+        repository = InMemorySeasonRepository(saved)
+        val newLeagues = NewLeagueFactory(sharedLeagueFactory) { seeds.next() }
+        val presenter = LeaguePresenter.italian()
+        val planner = UserMatchPlanner.standard()
+        model = LeagueViewModel(repository, newLeagues, simulator::playRound, presenter, planner, worker)
+    }
+
+    private fun state(): LeagueScreenState = model.state.value
+
+    private inline fun <reified T : LeagueScreenState> stateAs(): T {
+        val current = model.state.value
+        assertThat(current).isInstanceOf(T::class.java)
+        return current as T
+    }
+
+    private fun settle() {
+        executor.submit(Runnable {}).get(WAIT_SECONDS, TimeUnit.SECONDS)
+    }
+
+    private fun workerThread(): Thread {
+        val reading = executor.submit(Callable { Thread.currentThread() })
+        return reading.get(WAIT_SECONDS, TimeUnit.SECONDS)
+    }
+
+    private fun occupyTheWorker(): CountDownLatch {
+        val release = CountDownLatch(1)
+        val occupied = CountDownLatch(1)
+        executor.execute {
+            occupied.countDown()
+            release.await(WAIT_SECONDS, TimeUnit.SECONDS)
+        }
+        assertThat(occupied.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue()
+        return release
+    }
+
+    private fun send(command: String, playing: Playing) {
+        when (command) {
+            "finish" -> model.finishMatch(playing.matchKey, Score(1, 0))
+            "leave" -> model.leaveResult()
+            "abandon" -> model.abandonMatch()
+            else -> error("unknown command $command")
+        }
+    }
+
+    private fun firstTeamOffered(choosing: ChoosingTeam): String =
+        choosing.choice.groups().first().teams().first().teamName()
+
+    private fun chooseFirstTeamOfAFreshLeague(): ChoosingTeam {
+        newModel()
+        model.start(LeagueStart.BUNDLED)
+        settle()
+        val offered = stateAs<ChoosingTeam>()
+        model.selectTeam(firstTeamOffered(offered))
+        settle()
+        return offered
+    }
+
+    private fun openHomeOnSavedSeason(closedRounds: Int = 0): Home {
+        newModel(seasonWithUser(closedRounds))
+        model.continueSaved()
+        settle()
+        return stateAs()
+    }
+
+    private fun openPlaying(closedRounds: Int = 0): Playing {
+        openHomeOnSavedSeason(closedRounds)
+        model.openNextMatch()
+        model.play()
+        settle()
+        return stateAs()
+    }
+
+    private fun replay(): Playing {
+        model.abandonMatch()
+        model.openNextMatch()
+        model.play()
+        settle()
+        return stateAs()
+    }
+
+    private fun friendlyKeys(): List<String> {
+        val navigation = MatchNavigationViewModel()
+        return listOf(1L, 2L, 3L, 4L).map { seed ->
+            navigation.startMatch(seed)
+            navigation.match.value!!.key
+        }
+    }
+}

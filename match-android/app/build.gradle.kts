@@ -66,6 +66,7 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.con
 
 dependencies {
     implementation(libs.match.live)
+    implementation(libs.match.league)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

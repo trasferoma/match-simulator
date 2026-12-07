@@ -38,8 +38,8 @@ import org.tasktelemetry.matchsimulator.narration.SetupDescription
 fun StartingScreen(request: MatchRequest) {
     val startingText = stringResource(R.string.match_starting)
     ScreenColumn {
-        Text(request.home.displayName, style = MaterialTheme.typography.titleMedium)
-        Text(request.away.displayName, style = MaterialTheme.typography.titleMedium)
+        Text(request.home.name(), style = MaterialTheme.typography.titleMedium)
+        Text(request.away.name(), style = MaterialTheme.typography.titleMedium)
         Text(startingText, color = MatchTheme.colors.mutedText)
     }
 }
@@ -135,9 +135,9 @@ private fun Scoreboard(request: MatchRequest, pitch: PitchView, setupDescription
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TeamHeader(request.home.displayName, homeSetup, TextAlign.Start, Modifier.weight(1f))
+        TeamHeader(request.home.name(), homeSetup, TextAlign.Start, Modifier.weight(1f))
         ScoreAndMinute(pitch)
-        TeamHeader(request.away.displayName, awaySetup, TextAlign.End, Modifier.weight(1f))
+        TeamHeader(request.away.name(), awaySetup, TextAlign.End, Modifier.weight(1f))
     }
 }
 
@@ -176,8 +176,8 @@ private fun ScoreAndMinute(pitch: PitchView) {
 
 @Composable
 private fun SidesUnderThePitch(request: MatchRequest) {
-    val homeSide = stringResource(R.string.defends, request.home.displayName)
-    val awaySide = stringResource(R.string.defends, request.away.displayName)
+    val homeSide = stringResource(R.string.defends, request.home.name())
+    val awaySide = stringResource(R.string.defends, request.away.name())
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         SideLabel(homeSide)
         SideLabel(awaySide)

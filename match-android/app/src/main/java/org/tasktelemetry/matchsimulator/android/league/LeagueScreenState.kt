@@ -1,0 +1,60 @@
+package org.tasktelemetry.matchsimulator.android.league
+
+import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
+import org.tasktelemetry.matchsimulator.league.presentation.SquadView
+import org.tasktelemetry.matchsimulator.league.presentation.StandingsBoardView
+import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
+import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
+
+enum class Preparation {
+    GENERATING,
+    LOADING,
+    SAVING,
+}
+
+enum class LoadProblem {
+    UNREADABLE,
+    NO_USER_TEAM,
+}
+
+enum class RoundClosing {
+    NOT_STARTED,
+    IN_PROGRESS,
+    DONE,
+    FAILED,
+}
+
+sealed interface LeagueScreenState {
+
+    data class Start(val saveAvailable: Boolean, val pendingOverwrite: LeagueStart?) : LeagueScreenState
+
+    data class Preparing(val reason: Preparation) : LeagueScreenState
+
+    data class LoadFailed(val problem: LoadProblem, val detail: String) : LeagueScreenState
+
+    data class ChoosingTeam(val choice: TeamChoiceView, val selectedTeam: String?) : LeagueScreenState
+
+    data class Home(
+        val home: LeagueHomeView,
+        val saveFailure: String?,
+        val exitWithoutSaveRequested: Boolean = false,
+    ) : LeagueScreenState
+
+    data class Standings(val board: StandingsBoardView, val selectedTable: Int) : LeagueScreenState
+
+    data class TeamSheet(val squad: SquadView) : LeagueScreenState
+
+    data class NextMatch(val home: LeagueHomeView, val viewMode: MatchViewMode) : LeagueScreenState
+
+    data class Playing(
+        val match: UserMatch,
+        val viewMode: MatchViewMode,
+        val matchKey: String,
+        val roundClosing: RoundClosing = RoundClosing.NOT_STARTED,
+    ) : LeagueScreenState
+
+    data class RoundFailed(val reason: String) : LeagueScreenState
+
+    data class LeagueFailed(val reason: String) : LeagueScreenState
+}

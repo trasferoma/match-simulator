@@ -1,0 +1,77 @@
+package org.tasktelemetry.matchsimulator.android.league
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.tasktelemetry.matchsimulator.android.R
+import org.tasktelemetry.matchsimulator.android.match.MatchExit
+import org.tasktelemetry.matchsimulator.android.match.MatchResult
+import org.tasktelemetry.matchsimulator.android.match.MatchRoute
+import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
+import org.tasktelemetry.matchsimulator.narration.SetupDescription
+
+@Composable
+fun LeagueRoute(repository: SeasonRepository, setupDescription: SetupDescription, onFriendly: () -> Unit) {
+    val viewModel = viewModel<LeagueViewModel> { LeagueViewModel.standard(repository) }
+    val state by viewModel.state.collectAsState()
+    val backIsOurs = state !is LeagueScreenState.Start
+    BackHandler(enabled = backIsOurs) { viewModel.back() }
+    LeagueScreen(state, viewModel, setupDescription, onFriendly)
+}
+
+@Composable
+private fun LeagueScreen(
+    state: LeagueScreenState,
+    controls: LeagueControls,
+    setupDescription: SetupDescription,
+    onFriendly: () -> Unit,
+) {
+    when (state) {
+        is LeagueScreenState.Start -> StartScreen(state, controls, onFriendly)
+        is LeagueScreenState.Preparing -> LeagueWaitingScreen(state)
+        is LeagueScreenState.LoadFailed -> LeagueErrorScreen(state)
+        is LeagueScreenState.ChoosingTeam -> LeagueTeamChoiceScreen(state, controls)
+        is LeagueScreenState.Home -> LeagueHomeScreen(state, controls)
+        is LeagueScreenState.Standings -> StandingsScreen(state, controls)
+        is LeagueScreenState.TeamSheet -> SquadScreen(state)
+        is LeagueScreenState.NextMatch -> NextMatchScreen(state, controls)
+        is LeagueScreenState.Playing -> LeagueMatch(state, controls, setupDescription)
+        is LeagueScreenState.RoundFailed -> LeagueErrorScreen(state)
+        is LeagueScreenState.LeagueFailed -> LeagueErrorScreen(state)
+    }
+}
+
+@Composable
+private fun LeagueMatch(state: LeagueScreenState.Playing, controls: LeagueControls, setupDescription: SetupDescription) {
+    val request = requestOf(state)
+    val exit = matchExitOf(state, controls)
+    MatchRoute(request, state.matchKey, setupDescription, exit)
+}
+
+private fun requestOf(state: LeagueScreenState.Playing): MatchRequest {
+    val match = state.match
+    return MatchRequest(match.home(), match.away(), match.seed(), match.userSide(), state.viewMode)
+}
+
+private fun matchExitOf(state: LeagueScreenState.Playing, controls: LeagueControls): MatchExit {
+    val matchKey = state.matchKey
+    val pendingNotice = resultPendingNoticeOf(state.roundClosing)
+    return MatchExit(
+        finishedActionLabel = R.string.league_back_to_league,
+        failureActionLabel = R.string.league_back_to_league,
+        onMatchOver = { result -> deliverResult(controls, matchKey, result) },
+        onLeaveResult = controls::leaveResult,
+        onAbandoned = controls::abandonMatch,
+        resultPendingNotice = pendingNotice,
+    )
+}
+
+private fun deliverResult(controls: LeagueControls, matchKey: String, result: MatchResult) {
+    val officialScore = result.summary.officialScore()
+    controls.finishMatch(matchKey, officialScore)
+}
+
+private fun resultPendingNoticeOf(closing: RoundClosing): Int? =
+    if (closing == RoundClosing.IN_PROGRESS) R.string.league_round_closing else null

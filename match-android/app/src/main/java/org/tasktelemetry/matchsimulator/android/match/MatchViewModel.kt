@@ -52,6 +52,7 @@ class MatchViewModel(
         seed: Long,
         controlledSide: MatchSide? = null,
         viewMode: MatchViewMode = MatchViewMode.HIGHLIGHTS,
+        onMatchOver: (MatchResult) -> Unit = {},
     ) {
         check(!started) { "the match has already been started" }
         started = true
@@ -61,7 +62,7 @@ class MatchViewModel(
             watchTheEndOfTheMatch()
         }
         viewModelScope.launch(engineDispatcher) { playTheMatch(home, away, seed, control, viewMode) }
-        viewModelScope.launch { showTheMatch(seed, isControlled) }
+        viewModelScope.launch { showTheMatch(seed, isControlled, onMatchOver) }
     }
 
     fun leaveMatch() {
@@ -174,22 +175,28 @@ class MatchViewModel(
         return fullMatchGame.play(home, away, seed, listener, control)
     }
 
-    private suspend fun showTheMatch(seed: Long, controlled: Boolean) {
+    private suspend fun showTheMatch(seed: Long, controlled: Boolean, onMatchOver: (MatchResult) -> Unit) {
+        val result = showTheMatchUntilItsResult(seed, controlled) ?: return
+        onMatchOver(result)
+    }
+
+    private suspend fun showTheMatchUntilItsResult(seed: Long, controlled: Boolean): MatchResult? =
         try {
-            showTheMatchUntilItsResult(seed, controlled)
+            showTheResult(seed, controlled)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {
             val report = MatchFailure.of(failure)
             player.fail(report)
+            null
         }
-    }
 
-    private suspend fun showTheMatchUntilItsResult(seed: Long, controlled: Boolean) {
+    private suspend fun showTheResult(seed: Long, controlled: Boolean): MatchResult {
         player.play(steps)
         val matchSummary = summary.await()
         val result = MatchResult(matchSummary, seed, controlled)
         player.showResult(result)
+        return result
     }
 
     companion object {

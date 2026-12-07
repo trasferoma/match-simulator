@@ -51,4 +51,47 @@
     <string name="failure_title">La partita si è interrotta</string>
     <string name="failure_root_cause_label">Causa</string>
     <string name="back_to_selection">Torna alla scelta</string>
+
+    <string name="league_continue">Continua</string>
+    <string name="league_new">Nuovo</string>
+    <string name="league_new_generated">Nuovo generato</string>
+    <string name="league_friendly">Amichevole</string>
+    <string name="league_overwrite_message">Il campionato salvato sarà sostituito quando sceglierai la squadra.</string>
+    <string name="league_overwrite_confirm">Sostituisci</string>
+    <string name="league_cancel">Annulla</string>
+
+    <string name="league_choose_team_title">Scegli la tua squadra</string>
+    <string name="league_team_detail">%1$s · %2$s</string>
+    <string name="league_start_championship">Inizia il campionato</string>
+
+    <string name="league_next_match">Prossima partita</string>
+    <string name="league_standings">Classifica</string>
+    <string name="league_squad">La squadra</string>
+    <string name="league_save_failed">Ultimo salvataggio non riuscito: %1$s</string>
+    <string name="league_exit_without_save_message">Il salvataggio non è riuscito: uscendo perdi quello che hai giocato dopo l\'ultimo salvataggio.\n%1$s</string>
+    <string name="league_exit_anyway">Esci comunque</string>
+    <string name="league_stay">Resta</string>
+
+    <string name="league_column_position">#</string>
+    <string name="league_column_team">Squadra</string>
+    <string name="league_column_played">G</string>
+    <string name="league_column_wins">V</string>
+    <string name="league_column_draws">N</string>
+    <string name="league_column_losses">P</string>
+    <string name="league_column_goals">Gol</string>
+    <string name="league_column_points">Pt</string>
+    <string name="league_goals">%1$d-%2$d</string>
+
+    <string name="league_preparing_generating">Preparazione del campionato…</string>
+    <string name="league_preparing_loading">Caricamento del campionato…</string>
+    <string name="league_preparing_saving">Salvataggio del campionato…</string>
+
+    <string name="league_load_failed_title">Il campionato salvato non si può caricare</string>
+    <string name="league_load_no_user_team">Il campionato salvato non ha una squadra dell\'utente</string>
+    <string name="league_file_untouched">Il file non è stato modificato.</string>
+    <string name="league_round_failed_title">La giornata non si è potuta chiudere</string>
+    <string name="league_failed_title">Il campionato si è interrotto</string>
+
+    <string name="league_back_to_league">Torna al campionato</string>
+    <string name="league_round_closing">Si giocano le altre partite della giornata…</string>
 </resources>

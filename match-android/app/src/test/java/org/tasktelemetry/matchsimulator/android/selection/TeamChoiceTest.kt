@@ -42,7 +42,7 @@ class TeamChoiceTest {
 
         val request = choice.requestFor(teams, 42L)
 
-        assertThat(request).isEqualTo(MatchRequest(valid, valid, 42L))
+        assertThat(request).isEqualTo(MatchRequest(valid.squad, valid.squad, 42L))
     }
 
     @Test
@@ -51,8 +51,8 @@ class TeamChoiceTest {
 
         val request = choice.requestFor(teams, 5L)
 
-        assertThat(request).isEqualTo(MatchRequest(valid, other, 5L))
-        assertThat(request!!.away.squad).isInstanceOf(Squad::class.java)
+        assertThat(request).isEqualTo(MatchRequest(valid.squad, other.squad, 5L))
+        assertThat(request!!.away).isInstanceOf(Squad::class.java)
     }
 
     @Test
@@ -69,7 +69,7 @@ class TeamChoiceTest {
 
         val request = choice.requestFor(teams, 5L)
 
-        assertThat(request).isEqualTo(MatchRequest(valid, valid, 5L, MatchSide.AWAY))
+        assertThat(request).isEqualTo(MatchRequest(valid.squad, valid.squad, 5L, MatchSide.AWAY))
     }
 
     @Test
@@ -107,7 +107,7 @@ class TeamChoiceTest {
 
         val request = choice.requestFor(teams, 5L)
 
-        assertThat(request).isEqualTo(MatchRequest(valid, valid, 5L, null, MatchViewMode.FULL_MATCH))
+        assertThat(request).isEqualTo(MatchRequest(valid.squad, valid.squad, 5L, null, MatchViewMode.FULL_MATCH))
     }
 
     @Test

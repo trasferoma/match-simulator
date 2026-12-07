@@ -1,0 +1,397 @@
+package org.tasktelemetry.matchsimulator.league.presentation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+
+import java.util.List;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.dugout.RoleWording;
+import org.tasktelemetry.matchsimulator.dugout.StarRater;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
+import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
+import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
+import org.tasktelemetry.matchsimulator.league.generation.TierBand;
+import org.tasktelemetry.matchsimulator.league.model.Fixture;
+import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.model.TeamTier;
+import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
+import org.tasktelemetry.matchsimulator.league.standings.Standings;
+import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
+import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
+import org.tasktelemetry.matchsimulator.message.UserMessages;
+
+class LeaguePresenterTest {
+
+    private static final long LEAGUE_SEED = 2026L;
+    private static final int ROUNDS_OF_A_GROUP_OF_FOUR = 6;
+
+    private final LeaguePresenter presenter = LeaguePresenter.italian();
+    private final StandingsCalculator calculator = new StandingsCalculator();
+    private final StarRater starRater = new StarRater();
+
+    @Test
+    void teamChoiceHasOneGroupForEveryLeagueGroupInTheLeagueOrder() {
+        League league = threeGroupLeague("Lilla");
+
+        TeamChoiceView view = presenter.teamChoice(league);
+
+        assertThat(view.groups()).extracting(TeamChoiceGroupView::title)
+                .containsExactly("Serie A", "Serie B - girone 1", "Serie B - girone 2");
+        TeamChoiceGroupView lastGroup = view.groups().get(2);
+        assertThat(lastGroup.teams()).extracting(TeamChoiceLineView::teamName)
+                .containsExactly("Lilla", "Arancio", "Grigi", "Marroni");
+    }
+
+    @Test
+    void teamChoiceTitlesAGroupWithoutTheGroupNumberWhenTheSeriesHasOneGroup() {
+        League league = singleGroupLeague("Rossi");
+
+        TeamChoiceView view = presenter.teamChoice(league);
+
+        assertThat(view.groups()).extracting(TeamChoiceGroupView::title).containsExactly("Serie A");
+    }
+
+    @Test
+    void teamChoiceLabelsEveryTeamWithItsTierAndTheAmbitionOfTheTier() {
+        League league = singleGroupLeague("Rossi");
+
+        TeamChoiceView view = presenter.teamChoice(league);
+
+        for (TeamChoiceLineView line : view.groups().get(0).teams()) {
+            assertThat(line.tierLabel()).isEqualTo("media");
+            assertThat(line.ambitionLabel()).isEqualTo("punta alla miglior posizione");
+        }
+    }
+
+    @Test
+    void teamChoiceLabelsFollowTheTierOfEachGeneratedTeam() {
+        League league = generatedLeague();
+
+        TeamChoiceView view = presenter.teamChoice(league);
+
+        for (int index = 0; index < league.groups().size(); index++) {
+            List<LeagueTeam> teams = league.groups().get(index).teams();
+            List<TeamChoiceLineView> lines = view.groups().get(index).teams();
+            assertThat(lines).hasSameSizeAs(teams);
+            for (int position = 0; position < teams.size(); position++) {
+                LeagueTeam team = teams.get(position);
+                TeamChoiceLineView line = lines.get(position);
+                assertThat(line.teamName()).isEqualTo(team.name());
+                assertThat(line.tierLabel()).isEqualTo(tierText(team.tier()));
+                assertThat(line.ambitionLabel()).isEqualTo(ambitionText(team.tier()));
+            }
+        }
+    }
+
+    @Test
+    void teamChoiceDoesNotNeedTheUserTeam() {
+        League league = threeGroupLeague(null);
+
+        TeamChoiceView view = presenter.teamChoice(league);
+
+        assertThat(view.groups()).hasSize(3);
+    }
+
+    @Test
+    void homeOfANewSeasonShowsTheFirstRoundAndAMatchAtHome() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.teamName()).isEqualTo("Rossi");
+        assertThat(view.roundHeading()).isEqualTo("Giornata 1");
+        assertThat(view.nextMatchLine()).isEqualTo("Prossima partita: in casa contro Verdi");
+        assertThat(view.seasonOver()).isFalse();
+    }
+
+    @Test
+    void homeInTheMiddleOfTheSeasonShowsTheNextRoundAndAMatchAway() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+        closeRoundsWhereTheUserLoses(season, 3);
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.roundHeading()).isEqualTo("Giornata 4");
+        assertThat(view.nextMatchLine()).isEqualTo("Prossima partita: in trasferta contro Verdi");
+        assertThat(view.seasonOver()).isFalse();
+    }
+
+    @Test
+    void homeOfAFinishedSeasonShowsTheEndAndTheFinalPositionInTheSeries() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+        closeRoundsWhereTheUserLoses(season, ROUNDS_OF_A_GROUP_OF_FOUR);
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.roundHeading()).isEqualTo("Fine stagione");
+        assertThat(view.nextMatchLine()).isEqualTo("Stagione finita: 4° posto in Serie A");
+        assertThat(view.seasonOver()).isTrue();
+    }
+
+    @Test
+    void homeOfAFinishedSeasonNamesTheGroupWhenTheSeriesHasSeveral() {
+        Season season = new Season(threeGroupLeague("Lilla"));
+        closeRoundsWhereTheUserLoses(season, ROUNDS_OF_A_GROUP_OF_FOUR);
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.nextMatchLine()).isEqualTo("Stagione finita: 4° posto in Serie B - girone 2");
+    }
+
+    @Test
+    void homeOfAGeneratedSeasonPlayedToTheEndShowsThePositionOfTheStandings() {
+        League league = generatedLeague();
+        String userTeamName = league.groups().get(1).teamNames().get(0);
+        Season season = new Season(league.withUserTeam(userTeamName));
+        LeagueSimulator.standard().simulateSeason(season);
+
+        LeagueHomeView view = presenter.home(season);
+
+        int position = positionOf(season, league.groups().get(1), userTeamName);
+        assertThat(view.nextMatchLine()).isEqualTo("Stagione finita: " + position + "° posto in Serie A - girone 2");
+        assertThat(view.roundHeading()).isEqualTo("Fine stagione");
+    }
+
+    @Test
+    void standingsHasOneTablePerGroupOpenedOnTheGroupOfTheUser() {
+        Season season = new Season(threeGroupLeague("Lilla"));
+
+        StandingsBoardView view = presenter.standings(season);
+
+        assertThat(view.tables()).extracting(StandingsView::title)
+                .containsExactly("Serie A", "Serie B - girone 1", "Serie B - girone 2");
+        assertThat(view.userTableIndex()).isEqualTo(2);
+    }
+
+    @Test
+    void standingsAtZeroRoundsHaveEveryTeamAtZero() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        StandingsBoardView view = presenter.standings(season);
+
+        List<StandingsLineView> lines = view.tables().get(0).lines();
+        assertThat(lines).hasSize(4);
+        assertThat(lines).allSatisfy(line -> assertThat(line.points()).isZero());
+        assertThat(lines).allSatisfy(line -> assertThat(line.played()).isZero());
+    }
+
+    @Test
+    void standingsLinesAreTheRowsOfTheCalculatorInTheSameOrder() {
+        Season season = new Season(threeGroupLeague("Lilla"));
+        closeRoundsWhereTheUserLoses(season, 4);
+
+        StandingsBoardView view = presenter.standings(season);
+
+        List<LeagueGroup> groups = season.league().groups();
+        for (int index = 0; index < groups.size(); index++) {
+            Standings expected = calculator.calculate(season, groups.get(index));
+            List<StandingsLineView> lines = view.tables().get(index).lines();
+            assertThat(lines.stream().map(LeaguePresenterTest::summaryOf).toList())
+                    .isEqualTo(expected.rows().stream().map(LeaguePresenterTest::summaryOf).toList());
+        }
+    }
+
+    @Test
+    void standingsMarkOnlyTheRowOfTheUserTeam() {
+        Season season = new Season(threeGroupLeague("Lilla"));
+        closeRoundsWhereTheUserLoses(season, 2);
+
+        StandingsBoardView view = presenter.standings(season);
+
+        List<String> markedTeams = view.tables().stream()
+                .flatMap(table -> table.lines().stream())
+                .filter(StandingsLineView::userTeam)
+                .map(StandingsLineView::teamName)
+                .toList();
+        assertThat(markedTeams).containsExactly("Lilla");
+    }
+
+    @Test
+    void standingsOfAGeneratedSeasonMatchTheCalculatorForEveryGroup() {
+        League league = generatedLeague();
+        Season season = new Season(league.withUserTeam(league.groups().get(0).teamNames().get(0)));
+        LeagueSimulator simulator = LeagueSimulator.standard();
+        simulator.simulateRound(season);
+        simulator.simulateRound(season);
+
+        StandingsBoardView view = presenter.standings(season);
+
+        for (int index = 0; index < league.groups().size(); index++) {
+            Standings expected = calculator.calculate(season, season.league().groups().get(index));
+            List<StandingsLineView> lines = view.tables().get(index).lines();
+            assertThat(lines.stream().map(LeaguePresenterTest::summaryOf).toList())
+                    .isEqualTo(expected.rows().stream().map(LeaguePresenterTest::summaryOf).toList());
+        }
+    }
+
+    @Test
+    void squadShowsNameCoachAmbitionAndPlayersInTheRosterOrder() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        SquadView view = presenter.squad(season);
+
+        assertThat(view.teamName()).isEqualTo("Rossi");
+        assertThat(view.coachLine()).isEqualTo("Allenatore: Rossi coach");
+        assertThat(view.ambitionLabel()).isEqualTo("punta alla miglior posizione");
+        assertThat(view.maxStars()).isEqualTo(StarRater.MAX_STARS);
+        assertThat(view.players()).extracting(SquadPlayerView::name)
+                .containsExactly("Rossi goalkeeper", "Rossi defender", "Rossi midfielder", "Rossi forward");
+        assertThat(view.players()).extracting(SquadPlayerView::roleLabel)
+                .containsExactly("portiere", "difensore", "centrocampista", "attaccante");
+    }
+
+    @Test
+    void squadStarsAreTheOnesOfTheStarRater() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+        Squad squad = season.league().teamNamed("Rossi").squad();
+
+        SquadView view = presenter.squad(season);
+
+        List<Integer> expected = squad.players().stream()
+                .map(starRater::starsOf)
+                .toList();
+        assertThat(view.players()).extracting(SquadPlayerView::stars).containsExactlyElementsOf(expected);
+    }
+
+    @Test
+    void squadOfAGeneratedTeamHasTheEighteenPlayersWithRolesAndStarsOfTheRaters() {
+        League league = generatedLeague();
+        String userTeamName = league.groups().get(1).teamNames().get(2);
+        Season season = new Season(league.withUserTeam(userTeamName));
+        Squad squad = season.league().teamNamed(userTeamName).squad();
+        RoleWording roleWording = new RoleWording(UserMessages.italian());
+
+        SquadView view = presenter.squad(season);
+
+        assertThat(view.players()).hasSize(18);
+        for (int index = 0; index < squad.players().size(); index++) {
+            Player player = squad.players().get(index);
+            SquadPlayerView line = view.players().get(index);
+            assertThat(line.name()).isEqualTo(player.name());
+            assertThat(line.roleLabel()).isEqualTo(roleWording.describe(player.role()));
+            assertThat(line.stars()).isEqualTo(starRater.starsOf(player));
+        }
+    }
+
+    @Test
+    void homeStandingsAndSquadNeedTheUserTeam() {
+        Season season = new Season(singleGroupLeague(null));
+
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.home(season));
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.standings(season));
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.squad(season));
+    }
+
+    @Test
+    void aNullArgumentIsRejected() {
+        assertThatNullPointerException().isThrownBy(() -> presenter.teamChoice(null));
+        assertThatNullPointerException().isThrownBy(() -> presenter.home(null));
+        assertThatNullPointerException().isThrownBy(() -> presenter.standings(null));
+        assertThatNullPointerException().isThrownBy(() -> presenter.squad(null));
+    }
+
+    @Test
+    void composingTheViewsDoesNotChangeTheSeason() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+        closeRoundsWhereTheUserLoses(season, 2);
+        List<List<MatchResult>> before = season.closedResults();
+
+        presenter.home(season);
+        presenter.standings(season);
+        presenter.squad(season);
+
+        assertThat(season.closedResults()).isEqualTo(before);
+        assertThat(season.closedRoundCount()).isEqualTo(2);
+    }
+
+    private int positionOf(Season season, LeagueGroup group, String teamName) {
+        Standings standings = calculator.calculate(season, group);
+        return standings.rows().stream()
+                .filter(row -> row.teamName().equals(teamName))
+                .findFirst()
+                .orElseThrow()
+                .position();
+    }
+
+    private static String tierText(TeamTier tier) {
+        return switch (tier) {
+            case STRONG -> "forte";
+            case MEDIUM -> "media";
+            case WEAK -> "debole";
+        };
+    }
+
+    private static String ambitionText(TeamTier tier) {
+        return switch (tier) {
+            case STRONG -> "lotta per il titolo";
+            case MEDIUM -> "punta alla miglior posizione";
+            case WEAK -> "lotta per la salvezza";
+        };
+    }
+
+    private static List<Object> summaryOf(StandingsLineView line) {
+        return List.of(line.position(), line.teamName(), line.played(), line.wins(), line.draws(), line.losses(),
+                line.goalsFor(), line.goalsAgainst(), line.points());
+    }
+
+    private static List<Object> summaryOf(StandingsRow row) {
+        return List.of(row.position(), row.teamName(), row.played(), row.wins(), row.draws(), row.losses(),
+                row.goalsFor(), row.goalsAgainst(), row.points());
+    }
+
+    private static League singleGroupLeague(String userTeamName) {
+        LeagueGroup group = TestSquads.groupOfFour("A", 1, "Rossi", "Verdi", "Blu", "Gialli");
+        return new League(LEAGUE_SEED, List.of(group), userTeamName);
+    }
+
+    private static League threeGroupLeague(String userTeamName) {
+        LeagueGroup first = TestSquads.groupOfFour("A", 1, "Rossi", "Verdi", "Blu", "Gialli");
+        LeagueGroup second = TestSquads.groupOfFour("B", 1, "Neri", "Bianchi", "Viola", "Rosa");
+        LeagueGroup third = TestSquads.groupOfFour("B", 2, "Lilla", "Arancio", "Grigi", "Marroni");
+        return new League(LEAGUE_SEED, List.of(first, second, third), userTeamName);
+    }
+
+    private static League generatedLeague() {
+        TierBand strong = new TierBand(TeamTier.STRONG, 2, 70, 76);
+        TierBand medium = new TierBand(TeamTier.MEDIUM, 2, 62, 69);
+        TierBand weak = new TierBand(TeamTier.WEAK, 2, 55, 61);
+        DivisionProfile division = new DivisionProfile("A", 2, List.of(strong, medium, weak), 0);
+        LeagueProfile profile = new LeagueProfile(List.of(division), 3, 40, 70);
+        return LeagueFactory.standard().create(profile, LEAGUE_SEED);
+    }
+
+    private static void closeRoundsWhereTheUserLoses(Season season, int roundCount) {
+        IntStream.range(0, roundCount)
+                .forEach(round -> closeNextRoundWhereTheUserLoses(season));
+    }
+
+    private static void closeNextRoundWhereTheUserLoses(Season season) {
+        int round = season.nextRound();
+        String userTeamName = season.league().userTeamName();
+        List<MatchResult> results = season.league().groups().stream()
+                .flatMap(group -> group.calendar().fixturesOf(round).stream())
+                .map(fixture -> resultWhereTheUserLoses(round, fixture, userTeamName))
+                .toList();
+        season.closeRound(results);
+    }
+
+    private static MatchResult resultWhereTheUserLoses(int round, Fixture fixture, String userTeamName) {
+        if (fixture.home().equals(userTeamName)) {
+            return new MatchResult(round, fixture.home(), fixture.away(), 0, 1);
+        }
+        if (fixture.away().equals(userTeamName)) {
+            return new MatchResult(round, fixture.home(), fixture.away(), 1, 0);
+        }
+        return new MatchResult(round, fixture.home(), fixture.away(), 0, 0);
+    }
+}
