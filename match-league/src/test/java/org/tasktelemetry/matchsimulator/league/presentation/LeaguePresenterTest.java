@@ -14,8 +14,10 @@ import org.tasktelemetry.matchsimulator.dugout.RoleSkills;
 import org.tasktelemetry.matchsimulator.dugout.RoleWording;
 import org.tasktelemetry.matchsimulator.dugout.Skill;
 import org.tasktelemetry.matchsimulator.dugout.StarRater;
+import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
@@ -27,6 +29,7 @@ import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
 import org.tasktelemetry.matchsimulator.league.standings.Standings;
@@ -40,10 +43,12 @@ class LeaguePresenterTest {
     private static final int ROUNDS_OF_A_GROUP_OF_FOUR = 6;
     private static final int GOALKEEPER_INDEX = 0;
     private static final int DEFENDER_INDEX = 1;
+    private static final int PLAIN_PLAYERS_KEPT = 3;
+    private static final int USER_PLAYER_INDEX = 3;
 
     private final LeaguePresenter presenter = LeaguePresenter.italian();
     private final StandingsCalculator calculator = new StandingsCalculator();
-    private final StarRater starRater = new StarRater();
+    private final StarRater starRater = leagueStarRater();
 
     @Test
     void teamChoiceHasOneGroupForEveryLeagueGroupInTheLeagueOrder() {
@@ -270,6 +275,40 @@ class LeaguePresenterTest {
     }
 
     @Test
+    void theSamePlayerShowsTheSameStarsInTheSquadOfTwoLeaguesOfDifferentSeries() {
+        Player player = new Player("Fuoriclasse", Role.FORWARD, new PlayerAttributes(70, 80, 85, 50, 80, 80, 50, 20, 60));
+        Season firstSeriesSeason = new Season(leagueWithTheUserPlayer("A", TeamTier.STRONG, player));
+        Season thirdSeriesSeason = new Season(leagueWithTheUserPlayer("C", TeamTier.WEAK, player));
+
+        int firstSeriesStars = presenter.squad(firstSeriesSeason).players().get(USER_PLAYER_INDEX).stars();
+        int thirdSeriesStars = presenter.squad(thirdSeriesSeason).players().get(USER_PLAYER_INDEX).stars();
+
+        assertThat(firstSeriesStars).isEqualTo(thirdSeriesStars).isEqualTo(starRater.starsOf(player));
+    }
+
+    @Test
+    void theStarRaterOfThePresenterIsTheOneOfTheSquadAndNotTheWholeScaleOne() {
+        League league = LeagueFactory.standard().bundled();
+        List<Player> players = league.groups().stream()
+                .flatMap(group -> group.teams().stream())
+                .flatMap(team -> team.squad().players().stream())
+                .toList();
+        StarRater presenterRater = presenter.starRater();
+        StarRater wholeScaleRater = new StarRater();
+
+        List<Integer> presenterStars = players.stream()
+                .map(presenterRater::starsOf)
+                .toList();
+        List<Integer> wholeScaleStars = players.stream()
+                .map(wholeScaleRater::starsOf)
+                .toList();
+
+        assertThat(presenter.starRater()).isSameAs(presenterRater);
+        assertThat(presenterStars).isEqualTo(players.stream().map(starRater::starsOf).toList());
+        assertThat(presenterStars).isNotEqualTo(wholeScaleStars);
+    }
+
+    @Test
     void squadOfAGeneratedTeamHasTheEighteenPlayersWithRolesAndStarsOfTheRaters() {
         League league = generatedLeague();
         String userTeamName = league.groups().get(1).teamNames().get(2);
@@ -448,6 +487,26 @@ class LeaguePresenterTest {
     private static List<Object> summaryOf(StandingsRow row) {
         return List.of(row.position(), row.teamName(), row.played(), row.wins(), row.draws(), row.losses(),
                 row.goalsFor(), row.goalsAgainst(), row.points());
+    }
+
+    private static StarRater leagueStarRater() {
+        StarScale scale = StarScaleDeriver.standard().derive(LeagueProfile.defaults());
+        return new StarRater(scale);
+    }
+
+    private static League leagueWithTheUserPlayer(String division, TeamTier tier, Player player) {
+        Squad plainSquad = TestSquads.squad("Rossi");
+        List<Player> plainPlayers = plainSquad.players();
+        List<Player> players = Stream.concat(plainPlayers.stream().limit(PLAIN_PLAYERS_KEPT), Stream.of(player))
+                .toList();
+        Squad squad = new Squad("Rossi", plainSquad.coach(), players);
+        LeagueTeam userTeam = new LeagueTeam(squad, tier);
+        List<LeagueTeam> otherTeams = TestSquads.teams("Verdi", "Blu", "Gialli");
+        List<LeagueTeam> teams = Stream.concat(Stream.of(userTeam), otherTeams.stream())
+                .toList();
+        SeasonCalendar calendar = TestSquads.doubleRoundRobinOfFour("Rossi", "Verdi", "Blu", "Gialli");
+        LeagueGroup group = new LeagueGroup(division, 1, teams, calendar);
+        return new League(LEAGUE_SEED, List.of(group), "Rossi");
     }
 
     private static League singleGroupLeague(String userTeamName) {

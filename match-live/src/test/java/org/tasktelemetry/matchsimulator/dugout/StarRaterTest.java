@@ -60,6 +60,40 @@ class StarRaterTest {
         assertThat(starsInside).isEqualTo(1);
     }
 
+    @Test
+    void theRatingIsTheUnroundedAverageOfTheAttributesOfTheNaturalRole() {
+        PlayerAttributes attributes = new PlayerAttributes(1, 20, 21, 1, 20, 20, 1, 1, 1);
+        Player forward = new Player("Attaccante Prova", Role.FORWARD, attributes);
+
+        double rating = rater.ratingOf(forward);
+
+        assertThat(rating).isEqualTo(20.25);
+        assertThat(rater.ratingOf(Role.FORWARD, attributes)).isEqualTo(20.25);
+    }
+
+    @Test
+    void aRaterWithAWindowSpreadsTheStarsOnThatWindow() {
+        StarRater windowRater = new StarRater(new StarScale(40, 80));
+        Player midfielder = playerWithEveryAttributeAt(Role.MIDFIELDER, 60);
+
+        int windowStars = windowRater.starsOf(midfielder);
+        int fullRangeStars = rater.starsOf(midfielder);
+
+        assertThat(windowStars).isEqualTo(3);
+        assertThat(fullRangeStars).isEqualTo(3);
+        assertThat(windowRater.starsOf(playerWithEveryAttributeAt(Role.MIDFIELDER, 80))).isEqualTo(5);
+        assertThat(rater.starsOf(playerWithEveryAttributeAt(Role.MIDFIELDER, 80))).isEqualTo(4);
+    }
+
+    @Test
+    void aRaterBuiltWithTheRoleSkillsAndAWindowUsesThatWindow() {
+        StarRater windowRater = new StarRater(new RoleSkills(), new StarScale(40, 80));
+
+        int stars = windowRater.starsOf(playerWithEveryAttributeAt(Role.MIDFIELDER, 80));
+
+        assertThat(stars).isEqualTo(5);
+    }
+
     private Player playerWithEveryAttributeAt(Role role, int value) {
         PlayerAttributes attributes = new PlayerAttributes(value, value, value, value, value, value, value, value,
                 value);

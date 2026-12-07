@@ -10,6 +10,7 @@ import org.tasktelemetry.matchsimulator.android.match.MatchExit
 import org.tasktelemetry.matchsimulator.android.match.MatchResult
 import org.tasktelemetry.matchsimulator.android.match.MatchRoute
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
+import org.tasktelemetry.matchsimulator.dugout.StarRater
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
 
 @Composable
@@ -18,13 +19,14 @@ fun LeagueRoute(repository: SeasonRepository, setupDescription: SetupDescription
     val state by viewModel.state.collectAsState()
     val backIsOurs = state !is LeagueScreenState.Start
     BackHandler(enabled = backIsOurs) { viewModel.back() }
-    LeagueScreen(state, viewModel, setupDescription, onFriendly)
+    LeagueScreen(state, viewModel, viewModel.dugoutStars, setupDescription, onFriendly)
 }
 
 @Composable
 private fun LeagueScreen(
     state: LeagueScreenState,
     controls: LeagueControls,
+    dugoutStars: StarRater,
     setupDescription: SetupDescription,
     onFriendly: () -> Unit,
 ) {
@@ -38,22 +40,27 @@ private fun LeagueScreen(
         is LeagueScreenState.TeamSheet -> SquadScreen(state, controls)
         is LeagueScreenState.PlayerSheet -> PlayerDetailScreen(state, controls)
         is LeagueScreenState.NextMatch -> NextMatchScreen(state, controls)
-        is LeagueScreenState.Playing -> LeagueMatch(state, controls, setupDescription)
+        is LeagueScreenState.Playing -> LeagueMatch(state, controls, dugoutStars, setupDescription)
         is LeagueScreenState.RoundFailed -> LeagueErrorScreen(state)
         is LeagueScreenState.LeagueFailed -> LeagueErrorScreen(state)
     }
 }
 
 @Composable
-private fun LeagueMatch(state: LeagueScreenState.Playing, controls: LeagueControls, setupDescription: SetupDescription) {
-    val request = requestOf(state)
+private fun LeagueMatch(
+    state: LeagueScreenState.Playing,
+    controls: LeagueControls,
+    dugoutStars: StarRater,
+    setupDescription: SetupDescription,
+) {
+    val request = requestOf(state, dugoutStars)
     val exit = matchExitOf(state, controls)
     MatchRoute(request, state.matchKey, setupDescription, exit)
 }
 
-private fun requestOf(state: LeagueScreenState.Playing): MatchRequest {
+private fun requestOf(state: LeagueScreenState.Playing, dugoutStars: StarRater): MatchRequest {
     val match = state.match
-    return MatchRequest(match.home(), match.away(), match.seed(), match.userSide(), state.viewMode)
+    return MatchRequest(match.home(), match.away(), match.seed(), match.userSide(), state.viewMode, dugoutStars)
 }
 
 private fun matchExitOf(state: LeagueScreenState.Playing, controls: LeagueControls): MatchExit {

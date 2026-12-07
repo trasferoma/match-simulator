@@ -27,6 +27,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
 import org.tasktelemetry.matchsimulator.android.match.MatchNavigationViewModel
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.dugout.StarRater
 import org.tasktelemetry.matchsimulator.engine.state.Score
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult
@@ -639,6 +640,24 @@ class LeagueViewModelTest {
     @Nested
     @Timeout(120)
     inner class PlayingTheMatch {
+
+        @Test
+        fun theDugoutStarsAreTheRaterOfThePresenterWithTheWindowOfTheLeagueAndNotTheWholeScale() {
+            val presenter = LeaguePresenter.italian()
+            newModel(presenter = presenter)
+            val players = bundledLeague.groups()
+                .flatMap { group -> group.teams() }
+                .flatMap { team -> team.squad().players() }
+            val wholeScale = StarRater()
+
+            val dugoutStars = players.map { player -> model.dugoutStars.starsOf(player) }
+            val presenterStars = players.map { player -> presenter.starRater().starsOf(player) }
+            val wholeScaleStars = players.map { player -> wholeScale.starsOf(player) }
+
+            assertThat(model.dugoutStars).isSameAs(presenter.starRater())
+            assertThat(dugoutStars).isEqualTo(presenterStars)
+            assertThat(dugoutStars).isNotEqualTo(wholeScaleStars)
+        }
 
         @Test
         fun playOpensTheMatchOfTheCalendarWithItsSeedAndTheSideOfTheUser() {
@@ -1425,10 +1444,9 @@ class LeagueViewModelTest {
         }
     }
 
-    private fun newModel(saved: Season? = null) {
+    private fun newModel(saved: Season? = null, presenter: LeaguePresenter = LeaguePresenter.italian()) {
         repository = InMemorySeasonRepository(saved) { statesAtSaving.add(model.state.value) }
         val newLeagues = NewLeagueFactory(sharedLeagueFactory) { seeds.next() }
-        val presenter = LeaguePresenter.italian()
         val planner = UserMatchPlanner.standard()
         model = LeagueViewModel(repository, newLeagues, closer::close, presenter, planner, worker)
     }

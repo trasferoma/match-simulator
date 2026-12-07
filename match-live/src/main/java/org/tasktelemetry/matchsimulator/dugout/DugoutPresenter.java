@@ -22,6 +22,7 @@ public final class DugoutPresenter {
 
     private static final String LIST_SEPARATOR = ", ";
     private static final String NO_TEXT = "";
+    private static final StarRater WHOLE_SCALE_STAR_RATER = new StarRater();
 
     private final UserMessages messages;
     private final String coachName;
@@ -30,16 +31,24 @@ public final class DugoutPresenter {
     private final StarRater starRater;
 
     public DugoutPresenter(UserMessages messages, String coachName) {
+        this(messages, coachName, WHOLE_SCALE_STAR_RATER);
+    }
+
+    public DugoutPresenter(UserMessages messages, String coachName, StarRater starRater) {
         this.messages = Objects.requireNonNull(messages, "messages must not be null");
         this.coachName = Objects.requireNonNull(coachName, "coach name must not be null");
+        this.starRater = Objects.requireNonNull(starRater, "star rater must not be null");
         this.wording = new MoveWording(messages);
         this.roleWording = new RoleWording(messages);
-        this.starRater = new StarRater();
     }
 
     public static DugoutPresenter italian(String coachName) {
+        return italian(coachName, WHOLE_SCALE_STAR_RATER);
+    }
+
+    public static DugoutPresenter italian(String coachName, StarRater starRater) {
         UserMessages italian = UserMessages.italian();
-        return new DugoutPresenter(italian, coachName);
+        return new DugoutPresenter(italian, coachName, starRater);
     }
 
     public DugoutDesk deskFor(TeamSheet sheet, PlannedMoves moves) {

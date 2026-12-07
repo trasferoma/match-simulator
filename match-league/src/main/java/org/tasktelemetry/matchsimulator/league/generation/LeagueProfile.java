@@ -13,6 +13,8 @@ public record LeagueProfile(
         int minimumCoachReading,
         int maximumCoachReading) {
 
+    private static final int NO_INDIVIDUAL_SHIFT = 0;
+
     public LeagueProfile {
         Objects.requireNonNull(divisions, "league divisions must not be null");
         divisions = List.copyOf(divisions);
@@ -30,10 +32,48 @@ public record LeagueProfile(
         TierBand weak = new TierBand(TeamTier.WEAK, 6, 55, 61);
         List<TierBand> bands = List.of(strong, medium, weak);
         DivisionProfile first = new DivisionProfile("A", 1, bands, 0);
-        DivisionProfile second = DivisionProfile.lowerThan(first, "B", -5);
-        DivisionProfile third = DivisionProfile.lowerThan(first, "C", -10);
+        DivisionProfile second = DivisionProfile.lowerThan(first, "B", -10);
+        DivisionProfile third = DivisionProfile.lowerThan(first, "C", -20);
         List<DivisionProfile> divisions = List.of(first, second, third);
         return new LeagueProfile(divisions, 3, 40, 70);
+    }
+
+    public int weakestTypicalStrength() {
+        int weakestOfDivisions = divisions.stream()
+                .mapToInt(LeagueProfile::weakestStrengthOf)
+                .min()
+                .orElseThrow();
+        int shiftBound = individualShiftBound();
+        return weakestOfDivisions - shiftBound;
+    }
+
+    public int strongestTypicalStrength() {
+        int strongestOfDivisions = divisions.stream()
+                .mapToInt(LeagueProfile::strongestStrengthOf)
+                .max()
+                .orElseThrow();
+        int shiftBound = individualShiftBound();
+        return strongestOfDivisions + shiftBound;
+    }
+
+    private int individualShiftBound() {
+        return NO_INDIVIDUAL_SHIFT;
+    }
+
+    private static int weakestStrengthOf(DivisionProfile division) {
+        int weakestOfBands = division.bands().stream()
+                .mapToInt(TierBand::weakestStrength)
+                .min()
+                .orElseThrow();
+        return weakestOfBands + division.levelShift();
+    }
+
+    private static int strongestStrengthOf(DivisionProfile division) {
+        int strongestOfBands = division.bands().stream()
+                .mapToInt(TierBand::strongestStrength)
+                .max()
+                .orElseThrow();
+        return strongestOfBands + division.levelShift();
     }
 
     private static void requireAtLeastOneDivision(List<DivisionProfile> divisions) {

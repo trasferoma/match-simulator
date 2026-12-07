@@ -26,6 +26,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standin
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.dugout.StarRater
 import org.tasktelemetry.matchsimulator.engine.state.Score
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult
@@ -56,6 +57,8 @@ class LeagueViewModel(
     private var matchesStarted = 0
 
     val state: StateFlow<LeagueScreenState> = screen.asStateFlow()
+
+    val dugoutStars: StarRater = presenter.starRater()
 
     override fun start(kind: LeagueStart) = enqueue { startLeague(kind) }
 

@@ -5,6 +5,7 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 
+import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 
 public record RoleProfiles(Map<Role, AttributeOffsets> offsetsByRole, Map<Role, Integer> staminaOffsetByRole) {
@@ -42,6 +43,21 @@ public record RoleProfiles(Map<Role, AttributeOffsets> offsetsByRole, Map<Role, 
 
     public int staminaOffsetOf(Role role) {
         return staminaOffsetByRole.get(role);
+    }
+
+    public PlayerAttributes typicalAttributesOf(Role role, int strength) {
+        AttributeOffsets offsets = offsetsOf(role);
+        int stamina = strength + staminaOffsetOf(role);
+        return new PlayerAttributes(
+                strength + offsets.passing(),
+                strength + offsets.dribbling(),
+                strength + offsets.shooting(),
+                strength + offsets.tackling(),
+                strength + offsets.positioning(),
+                strength + offsets.pace(),
+                strength + offsets.aerial(),
+                strength + offsets.goalkeeping(),
+                stamina);
     }
 
     private static Map<Role, Integer> copyOfCompleteStaminaOffsets(Map<Role, Integer> staminaOffsetByRole) {

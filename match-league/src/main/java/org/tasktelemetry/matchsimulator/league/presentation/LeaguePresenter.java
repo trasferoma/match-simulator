@@ -9,8 +9,10 @@ import org.tasktelemetry.matchsimulator.dugout.RoleSkills;
 import org.tasktelemetry.matchsimulator.dugout.RoleWording;
 import org.tasktelemetry.matchsimulator.dugout.Skill;
 import org.tasktelemetry.matchsimulator.dugout.StarRater;
+import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
+import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
@@ -53,8 +55,14 @@ public final class LeaguePresenter {
         RoleWording roleWording = new RoleWording(liveMessages);
         StandingsCalculator standings = new StandingsCalculator();
         RoleSkills skills = new RoleSkills();
-        StarRater stars = new StarRater(skills);
+        LeagueProfile leagueProfile = LeagueProfile.defaults();
+        StarScale leagueScale = StarScaleDeriver.standard().derive(leagueProfile);
+        StarRater stars = new StarRater(skills, leagueScale);
         return new LeaguePresenter(leagueMessages, roleWording, standings, stars, skills);
+    }
+
+    public StarRater starRater() {
+        return starRater;
     }
 
     static UserMessages italianMessages() {

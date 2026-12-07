@@ -176,6 +176,40 @@ class DugoutPresenterTest {
     }
 
     @Test
+    void aPresenterWithAWindowedRaterShowsTheStarsOfThatWindow() {
+        StarRater windowRater = new StarRater(new StarScale(1, 5));
+        DugoutPresenter windowPresenter = new DugoutPresenter(messages, DugoutFixture.HOME_COACH, windowRater);
+        Player defender = fixture.starter(Role.DEFENDER, 0);
+        TeamSheet sheet = fixture.sheetAtKickOff();
+        PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());
+        int expectedStars = windowRater.starsOf(defender);
+
+        DugoutView view = windowPresenter.deskFor(sheet, moves).view();
+
+        RosterRow row = rowOf(view, fixture.numberOf(sheet, defender));
+        assertThat(row.stars()).isEqualTo(expectedStars);
+        assertThat(expectedStars).isNotEqualTo(new StarRater().starsOf(defender));
+    }
+
+    @Test
+    void aPresenterWithoutARaterKeepsTheOneToHundredScale() {
+        Player defender = fixture.starter(Role.DEFENDER, 0);
+        TeamSheet sheet = fixture.sheetAtKickOff();
+        PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());
+        int expectedStars = new StarRater(StarScale.fullRange()).starsOf(defender);
+
+        DugoutView view = DugoutPresenter.italian(DugoutFixture.HOME_COACH).deskFor(sheet, moves).view();
+
+        assertThat(rowOf(view, fixture.numberOf(sheet, defender)).stars()).isEqualTo(expectedStars);
+    }
+
+    @Test
+    void aNullRaterIsRejected() {
+        assertThatThrownBy(() -> new DugoutPresenter(messages, DugoutFixture.HOME_COACH, null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
     void theFormationChoicesAreTheAvailableOnesExceptTheResultingOneInTheSameOrder() {
         TeamSheet sheet = fixture.sheetAtKickOff();
         PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());

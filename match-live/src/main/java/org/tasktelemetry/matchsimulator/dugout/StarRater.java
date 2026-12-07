@@ -5,33 +5,43 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
 
 public final class StarRater {
 
     public static final int MAX_STARS = 5;
 
-    private static final int BAND_WIDTH = PlayerAttributes.MAX_VALUE / MAX_STARS;
-
     private final RoleSkills roleSkills;
+    private final StarScale scale;
 
     public StarRater() {
-        RoleSkills standardRoleSkills = new RoleSkills();
-        this.roleSkills = standardRoleSkills;
+        this.roleSkills = new RoleSkills();
+        this.scale = StarScale.fullRange();
     }
 
-    public StarRater(RoleSkills roleSkills) {
+    public StarRater(StarScale scale) {
+        this.roleSkills = new RoleSkills();
+        this.scale = Objects.requireNonNull(scale, "scale must not be null");
+    }
+
+    public StarRater(RoleSkills roleSkills, StarScale scale) {
         this.roleSkills = Objects.requireNonNull(roleSkills, "role skills must not be null");
+        this.scale = Objects.requireNonNull(scale, "scale must not be null");
     }
 
     public int starsOf(Player player) {
-        double average = averageOfKeySkills(player);
-        long roundedAverage = Math.round(average);
-        return (int) (roundedAverage - PlayerAttributes.MIN_VALUE) / BAND_WIDTH + 1;
+        double rating = ratingOf(player);
+        return scale.starsFor(rating);
     }
 
-    private double averageOfKeySkills(Player player) {
-        PlayerAttributes attributes = player.attributes();
-        List<Skill> keySkills = roleSkills.keySkillsOf(player.role());
+    public double ratingOf(Player player) {
+        Objects.requireNonNull(player, "player must not be null");
+        return ratingOf(player.role(), player.attributes());
+    }
+
+    public double ratingOf(Role role, PlayerAttributes attributes) {
+        Objects.requireNonNull(attributes, "attributes must not be null");
+        List<Skill> keySkills = roleSkills.keySkillsOf(role);
         return keySkills.stream()
                 .mapToInt(skill -> skill.valueIn(attributes))
                 .average()

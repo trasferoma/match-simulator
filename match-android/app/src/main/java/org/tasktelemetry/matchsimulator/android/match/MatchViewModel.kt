@@ -19,6 +19,7 @@ import org.tasktelemetry.matchsimulator.android.dugout.PhoneDugout
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.dugout.DugoutPresenter
+import org.tasktelemetry.matchsimulator.dugout.StarRater
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.engine.event.Deployment
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle
@@ -53,10 +54,11 @@ class MatchViewModel(
         controlledSide: MatchSide? = null,
         viewMode: MatchViewMode = MatchViewMode.HIGHLIGHTS,
         onMatchOver: (MatchResult) -> Unit = {},
+        starRater: StarRater = StarRater(),
     ) {
         check(!started) { "the match has already been started" }
         started = true
-        val control = controlledSide?.let(::createHumanControl)
+        val control = controlledSide?.let { side -> createHumanControl(side, starRater) }
         val isControlled = control != null
         if (isControlled) {
             watchTheEndOfTheMatch()
@@ -122,9 +124,9 @@ class MatchViewModel(
         commands.cancel()
     }
 
-    private fun createHumanControl(side: MatchSide): HumanControl =
+    private fun createHumanControl(side: MatchSide, starRater: StarRater): HumanControl =
         HumanControl(side) { coachName, alignChronicle ->
-            val presenter = DugoutPresenter.italian(coachName)
+            val presenter = DugoutPresenter.italian(coachName, starRater)
             PhoneDugout(pauseRequest, steps, commands, presenter, alignChronicle)
         }
 

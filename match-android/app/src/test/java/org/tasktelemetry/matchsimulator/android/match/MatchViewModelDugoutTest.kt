@@ -46,6 +46,8 @@ import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.dugout.DugoutView
 import org.tasktelemetry.matchsimulator.dugout.RosterKind
 import org.tasktelemetry.matchsimulator.dugout.RosterRow
+import org.tasktelemetry.matchsimulator.dugout.StarRater
+import org.tasktelemetry.matchsimulator.dugout.StarScale
 import org.tasktelemetry.matchsimulator.engine.MatchEngine
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig
@@ -129,6 +131,16 @@ class MatchViewModelDugoutTest {
             assertThat(automatic).isInstanceOf(AutomaticCoach::class.java)
             assertThat(playing.dugoutRequest).isEqualTo(DugoutRequest.AVAILABLE)
         }
+    }
+
+    @Test
+    fun theDugoutShowsTheStarsOfTheRaterOfTheRequestAndTheWholeScaleWithoutOne() = runTest(main) {
+        val windowRater = StarRater(StarScale(HIGH_FLOOR, HIGH_THRESHOLD))
+        val starsWithTheWindow = starsInTheDugoutOpenedWith(this, windowRater)
+        val starsWithoutRater = starsInTheDugoutOpenedWith(this, null)
+
+        assertThat(starsWithTheWindow).containsOnly(1)
+        assertThat(starsWithoutRater).anyMatch { stars -> stars > 1 }
     }
 
     @Test
@@ -495,6 +507,22 @@ class MatchViewModelDugoutTest {
         return viewModel.state.first { it is MatchScreenState.InDugout && it.dugout.lastReply != null }
     }
 
+    private suspend fun starsInTheDugoutOpenedWith(scope: CoroutineScope, starRater: StarRater?): List<Int> {
+        val sheet = ScriptedDugout.sheetAtTheEngineMinute()
+        val viewModel = viewModelPlaying(gameOpeningTheDugoutAfterAReplay(sheet))
+        val recording = recordStatesOf(viewModel, scope)
+        if (starRater == null) {
+            viewModel.start(home, away, 7L, MatchSide.HOME)
+        } else {
+            viewModel.start(home, away, 7L, MatchSide.HOME, starRater = starRater)
+        }
+        val opened = viewModel.state.first { it is MatchScreenState.InDugout } as MatchScreenState.InDugout
+        viewModel.resume()
+        viewModel.state.first { it is MatchScreenState.Finished }
+        recording.stop()
+        return opened.dugout.view.sections.flatMap { section -> section.rows }.map { row -> row.stars }
+    }
+
     private fun viewModelPlaying(game: HighlightsGame) =
         MatchViewModel(config, game, noFullMatch, engineDispatcher)
 
@@ -824,6 +852,8 @@ class MatchViewModelDugoutTest {
     private companion object {
         const val ENGINE_THREAD = "test-engine-thread"
         const val SAFETY_TIMEOUT_SECONDS = 60L
+        const val HIGH_FLOOR = 95
+        const val HIGH_THRESHOLD = 99
         const val POLLING_NANOS = 200_000L
         const val SCRIPTED_FRAMES = 4
         const val COACH_NAME = "Giorgio Parodi"
