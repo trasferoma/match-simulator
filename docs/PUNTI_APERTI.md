@@ -238,7 +238,7 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Dal:** 2026-12-06.
 
 ### Il tetto della forza generabile è 80
-- **Oggi:** la guardia del generatore tiene conto di scarto di ruolo e scarto individuale: la forza massima generabile è 80 (portiere a 100 con il suo scarto di ruolo e quello individuale). Se la curva della Serie A ne chiedesse di più, il tetto è già punto aperto della SPEC.
+- **Oggi:** la guardia del generatore tiene conto di scarto di ruolo, scarto individuale, talenti e compensazione, ma non dello scarto d'età: il generatore taglia ogni attributo a 1-100, e un talento giovane in portiere vicino al tetto può perdere un po' della compensazione. La forza massima generabile è 80 (portiere a 100 con il suo scarto di ruolo e quello individuale). Se la curva della Serie A ne chiedesse di più, il tetto è già punto aperto della SPEC.
 - **Da decidere:** se la taratura lo richiede, come si alza il tetto.
 - **Dal:** 2026-12-06.
 

@@ -2,7 +2,7 @@ package org.tasktelemetry.matchsimulator.league.presentation;
 
 public record StarScaleSettings(int fiveStarMargin) {
 
-    private static final int DEFAULT_FIVE_STAR_MARGIN = 2;
+    private static final int DEFAULT_FIVE_STAR_MARGIN = 7;
 
     public StarScaleSettings {
         if (fiveStarMargin < 0) {

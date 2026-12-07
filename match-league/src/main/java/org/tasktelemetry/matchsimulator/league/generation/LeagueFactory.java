@@ -7,6 +7,7 @@ import java.util.Objects;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.league.calendar.CalendarBuilder;
+import org.tasktelemetry.matchsimulator.league.generation.TalentProfile.TalentRule;
 import org.tasktelemetry.matchsimulator.league.generation.names.NameCatalog;
 import org.tasktelemetry.matchsimulator.league.generation.names.NameCatalogReader;
 import org.tasktelemetry.matchsimulator.league.generation.names.NameSelector;
@@ -63,7 +64,7 @@ public final class LeagueFactory {
         long squadsSeed = streamSeed(seed, SQUADS_STREAM);
         MatchRandom squadsRandom = new MatchRandom(squadsSeed);
         SquadGenerator squadGenerator = new SquadGenerator(
-                profile.individualVariation(), roleProfiles, profile.ageProfile());
+                profile.individualVariation(), roleProfiles, profile.ageProfile(), profile.talents());
         return new Generation(profile, seed, names, squadsRandom, squadGenerator);
     }
 
@@ -135,8 +136,9 @@ public final class LeagueFactory {
             int coachReading = squadsRandom.nextIntInclusive(
                     profile.minimumCoachReading(), profile.maximumCoachReading());
             int strength = division.strengthOf(band, teamIndex);
+            TalentRule talentRule = profile.talents().ruleOf(band.tier());
             SquadSpecification specification = new SquadSpecification(
-                    teamName, coachName, coachReading, playerNames, strength);
+                    teamName, coachName, coachReading, playerNames, strength, talentRule);
             Squad squad = squadGenerator.generate(specification, squadsRandom);
             return new LeagueTeam(squad, band.tier());
         }

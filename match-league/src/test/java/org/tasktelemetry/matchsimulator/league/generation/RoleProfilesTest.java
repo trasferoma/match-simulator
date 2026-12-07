@@ -51,12 +51,21 @@ class RoleProfilesTest {
     }
 
     @Test
-    void aStrengthThatPushesAnAttributeOutOfTheScaleIsRefused() {
+    void anAttributePushedOutOfTheScaleByTheStrengthIsClippedAtTheEdge() {
+        PlayerAttributes strongGoalkeeper = profiles.typicalAttributesOf(Role.GOALKEEPER, 90);
+        PlayerAttributes weakMidfielder = profiles.typicalAttributesOf(Role.MIDFIELDER, 10);
+
+        assertThat(strongGoalkeeper.goalkeeping()).isEqualTo(PlayerAttributes.MAX_VALUE);
+        assertThat(weakMidfielder.goalkeeping()).isEqualTo(PlayerAttributes.MIN_VALUE);
+    }
+
+    @Test
+    void aStrengthOutOfTheScaleIsRefused() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> profiles.typicalAttributesOf(Role.GOALKEEPER, 90))
+                .isThrownBy(() -> profiles.typicalAttributesOf(Role.GOALKEEPER, 101))
                 .withMessageContaining("between");
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> profiles.typicalAttributesOf(Role.MIDFIELDER, 10))
+                .isThrownBy(() -> profiles.typicalAttributesOf(Role.MIDFIELDER, 0))
                 .withMessageContaining("between");
     }
 

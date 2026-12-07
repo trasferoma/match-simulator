@@ -128,6 +128,11 @@ Nelle fonti, «SPEC» è la specifica della prima versione, `C:\build\git\spec\m
   calcolarle. Perché: il motore resta una catena di stati statistica (D1); se una regola dovesse leggere le
   posizioni servirebbe una simulazione spaziale, e la scenografia si prova da sola, sugli eventi, senza il motore.
   Fonte: specifica «campo dall'alto»; `FieldChoreographer`, `PitchScene`.
+- **D65. Le stelle di un giocatore hanno un significato assoluto:** una sola finestra di valori per tutto il campionato,
+  ricavata dal profilo di generazione e uguale per ogni squadra e per ogni serie; la scala 1-100 resta solo per
+  l'amichevole e la riga di comando. Perché: lo stesso giocatore mostra le stesse stelle in ogni schermata, e uno di serie
+  bassa non appare forte come uno di serie alta; una finestra relativa alla squadra o alla serie nasconderebbe la distanza
+  fra le serie. Fonte: specifica «livello giocatori»; `StarScale`, `StarScaleDeriver`, `StarRater`.
 
 ### Tecnologia
 

@@ -20,6 +20,7 @@ import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 class LeagueFactoryTest {
 
     private static final long SEED = 31L;
+    private static final int TALENT_BONUS = 15;
 
     private final LeagueFactory factory = LeagueFactory.standard();
 
@@ -103,6 +104,30 @@ class LeagueFactoryTest {
     }
 
     @Test
+    void talentsAppearOnlyInTheWeakTeamsAndTheMeanOfTheRosterDoesNotMove() {
+        LeagueProfile withTalents = defaultsWithoutAgeEffect(TalentProfile.defaults());
+        LeagueProfile withoutTalents = defaultsWithoutAgeEffect(TalentProfile.none());
+
+        League talented = factory.create(withTalents, SEED);
+        League plain = factory.create(withoutTalents, SEED);
+
+        List<LeagueTeam> talentedTeams = allTeams(talented);
+        List<LeagueTeam> plainTeams = allTeams(plain);
+        for (int index = 0; index < talentedTeams.size(); index++) {
+            LeagueTeam team = talentedTeams.get(index);
+            List<Integer> deviations = staminaDeviations(team.squad(), plainTeams.get(index).squad());
+            assertThat(deviations.stream().mapToInt(Integer::intValue).sum()).isZero();
+            long talents = deviations.stream()
+                    .filter(deviation -> deviation == TALENT_BONUS)
+                    .count();
+            boolean isWeak = team.tier() == TeamTier.WEAK;
+            long minimumTalents = isWeak ? 1L : 0L;
+            long maximumTalents = isWeak ? 2L : 0L;
+            assertThat(talents).isBetween(minimumTalents, maximumTalents);
+        }
+    }
+
+    @Test
     void sameProfileAndSeedGiveTheSameLeague() {
         LeagueProfile profile = LeagueProfile.defaults();
 
@@ -167,10 +192,24 @@ class LeagueFactoryTest {
     }
 
     private LeagueProfile defaultsWithoutAgeEffect() {
+        return defaultsWithoutAgeEffect(TalentProfile.none());
+    }
+
+    private LeagueProfile defaultsWithoutAgeEffect(TalentProfile talents) {
         LeagueProfile defaults = LeagueProfile.defaults();
         AgeProfile noAgeEffect = new AgeProfile(17, 36, 26, 31, 0, 0);
         return new LeagueProfile(defaults.divisions(), defaults.individualVariation(), defaults.minimumCoachReading(),
-                defaults.maximumCoachReading(), noAgeEffect);
+                defaults.maximumCoachReading(), noAgeEffect, talents);
+    }
+
+    private List<Integer> staminaDeviations(Squad talented, Squad plain) {
+        List<Integer> deviations = new ArrayList<>();
+        for (int position = 0; position < talented.players().size(); position++) {
+            int withTalents = talented.players().get(position).attributes().stamina();
+            int withoutTalents = plain.players().get(position).attributes().stamina();
+            deviations.add(withTalents - withoutTalents);
+        }
+        return deviations;
     }
 
     private Map<TeamTier, Integer> teamCountByTier(LeagueGroup group) {

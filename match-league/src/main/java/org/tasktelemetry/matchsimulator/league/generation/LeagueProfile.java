@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
+import org.tasktelemetry.matchsimulator.league.generation.TalentProfile.TalentRule;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 
 public record LeagueProfile(
@@ -12,20 +13,31 @@ public record LeagueProfile(
         int individualVariation,
         int minimumCoachReading,
         int maximumCoachReading,
-        AgeProfile ageProfile) {
+        AgeProfile ageProfile,
+        TalentProfile talents) {
 
-    private static final int NO_INDIVIDUAL_SHIFT = 0;
+    private static final TalentProfile NO_TALENTS = TalentProfile.none();
 
     public LeagueProfile {
         Objects.requireNonNull(divisions, "league divisions must not be null");
         Objects.requireNonNull(ageProfile, "age profile must not be null");
+        Objects.requireNonNull(talents, "talent profile must not be null");
         divisions = List.copyOf(divisions);
         requireAtLeastOneDivision(divisions);
         requireUniqueCodes(divisions);
         requireLowerDivisionsShifted(divisions);
         requireSameTeamsPerGroup(divisions);
         requireValidCoachReadingRange(minimumCoachReading, maximumCoachReading);
-        requireStrengthsInScale(divisions, individualVariation, ageProfile);
+        requireStrengthsInScale(divisions, individualVariation, ageProfile, talents);
+    }
+
+    public LeagueProfile(
+            List<DivisionProfile> divisions,
+            int individualVariation,
+            int minimumCoachReading,
+            int maximumCoachReading,
+            AgeProfile ageProfile) {
+        this(divisions, individualVariation, minimumCoachReading, maximumCoachReading, ageProfile, NO_TALENTS);
     }
 
     public static LeagueProfile defaults() {
@@ -38,45 +50,56 @@ public record LeagueProfile(
         DivisionProfile third = DivisionProfile.lowerThan(first, "C", -20);
         List<DivisionProfile> divisions = List.of(first, second, third);
         AgeProfile ageProfile = AgeProfile.defaults();
-        return new LeagueProfile(divisions, 3, 40, 70, ageProfile);
+        TalentProfile talents = TalentProfile.defaults();
+        return new LeagueProfile(divisions, 3, 40, 70, ageProfile, talents);
     }
 
     public int weakestTypicalStrength() {
-        int weakestOfDivisions = divisions.stream()
-                .mapToInt(LeagueProfile::weakestStrengthOf)
+        return divisions.stream()
+                .mapToInt(this::weakestTypicalStrengthOf)
                 .min()
                 .orElseThrow();
-        int shiftBound = individualShiftBound();
-        return weakestOfDivisions - shiftBound;
     }
 
     public int strongestTypicalStrength() {
-        int strongestOfDivisions = divisions.stream()
-                .mapToInt(LeagueProfile::strongestStrengthOf)
+        return divisions.stream()
+                .mapToInt(this::strongestTypicalStrengthOf)
                 .max()
                 .orElseThrow();
-        int shiftBound = individualShiftBound();
-        return strongestOfDivisions + shiftBound;
     }
 
-    private int individualShiftBound() {
-        return NO_INDIVIDUAL_SHIFT;
-    }
-
-    private static int weakestStrengthOf(DivisionProfile division) {
-        int weakestOfBands = division.bands().stream()
-                .mapToInt(TierBand::weakestStrength)
+    private int weakestTypicalStrengthOf(DivisionProfile division) {
+        return division.bands().stream()
+                .mapToInt(band -> weakestTypicalStrengthOf(band, division.levelShift()))
                 .min()
                 .orElseThrow();
-        return weakestOfBands + division.levelShift();
     }
 
-    private static int strongestStrengthOf(DivisionProfile division) {
-        int strongestOfBands = division.bands().stream()
-                .mapToInt(TierBand::strongestStrength)
+    private int strongestTypicalStrengthOf(DivisionProfile division) {
+        return division.bands().stream()
+                .mapToInt(band -> strongestTypicalStrengthOf(band, division.levelShift()))
                 .max()
                 .orElseThrow();
-        return strongestOfBands + division.levelShift();
+    }
+
+    private int weakestTypicalStrengthOf(TierBand band, int levelShift) {
+        int bandStrength = band.weakestStrength() + levelShift;
+        return bandStrength - individualShiftBelowCenter(band);
+    }
+
+    private int strongestTypicalStrengthOf(TierBand band, int levelShift) {
+        int bandStrength = band.strongestStrength() + levelShift;
+        return bandStrength + individualShiftAboveCenter(band);
+    }
+
+    private int individualShiftBelowCenter(TierBand band) {
+        TalentRule rule = talents.ruleOf(band.tier());
+        return ageProfile.maximumShift() + rule.maximumCompensation();
+    }
+
+    private int individualShiftAboveCenter(TierBand band) {
+        TalentRule rule = talents.ruleOf(band.tier());
+        return ageProfile.maximumShift() + rule.talentBonus();
     }
 
     private static void requireAtLeastOneDivision(List<DivisionProfile> divisions) {
@@ -128,22 +151,23 @@ public record LeagueProfile(
     }
 
     private static void requireStrengthsInScale(
-            List<DivisionProfile> divisions, int individualVariation, AgeProfile ageProfile) {
+            List<DivisionProfile> divisions, int individualVariation, AgeProfile ageProfile, TalentProfile talents) {
         RoleProfiles roleProfiles = RoleProfiles.defaults();
-        SquadGenerator generator = new SquadGenerator(individualVariation, roleProfiles, ageProfile);
+        SquadGenerator generator = new SquadGenerator(individualVariation, roleProfiles, ageProfile, talents);
         for (DivisionProfile division : divisions) {
             for (TierBand band : division.bands()) {
-                requireStrengthInScale(generator, division, band, band.weakestStrength());
-                requireStrengthInScale(generator, division, band, band.strongestStrength());
+                TalentRule rule = talents.ruleOf(band.tier());
+                requireStrengthInScale(generator, division, band, band.weakestStrength(), rule);
+                requireStrengthInScale(generator, division, band, band.strongestStrength(), rule);
             }
         }
     }
 
     private static void requireStrengthInScale(
-            SquadGenerator generator, DivisionProfile division, TierBand band, int bandStrength) {
+            SquadGenerator generator, DivisionProfile division, TierBand band, int bandStrength, TalentRule rule) {
         int strength = bandStrength + division.levelShift();
         try {
-            generator.requireStrengthInScale(strength);
+            generator.requireStrengthInScale(strength, rule);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("division " + division.code() + ", band " + band.tier()
                     + ", strength " + strength + ": " + e.getMessage(), e);

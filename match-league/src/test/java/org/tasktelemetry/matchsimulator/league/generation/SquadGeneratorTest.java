@@ -15,6 +15,7 @@ import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.generation.TalentProfile.TalentRule;
 
 class SquadGeneratorTest {
 
@@ -159,6 +160,69 @@ class SquadGeneratorTest {
     void aStrengthInTheScaleForEveryRoleIsAccepted() {
         generator.requireStrengthInScale(55);
         generator.requireStrengthInScale(80);
+    }
+
+    @Test
+    void aSpecificationWithoutTalentsGivesTheSameRosterWhateverTheTalentProfileOfTheGenerator() {
+        SquadGenerator withTalentProfile = new SquadGenerator(VARIATION, profiles, noAgeEffect, TalentProfile.defaults());
+
+        Squad withoutTalents = generator.generate(specification(60), new MatchRandom(7L));
+        Squad withProfile = withTalentProfile.generate(specification(60), new MatchRandom(7L));
+
+        assertThat(withProfile).isEqualTo(withoutTalents);
+    }
+
+    @Test
+    void theTalentShiftReachesAllNineAttributesAndComesAfterTheAgesAndBeforeTheAttributes() {
+        TalentProfile talentProfile = TalentProfile.defaults();
+        TalentRule exactlyOneTalent = new TalentRule(1, 1, 15);
+        SquadGenerator talentGenerator = new SquadGenerator(VARIATION, profiles, noAgeEffect, talentProfile);
+        SquadSpecification specification = new SquadSpecification(
+                "Rovers", "Mister", 65, playerNames(), 50, exactlyOneTalent);
+
+        Squad squad = talentGenerator.generate(specification, new MatchRandom(7L));
+
+        MatchRandom replay = new MatchRandom(7L);
+        List<Integer> ages = new RosterAgeSelector(noAgeEffect).select(SquadGenerator.ROSTER_SIZE, replay);
+        List<Integer> deviations = new TalentAssigner(talentProfile).deviationsOf(exactlyOneTalent, ages, replay);
+        assertThat(deviations).contains(15);
+        for (int position = 0; position < SquadGenerator.ROSTER_SIZE; position++) {
+            Player player = squad.players().get(position);
+            AttributeOffsets offsets = profiles.offsetsOf(player.role());
+            int deviation = deviations.get(position);
+            PlayerAttributes attributes = player.attributes();
+            assertThat(attributes.passing()).isEqualTo(50 + offsets.passing() + deviation + draw(replay));
+            assertThat(attributes.dribbling()).isEqualTo(50 + offsets.dribbling() + deviation + draw(replay));
+            assertThat(attributes.shooting()).isEqualTo(50 + offsets.shooting() + deviation + draw(replay));
+            assertThat(attributes.tackling()).isEqualTo(50 + offsets.tackling() + deviation + draw(replay));
+            assertThat(attributes.positioning()).isEqualTo(50 + offsets.positioning() + deviation + draw(replay));
+            assertThat(attributes.pace()).isEqualTo(50 + offsets.pace() + deviation + draw(replay));
+            assertThat(attributes.aerial()).isEqualTo(50 + offsets.aerial() + deviation + draw(replay));
+            assertThat(attributes.goalkeeping()).isEqualTo(50 + offsets.goalkeeping() + deviation + draw(replay));
+            assertThat(attributes.stamina()).isEqualTo(50 + profiles.staminaOffsetOf(player.role()) + deviation);
+        }
+    }
+
+    @Test
+    void aTalentCanTakeAnAttributeOutOfTheScaleSoTheGuardNamesTheValueWithTheRule() {
+        TalentRule oneOrTwoTalents = new TalentRule(1, 2, 15);
+
+        generator.requireStrengthInScale(66);
+        assertThatThrownBy(() -> generator.requireStrengthInScale(66, oneOrTwoTalents))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("goalkeeping of GOALKEEPER at strength 66")
+                .hasMessageContaining("was 101");
+    }
+
+    @Test
+    void theCompensationCanTakeAnAttributeBelowTheScaleSoTheGuardNamesTheValueWithTheRule() {
+        TalentRule oneOrTwoTalents = new TalentRule(1, 2, 15);
+
+        generator.requireStrengthInScale(29);
+        assertThatThrownBy(() -> generator.requireStrengthInScale(29, oneOrTwoTalents))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("at strength 29")
+                .hasMessageContaining("was 0");
     }
 
     private int draw(MatchRandom random) {

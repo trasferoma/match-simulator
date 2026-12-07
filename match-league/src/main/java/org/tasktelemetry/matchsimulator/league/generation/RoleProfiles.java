@@ -46,18 +46,32 @@ public record RoleProfiles(Map<Role, AttributeOffsets> offsetsByRole, Map<Role, 
     }
 
     public PlayerAttributes typicalAttributesOf(Role role, int strength) {
+        requireStrengthInScale(strength);
         AttributeOffsets offsets = offsetsOf(role);
         int stamina = strength + staminaOffsetOf(role);
         return new PlayerAttributes(
-                strength + offsets.passing(),
-                strength + offsets.dribbling(),
-                strength + offsets.shooting(),
-                strength + offsets.tackling(),
-                strength + offsets.positioning(),
-                strength + offsets.pace(),
-                strength + offsets.aerial(),
-                strength + offsets.goalkeeping(),
-                stamina);
+                clipToScale(strength + offsets.passing()),
+                clipToScale(strength + offsets.dribbling()),
+                clipToScale(strength + offsets.shooting()),
+                clipToScale(strength + offsets.tackling()),
+                clipToScale(strength + offsets.positioning()),
+                clipToScale(strength + offsets.pace()),
+                clipToScale(strength + offsets.aerial()),
+                clipToScale(strength + offsets.goalkeeping()),
+                clipToScale(stamina));
+    }
+
+    private static void requireStrengthInScale(int strength) {
+        boolean isInScale = strength >= PlayerAttributes.MIN_VALUE && strength <= PlayerAttributes.MAX_VALUE;
+        if (!isInScale) {
+            throw new IllegalArgumentException("strength must be between " + PlayerAttributes.MIN_VALUE + " and "
+                    + PlayerAttributes.MAX_VALUE + ", was " + strength);
+        }
+    }
+
+    private static int clipToScale(int value) {
+        int atLeastMinimum = Math.max(value, PlayerAttributes.MIN_VALUE);
+        return Math.min(atLeastMinimum, PlayerAttributes.MAX_VALUE);
     }
 
     private static Map<Role, Integer> copyOfCompleteStaminaOffsets(Map<Role, Integer> staminaOffsetByRole) {
