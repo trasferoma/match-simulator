@@ -1,0 +1,42 @@
+package org.tasktelemetry.matchsimulator.league.presentation;
+
+import java.util.List;
+import java.util.Objects;
+
+public record PlayerDetailView(
+        String name,
+        String roleLabel,
+        int stars,
+        int maxStars,
+        String keySkillsTitle,
+        List<PlayerSkillView> keySkills,
+        String otherSkillsTitle,
+        List<PlayerSkillView> otherSkills) {
+
+    public PlayerDetailView {
+        Objects.requireNonNull(name, "player detail name must not be null");
+        Objects.requireNonNull(roleLabel, "player detail role label must not be null");
+        Objects.requireNonNull(keySkillsTitle, "player detail key skills title must not be null");
+        Objects.requireNonNull(keySkills, "player detail key skills must not be null");
+        Objects.requireNonNull(otherSkillsTitle, "player detail other skills title must not be null");
+        Objects.requireNonNull(otherSkills, "player detail other skills must not be null");
+        keySkills = List.copyOf(keySkills);
+        otherSkills = List.copyOf(otherSkills);
+        requireStarsWithinMaxStars(name, stars, maxStars);
+        requireAtLeastOneKeySkill(name, keySkills);
+    }
+
+    private static void requireStarsWithinMaxStars(String name, int stars, int maxStars) {
+        if (stars < SquadPlayerView.MIN_STARS || stars > maxStars) {
+            String message = "stars of " + name + " must be between " + SquadPlayerView.MIN_STARS + " and "
+                    + maxStars + ", were " + stars;
+            throw new IllegalArgumentException(message);
+        }
+    }
+
+    private static void requireAtLeastOneKeySkill(String name, List<PlayerSkillView> keySkills) {
+        if (keySkills.isEmpty()) {
+            throw new IllegalArgumentException("key skills of " + name + " must not be empty");
+        }
+    }
+}

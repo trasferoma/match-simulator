@@ -6,12 +6,16 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import java.util.List;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.dugout.RoleSkills;
 import org.tasktelemetry.matchsimulator.dugout.RoleWording;
+import org.tasktelemetry.matchsimulator.dugout.Skill;
 import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
@@ -34,6 +38,8 @@ class LeaguePresenterTest {
 
     private static final long LEAGUE_SEED = 2026L;
     private static final int ROUNDS_OF_A_GROUP_OF_FOUR = 6;
+    private static final int GOALKEEPER_INDEX = 0;
+    private static final int DEFENDER_INDEX = 1;
 
     private final LeaguePresenter presenter = LeaguePresenter.italian();
     private final StandingsCalculator calculator = new StandingsCalculator();
@@ -281,6 +287,101 @@ class LeaguePresenterTest {
             assertThat(line.roleLabel()).isEqualTo(roleWording.describe(player.role()));
             assertThat(line.stars()).isEqualTo(starRater.starsOf(player));
         }
+    }
+
+    @Test
+    void aDefenderDetailHasTheDefensiveSkillsAsKeyAndTheOthersAsOthers() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        PlayerDetailView view = presenter.playerDetail(season, DEFENDER_INDEX);
+
+        assertThat(view.name()).isEqualTo("Rossi defender");
+        assertThat(view.roleLabel()).isEqualTo("difensore");
+        assertThat(view.keySkillsTitle()).isEqualTo("Chiave per il ruolo");
+        assertThat(view.otherSkillsTitle()).isEqualTo("Altre abilità");
+        assertThat(view.keySkills()).extracting(PlayerSkillView::label)
+                .containsExactly("Contrasto", "Piazzamento", "Gioco aereo", "Velocità");
+        assertThat(view.otherSkills()).extracting(PlayerSkillView::label)
+                .containsExactly("Passaggi", "Dribbling", "Tiro", "Parate", "Resistenza");
+    }
+
+    @Test
+    void aGoalkeeperDetailHasSavesAmongTheKeySkills() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        PlayerDetailView view = presenter.playerDetail(season, GOALKEEPER_INDEX);
+
+        assertThat(view.keySkills()).extracting(PlayerSkillView::label).contains("Parate");
+        assertThat(view.otherSkills()).extracting(PlayerSkillView::label).doesNotContain("Parate");
+    }
+
+    @Test
+    void everySkillAppearsOnceInTheDetailOfEveryPlayer() {
+        League league = generatedLeague();
+        String userTeamName = league.groups().get(1).teamNames().get(2);
+        Season season = new Season(league.withUserTeam(userTeamName));
+        int playerCount = presenter.squad(season).players().size();
+
+        for (int index = 0; index < playerCount; index++) {
+            PlayerDetailView view = presenter.playerDetail(season, index);
+            List<String> labels = Stream.concat(view.keySkills().stream(), view.otherSkills().stream())
+                    .map(PlayerSkillView::label)
+                    .toList();
+            assertThat(labels).as(view.name()).doesNotHaveDuplicates().hasSize(Skill.values().length);
+        }
+    }
+
+    @Test
+    void theSkillValuesAreTheOnesOfThePlayerAttributes() {
+        League league = generatedLeague();
+        String userTeamName = league.groups().get(1).teamNames().get(2);
+        Season season = new Season(league.withUserTeam(userTeamName));
+        Player player = season.league().teamNamed(userTeamName).squad().players().get(0);
+        PlayerAttributes attributes = player.attributes();
+
+        PlayerDetailView view = presenter.playerDetail(season, 0);
+
+        List<Integer> keyValues = new RoleSkills().keySkillsOf(player.role()).stream()
+                .map(skill -> skill.valueIn(attributes))
+                .toList();
+        assertThat(view.keySkills()).extracting(PlayerSkillView::value).containsExactlyElementsOf(keyValues);
+        assertThat(view.keySkills()).allSatisfy(skill -> assertThat(skill.maxValue())
+                .isEqualTo(PlayerAttributes.MAX_VALUE));
+    }
+
+    @Test
+    void theDetailStarsAndNamesFollowTheRosterOrderOfTheSquad() {
+        League league = generatedLeague();
+        String userTeamName = league.groups().get(1).teamNames().get(2);
+        Season season = new Season(league.withUserTeam(userTeamName));
+        Squad squad = season.league().teamNamed(userTeamName).squad();
+        SquadView squadView = presenter.squad(season);
+
+        for (int index = 0; index < squad.players().size(); index++) {
+            Player player = squad.players().get(index);
+            PlayerDetailView detail = presenter.playerDetail(season, index);
+            assertThat(detail.name()).isEqualTo(squadView.players().get(index).name());
+            assertThat(detail.stars()).isEqualTo(starRater.starsOf(player));
+            assertThat(detail.maxStars()).isEqualTo(StarRater.MAX_STARS);
+        }
+    }
+
+    @Test
+    void aPlayerIndexOutsideTheRosterIsRejected() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.playerDetail(season, -1))
+                .withMessageContaining("was -1");
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.playerDetail(season, 4))
+                .withMessageContaining("between 0 and 3, was 4");
+    }
+
+    @Test
+    void thePlayerDetailNeedsTheSeasonAndTheUserTeam() {
+        Season withoutUser = new Season(singleGroupLeague(null));
+
+        assertThatNullPointerException().isThrownBy(() -> presenter.playerDetail(null, 0));
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.playerDetail(withoutUser, 0));
     }
 
     @Test

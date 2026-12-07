@@ -81,6 +81,11 @@
     <string name="league_column_goals">Gol</string>
     <string name="league_column_points">Pt</string>
     <string name="league_goals">%1$d-%2$d</string>
+    <string name="league_column_player_name">Nome</string>
+    <string name="league_column_player_role">Ruolo</string>
+    <string name="league_column_player_stars">Stelle</string>
+    <string name="league_done">Fatto</string>
+    <string name="league_skill_description">%1$s: %2$d su %3$d</string>
 
     <string name="league_preparing_generating">Preparazione del campionato…</string>
     <string name="league_preparing_loading">Caricamento del campionato…</string>

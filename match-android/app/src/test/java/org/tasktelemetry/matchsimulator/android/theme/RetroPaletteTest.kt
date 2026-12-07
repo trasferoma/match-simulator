@@ -25,6 +25,15 @@ class RetroPaletteTest {
     )
 
     @TestFactory
+    fun boardsAndTabsAreReadable(): List<DynamicTest> = readable(
+        ColorPair("dimTileText on dimTile", colors.dimTileText, colors.dimTile),
+        ColorPair("boardText on board", colors.boardText, colors.board),
+        ColorPair("tileText on board", colors.tileText, colors.board),
+        ColorPair("mutedText on board", colors.mutedText, colors.board),
+        ColorPair("userRowText on userRowBackground", colors.userRowText, colors.userRowBackground),
+    )
+
+    @TestFactory
     fun textIsReadableOnTheScreenAndOnTheMatchBackgrounds(): List<DynamicTest> = readable(
         ColorPair("bodyText on screenBackground", colors.bodyText, colors.screenBackground),
         ColorPair("mutedText on screenBackground", colors.mutedText, colors.screenBackground),

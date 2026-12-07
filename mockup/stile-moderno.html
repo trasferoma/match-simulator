@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Match Simulator — mock-up stile moderno</title>
+<style>
+  :root { --bg:#0b0e13; --surface:#141922; --surface2:#1c2330; --line:#262f3d; --ink:#e9eef5; --muted:#8693a5;
+          --accent:#4fd1c5; --accent-ink:#06211f; --gold:#f5b942; --danger:#f2766d; --pitch:#1f6f54; --pitch2:#1a5f48; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#06080b; color:var(--ink); font-family:"Segoe UI",Inter,Roboto,system-ui,sans-serif; }
+  header { max-width:1240px; margin:32px auto 8px; padding:0 24px; }
+  header h1 { margin:0 0 6px; font-size:22px; letter-spacing:-.01em; }
+  header p { margin:0; color:var(--muted); font-size:14px; line-height:1.5; max-width:780px; }
+  .screens { display:flex; gap:28px; flex-wrap:wrap; justify-content:center; max-width:1240px; margin:24px auto 48px; padding:0 24px; }
+  figure { margin:0; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  figcaption { font-size:13px; color:var(--muted); text-align:center; max-width:340px; line-height:1.4; }
+  figcaption b { color:var(--ink); }
+  .phone { width:340px; height:700px; background:var(--bg); border-radius:38px; border:10px solid #1b2028; display:flex; flex-direction:column; overflow:hidden;
+           box-shadow:0 20px 50px rgba(0,0,0,.55); }
+  .status { height:28px; font-size:11px; color:var(--muted); display:flex; justify-content:space-between; padding:8px 20px 0; }
+  .content { flex:1; overflow:hidden; padding:10px 18px 14px; display:flex; flex-direction:column; gap:12px; }
+  .navbar { height:20px; display:flex; justify-content:center; align-items:center; }
+  .navbar span { width:104px; height:4px; border-radius:2px; background:#3a4454; }
+  h2 { margin:0; font-size:26px; letter-spacing:-.02em; font-weight:700; }
+  .sub { color:var(--muted); font-size:13px; margin-top:-8px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:14px 16px; }
+  .btn { display:flex; align-items:center; justify-content:space-between; background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:15px 16px; font-size:15px; font-weight:600; }
+  .btn small { display:block; font-weight:400; color:var(--muted); font-size:12px; margin-top:2px; }
+  .btn::after { content:"›"; color:var(--muted); font-size:22px; }
+  .btn.off { opacity:.45; }
+  .btn.primary { background:linear-gradient(135deg,#4fd1c5,#38b2ac); color:var(--accent-ink); border:0; }
+  .btn.primary small { color:#0b4a45; } .btn.primary::after { color:#0b4a45; }
+  .pill { display:inline-block; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--accent); background:rgba(79,209,197,.12); border-radius:20px; padding:3px 10px; }
+  .next { background:linear-gradient(160deg,#1b2a3a,#141922 60%); }
+  .vs { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; margin:14px 0 4px; text-align:center; }
+  .crest { width:46px; height:46px; border-radius:14px; margin:0 auto 6px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; }
+  .crest.a { background:#27506e; color:#cfe9ff; } .crest.b { background:#5a3a2b; color:#ffe0cc; }
+  .vs .tn { font-size:12.5px; line-height:1.25; font-weight:600; }
+  .vs .x { color:var(--muted); font-size:12px; }
+  .nav { margin-top:auto; display:grid; grid-template-columns:repeat(3,1fr); background:var(--surface); border:1px solid var(--line); border-radius:22px; padding:8px; }
+  .nav div { text-align:center; font-size:11px; color:var(--muted); padding:8px 0; border-radius:16px; }
+  .nav div.on { background:var(--surface2); color:var(--accent); font-weight:600; }
+  .nav b { display:block; font-size:17px; margin-bottom:2px; font-weight:400; }
+  .thead,.trow { display:grid; grid-template-columns:26px 1fr 26px 34px 34px; gap:4px; align-items:center; font-size:12.5px; padding:9px 12px; }
+  .thead { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.06em; padding-bottom:4px; }
+  .trow { border-radius:12px; } .trow .n,.thead .n { text-align:right; color:var(--muted); } .trow .pts { text-align:right; font-weight:700; }
+  .trow .pos { color:var(--muted); } .trow.up .pos { color:var(--accent); font-weight:700; } .trow.down .pos { color:var(--danger); font-weight:700; }
+  .trow.me { background:rgba(245,185,66,.12); outline:1px solid rgba(245,185,66,.5); font-weight:600; }
+  .gap { text-align:center; color:var(--muted); letter-spacing:.3em; font-size:12px; padding:2px; }
+  .legend { display:flex; gap:14px; font-size:11px; color:var(--muted); margin-top:auto; }
+  .legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
+  .player { display:grid; grid-template-columns:38px 1fr auto; gap:8px; align-items:center; padding:9px 4px; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .player:last-child { border-bottom:0; }
+  .role { font-size:10.5px; font-weight:700; text-align:center; border-radius:8px; padding:3px 0; letter-spacing:.04em; }
+  .role.por { background:rgba(245,185,66,.16); color:var(--gold); } .role.dif { background:rgba(96,165,250,.16); color:#7db8ff; }
+  .role.cen { background:rgba(79,209,197,.16); color:var(--accent); } .role.att { background:rgba(242,118,109,.16); color:var(--danger); }
+  .stars { color:var(--gold); letter-spacing:2px; font-size:13px; } .stars i { font-style:normal; color:#3a4454; }
+  .score { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:6px; }
+  .score .tn { font-size:13px; font-weight:600; line-height:1.25; } .score .tn.r { text-align:right; }
+  .score .tn span { display:block; color:var(--muted); font-weight:400; font-size:11.5px; }
+  .goals { text-align:center; font-size:34px; font-weight:800; letter-spacing:.04em; font-variant-numeric:tabular-nums; }
+  .minute { text-align:center; font-size:12px; color:var(--accent); margin-top:-4px; font-weight:600; }
+  .pitch { position:relative; height:70px; border-radius:16px; overflow:hidden; display:grid; grid-template-columns:repeat(5,1fr); border:1px solid #2a8a69; }
+  .pitch div { background:var(--pitch); } .pitch div:nth-child(even) { background:var(--pitch2); }
+  .pitch .ball { position:absolute; left:68%; top:17px; width:36px; height:36px; border-radius:50%; background:var(--accent); color:var(--accent-ink);
+                 display:flex; align-items:center; justify-content:center; font-weight:800; box-shadow:0 4px 12px rgba(0,0,0,.4); }
+  .feed { display:flex; flex-direction:column; gap:8px; margin-top:auto; }
+  .feed p { margin:0; font-size:13px; line-height:1.4; color:var(--muted); }
+  .feed p.last { color:var(--ink); background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:12px; padding:9px 11px; font-weight:600; }
+  footer { max-width:1240px; margin:0 auto 40px; padding:0 24px; font-size:12.5px; color:var(--muted); line-height:1.55; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Match Simulator — mock-up dello stile moderno</h1>
+  <p>Stesse schermate dello stile attuale, pensate per l'alternativa «moderna»: fondo scuro morbido, schede arrotondate, un solo colore d'accento (turchese) e l'oro riservato a stelle e alla tua squadra, caratteri di sistema senza pixel. Nomi, risultati e stelle sono inventati.</p>
+</header>
+<div class="screens">
+
+<figure>
+  <div class="phone"><div class="status"><span>13:08</span><span>●●● 94%</span></div>
+    <div class="content">
+      <div style="margin-top:34px"><div class="pill">Stagione 2026-27</div></div>
+      <h2>Match Simulator</h2><div class="sub">Scegli come iniziare</div>
+      <div class="btn primary"><div>Continua<small>Solferino Basso City · Giornata 3</small></div></div>
+      <div class="btn"><div>Nuovo campionato<small>Scegli tu la squadra</small></div></div>
+      <div class="btn"><div>Nuovo generato<small>Squadre e calendario casuali</small></div></div>
+      <div class="btn"><div>Amichevole<small>Una partita, senza stagione</small></div></div>
+    </div><div class="navbar"><span></span></div></div>
+  <figcaption><b>Avvio.</b> Continua è l'azione principale, in turchese; le altre sono schede quiete.</figcaption>
+</figure>
+
+<figure>
+  <div class="phone"><div class="status"><span>13:08</span><span>●●● 94%</span></div>
+    <div class="content">
+      <div><div class="pill">Serie A · Giornata 3</div></div>
+      <h2>Solferino Basso City</h2>
+      <div class="card next">
+        <div class="sub" style="margin:0">Prossima partita · in casa</div>
+        <div class="vs"><div><div class="crest a">SB</div><div class="tn">Solferino Basso City</div></div><div class="x">vs</div><div><div class="crest b">P</div><div class="tn">Pontelago 1920</div></div></div>
+      </div>
+      <div class="btn primary"><div>Gioca la partita<small>Solo azioni importanti · Partita intera</small></div></div>
+      <div class="card"><div class="sub" style="margin:0 0 4px">Ultimo risultato</div><b>Virtus Quarzena 2 – 3 Solferino Basso City</b></div>
+      <div class="nav"><div class="on"><b>◉</b>Partita</div><div><b>☰</b>Classifica</div><div><b>♟</b>Squadra</div></div>
+    </div><div class="navbar"><span></span></div></div>
+  <figcaption><b>Schermata principale.</b> Una scheda grande per la prossima partita; Classifica e La squadra stanno in una barra in basso, raggiungibile con il pollice.</figcaption>
+</figure>
+
+<figure>
+  <div class="phone"><div class="status"><span>13:09</span><span>●●● 94%</span></div>
+    <div class="content">
+      <h2>Classifica</h2><div class="sub">Serie A · dopo la Giornata 2</div>
+      <div class="card" style="padding:8px 4px">
+        <div class="thead"><span>#</span><span>Squadra</span><span class="n">G</span><span class="n">DR</span><span class="n">Pt</span></div>
+        <div class="trow up"><span class="pos">1</span><span class="tn">Virtus Quarzena</span><span class="n">2</span><span class="n">+4</span><span class="pts">6</span></div><div class="trow up"><span class="pos">2</span><span class="tn">Pontelago 1920</span><span class="n">2</span><span class="n">+3</span><span class="pts">6</span></div><div class="trow"><span class="pos">3</span><span class="tn">Aurelia Nova</span><span class="n">2</span><span class="n">+2</span><span class="pts">4</span></div><div class="trow"><span class="pos">4</span><span class="tn">FC Valdarno Alto</span><span class="n">2</span><span class="n">+1</span><span class="pts">4</span></div><div class="trow"><span class="pos">5</span><span class="tn">Sporting Mirandola</span><span class="n">2</span><span class="n">0</span><span class="pts">3</span></div><div class="gap">· · ·</div><div class="trow"><span class="pos">17</span><span class="tn">Atletico Roccaverde</span><span class="n">2</span><span class="n">−2</span><span class="pts">1</span></div><div class="trow"><span class="pos">18</span><span class="tn">Pro Calvana</span><span class="n">2</span><span class="n">−3</span><span class="pts">1</span></div><div class="trow me down"><span class="pos">19</span><span class="tn">Solferino Basso City</span><span class="n">2</span><span class="n">−4</span><span class="pts">0</span></div><div class="trow down"><span class="pos">20</span><span class="tn">Borgo San Fedele</span><span class="n">2</span><span class="n">−5</span><span class="pts">0</span></div>
+      </div>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Promozione</span><span><i style="background:var(--danger)"></i>Retrocessione</span><span><i style="background:var(--gold)"></i>Tu</span></div>
+    </div><div class="navbar"><span></span></div></div>
+  <figcaption><b>Classifica.</b> La tua riga in oro; posizioni colorate per zona. Le righe nascoste si scorrono.</figcaption>
+</figure>
+
+<figure>
+  <div class="phone"><div class="status"><span>13:09</span><span>●●● 94%</span></div>
+    <div class="content">
+      <h2>La squadra</h2><div class="sub">3-5-2 · Allenatore Franco Benedetti · ambizione media</div>
+      <div class="card" style="padding:6px 14px"><div class="player"><span class="role por">POR</span><span class="pname">Marco Bellandi</span><span class="stars">★★★<i>★★</i></span></div><div class="player"><span class="role dif">DIF</span><span class="pname">Luca Sannazzari</span><span class="stars">★★★<i>★★</i></span></div><div class="player"><span class="role dif">DIF</span><span class="pname">Cesare Barolizzi</span><span class="stars">★★<i>★★★</i></span></div><div class="player"><span class="role dif">DIF</span><span class="pname">Tullio Gerosa</span><span class="stars">★★★<i>★★</i></span></div><div class="player"><span class="role dif">DIF</span><span class="pname">Enzo Marchioni</span><span class="stars">★★<i>★★★</i></span></div><div class="player"><span class="role cen">CEN</span><span class="pname">Luciano Ricciardesi</span><span class="stars">★★★★<i>★</i></span></div><div class="player"><span class="role cen">CEN</span><span class="pname">Dario Pellegrini</span><span class="stars">★★★<i>★★</i></span></div><div class="player"><span class="role cen">CEN</span><span class="pname">Aldo Fontanesi</span><span class="stars">★★<i>★★★</i></span></div><div class="player"><span class="role cen">CEN</span><span class="pname">Nico Vasapollo</span><span class="stars">★★★<i>★★</i></span></div><div class="player"><span class="role att">ATT</span><span class="pname">Riccardo Pallavicci</span><span class="stars">★★★★★<i></i></span></div><div class="player"><span class="role att">ATT</span><span class="pname">Ivo Cantarelli</span><span class="stars">★★★<i>★★</i></span></div></div>
+      <div class="sub" style="margin:0">Cinque stelle: un vero talento, rarissimo in una squadra media.</div>
+    </div><div class="navbar"><span></span></div></div>
+  <figcaption><b>La squadra.</b> Ruolo come etichetta colorata, stelle in oro. Qui le stelle seguono la nuova scala: la media di Serie A è a tre stelle.</figcaption>
+</figure>
+
+<figure>
+  <div class="phone"><div class="status"><span>13:10</span><span>●●● 93%</span></div>
+    <div class="content">
+      <div class="score"><div class="tn">Solferino Basso City<span>3-5-2 poss.</span></div><div class="goals">1 – 0</div><div class="tn r">Pontelago 1920<span>4-5-1 contr.</span></div></div>
+      <div class="minute">34'</div>
+      <div class="pitch"><div></div><div></div><div></div><div></div><div></div><span class="ball">‹</span></div>
+      <div class="btn primary" style="justify-content:center"><div>Panchina</div></div>
+      <div class="feed">
+        <p>31' Luca Sannazzari gioca la palla in avanti.</p>
+        <p>33' Luciano Ricciardesi mette un cross invitante in area.</p>
+        <p class="last">34' Gol! Riccardo Pallavicci (Solferino Basso City) batte Perlasca di testa.</p>
+      </div>
+    </div><div class="navbar"><span></span></div></div>
+  <figcaption><b>Partita.</b> Tabellone pulito, campo a fasce morbide, ultimo evento in evidenza con il filetto turchese.</figcaption>
+</figure>
+
+</div>
+<footer>Mock-up statico, senza logica: serve solo a giudicare la grafica. Lo stile attuale (retro) resta come opzione «legacy».</footer>
+</body>
+</html>

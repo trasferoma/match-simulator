@@ -18,6 +18,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Preparing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundFailed
@@ -497,6 +498,68 @@ class LeagueViewModelTest {
             settle()
 
             assertThat(stateAs<TeamSheet>().squad.teamName()).isEqualTo(home.home.teamName())
+        }
+
+        @Test
+        fun aPlayerOpensTheDetailOfThePlayerAtThatPositionOfTheSquad() {
+            openHomeOnSavedSeason()
+            model.openSquad()
+            settle()
+            val sheet = stateAs<TeamSheet>()
+
+            sheet.squad.players().indices.forEach { index ->
+                model.openPlayer(index)
+                settle()
+                val detail = stateAs<PlayerSheet>()
+                val listed = sheet.squad.players()[index]
+                assertThat(detail.player.name()).isEqualTo(listed.name())
+                assertThat(detail.player.roleLabel()).isEqualTo(listed.roleLabel())
+                assertThat(detail.player.stars()).isEqualTo(listed.stars())
+                assertThat(detail.squad).isEqualTo(sheet.squad)
+                model.back()
+                settle()
+            }
+        }
+
+        @Test
+        fun backFromThePlayerReturnsToTheSquadAndThenToTheHome() {
+            val home = openHomeOnSavedSeason()
+            model.openSquad()
+            settle()
+            val sheet = stateAs<TeamSheet>()
+            model.openPlayer(0)
+
+            model.back()
+            settle()
+            assertThat(state()).isEqualTo(sheet)
+
+            model.back()
+            settle()
+            assertThat(state()).isEqualTo(home)
+        }
+
+        @Test
+        fun aPlayerOutsideTheSquadIsIgnored() {
+            openHomeOnSavedSeason()
+            model.openSquad()
+            settle()
+            val sheet = stateAs<TeamSheet>()
+
+            model.openPlayer(sheet.squad.players().size)
+            model.openPlayer(-1)
+            settle()
+
+            assertThat(state()).isEqualTo(sheet)
+        }
+
+        @Test
+        fun aPlayerCannotBeOpenedFromTheHome() {
+            val home = openHomeOnSavedSeason()
+
+            model.openPlayer(0)
+            settle()
+
+            assertThat(state()).isEqualTo(home)
         }
 
         @Test

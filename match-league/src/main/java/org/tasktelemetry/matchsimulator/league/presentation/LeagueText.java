@@ -8,5 +8,7 @@ public enum LeagueText {
     NEXT_MATCH_HOME,
     NEXT_MATCH_AWAY,
     FINAL_POSITION,
-    COACH_LINE
+    COACH_LINE,
+    KEY_SKILLS_TITLE,
+    OTHER_SKILLS_TITLE
 }

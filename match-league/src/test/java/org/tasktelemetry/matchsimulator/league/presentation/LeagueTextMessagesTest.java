@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.dugout.Skill;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
@@ -37,6 +38,13 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everySkillHasItsItalianMessage() {
+        for (Skill skill : Skill.values()) {
+            assertThat(italian.has(skill)).as(skill.name()).isTrue();
+        }
+    }
+
+    @Test
     void everyMessageIsFilledWithoutLeavingPlaceholders() {
         for (LeagueText text : LeagueText.values()) {
             assertThat(italian.text(text, FOUR_ARGUMENTS)).as(text.name()).doesNotContain("{");
@@ -44,8 +52,9 @@ class LeagueTextMessagesTest {
     }
 
     @Test
-    void theMessageFileHasNoKeyBeyondTheThreeEnums() {
-        int expected = LeagueText.values().length + TeamTier.values().length + Ambition.values().length;
+    void theMessageFileHasNoKeyBeyondTheFourEnums() {
+        int expected = LeagueText.values().length + Skill.values().length + TeamTier.values().length
+                + Ambition.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
     }
@@ -63,6 +72,21 @@ class LeagueTextMessagesTest {
         assertThat(italian.text(LeagueText.FINAL_POSITION, 3, "Serie B"))
                 .isEqualTo("Stagione finita: 3° posto in Serie B");
         assertThat(italian.text(LeagueText.COACH_LINE, "Bianchi")).isEqualTo("Allenatore: Bianchi");
+    }
+
+    @Test
+    void theSkillLabelsAndTitlesAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(LeagueText.KEY_SKILLS_TITLE)).isEqualTo("Chiave per il ruolo");
+        assertThat(italian.text(LeagueText.OTHER_SKILLS_TITLE)).isEqualTo("Altre abilità");
+        assertThat(italian.text(Skill.PASSING)).isEqualTo("Passaggi");
+        assertThat(italian.text(Skill.DRIBBLING)).isEqualTo("Dribbling");
+        assertThat(italian.text(Skill.SHOOTING)).isEqualTo("Tiro");
+        assertThat(italian.text(Skill.TACKLING)).isEqualTo("Contrasto");
+        assertThat(italian.text(Skill.POSITIONING)).isEqualTo("Piazzamento");
+        assertThat(italian.text(Skill.PACE)).isEqualTo("Velocità");
+        assertThat(italian.text(Skill.AERIAL)).isEqualTo("Gioco aereo");
+        assertThat(italian.text(Skill.GOALKEEPING)).isEqualTo("Parate");
+        assertThat(italian.text(Skill.STAMINA)).isEqualTo("Resistenza");
     }
 
     @Test

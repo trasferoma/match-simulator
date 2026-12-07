@@ -1,0 +1,138 @@
+package org.tasktelemetry.matchsimulator.android.league
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import org.tasktelemetry.matchsimulator.android.R
+import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
+import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
+import org.tasktelemetry.matchsimulator.android.theme.RetroTile
+import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
+import org.tasktelemetry.matchsimulator.android.theme.TitleBar
+import org.tasktelemetry.matchsimulator.league.presentation.PlayerSkillView
+
+private data class SkillColors(val text: Color, val bar: Color)
+
+@Composable
+fun PlayerDetailScreen(state: LeagueScreenState.PlayerSheet, controls: LeagueControls) {
+    val player = state.player
+    val doneLabel = stringResource(R.string.league_done)
+    val starsDescription = stringResource(R.string.dugout_stars_description, player.stars(), player.maxStars())
+    val starsText = starsOf(player.stars(), player.maxStars())
+    val starsModifier = Modifier.semantics { contentDescription = starsDescription }
+    val keyColors = SkillColors(MatchTheme.colors.boardText, MaterialTheme.colorScheme.primary)
+    val otherColors = SkillColors(MatchTheme.colors.mutedText, MatchTheme.colors.mutedText)
+    ScreenColumn {
+        val boardModifier = Modifier.weight(1f).fillMaxWidth()
+        TitleBar(player.name(), null)
+        Text(player.roleLabel(), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            starsText,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = starsModifier,
+        )
+        RetroBoard(modifier = boardModifier) {
+            val scrollModifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+            Column(modifier = scrollModifier) {
+                SkillGroup(player.keySkillsTitle(), player.keySkills(), keyColors)
+                SkillGroup(player.otherSkillsTitle(), player.otherSkills(), otherColors)
+            }
+        }
+        RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun SkillGroup(title: String, skills: List<PlayerSkillView>, colors: SkillColors) {
+    if (skills.isEmpty()) {
+        return
+    }
+    val titleModifier = Modifier.padding(vertical = MatchTheme.dimensions.smallSpacing)
+    Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = colors.text,
+        modifier = titleModifier,
+    )
+    skills.forEach { skill -> SkillRow(skill, colors) }
+}
+
+@Composable
+private fun SkillRow(skill: PlayerSkillView, colors: SkillColors) {
+    val dimensions = MatchTheme.dimensions
+    val description = stringResource(R.string.league_skill_description, skill.label(), skill.value(), skill.maxValue())
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = dimensions.smallSpacing)
+        .semantics(mergeDescendants = true) { contentDescription = description }
+    Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
+        val labelModifier = Modifier.width(dimensions.skillLabelWidth)
+        val valueModifier = Modifier.width(dimensions.skillValueWidth)
+        val valueText = skill.value().toString()
+        Text(
+            skill.label(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = labelModifier,
+        )
+        val barModifier = Modifier.weight(1f)
+        SkillBar(skill, colors.bar, barModifier)
+        Text(
+            valueText,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.text,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = valueModifier,
+        )
+    }
+}
+
+@Composable
+private fun SkillBar(skill: PlayerSkillView, barColor: Color, modifier: Modifier) {
+    val colors = MatchTheme.colors
+    val trackModifier = modifier
+        .padding(horizontal = MatchTheme.dimensions.smallSpacing)
+        .height(MatchTheme.dimensions.skillBarHeight)
+        .background(colors.tileShade)
+    val fillFraction = fillFractionOf(skill)
+    val fillModifier = Modifier
+        .fillMaxWidth(fillFraction)
+        .fillMaxHeight()
+        .background(barColor)
+    Box(modifier = trackModifier) {
+        Box(modifier = fillModifier)
+    }
+}
+
+private fun fillFractionOf(skill: PlayerSkillView): Float {
+    if (skill.maxValue() <= 0) {
+        return 0f
+    }
+    val fraction = skill.value().toFloat() / skill.maxValue()
+    return fraction.coerceIn(0f, 1f)
+}

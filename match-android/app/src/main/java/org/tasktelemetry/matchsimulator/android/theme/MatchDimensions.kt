@@ -34,6 +34,11 @@ data class MatchDimensions(
     val standingsNumberWidth: Dp,
     val standingsGoalsWidth: Dp,
     val standingsPointsWidth: Dp,
+    val squadRoleWidth: Dp,
+    val squadStarsWidth: Dp,
+    val skillLabelWidth: Dp,
+    val skillValueWidth: Dp,
+    val skillBarHeight: Dp,
 ) {
 
     companion object {
@@ -65,6 +70,11 @@ data class MatchDimensions(
             standingsNumberWidth = 24.dp,
             standingsGoalsWidth = 48.dp,
             standingsPointsWidth = 32.dp,
+            squadRoleWidth = 104.dp,
+            squadStarsWidth = 88.dp,
+            skillLabelWidth = 120.dp,
+            skillValueWidth = 36.dp,
+            skillBarHeight = 10.dp,
         )
     }
 }

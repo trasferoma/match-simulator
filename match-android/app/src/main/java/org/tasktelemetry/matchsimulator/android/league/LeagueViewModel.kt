@@ -18,6 +18,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Preparing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundFailed
@@ -86,6 +87,8 @@ class LeagueViewModel(
     override fun selectTable(index: Int) = enqueue { selectStandingsTable(index) }
 
     override fun openSquad() = enqueue(::openSquadScreen)
+
+    override fun openPlayer(index: Int) = enqueue { openPlayerScreen(index) }
 
     override fun confirmExitWithoutSave() = enqueue(::leaveWithoutSaving)
 
@@ -296,6 +299,16 @@ class LeagueViewModel(
         screen.value = TeamSheet(squad)
     }
 
+    private fun openPlayerScreen(index: Int) {
+        val current = screen.value as? TeamSheet ?: return
+        if (index !in current.squad.players().indices) {
+            return
+        }
+        val currentSeason = requireSeason()
+        val player = presenter.playerDetail(currentSeason, index)
+        screen.value = PlayerSheet(player, current.squad)
+    }
+
     private fun leaveWithoutSaving() {
         val current = screen.value as? Home ?: return
         if (!current.exitWithoutSaveRequested) {
@@ -317,6 +330,7 @@ class LeagueViewModel(
             is Start, is Preparing, is Playing -> Unit
             is LoadFailed, is LeagueFailed, is ChoosingTeam -> returnToStart()
             is Home -> goBackFromHome(current)
+            is PlayerSheet -> screen.value = TeamSheet(current.squad)
             is Standings, is TeamSheet, is NextMatch, is RoundFailed -> showHome()
         }
     }

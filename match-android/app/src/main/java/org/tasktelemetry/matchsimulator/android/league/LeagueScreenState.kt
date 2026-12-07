@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
+import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.StandingsBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
@@ -44,6 +45,8 @@ sealed interface LeagueScreenState {
     data class Standings(val board: StandingsBoardView, val selectedTable: Int) : LeagueScreenState
 
     data class TeamSheet(val squad: SquadView) : LeagueScreenState
+
+    data class PlayerSheet(val player: PlayerDetailView, val squad: SquadView) : LeagueScreenState
 
     data class NextMatch(val home: LeagueHomeView, val viewMode: MatchViewMode) : LeagueScreenState
 

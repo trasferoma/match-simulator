@@ -1,12 +1,16 @@
 package org.tasktelemetry.matchsimulator.league.presentation;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.dugout.RoleSkills;
 import org.tasktelemetry.matchsimulator.dugout.RoleWording;
+import org.tasktelemetry.matchsimulator.dugout.Skill;
 import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
@@ -28,16 +32,19 @@ public final class LeaguePresenter {
     private final RoleWording roleWording;
     private final StandingsCalculator standingsCalculator;
     private final StarRater starRater;
+    private final RoleSkills roleSkills;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
             RoleWording roleWording,
             StandingsCalculator standings,
-            StarRater stars) {
+            StarRater stars,
+            RoleSkills skills) {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
         this.roleWording = Objects.requireNonNull(roleWording, "role wording must not be null");
         this.standingsCalculator = Objects.requireNonNull(standings, "standings calculator must not be null");
         this.starRater = Objects.requireNonNull(stars, "star rater must not be null");
+        this.roleSkills = Objects.requireNonNull(skills, "role skills must not be null");
     }
 
     public static LeaguePresenter italian() {
@@ -45,8 +52,9 @@ public final class LeaguePresenter {
         UserMessages liveMessages = UserMessages.italian();
         RoleWording roleWording = new RoleWording(liveMessages);
         StandingsCalculator standings = new StandingsCalculator();
-        StarRater stars = new StarRater();
-        return new LeaguePresenter(leagueMessages, roleWording, standings, stars);
+        RoleSkills skills = new RoleSkills();
+        StarRater stars = new StarRater(skills);
+        return new LeaguePresenter(leagueMessages, roleWording, standings, stars, skills);
     }
 
     static UserMessages italianMessages() {
@@ -90,6 +98,51 @@ public final class LeaguePresenter {
                 .map(this::describePlayer)
                 .toList();
         return new SquadView(squad.name(), coachLine, ambitionLabel, StarRater.MAX_STARS, players);
+    }
+
+    public PlayerDetailView playerDetail(Season season, int playerIndex) {
+        Player player = playerAt(season, playerIndex);
+        String roleLabel = roleWording.describe(player.role());
+        int stars = starRater.starsOf(player);
+        String keySkillsTitle = messages.text(LeagueText.KEY_SKILLS_TITLE);
+        List<PlayerSkillView> keySkills = describeKeySkills(player);
+        String otherSkillsTitle = messages.text(LeagueText.OTHER_SKILLS_TITLE);
+        List<PlayerSkillView> otherSkills = describeOtherSkills(player);
+        return new PlayerDetailView(player.name(), roleLabel, stars, StarRater.MAX_STARS, keySkillsTitle,
+                keySkills, otherSkillsTitle, otherSkills);
+    }
+
+    private Player playerAt(Season season, int playerIndex) {
+        String userTeamName = userTeamNameOf(season);
+        LeagueTeam team = season.league().teamNamed(userTeamName);
+        List<Player> players = team.squad().players();
+        boolean indexInRoster = playerIndex >= 0 && playerIndex < players.size();
+        if (!indexInRoster) {
+            String message = "player index must be between 0 and " + (players.size() - 1) + ", was "
+                    + playerIndex;
+            throw new IllegalArgumentException(message);
+        }
+        return players.get(playerIndex);
+    }
+
+    private List<PlayerSkillView> describeKeySkills(Player player) {
+        List<Skill> keySkills = roleSkills.keySkillsOf(player.role());
+        return keySkills.stream()
+                .map(skill -> describeSkill(skill, player))
+                .toList();
+    }
+
+    private List<PlayerSkillView> describeOtherSkills(Player player) {
+        return Arrays.stream(Skill.values())
+                .filter(skill -> !roleSkills.isKeySkill(player.role(), skill))
+                .map(skill -> describeSkill(skill, player))
+                .toList();
+    }
+
+    private PlayerSkillView describeSkill(Skill skill, Player player) {
+        String label = messages.text(skill);
+        int value = skill.valueIn(player.attributes());
+        return new PlayerSkillView(label, value, PlayerAttributes.MAX_VALUE);
     }
 
     private String userTeamNameOf(Season season) {

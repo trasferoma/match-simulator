@@ -35,6 +35,8 @@ interface LeagueControls {
 
     fun openSquad()
 
+    fun openPlayer(index: Int)
+
     fun confirmExitWithoutSave()
 
     fun cancelExit()
