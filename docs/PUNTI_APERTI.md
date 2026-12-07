@@ -231,12 +231,6 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Alternative:** uniformare le guardie di `MatchResult` a quelle di `Fixture`; lasciare com'è.
 - **Dal:** 2026-12-06.
 
-### Luoghi dei cataloghi con base reale e qualificatore
-- **Oggi:** nessun luogo o formula coincide con un comune o un club reale, ma alcuni suonano reali (base reale più qualificatore: «Solferino Basso», «Mirabello Sud», «Falconara Mare», «Vallombrosa Alta» e simili).
-- **Segnalato anche dalla revisione finale:** Tavolara, Rondinara, Falconara, Solferino e Vallombrosa sono toponimi reali, e «Borgoluce» è un marchio reale; il rischio è l'omonimia con club minori (per esempio «AS Tavolara»), che `FictionalNamesTest` non copre perché confronta solo i club del file dei dati.
-- **Alternative:** sostituirli con nomi interamente inventati; lasciarli.
-- **Dal:** 2026-12-06.
-
 ### Il tetto della forza generabile è 80
 - **Oggi:** la guardia del generatore tiene conto di scarto di ruolo, scarto individuale, talenti e compensazione, ma non dello scarto d'età: il generatore taglia ogni attributo a 1-100, e un talento giovane in portiere vicino al tetto può perdere un po' della compensazione. La forza massima generabile è 80 (portiere a 100 con il suo scarto di ruolo e quello individuale). Se la curva della Serie A ne chiedesse di più, il tetto è già punto aperto della SPEC.
 - **Da decidere:** se la taratura lo richiede, come si alza il tetto.
@@ -334,4 +328,26 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 ### In orizzontale il campo «Rivediamo l'azione» diventa una striscia minuscola
 - **Oggi:** con il telefono ruotato il campo occupa poca altezza e non si legge; il limite c'era già prima del campionato e la rotazione non fa perdere la partita.
 - **Alternative:** altezza minima del campo in orizzontale; bloccare la partita in verticale.
+- **Dal:** 2026-12-07.
+
+## Nomi delle squadre «Città Suffisso»
+
+### Il test sulla media delle rose con le età è rosso già prima dei nomi
+- **Oggi:** `SquadGeneratorAgeTest.theMeanOfEveryRosterStaysWithinHalfAPointOfTheSameRosterWithoutPenalties` fallisce con il seme 20261206 e la rosa da 16 (media 0,5617 contro la soglia 0,5), identico su una copia pulita dell'ultimo commit; il generatore delle rose non usa i nomi. Non è stato toccato.
+- **Da decidere:** se alzare la soglia, cambiare il seme del test o correggere il generatore delle rose.
+- **Dal:** 2026-12-07.
+
+### Le guardie di forma di `NameCatalog` nominano la voce ma non il file
+- **Oggi:** un elenco con una voce fuori forma o troppo lunga lancia un errore che cita la voce; il file (`cities.txt` o `suffixes.txt`) non compare perché il catalogo non lo conosce. Il lettore cita il file solo per elenco vuoto e doppioni.
+- **Alternative:** far avvolgere l'errore a `NameCatalogReader`, che conosce il file; lasciare com'è.
+- **Dal:** 2026-12-07.
+
+### I titoli e la frase della prossima partita tengono i puntini oltre la seconda riga
+- **Oggi:** `TitleBox` e `InfoBar` ammettono due righe e conservano i puntini se il testo ne supera due; la classifica non li ha più. Con il nome più lungo generabile (24 caratteri) nessuna schermata provata sull'emulatore ha mostrato puntini.
+- **Alternative:** togliere i puntini come in classifica (il testo oltre la seconda riga verrebbe tagliato in silenzio); lasciarli come rete di sicurezza.
+- **Dal:** 2026-12-07.
+
+### Alcuni suffissi sono nomi comuni ma anche marchi o soprannomi di squadre reali
+- **Oggi:** «Ironsides», «Zeppelins», «Wolverines» e «Titans» sono nomi comuni, ma suonano come marchi o soprannomi sportivi esistenti («Titans» è richiesto dalla specifica); «Griffins» e «Gryphons» sono lo stesso animale scritto in due modi. Nessuna regola dei suffissi è violata. Il progetto è non commerciale.
+- **Alternative:** togliere i suffissi più esposti (cambia l'ordine del file e quindi tutte le leghe generate); lasciarli.
 - **Dal:** 2026-12-07.

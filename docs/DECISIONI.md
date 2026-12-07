@@ -16,7 +16,7 @@ Principi che valgono per **ogni** funzionalità, presente o futura. Il comportam
   convenzioni che si seguono e basta (linguaggio, librerie, nomi), se la fonte non dà un motivo.
 - **Chi aggiorna e quando:** `CLAUDE.md`, sezione «Documenti».
 
-Nelle fonti, «SPEC» è la specifica della prima versione, `C:\build\git\spec\match-misulator\spec-motore-partita-v1.md`.
+Nelle «SPEC» è la specifica della prima versione, `C:\build\git\spec\match-misulator\spec-motore-partita-v1.md`.
 
 ## Decisioni
 
@@ -133,6 +133,10 @@ Nelle fonti, «SPEC» è la specifica della prima versione, `C:\build\git\spec\m
   l'amichevole e la riga di comando. Perché: lo stesso giocatore mostra le stesse stelle in ogni schermata, e uno di serie
   bassa non appare forte come uno di serie alta; una finestra relativa alla squadra o alla serie nasconderebbe la distanza
   fra le serie. Fonte: specifica «livello giocatori»; `StarScale`, `StarScaleDeriver`, `StarRater`.
+- **D66. Il nome completo di una squadra è la sua identità; ogni altra forma, come la sigla, si deriva dal nome e non si
+  salva.** Perché: classifica, calendario, risultati, salvataggio e spareggi usano il nome come chiave; una forma salvata
+  a parte potrebbe non coincidere più con il nome, e i salvataggi esistenti restano validi senza cambiare formato.
+  Fonte: specifica «nomi delle squadre»; `TeamShortNameConverter`, `TeamNameSelector`.
 
 ### Tecnologia
 

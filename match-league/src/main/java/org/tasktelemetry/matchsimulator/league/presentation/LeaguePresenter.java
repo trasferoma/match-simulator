@@ -1,8 +1,10 @@
 package org.tasktelemetry.matchsimulator.league.presentation;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.dugout.RoleSkills;
@@ -12,6 +14,7 @@ import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
@@ -102,9 +105,7 @@ public final class LeaguePresenter {
         String coachName = squad.coach().name();
         String coachLine = messages.text(LeagueText.COACH_LINE, coachName);
         String ambitionLabel = describeAmbitionOf(team);
-        List<SquadPlayerView> players = squad.players().stream()
-                .map(this::describePlayer)
-                .toList();
+        List<SquadPlayerView> players = describePlayersByRoleThenStars(squad.players());
         return new SquadView(squad.name(), coachLine, ambitionLabel, StarRater.MAX_STARS, players);
     }
 
@@ -244,10 +245,34 @@ public final class LeaguePresenter {
                 row.losses(), row.goalsFor(), row.goalsAgainst(), row.points(), isUserTeam);
     }
 
-    private SquadPlayerView describePlayer(Player player) {
-        String roleLabel = roleWording.describe(player.role());
+    private List<SquadPlayerView> describePlayersByRoleThenStars(List<Player> roster) {
+        Comparator<RatedPlayer> byRole = Comparator.comparing(RatedPlayer::role);
+        Comparator<RatedPlayer> byStarsDescending = Comparator.comparingInt(RatedPlayer::stars).reversed();
+        Comparator<RatedPlayer> byRoleThenStars = byRole.thenComparing(byStarsDescending);
+        return IntStream.range(0, roster.size())
+                .mapToObj(rosterIndex -> ratePlayerAt(roster, rosterIndex))
+                .sorted(byRoleThenStars)
+                .map(this::describePlayer)
+                .toList();
+    }
+
+    private RatedPlayer ratePlayerAt(List<Player> roster, int rosterIndex) {
+        Player player = roster.get(rosterIndex);
         int stars = starRater.starsOf(player);
-        return new SquadPlayerView(player.name(), roleLabel, stars);
+        return new RatedPlayer(rosterIndex, player, stars);
+    }
+
+    private SquadPlayerView describePlayer(RatedPlayer ratedPlayer) {
+        Player player = ratedPlayer.player();
+        String roleLabel = roleWording.describe(player.role());
+        return new SquadPlayerView(player.name(), roleLabel, ratedPlayer.stars(), ratedPlayer.rosterIndex());
+    }
+
+    private record RatedPlayer(int rosterIndex, Player player, int stars) {
+
+        Role role() {
+            return player.role();
+        }
     }
 
     private Fixture userFixtureOf(Season season) {

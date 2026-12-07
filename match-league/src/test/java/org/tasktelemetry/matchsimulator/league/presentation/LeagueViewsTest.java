@@ -129,6 +129,13 @@ class LeagueViewsTest {
     }
 
     @Test
+    void squadPlayerRejectsANegativeRosterIndex() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new SquadPlayerView("Bianchi", "Portiere", 3, -1))
+                .withMessageContaining("Bianchi");
+    }
+
+    @Test
     void squadViewRejectsAPlayerWithMoreStarsThanTheMaximum() {
         List<SquadPlayerView> players = List.of(player("Bianchi", 6));
 
@@ -143,8 +150,8 @@ class LeagueViewsTest {
         assertThatNullPointerException().isThrownBy(() -> new SquadView("Rossi", null, "Salvezza", 5, List.of()));
         assertThatNullPointerException().isThrownBy(() -> new SquadView("Rossi", "Allenatore", null, 5, List.of()));
         assertThatNullPointerException().isThrownBy(() -> new SquadView("Rossi", "Allenatore", "Salvezza", 5, null));
-        assertThatNullPointerException().isThrownBy(() -> new SquadPlayerView(null, "Portiere", 3));
-        assertThatNullPointerException().isThrownBy(() -> new SquadPlayerView("Bianchi", null, 3));
+        assertThatNullPointerException().isThrownBy(() -> new SquadPlayerView(null, "Portiere", 3, 0));
+        assertThatNullPointerException().isThrownBy(() -> new SquadPlayerView("Bianchi", null, 3, 0));
     }
 
     private static StandingsLineView line(String teamName, boolean userTeam) {
@@ -160,7 +167,7 @@ class LeagueViewsTest {
     }
 
     private static SquadPlayerView player(String name, int stars) {
-        return new SquadPlayerView(name, "Portiere", stars);
+        return new SquadPlayerView(name, "Portiere", stars, 0);
     }
 
     private static SquadView squad(List<SquadPlayerView> players, int maxStars) {

@@ -46,6 +46,8 @@ class LeaguePresenterTest {
     private static final int DEFENDER_INDEX = 1;
     private static final int PLAIN_PLAYERS_KEPT = 3;
     private static final int USER_PLAYER_INDEX = 3;
+    private static final PlayerAttributes STRONG_ATTRIBUTES = new PlayerAttributes(95, 95, 95, 95, 95, 95, 95, 95, 95);
+    private static final PlayerAttributes WEAK_ATTRIBUTES = new PlayerAttributes(20, 20, 20, 20, 20, 20, 20, 20, 20);
 
     private final LeaguePresenter presenter = LeaguePresenter.italian();
     private final StandingsCalculator calculator = new StandingsCalculator();
@@ -247,7 +249,7 @@ class LeaguePresenterTest {
     }
 
     @Test
-    void squadShowsNameCoachAmbitionAndPlayersInTheRosterOrder() {
+    void squadShowsNameCoachAmbitionAndPlayersByRole() {
         Season season = new Season(singleGroupLeague("Rossi"));
 
         SquadView view = presenter.squad(season);
@@ -282,8 +284,8 @@ class LeaguePresenterTest {
         Season firstSeriesSeason = new Season(leagueWithTheUserPlayer("A", TeamTier.STRONG, player));
         Season thirdSeriesSeason = new Season(leagueWithTheUserPlayer("C", TeamTier.WEAK, player));
 
-        int firstSeriesStars = presenter.squad(firstSeriesSeason).players().get(USER_PLAYER_INDEX).stars();
-        int thirdSeriesStars = presenter.squad(thirdSeriesSeason).players().get(USER_PLAYER_INDEX).stars();
+        int firstSeriesStars = starsOfRosterPlayer(firstSeriesSeason, USER_PLAYER_INDEX);
+        int thirdSeriesStars = starsOfRosterPlayer(thirdSeriesSeason, USER_PLAYER_INDEX);
 
         assertThat(firstSeriesStars).isEqualTo(thirdSeriesStars).isEqualTo(starRater.starsOf(player));
     }
@@ -321,12 +323,60 @@ class LeaguePresenterTest {
         SquadView view = presenter.squad(season);
 
         assertThat(view.players()).hasSize(18);
-        for (int index = 0; index < squad.players().size(); index++) {
-            Player player = squad.players().get(index);
-            SquadPlayerView line = view.players().get(index);
+        for (SquadPlayerView line : view.players()) {
+            Player player = squad.players().get(line.rosterIndex());
             assertThat(line.name()).isEqualTo(player.name());
             assertThat(line.roleLabel()).isEqualTo(roleWording.describe(player.role()));
             assertThat(line.stars()).isEqualTo(starRater.starsOf(player));
+        }
+    }
+
+    @Test
+    void squadListsThePlayersByRoleFromGoalkeeperToForward() {
+        Season season = new Season(leagueWithTheUserRoster(mixedRoster()));
+
+        SquadView view = presenter.squad(season);
+
+        assertThat(view.players()).extracting(SquadPlayerView::roleLabel)
+                .containsExactly("portiere", "difensore", "centrocampista", "centrocampista", "attaccante",
+                        "attaccante", "attaccante");
+    }
+
+    @Test
+    void squadListsThePlayersOfTheSameRoleByDecreasingStars() {
+        assertThat(starRater.starsOf(strongPlayer("Forte", Role.FORWARD)))
+                .isGreaterThan(starRater.starsOf(weakPlayer("Debole", Role.FORWARD)));
+        Season season = new Season(leagueWithTheUserRoster(mixedRoster()));
+
+        SquadView view = presenter.squad(season);
+
+        assertThat(view.players()).extracting(SquadPlayerView::name)
+                .containsSubsequence("M forte", "M debole")
+                .containsSubsequence("F forte", "F debole 1");
+    }
+
+    @Test
+    void squadKeepsTheRosterOrderForPlayersOfTheSameRoleAndStars() {
+        Season season = new Season(leagueWithTheUserRoster(mixedRoster()));
+
+        SquadView view = presenter.squad(season);
+
+        assertThat(view.players()).extracting(SquadPlayerView::name)
+                .containsExactly("G debole", "D debole", "M forte", "M debole", "F forte", "F debole 1",
+                        "F debole 2");
+    }
+
+    @Test
+    void theRosterIndexOfASquadLineOpensTheSamePlayerInTheDetail() {
+        Season season = new Season(leagueWithTheUserRoster(mixedRoster()));
+
+        SquadView view = presenter.squad(season);
+
+        assertThat(view.players()).extracting(SquadPlayerView::rosterIndex)
+                .containsExactlyInAnyOrder(0, 1, 2, 3, 4, 5, 6);
+        for (SquadPlayerView line : view.players()) {
+            PlayerDetailView detail = presenter.playerDetail(season, line.rosterIndex());
+            assertThat(detail.name()).isEqualTo(line.name());
         }
     }
 
@@ -391,17 +441,17 @@ class LeaguePresenterTest {
     }
 
     @Test
-    void theDetailStarsAndNamesFollowTheRosterOrderOfTheSquad() {
+    void theDetailStarsAndNamesFollowTheRosterIndexOfTheSquadLines() {
         League league = generatedLeague();
         String userTeamName = league.groups().get(1).teamNames().get(2);
         Season season = new Season(league.withUserTeam(userTeamName));
         Squad squad = season.league().teamNamed(userTeamName).squad();
         SquadView squadView = presenter.squad(season);
 
-        for (int index = 0; index < squad.players().size(); index++) {
-            Player player = squad.players().get(index);
-            PlayerDetailView detail = presenter.playerDetail(season, index);
-            assertThat(detail.name()).isEqualTo(squadView.players().get(index).name());
+        for (SquadPlayerView line : squadView.players()) {
+            Player player = squad.players().get(line.rosterIndex());
+            PlayerDetailView detail = presenter.playerDetail(season, line.rosterIndex());
+            assertThat(detail.name()).isEqualTo(line.name());
             assertThat(detail.stars()).isEqualTo(starRater.starsOf(player));
             assertThat(detail.maxStars()).isEqualTo(StarRater.MAX_STARS);
         }
@@ -494,6 +544,45 @@ class LeaguePresenterTest {
     private static StarRater leagueStarRater() {
         StarScale scale = StarScaleDeriver.standard().derive(LeagueProfile.defaults());
         return new StarRater(scale);
+    }
+
+    private int starsOfRosterPlayer(Season season, int rosterIndex) {
+        return presenter.squad(season).players().stream()
+                .filter(line -> line.rosterIndex() == rosterIndex)
+                .findFirst()
+                .orElseThrow()
+                .stars();
+    }
+
+    private static List<Player> mixedRoster() {
+        return List.of(
+                weakPlayer("F debole 1", Role.FORWARD),
+                strongPlayer("M forte", Role.MIDFIELDER),
+                weakPlayer("G debole", Role.GOALKEEPER),
+                strongPlayer("F forte", Role.FORWARD),
+                weakPlayer("D debole", Role.DEFENDER),
+                weakPlayer("M debole", Role.MIDFIELDER),
+                weakPlayer("F debole 2", Role.FORWARD));
+    }
+
+    private static Player strongPlayer(String name, Role role) {
+        return new Player(name, role, Player.DEFAULT_AGE, STRONG_ATTRIBUTES);
+    }
+
+    private static Player weakPlayer(String name, Role role) {
+        return new Player(name, role, Player.DEFAULT_AGE, WEAK_ATTRIBUTES);
+    }
+
+    private static League leagueWithTheUserRoster(List<Player> roster) {
+        Squad plainSquad = TestSquads.squad("Rossi");
+        Squad squad = new Squad("Rossi", plainSquad.coach(), roster);
+        LeagueTeam userTeam = new LeagueTeam(squad, TeamTier.MEDIUM);
+        List<LeagueTeam> otherTeams = TestSquads.teams("Verdi", "Blu", "Gialli");
+        List<LeagueTeam> teams = Stream.concat(Stream.of(userTeam), otherTeams.stream())
+                .toList();
+        SeasonCalendar calendar = TestSquads.doubleRoundRobinOfFour("Rossi", "Verdi", "Blu", "Gialli");
+        LeagueGroup group = new LeagueGroup("A", 1, teams, calendar);
+        return new League(LEAGUE_SEED, List.of(group), "Rossi");
     }
 
     private static League leagueWithTheUserPlayer(String division, TeamTier tier, Player player) {

@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +42,7 @@ fun SquadScreen(state: LeagueScreenState.TeamSheet, controls: LeagueControls) {
             val listModifier = Modifier.weight(1f)
             SquadHeader()
             LazyColumn(modifier = listModifier) {
-                itemsIndexed(players) { index, player -> PlayerRow(player, index, maxStars, controls) }
+                items(players) { player -> PlayerRow(player, maxStars, controls) }
             }
         }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
@@ -59,13 +59,13 @@ private fun SquadHeader() {
 }
 
 @Composable
-private fun PlayerRow(player: SquadPlayerView, index: Int, maxStars: Int, controls: LeagueControls) {
+private fun PlayerRow(player: SquadPlayerView, maxStars: Int, controls: LeagueControls) {
     val stars = player.stars()
     val starsDescription = stringResource(R.string.dugout_stars_description, stars, maxStars)
     val starsText = starsOf(stars, maxStars)
     val starsColor = MaterialTheme.colorScheme.primary
     val starsModifier = Modifier.semantics { contentDescription = starsDescription }
-    val rowClick = Modifier.clickable(role = Role.Button) { controls.openPlayer(index) }
+    val rowClick = Modifier.clickable(role = Role.Button) { controls.openPlayer(player.rosterIndex()) }
     SquadCellsRow(rowClick, player.name(), player.roleLabel(), MatchTheme.colors.boardText) {
         StarsCell(starsText, starsColor, starsModifier)
     }

@@ -23,6 +23,7 @@ d'ingresso, formato, cosa contiene e cosa no).
 | SPEC (cartella sopra) | comportamento di una funzionalità: valori, regole di dettaglio, criteri di accettazione | prima di implementare | la sessione di specifica, con la conferma dell'utente; durante l'implementazione solo con una decisione esplicita (regole del piano) |
 | Piano (cartella sopra) | fasi, stato, registro di decisioni tecniche e deviazioni dalla SPEC | all'inizio e alla ripresa del lavoro | la sessione principale, a ogni fase, come dicono le regole del piano |
 | [data/calibration/README.md](data/calibration/README.md) | fonti, licenze e valori dei dati di taratura | prima di toccare la taratura o i dati | chi cambia i dati di taratura, nella stessa modifica |
+| [data/names/README.md](data/names/README.md) | fonti e criteri degli elenchi di città e suffissi dei nomi delle squadre | prima di aggiungere o togliere una città o un suffisso | chi cambia gli elenchi, nella stessa modifica |
 
 **Regole comuni a tutti i documenti:**
 

@@ -508,11 +508,10 @@ class LeagueViewModelTest {
             settle()
             val sheet = stateAs<TeamSheet>()
 
-            sheet.squad.players().indices.forEach { index ->
-                model.openPlayer(index)
+            sheet.squad.players().forEach { listed ->
+                model.openPlayer(listed.rosterIndex())
                 settle()
                 val detail = stateAs<PlayerSheet>()
-                val listed = sheet.squad.players()[index]
                 assertThat(detail.player.name()).isEqualTo(listed.name())
                 assertThat(detail.player.roleLabel()).isEqualTo(listed.roleLabel())
                 assertThat(detail.player.stars()).isEqualTo(listed.stars())
