@@ -3,9 +3,12 @@ package org.tasktelemetry.matchsimulator.android.theme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,7 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 @Composable
 fun TitleBar(leading: String, trailing: String?, modifier: Modifier = Modifier) {
     val dimensions = MatchTheme.dimensions
-    val rowModifier = modifier.fillMaxWidth()
+    val rowModifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)
     val arrangement = Arrangement.spacedBy(dimensions.smallSpacing)
     Row(modifier = rowModifier, horizontalArrangement = arrangement) {
         val leadingModifier = Modifier.weight(dimensions.titleLeadingWeight)
@@ -43,7 +46,7 @@ fun InfoBar(text: String, modifier: Modifier = Modifier) {
             text,
             style = MaterialTheme.typography.bodyMedium,
             color = colors.bodyText,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -55,11 +58,12 @@ private fun TitleBox(text: String, modifier: Modifier) {
     val dimensions = MatchTheme.dimensions
     val textStyle = retroTextStyle(colors.tileText)
     val boxModifier = modifier
-        .height(dimensions.titleBarHeight)
+        .heightIn(min = dimensions.titleBarHeight)
+        .fillMaxHeight()
         .background(colors.tile, MatchTheme.tileShape)
         .retroBevel(colors.tileHighlight, colors.tileShade, dimensions.tileBevel)
         .padding(horizontal = dimensions.smallSpacing)
     Box(modifier = boxModifier, contentAlignment = Alignment.Center) {
-        Text(text, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = textStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

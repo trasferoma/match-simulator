@@ -22,14 +22,14 @@ class MatchCommandLineTest {
     private static final Pattern EXPECTED_GOALS_ROW = Pattern.compile("(?m)^xG: \\d+,\\d{2} - \\d+,\\d{2}$");
     private static final Pattern POSSESSION_ROW = Pattern.compile("(?m)^Possesso: \\d{1,3}% - \\d{1,3}%$");
     private static final Pattern RESULT_ROW =
-            Pattern.compile("(?m)^Risultato: Atletico Mare \\d+ - \\d+ Sporting Collina$");
+            Pattern.compile("(?m)^Risultato: Lilliput Dragons \\d+ - \\d+ Utopia Titans$");
     private static final Pattern SEED_ROW = Pattern.compile("(?m)^Seme: (-?\\d+)$");
     private static final Pattern SCORED_GOAL_ROW =
-            Pattern.compile("(?m)^(\\d+(?:\\+\\d+)?' .+) \\((Atletico Mare|Sporting Collina)\\)$");
+            Pattern.compile("(?m)^(\\d+(?:\\+\\d+)?' .+) \\((Lilliput Dragons|Utopia Titans)\\)$");
     private static final String PLAY_STYLE_WORDS = "(?:equilibrato|offensivo|difensivo|di possesso|di contropiede)";
     private static final Pattern LINEUPS_BLOCK = Pattern.compile("^Formazioni\\R"
-            + "Atletico Mare \\(all\\. Giorgio Parodi\\): \\d-\\d-\\d, gioco " + PLAY_STYLE_WORDS + "\\R"
-            + "Sporting Collina \\(all\\. Roberto Basile\\): \\d-\\d-\\d, gioco " + PLAY_STYLE_WORDS + "\\R\\R");
+            + "Lilliput Dragons \\(all\\. Giorgio Parodi\\): \\d-\\d-\\d, gioco " + PLAY_STYLE_WORDS + "\\R"
+            + "Utopia Titans \\(all\\. Roberto Basile\\): \\d-\\d-\\d, gioco " + PLAY_STYLE_WORDS + "\\R\\R");
     private static final Duration LINEUPS_PAUSE = Duration.ofMillis(4000);
     private static final String SCOREBOARD_TITLE = "Tabellino";
     private static final String STYLE_CHANGE_TEXT = " passa da un gioco ";
@@ -57,10 +57,10 @@ class MatchCommandLineTest {
         assertThat(run.exitCode()).isZero();
         assertThat(run.err()).isEmpty();
         assertThat(run.out())
-                .contains("Atletico Mare")
-                .contains("Sporting Collina")
+                .contains("Lilliput Dragons")
+                .contains("Utopia Titans")
                 .contains("Tabellino")
-                .contains("Statistiche (Atletico Mare - Sporting Collina)")
+                .contains("Statistiche (Lilliput Dragons - Utopia Titans)")
                 .contains("Seme: 42");
         assertThat(run.out()).containsPattern(RESULT_ROW);
     }
@@ -148,7 +148,7 @@ class MatchCommandLineTest {
 
         String output = new String(run.outBytes(), StandardCharsets.ISO_8859_1);
         assertThat(run.exitCode()).isZero();
-        assertThat(output).containsPattern(ACCENTED_LETTER).contains("Atletico Mare");
+        assertThat(output).containsPattern(ACCENTED_LETTER).contains("Lilliput Dragons");
         assertThat(run.outBytes()).doesNotContain(UTF8_TWO_BYTE_LEAD);
     }
 

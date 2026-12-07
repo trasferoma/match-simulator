@@ -38,7 +38,7 @@ class TeamFileReaderTest {
     void theHomeExampleIsReadAsASquadWithItsCoachAndThePlayersInFileOrder() {
         Squad squad = reader.read(TeamFileFixture.homeExample());
 
-        assertThat(squad.name()).isEqualTo("Atletico Mare");
+        assertThat(squad.name()).isEqualTo("Lilliput Dragons");
         assertThat(squad.coach().name()).isEqualTo("Giorgio Parodi");
         assertThat(squad.coach().attributes().tacticalReading()).isEqualTo(65);
         assertThat(squad.players()).hasSize(18);
@@ -67,7 +67,7 @@ class TeamFileReaderTest {
     void theAwayExampleIsReadWithItsOwnCoach() {
         Squad squad = reader.read(TeamFileFixture.awayExample());
 
-        assertThat(squad.name()).isEqualTo("Sporting Collina");
+        assertThat(squad.name()).isEqualTo("Utopia Titans");
         assertThat(squad.coach().name()).isEqualTo("Roberto Basile");
         assertThat(squad.coach().attributes().tacticalReading()).isEqualTo(40);
     }

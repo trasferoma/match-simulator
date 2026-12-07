@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
@@ -124,8 +123,7 @@ private fun StandingsCellsRow(cells: StandingsCells, textColor: Color, modifier:
             cells.team,
             style = MaterialTheme.typography.bodyMedium,
             color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = 2,
             modifier = teamModifier,
         )
         FixedCell(cells.played, dimensions.standingsNumberWidth, textColor)

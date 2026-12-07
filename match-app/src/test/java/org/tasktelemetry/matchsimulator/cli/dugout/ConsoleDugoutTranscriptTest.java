@@ -269,7 +269,7 @@ class ConsoleDugoutTranscriptTest {
     }
 
     private static final String KICK_OFF_SHEET_TOP = """
-            Panchina di Atletico Mare (all. Giorgio Parodi) - 0' - Atletico Mare 0-0 Sporting Collina
+            Panchina di Lilliput Dragons (all. Giorgio Parodi) - 0' - Lilliput Dragons 0-0 Utopia Titans
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
@@ -295,7 +295,7 @@ class ConsoleDugoutTranscriptTest {
             """;
 
     private static final String FULL_SHEET_SESSION = """
-            Panchina di Atletico Mare (all. Giorgio Parodi) - 63' - Atletico Mare 0-1 Sporting Collina
+            Panchina di Lilliput Dragons (all. Giorgio Parodi) - 63' - Lilliput Dragons 0-1 Utopia Titans
             Gioco offensivo, modulo 3-3-4, cambi 1 di 5
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
@@ -332,7 +332,7 @@ class ConsoleDugoutTranscriptTest {
             Mosse accettate: nessuna
             > Accettato: cambio, fuori Luca Ferri e dentro Andrea Conti (modulo 4-3-3)
             > Accettato: gioco offensivo (modulo 4-3-3)
-            > Panchina di Atletico Mare (all. Giorgio Parodi) - 0' - Atletico Mare 0-0 Sporting Collina
+            > Panchina di Lilliput Dragons (all. Giorgio Parodi) - 0' - Lilliput Dragons 0-0 Utopia Titans
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
@@ -371,7 +371,7 @@ class ConsoleDugoutTranscriptTest {
             Mosse accettate: nessuna
             > Proposta per il modulo 5-3-2: Daniele Costa in difesa. Confermi? (s/n)
             > Accettato: spostamenti: Daniele Costa in difesa (modulo 5-3-2)
-            > Panchina di Atletico Mare (all. Giorgio Parodi) - 0' - Atletico Mare 0-0 Sporting Collina
+            > Panchina di Lilliput Dragons (all. Giorgio Parodi) - 0' - Lilliput Dragons 0-0 Utopia Titans
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
@@ -418,7 +418,7 @@ class ConsoleDugoutTranscriptTest {
             Mosse accettate: nessuna
             > Accettato: gioco di contropiede (modulo 4-3-3)
             > Mosse annullate.
-            > Panchina di Atletico Mare (all. Giorgio Parodi) - 0' - Atletico Mare 0-0 Sporting Collina
+            > Panchina di Lilliput Dragons (all. Giorgio Parodi) - 0' - Lilliput Dragons 0-0 Utopia Titans
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
@@ -471,7 +471,7 @@ class ConsoleDugoutTranscriptTest {
             >\s""";
 
     private static final String NO_OTHER_FORMATION_SESSION = """
-            Panchina di Atletico Mare (all. Giorgio Parodi) - 0' - Atletico Mare 0-0 Sporting Collina
+            Panchina di Lilliput Dragons (all. Giorgio Parodi) - 0' - Lilliput Dragons 0-0 Utopia Titans
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
             Moduli disponibili: 4-3-3
             In campo

@@ -149,11 +149,11 @@ class PitchDrawingTest {
 
     @Test
     void theFieldIsDrawnWithTheNamesOfTheTeamsOnTheirSides() {
-        TeamNames names = new TeamNames("Sporting Collina", "Real Rivoli", "Rossi", "Verdi");
+        TeamNames names = new TeamNames("Lilliput Dragons", "Real Rivoli", "Rossi", "Verdi");
         MatchEvent pass = eventWithBall(EventType.PASS_COMPLETED, MatchSide.HOME, MatchSide.HOME,
                 ZoneRole.ATTACKING_THIRD);
 
-        assertThat(drawing.draw(pass, names, GOALLESS, OPENING_SETUPS)).isEqualTo("    Sporting Collina 4-4-2 equ. |___>_| 4-4-2 equ. Real Rivoli (0 - 0)");
+        assertThat(drawing.draw(pass, names, GOALLESS, OPENING_SETUPS)).isEqualTo("    Lilliput Dragons 4-4-2 equ. |___>_| 4-4-2 equ. Real Rivoli (0 - 0)");
     }
 
     @Test

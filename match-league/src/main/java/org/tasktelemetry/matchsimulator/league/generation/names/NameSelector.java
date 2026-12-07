@@ -6,11 +6,12 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
+import org.tasktelemetry.matchsimulator.narration.TeamShortNameConverter;
 
 public final class NameSelector {
 
     private final MatchRandom random;
-    private final List<String> unusedTeamNames;
+    private final TeamNameSelector teamNameSelector;
     private final List<String> unusedCoachNames;
     private final List<String> playerNamePool;
 
@@ -18,15 +19,14 @@ public final class NameSelector {
         Objects.requireNonNull(catalog, "catalog must not be null");
         Objects.requireNonNull(random, "random must not be null");
         this.random = random;
-        List<String> allTeamNames = teamNames(catalog);
-        this.unusedTeamNames = new ArrayList<>(allTeamNames);
+        this.teamNameSelector = createTeamNameSelector(catalog, random);
         List<String> personNames = personNames(catalog);
         this.unusedCoachNames = new ArrayList<>(personNames);
         this.playerNamePool = personNames;
     }
 
     public String nextTeamName() {
-        return takeRandom(unusedTeamNames, "team name");
+        return teamNameSelector.nextTeamName();
     }
 
     public String nextCoachName() {
@@ -55,17 +55,11 @@ public final class NameSelector {
         return pool.remove(index);
     }
 
-    private static List<String> teamNames(NameCatalog catalog) {
-        List<String> places = catalog.places();
-        return catalog.clubPatterns().stream()
-                .flatMap(pattern -> clubNames(pattern, places))
-                .distinct()
-                .toList();
-    }
-
-    private static Stream<String> clubNames(String pattern, List<String> places) {
-        return places.stream()
-                .map(place -> pattern.replace(NameCatalog.PLACE_PLACEHOLDER, place));
+    private static TeamNameSelector createTeamNameSelector(NameCatalog catalog, MatchRandom random) {
+        TeamShortNameConverter shortNameConverter = new TeamShortNameConverter();
+        List<String> cities = catalog.cities();
+        List<String> suffixes = catalog.suffixes();
+        return new TeamNameSelector(cities, suffixes, random, shortNameConverter);
     }
 
     private static List<String> personNames(NameCatalog catalog) {

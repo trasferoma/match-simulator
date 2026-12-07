@@ -33,6 +33,7 @@ import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.narration.PitchView
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
+import org.tasktelemetry.matchsimulator.narration.TeamShortNameConverter
 
 @Composable
 fun StartingScreen(request: MatchRequest) {
@@ -176,8 +177,11 @@ private fun ScoreAndMinute(pitch: PitchView) {
 
 @Composable
 private fun SidesUnderThePitch(request: MatchRequest) {
-    val homeSide = stringResource(R.string.defends, request.home.name())
-    val awaySide = stringResource(R.string.defends, request.away.name())
+    val converter = TeamShortNameConverter()
+    val homeShortName = converter.shortNameOf(request.home.name())
+    val awayShortName = converter.shortNameOf(request.away.name())
+    val homeSide = stringResource(R.string.defends, homeShortName)
+    val awaySide = stringResource(R.string.defends, awayShortName)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         SideLabel(homeSide)
         SideLabel(awaySide)

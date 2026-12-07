@@ -51,7 +51,7 @@ class ConsoleDugoutTest {
 
         String screen = output();
         String formation = sheet.deployment().label();
-        assertThat(screen).contains("Panchina di Atletico Mare (all. Giorgio Parodi) - 63' - Atletico Mare 0-1 Sporting Collina");
+        assertThat(screen).contains("Panchina di Lilliput Dragons (all. Giorgio Parodi) - 63' - Lilliput Dragons 0-1 Utopia Titans");
         assertThat(screen).contains("modulo " + formation + ", cambi 0 di " + sheet.maximumSubstitutions());
         assertThat(screen).contains("Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3");
         assertThat(screen).contains("Mosse accettate: nessuna");
@@ -341,7 +341,7 @@ class ConsoleDugoutTest {
         String screen = output();
         assertThat(screen).contains("Comandi:").contains("cambio <esce> <entra>").contains("modulo <D-C-A>")
                 .contains("stile <stile>").contains("annulla").contains("riprendi");
-        assertThat(occurrencesOf(screen, "Panchina di Atletico Mare")).isEqualTo(2);
+        assertThat(occurrencesOf(screen, "Panchina di Lilliput Dragons")).isEqualTo(2);
     }
 
     @Test

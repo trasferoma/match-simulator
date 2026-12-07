@@ -43,13 +43,16 @@ class NameSelectorTest {
     }
 
     @Test
-    void teamNamesAreBuiltFromAPatternAndAPlace() {
+    void teamNamesAreBuiltFromACityAndASuffix() {
         NameSelector selector = selectorWithSeed(7L);
 
         String teamName = selector.nextTeamName();
 
-        assertThat(teamName).doesNotContain("{0}");
-        assertThat(standardCatalog.places()).anyMatch(teamName::contains);
+        int lastSpace = teamName.lastIndexOf(' ');
+        String city = teamName.substring(0, lastSpace);
+        String suffix = teamName.substring(lastSpace + 1);
+        assertThat(standardCatalog.cities()).contains(city);
+        assertThat(standardCatalog.suffixes()).contains(suffix);
     }
 
     @Test
@@ -85,7 +88,7 @@ class NameSelectorTest {
     @Test
     void exhaustedTeamCatalogFailsClearly() {
         NameCatalog small = new NameCatalog(
-                List.of("Valdoria", "Brenvalle"), List.of("FC {0}"), List.of("Marco"), List.of("Abbadessa"));
+                List.of("Valdoria", "Brenvalle"), List.of("Dragons", "Titans"), List.of("Marco"), List.of("Abbadessa"));
         NameSelector selector = new NameSelector(small, new MatchRandom(1L));
         selector.nextTeamName();
         selector.nextTeamName();
@@ -98,7 +101,7 @@ class NameSelectorTest {
     @Test
     void exhaustedCoachCatalogFailsClearly() {
         NameCatalog small = new NameCatalog(
-                List.of("Valdoria"), List.of("FC {0}"), List.of("Marco", "Luca"), List.of("Abbadessa"));
+                List.of("Valdoria"), List.of("Dragons"), List.of("Marco", "Luca"), List.of("Abbadessa"));
         NameSelector selector = new NameSelector(small, new MatchRandom(1L));
         selector.nextCoachName();
         selector.nextCoachName();
@@ -111,7 +114,7 @@ class NameSelectorTest {
     @Test
     void askingForMorePlayersThanFullNamesFailsClearly() {
         NameCatalog small = new NameCatalog(
-                List.of("Valdoria"), List.of("FC {0}"), List.of("Marco", "Luca"), List.of("Abbadessa"));
+                List.of("Valdoria"), List.of("Dragons"), List.of("Marco", "Luca"), List.of("Abbadessa"));
         NameSelector selector = new NameSelector(small, new MatchRandom(1L));
 
         assertThatIllegalStateException()

@@ -73,13 +73,13 @@ class MatchViewModelTest {
         assertThat(finished.lines).isEqualTo(expected)
         assertThat(finished.lines.take(3)).containsExactly(
             "0' L'arbitro dà il via alla partita.",
-            "3' Davide Serra (Atletico Mare) tocca in modo leggero Leonardo Santoro (Sporting Collina) dentro l'area, ed è rigore.",
-            "*** 5' Gol su rigore per Sporting Collina: Michele Caruso spiazza il portiere.",
+            "3' Davide Serra (Lilliput Dragons) tocca in modo leggero Leonardo Santoro (Utopia Titans) dentro l'area, ed è rigore.",
+            "*** 5' Gol su rigore per Utopia Titans: Michele Caruso spiazza il portiere.",
         )
         val result = (finished as MatchScreenState.Finished).result
         assertThat(result.summary.officialScore()).isEqualTo(Score(1, 1))
-        assertThat(home.name()).isEqualTo("Atletico Mare")
-        assertThat(away.name()).isEqualTo("Sporting Collina")
+        assertThat(home.name()).isEqualTo("Lilliput Dragons")
+        assertThat(away.name()).isEqualTo("Utopia Titans")
     }
 
     @Test

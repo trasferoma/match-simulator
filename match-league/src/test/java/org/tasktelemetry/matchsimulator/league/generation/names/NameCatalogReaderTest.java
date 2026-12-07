@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 
 class NameCatalogReaderTest {
 
-    private static final int MINIMUM_PLACES = 60;
-    private static final int MINIMUM_CLUB_PATTERNS = 20;
+    private static final int MINIMUM_CITIES = 180;
+    private static final int MINIMUM_SUFFIXES = 120;
     private static final int MINIMUM_FIRST_NAMES = 60;
     private static final int MINIMUM_LAST_NAMES = 60;
 
@@ -23,8 +23,8 @@ class NameCatalogReaderTest {
     void standardCatalogsHaveEnoughEntries() {
         NameCatalog catalog = reader.read();
 
-        assertThat(catalog.places()).hasSizeGreaterThanOrEqualTo(MINIMUM_PLACES);
-        assertThat(catalog.clubPatterns()).hasSizeGreaterThanOrEqualTo(MINIMUM_CLUB_PATTERNS);
+        assertThat(catalog.cities()).hasSizeGreaterThanOrEqualTo(MINIMUM_CITIES);
+        assertThat(catalog.suffixes()).hasSizeGreaterThanOrEqualTo(MINIMUM_SUFFIXES);
         assertThat(catalog.firstNames()).hasSizeGreaterThanOrEqualTo(MINIMUM_FIRST_NAMES);
         assertThat(catalog.lastNames()).hasSizeGreaterThanOrEqualTo(MINIMUM_LAST_NAMES);
     }
@@ -40,10 +40,12 @@ class NameCatalogReaderTest {
     }
 
     @Test
-    void everyStandardClubPatternContainsThePlacePlaceholder() {
+    void everyStandardCityAndSuffixHasTheRequiredForm() {
         NameCatalog catalog = reader.read();
 
-        assertThat(catalog.clubPatterns()).allMatch(pattern -> pattern.contains("{0}"));
+        assertThat(catalog.cities()).allMatch(city -> city.length() <= NameCatalog.MAX_CITY_LENGTH);
+        assertThat(catalog.suffixes()).allMatch(suffix -> suffix.length() <= NameCatalog.MAX_SUFFIX_LENGTH);
+        assertThat(catalog.suffixes()).allMatch(suffix -> suffix.endsWith("s"));
     }
 
     @Test
@@ -75,14 +77,74 @@ class NameCatalogReaderTest {
     }
 
     @Test
-    void catalogRejectsAClubPatternWithoutThePlacePlaceholder() {
-        List<String> places = List.of("Valdoria");
-        List<String> patterns = List.of("Atletico");
-        List<String> names = List.of("Marco");
+    void catalogAcceptsOneWordAndTwoWordCities() {
+        NameCatalog catalog = catalogWith(List.of("Lilliput", "Monte Cassino"), List.of("Dragons"));
+
+        assertThat(catalog.cities()).containsExactly("Lilliput", "Monte Cassino");
+    }
+
+    @Test
+    void catalogRejectsACityWithAnInvalidForm() {
+        List<String> invalidCities = List.of(
+                "lilliput", "Saint-Malo", "Citta2", "Città", "Monte Cassino Alto", "L", "Lilliput  Alto");
+
+        for (String invalidCity : invalidCities) {
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> catalogWith(List.of(invalidCity), List.of("Dragons")))
+                    .withMessageContaining(invalidCity);
+        }
+    }
+
+    @Test
+    void catalogRejectsACityLongerThanTheLimit() {
+        String longCity = "Abcdefghijklmn";
 
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new NameCatalog(places, patterns, names, names))
-                .withMessageContaining("Atletico");
+                .isThrownBy(() -> catalogWith(List.of(longCity), List.of("Dragons")))
+                .withMessageContaining(longCity);
+    }
+
+    @Test
+    void catalogAcceptsACityOfExactlyTheLimit() {
+        String limitCity = "Abcdefghijklm";
+
+        NameCatalog catalog = catalogWith(List.of(limitCity), List.of("Dragons"));
+
+        assertThat(catalog.cities()).containsExactly(limitCity);
+    }
+
+    @Test
+    void catalogRejectsASuffixWithAnInvalidForm() {
+        List<String> invalidSuffixes = List.of("Dragon", "dragons", "Red Dragons", "Dragons2", "Drag-ons");
+
+        for (String invalidSuffix : invalidSuffixes) {
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> catalogWith(List.of("Lilliput"), List.of(invalidSuffix)))
+                    .withMessageContaining(invalidSuffix);
+        }
+    }
+
+    @Test
+    void catalogRejectsASuffixLongerThanTheLimit() {
+        String longSuffix = "Abcdefghijs";
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> catalogWith(List.of("Lilliput"), List.of(longSuffix)))
+                .withMessageContaining(longSuffix);
+    }
+
+    @Test
+    void catalogAcceptsASuffixOfExactlyTheLimit() {
+        String limitSuffix = "Abcdefghis";
+
+        NameCatalog catalog = catalogWith(List.of("Lilliput"), List.of(limitSuffix));
+
+        assertThat(catalog.suffixes()).containsExactly(limitSuffix);
+    }
+
+    private static NameCatalog catalogWith(List<String> cities, List<String> suffixes) {
+        List<String> names = List.of("Marco");
+        return new NameCatalog(cities, suffixes, names, names);
     }
 
     private static BufferedReader lines(String text) {
@@ -91,6 +153,6 @@ class NameCatalogReaderTest {
     }
 
     private static List<List<String>> allEntries(NameCatalog catalog) {
-        return List.of(catalog.places(), catalog.clubPatterns(), catalog.firstNames(), catalog.lastNames());
+        return List.of(catalog.cities(), catalog.suffixes(), catalog.firstNames(), catalog.lastNames());
     }
 }

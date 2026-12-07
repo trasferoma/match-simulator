@@ -37,7 +37,7 @@ class DugoutPresenterTest {
 
         assertThat(view.header()).hasSize(3);
         assertThat(view.header().get(0))
-                .isEqualTo("Panchina di Atletico Mare (all. Giorgio Parodi) - 63' - Atletico Mare 0-1 Sporting Collina");
+                .isEqualTo("Panchina di Lilliput Dragons (all. Giorgio Parodi) - 63' - Lilliput Dragons 0-1 Utopia Titans");
         assertThat(view.header().get(1))
                 .endsWith("modulo " + sheet.deployment().label() + ", cambi 0 di " + sheet.maximumSubstitutions());
         assertThat(view.header().get(2)).isEqualTo("Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3");
@@ -50,7 +50,7 @@ class DugoutPresenterTest {
 
         DugoutView view = DugoutPresenter.italian(DugoutFixture.HOME_COACH).deskFor(sheet, moves).view();
 
-        assertThat(view.header().get(0)).startsWith("Panchina di Atletico Mare (all. Giorgio Parodi) - 0'");
+        assertThat(view.header().get(0)).startsWith("Panchina di Lilliput Dragons (all. Giorgio Parodi) - 0'");
     }
 
     @Test

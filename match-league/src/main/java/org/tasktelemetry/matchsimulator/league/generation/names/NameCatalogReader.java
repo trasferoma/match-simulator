@@ -13,8 +13,8 @@ import java.util.Optional;
 public final class NameCatalogReader {
 
     private static final String RESOURCE_DIRECTORY = "/league/names/";
-    private static final String PLACES_FILE = "places.txt";
-    private static final String CLUB_PATTERNS_FILE = "club-patterns.txt";
+    private static final String CITIES_FILE = "cities.txt";
+    private static final String SUFFIXES_FILE = "suffixes.txt";
     private static final String FIRST_NAMES_FILE = "first-names.txt";
     private static final String LAST_NAMES_FILE = "last-names.txt";
 
@@ -26,11 +26,11 @@ public final class NameCatalogReader {
     }
 
     public NameCatalog read() {
-        List<String> places = readEntries(PLACES_FILE);
-        List<String> clubPatterns = readEntries(CLUB_PATTERNS_FILE);
+        List<String> cities = readEntries(CITIES_FILE);
+        List<String> suffixes = readEntries(SUFFIXES_FILE);
         List<String> firstNames = readEntries(FIRST_NAMES_FILE);
         List<String> lastNames = readEntries(LAST_NAMES_FILE);
-        return new NameCatalog(places, clubPatterns, firstNames, lastNames);
+        return new NameCatalog(cities, suffixes, firstNames, lastNames);
     }
 
     List<String> parse(String fileName, BufferedReader reader) {

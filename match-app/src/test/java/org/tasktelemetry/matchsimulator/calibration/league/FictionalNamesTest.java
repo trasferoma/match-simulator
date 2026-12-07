@@ -54,9 +54,9 @@ class FictionalNamesTest {
     }
 
     private static List<String> generableTeamNames(NameCatalog catalog) {
-        List<String> places = catalog.places();
-        return catalog.clubPatterns().stream()
-                .flatMap(pattern -> places.stream().map(place -> pattern.replace(NameCatalog.PLACE_PLACEHOLDER, place)))
+        List<String> suffixes = catalog.suffixes();
+        return catalog.cities().stream()
+                .flatMap(city -> suffixes.stream().map(suffix -> city + " " + suffix))
                 .toList();
     }
 

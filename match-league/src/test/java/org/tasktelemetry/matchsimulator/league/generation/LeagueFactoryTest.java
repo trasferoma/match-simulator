@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.league.calendar.CalendarBuilder;
+import org.tasktelemetry.matchsimulator.league.generation.names.NameCatalog;
+import org.tasktelemetry.matchsimulator.league.generation.names.NameCatalogReader;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -158,14 +162,31 @@ class LeagueFactoryTest {
         LeagueGroup first = league.groups().get(0);
         List<Fixture> firstRound = first.calendar().fixturesOf(1);
 
-        assertThat(first.teamNames()).startsWith("Fortitudo Terravia", "Vesperia Albion", "Fortitudo Norvenna");
-        assertThat(first.teamNames()).endsWith("Pontelago 1920", "Atletico Orsolina");
+        assertThat(first.teamNames()).startsWith("Emminster Wasps", "Talbothays Corsairs", "Sicilia Kestrels");
+        assertThat(first.teamNames()).endsWith("Delos Scouts", "Ardea Bulls");
         assertThat(firstRound).startsWith(
-                new Fixture("Lunaterra City", "Union Piropoli"),
-                new Fixture("Calderone Basso Wanderers", "Pontelago 1920"));
+                new Fixture("Sariola Miners", "Forres Navigators"),
+                new Fixture("Blefuscu Quasars", "Delos Scouts"));
         assertThat(firstRound).endsWith(
-                new Fixture("Racing Norvenna", "Vesperia Albion"),
-                new Fixture("Fortitudo Terravia", "Atletico Orsolina"));
+                new Fixture("Logres Travelers", "Talbothays Corsairs"),
+                new Fixture("Emminster Wasps", "Ardea Bulls"));
+    }
+
+    @Test
+    void twoLeaguesWithDifferentNameCatalogsAndTheSameSeedHaveTheSameStrengthsTeamByTeam() {
+        NameCatalog standard = NameCatalogReader.standard().read();
+        NameCatalog reversed = reversedCatalog(standard);
+        LeagueFactory withReversedNames = new LeagueFactory(reversed, RoleProfiles.defaults(), new CalendarBuilder());
+        LeagueProfile profile = LeagueProfile.defaults();
+
+        List<LeagueTeam> standardTeams = allTeams(factory.create(profile, SEED));
+        List<LeagueTeam> reversedTeams = allTeams(withReversedNames.create(profile, SEED));
+
+        assertThat(reversedTeams).hasSameSizeAs(standardTeams);
+        assertThat(namesOf(reversedTeams)).isNotEqualTo(namesOf(standardTeams));
+        for (int index = 0; index < standardTeams.size(); index++) {
+            assertThat(strengthsOf(reversedTeams.get(index))).isEqualTo(strengthsOf(standardTeams.get(index)));
+        }
     }
 
     @Test
@@ -200,6 +221,33 @@ class LeagueFactoryTest {
         AgeProfile noAgeEffect = new AgeProfile(17, 36, 26, 31, 0, 0);
         return new LeagueProfile(defaults.divisions(), defaults.individualVariation(), defaults.minimumCoachReading(),
                 defaults.maximumCoachReading(), noAgeEffect, talents);
+    }
+
+    private NameCatalog reversedCatalog(NameCatalog catalog) {
+        return new NameCatalog(reversed(catalog.cities()), reversed(catalog.suffixes()), catalog.firstNames(),
+                catalog.lastNames());
+    }
+
+    private List<String> namesOf(List<LeagueTeam> teams) {
+        return teams.stream()
+                .map(LeagueTeam::name)
+                .toList();
+    }
+
+    private List<String> reversed(List<String> entries) {
+        List<String> copy = new ArrayList<>(entries);
+        Collections.reverse(copy);
+        return copy;
+    }
+
+    private List<Object> strengthsOf(LeagueTeam team) {
+        List<Object> strengths = new ArrayList<>();
+        strengths.add(team.tier());
+        strengths.add(team.squad().coach().attributes());
+        for (Player player : team.squad().players()) {
+            strengths.add(List.of(player.role(), player.age(), player.attributes()));
+        }
+        return strengths;
     }
 
     private List<Integer> staminaDeviations(Squad talented, Squad plain) {

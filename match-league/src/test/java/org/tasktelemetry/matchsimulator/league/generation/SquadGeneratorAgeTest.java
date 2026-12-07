@@ -33,25 +33,28 @@ class SquadGeneratorAgeTest {
     private static final AgeProfile NO_AGE_EFFECT = new AgeProfile(17, 36, 26, 31, 0, 0);
 
     private static final List<String> BUNDLED_FIRST_TEAM_NAMES = List.of(
-            "Fortitudo Terravia", "Vesperia Albion", "Fortitudo Norvenna");
+            "Emminster Wasps", "Talbothays Corsairs", "Sicilia Kestrels");
     private static final List<String> BUNDLED_FIRST_COACH_NAMES = List.of(
-            "Aldo Grimaldesi", "Mario Cavallesi", "Flavio Vannoncini");
+            "Luciano Sbarbaro", "Aldo Manfredoni", "Giulio Fabrelli");
     private static final List<List<String>> BUNDLED_FIRST_PLAYER_NAMES = List.of(
-            List.of("Luciano Sbarbaro", "Gianni Salvetrini", "Federico Valentinelli", "Oreste Orsatelli",
-                    "Guido Mezzanotti", "Nicola Fioravesi", "Guido Eustachi", "Corrado Scaglietti",
-                    "Alberto Perlasca", "Edoardo Montecorvi", "Giulio Mastrangeli", "Michele Lucarossi",
-                    "Davide Ferrandini", "Adriano Abbadessa", "Federico Aldrovani", "Damiano Salvetrini",
-                    "Angelo Pancrazzi", "Walter Giovannini"),
-            List.of("Arturo Fioravesi", "Aldo Manfredoni", "Mauro Valentinelli", "Ivan Marcovicchi",
-                    "Gaetano Spadolini", "Franco Dellamora", "Giulio Carraresi", "Valerio Bellandi",
-                    "Renato Sannazzari", "Yuri Nardolini", "Aldo Orsatelli", "Ugo Bonfantini",
-                    "Sandro Landriani", "Nicola Eustachi", "Andrea Mastrangeli", "Valerio Montecorvi",
-                    "Giacomo Nespolini", "Gaetano Domenicali"),
-            List.of("Luciano Dellamora", "Enrico Tarantelli", "Giulio Fabrelli", "Giulio Giovannini",
-                    "Claudio Manfredoni", "Oreste Carraresi", "Luciano Lanfrancoli", "Pietro Landriani",
-                    "Franco Brandolini", "Valerio Sannazzari", "Michele Scaglietti", "Alberto Fiorsanti",
-                    "Emanuele Grimaldesi", "Giorgio Rondanini", "Elio Bonfantini", "Fabio Viscardesi",
-                    "Davide Lombardesi", "Roberto Manfredoni"));
+            List.of("Flavio Grimaldesi", "Daniele Fiorsanti", "Raffaele Valentinelli",
+                    "Cesare Cortesani", "Emanuele Spadolini", "Tommaso Lucarossi",
+                    "Damiano Viscardesi", "Lorenzo Pellegrinesi", "Arturo Tamburini",
+                    "Marco Valentinelli", "Oscar Tamburini", "Andrea Manfredoni",
+                    "Giulio Fioravesi", "Renato Nespolini", "Luca Rossiglioni", "Renato Aldrovani",
+                    "Oreste Salvetrini", "Filippo Montecorvi"),
+            List.of("Zeno Zambelloni", "Carlo Orsatelli", "Gabriele Paolinesi",
+                    "Matteo Pellegrinesi", "Davide Nespolini", "Ugo Marcovicchi",
+                    "Nicola Alberici", "Edoardo Calvarano", "Carlo Landriani", "Mauro Dellamora",
+                    "Emanuele Orsatelli", "Guido Lucarossi", "Dino Fabrelli",
+                    "Vincenzo Ricciardesi", "Giulio Dalmonte", "Mario Bellandi",
+                    "Sergio Lanfrancoli", "Rocco Lanfrancoli"),
+            List.of("Adriano Ercolasi", "Vincenzo Marcovicchi", "Enrico Fabrelli",
+                    "Giorgio Sannazzari", "Zeno Garbinelli", "Mario Vergaroli",
+                    "Cesare Salvetrini", "Sandro Brunamonti", "Ugo Fioravesi", "Luca Sartoretti",
+                    "Angelo Dondoli", "Cesare Fornaroli", "Edoardo Vergaroli",
+                    "Emanuele Tonnarelli", "Livio Vannoncini", "Massimo Fiorsanti",
+                    "Mauro Rossiglioni", "Antonio Torricolli"));
 
     private final RoleProfiles profiles = RoleProfiles.defaults();
     private final SquadGenerator generator = new SquadGenerator(VARIATION, profiles, DEFAULT_AGE);
