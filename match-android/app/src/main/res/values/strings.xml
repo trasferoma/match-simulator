@@ -13,6 +13,7 @@
     <string name="view_mode_label">Vista</string>
     <string name="view_mode_highlights">Solo azioni importanti</string>
     <string name="view_mode_full_match">Partita intera</string>
+    <string name="view_mode_quick">Partita rapida</string>
     <string name="seed_label">Seme (facoltativo)</string>
     <string name="seed_invalid">Il seme deve essere un numero intero.</string>
     <string name="play">Gioca</string>
@@ -28,6 +29,7 @@
 
     <string name="dugout_request">Panchina</string>
     <string name="dugout_requested">Panchina richiesta…</string>
+    <string name="quick_continue">Continua</string>
     <string name="dugout_match_over">Partita finita: panchina non più disponibile</string>
 
     <string name="dugout_formation_list">Modulo</string>
@@ -95,6 +97,7 @@
     <string name="league_lineup">Formazione</string>
     <string name="league_lineup_confirm">Conferma</string>
     <string name="league_lineup_back">Indietro</string>
+    <string name="league_lineup_style">Stile iniziale</string>
     <string name="league_skill_description">%1$s: %2$d su %3$d</string>
 
     <string name="league_preparing_generating">Preparazione del campionato…</string>
@@ -124,9 +127,6 @@
     <string name="result_ratings">Pagelle</string>
     <string name="ratings_title">Pagelle</string>
     <string name="ratings_back">Indietro</string>
-
-    <string name="view_mode_instant">Simula subito</string>
-    <string name="league_preparing_instant_match">Si gioca la partita…</string>
 
     <string name="league_evolution_evolved">%1$s: %2$s, %3$s, %4$s</string>
     <string name="league_evolution_arrived">%1$s (%2$s, %3$s, %4$s)</string>

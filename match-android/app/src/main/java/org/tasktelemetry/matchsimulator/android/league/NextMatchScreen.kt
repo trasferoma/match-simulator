@@ -30,9 +30,9 @@ private val highlightsOption = ViewModeOption(MatchViewMode.HIGHLIGHTS, R.string
 
 private val fullMatchOption = ViewModeOption(MatchViewMode.FULL_MATCH, R.string.view_mode_full_match)
 
-private val instantOption = ViewModeOption(MatchViewMode.INSTANT, R.string.view_mode_instant)
+private val quickOption = ViewModeOption(MatchViewMode.QUICK, R.string.view_mode_quick)
 
-private val viewModeOptions = listOf(highlightsOption, fullMatchOption, instantOption)
+private val viewModeOptions = listOf(highlightsOption, fullMatchOption, quickOption)
 
 @Composable
 fun NextMatchScreen(state: LeagueScreenState.NextMatch, controls: LeagueControls) {
@@ -44,6 +44,9 @@ fun NextMatchScreen(state: LeagueScreenState.NextMatch, controls: LeagueControls
         val filler = Modifier.weight(1f)
         TitleBar(view.teamName(), view.roundHeading())
         InfoBar(view.nextMatchLine())
+        if (view.standingsLine().isNotBlank()) {
+            InfoBar(view.standingsLine())
+        }
         InfoBar(view.lineupLine())
         RetroTile(lineupLabel, controls::openLineup, fullWidth)
         ViewModePicker(state.viewMode, controls)

@@ -20,6 +20,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueF
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchRatingsSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
@@ -1307,6 +1308,44 @@ class LeagueViewModelTest {
             val saved = repository.savedSeason()
             assertThat(saved.closedRoundCount()).isEqualTo(1)
             assertThat(stateAs<Home>().home.roundHeading()).isEqualTo("Giornata 2")
+        }
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class ShowingTheMatchRatings {
+
+        @Test
+        fun theRatingsOfAFinishedMatchOpenAndBackReturnsToTheMatch() {
+            val playing = openPlaying()
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
+            settle()
+            val finished = state()
+
+            model.showRatings()
+            settle()
+
+            val sheet = stateAs<MatchRatingsSheet>()
+            assertThat(sheet.homeName).isEqualTo(playing.match.home().name())
+            assertThat(sheet.awayName).isEqualTo(playing.match.away().name())
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(finished)
+        }
+
+        @Test
+        fun theRatingsDoNotOpenOutsideAFinishedMatch() {
+            openHomeOnSavedSeason()
+            model.openNextMatch()
+            settle()
+            val nextMatch = state()
+
+            model.showRatings()
+            settle()
+
+            assertThat(state()).isEqualTo(nextMatch)
         }
     }
 

@@ -6,7 +6,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 
-import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
@@ -104,8 +103,7 @@ public final class LeagueSimulator {
         Objects.requireNonNull(fixture, "fixture must not be null");
         long seed = deriveSeed(season.league(), round, fixture);
         FixtureSides sides = assembleSides(season, round, seed, fixture);
-        PlayedFixture played = playAssembled(round, fixture, seed, sides);
-        return played.fixture();
+        return playAssembled(round, fixture, seed, sides);
     }
 
     public void playRound(Season season, ExternalMatchResult userResult) {
@@ -129,33 +127,6 @@ public final class LeagueSimulator {
         requireUserTie(userFixture, userTie);
         List<CupTie> playedByTheUser = List.of(userTie);
         closeCupTurn(season, draw, playedByTheUser);
-    }
-
-    public InstantRound playRoundInstantly(Season season) {
-        Objects.requireNonNull(season, "season must not be null");
-        requireSeasonNotOver(season);
-        requireUserTeam(season);
-        requireUserCupTurnNotWaiting(season);
-        int round = season.nextRound();
-        Fixture userFixture = userFixtureOf(season);
-        PlayedFixture userMatch = playUserFixture(season, round, userFixture);
-        simulateWaitingCupTurnWithoutTheUser(season);
-        SimulatedFixture userSimulated = userMatch.fixture();
-        List<SimulatedFixture> played = playRoundExcept(season, round, userFixture, userSimulated);
-        closeRound(season, round, played);
-        simulateWaitingCupTurnWithoutTheUser(season);
-        return new InstantRound(userSimulated.result(), userMatch.summary());
-    }
-
-    public InstantCupTurn playCupTurnInstantly(Season season) {
-        Objects.requireNonNull(season, "season must not be null");
-        requireUserTeam(season);
-        CupDraw draw = requireWaitingCupDraw(season);
-        int userTieIndex = requireUserTieIndexOf(season, draw);
-        InstantCupTurn userTurn = playUserCupTie(season, draw, userTieIndex);
-        List<CupTie> playedByTheUser = List.of(userTurn.userTie());
-        closeCupTurn(season, draw, playedByTheUser);
-        return userTurn;
     }
 
     public void simulateRound(Season season) {
@@ -241,15 +212,6 @@ public final class LeagueSimulator {
         return userTieIndex.getAsInt();
     }
 
-    private void requireUserCupTurnNotWaiting(Season season) {
-        boolean userTurnWaiting = waitingCupDraw(season)
-                .filter(draw -> userTieIndexOf(season, draw).isPresent())
-                .isPresent();
-        if (userTurnWaiting) {
-            throw new IllegalStateException("the cup turn of the user is waiting: play it before the round");
-        }
-    }
-
     private OptionalInt userTieIndexOf(Season season, CupDraw draw) {
         Optional<String> userTeam = season.league().userTeam();
         if (userTeam.isEmpty()) {
@@ -292,45 +254,13 @@ public final class LeagueSimulator {
         return cupTieReader.read(fixture.home(), fixture.away(), events);
     }
 
-    private InstantCupTurn playUserCupTie(Season season, CupDraw draw, int tieIndex) {
-        Fixture fixture = draw.ties().get(tieIndex);
-        int round = season.nextRound();
-        League league = season.league();
-        long seed = seedDeriver.cupSeedOf(league.seed(), draw.turn(), tieIndex);
-        FixtureSides sides = assembleSides(season, round, seed, fixture);
-        requireUserLineupReady(season, fixture, sides);
-        PreparedMatch prepared = prepare(sides);
-        List<MatchEvent> events = playKnockout(prepared, seed);
-        CupTie tie = cupTieReader.read(fixture.home(), fixture.away(), events);
-        MatchSummary summary = summarizeKnockout(prepared, events);
-        return new InstantCupTurn(tie, summary);
-    }
-
-    private PlayedFixture playUserFixture(Season season, int round, Fixture fixture) {
-        long seed = deriveSeed(season.league(), round, fixture);
-        FixtureSides sides = assembleSides(season, round, seed, fixture);
-        requireUserLineupReady(season, fixture, sides);
-        return playAssembled(round, fixture, seed, sides);
-    }
-
-    private PlayedFixture playAssembled(int round, Fixture fixture, long seed, FixtureSides sides) {
+    private SimulatedFixture playAssembled(int round, Fixture fixture, long seed, FixtureSides sides) {
         PreparedMatch prepared = prepare(sides);
         MatchSummary summary = summarize(prepared, seed);
         MatchResult result = resultOf(round, fixture, summary);
         List<TeamIncident> incidents = attributeIncidents(fixture, summary, sides);
         MatchRatings ratings = summary.ratings();
-        SimulatedFixture simulated = new SimulatedFixture(result, incidents, ratings);
-        return new PlayedFixture(simulated, summary);
-    }
-
-    private void requireUserLineupReady(Season season, Fixture fixture, FixtureSides sides) {
-        boolean userAtHome = fixture.home().equals(season.league().userTeamName());
-        FixtureSide userSide = userAtHome ? sides.home() : sides.away();
-        Optional<LineupDraft> rememberedLineup = userSide.selection().humanLineup();
-        if (rememberedLineup.isEmpty()) {
-            throw new IllegalStateException(
-                    "the user lineup is not ready: confirm a lineup with every starter available before playing");
-        }
+        return new SimulatedFixture(result, incidents, ratings);
     }
 
     private List<MatchEvent> playKnockout(PreparedMatch prepared, long seed) {
@@ -405,12 +335,6 @@ public final class LeagueSimulator {
         Team home = prepared.home();
         Team away = prepared.away();
         return summaryCalculator.summarize(events, home, away);
-    }
-
-    private MatchSummary summarizeKnockout(PreparedMatch prepared, List<MatchEvent> events) {
-        Team home = prepared.home();
-        Team away = prepared.away();
-        return summaryCalculator.summarizeKnockout(events, home, away);
     }
 
     private MatchResult resultOf(int round, Fixture fixture, MatchSummary summary) {

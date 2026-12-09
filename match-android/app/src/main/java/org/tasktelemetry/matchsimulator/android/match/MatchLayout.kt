@@ -10,20 +10,23 @@ data class MatchLayout(
     val currentLine: Boolean,
     val lineList: Boolean,
     val dugoutButton: Boolean,
+    val stopPanel: Boolean,
 ) {
 
     companion object {
 
         fun of(mode: MatchViewMode, fieldShown: Boolean, hasControlledTeam: Boolean): MatchLayout {
             val highlights = mode == MatchViewMode.HIGHLIGHTS
+            val quick = mode == MatchViewMode.QUICK
             return MatchLayout(
                 scoreboard = true,
                 strip = highlights,
                 field = fieldShown,
                 replayLabel = highlights && fieldShown,
-                currentLine = fieldShown || !highlights,
-                lineList = highlights && !fieldShown,
-                dugoutButton = hasControlledTeam,
+                currentLine = !quick && (fieldShown || !highlights),
+                lineList = quick || (highlights && !fieldShown),
+                dugoutButton = hasControlledTeam && !quick,
+                stopPanel = quick,
             )
         }
     }

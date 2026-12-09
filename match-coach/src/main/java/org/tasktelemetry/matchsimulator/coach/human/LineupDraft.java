@@ -9,18 +9,26 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.coach.config.Formation;
+import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 
-public record LineupDraft(Formation formation, int requiredReserves, Map<Player, LineupLetter> letters) {
+public record LineupDraft(Formation formation, int requiredReserves, Map<Player, LineupLetter> letters,
+        Optional<PlayStyle> style) {
 
     private static final int GOALKEEPERS_REQUIRED = 1;
+    private static final Optional<PlayStyle> AUTOMATIC_STYLE = Optional.empty();
 
     public LineupDraft {
         Objects.requireNonNull(formation, "formation must not be null");
         requireAtLeastOneReserve(requiredReserves);
         Objects.requireNonNull(letters, "letters must not be null");
+        Objects.requireNonNull(style, "style must not be null");
         letters = unmodifiableCopyOf(letters);
+    }
+
+    public LineupDraft(Formation formation, int requiredReserves, Map<Player, LineupLetter> letters) {
+        this(formation, requiredReserves, letters, AUTOMATIC_STYLE);
     }
 
     public static LineupDraft empty(Formation formation, int requiredReserves) {
@@ -38,25 +46,35 @@ public record LineupDraft(Formation formation, int requiredReserves, Map<Player,
         }
         Map<Player, LineupLetter> updated = new LinkedHashMap<>(withoutPreviousLetter.letters);
         updated.put(player, letter);
-        return new LineupDraft(formation, requiredReserves, updated);
+        return new LineupDraft(formation, requiredReserves, updated, style);
     }
 
     public LineupDraft withoutLetter(Player player) {
         Objects.requireNonNull(player, "player must not be null");
         Map<Player, LineupLetter> updated = new LinkedHashMap<>(letters);
         updated.remove(player);
-        return new LineupDraft(formation, requiredReserves, updated);
+        return new LineupDraft(formation, requiredReserves, updated, style);
     }
 
     public LineupDraft withFormation(Formation newFormation) {
-        return new LineupDraft(newFormation, requiredReserves, letters);
+        return new LineupDraft(newFormation, requiredReserves, letters, style);
+    }
+
+    public LineupDraft withStyle(PlayStyle chosenStyle) {
+        Objects.requireNonNull(chosenStyle, "style must not be null");
+        Optional<PlayStyle> explicitStyle = Optional.of(chosenStyle);
+        return new LineupDraft(formation, requiredReserves, letters, explicitStyle);
+    }
+
+    public LineupDraft withAutomaticStyle() {
+        return new LineupDraft(formation, requiredReserves, letters, AUTOMATIC_STYLE);
     }
 
     public LineupDraft without(Collection<Player> players) {
         Objects.requireNonNull(players, "players must not be null");
         Map<Player, LineupLetter> updated = new LinkedHashMap<>(letters);
         updated.keySet().removeAll(players);
-        return new LineupDraft(formation, requiredReserves, updated);
+        return new LineupDraft(formation, requiredReserves, updated, style);
     }
 
     public Optional<LineupLetter> letterOf(Player player) {

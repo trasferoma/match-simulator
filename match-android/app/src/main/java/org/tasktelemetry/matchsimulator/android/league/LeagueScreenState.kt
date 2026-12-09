@@ -2,7 +2,6 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
-import org.tasktelemetry.matchsimulator.league.presentation.InstantResultView
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
 import org.tasktelemetry.matchsimulator.league.presentation.LineupView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
@@ -19,7 +18,6 @@ enum class Preparation {
     LOADING,
     SAVING,
     NEW_SEASON,
-    INSTANT_MATCH,
 }
 
 enum class LoadProblem {
@@ -85,13 +83,11 @@ sealed interface LeagueScreenState {
         val roundClosing: RoundClosing = RoundClosing.NOT_STARTED,
     ) : LeagueScreenState
 
-    data class InstantResult(val result: InstantResultView, val ratings: MatchRatings) : LeagueScreenState
-
     data class MatchRatingsSheet(
         val ratings: MatchRatings,
         val homeName: String,
         val awayName: String,
-        val returnTo: LeagueScreenState,
+        val returnTo: Playing,
     ) : LeagueScreenState
 
     data class RoundFailed(val reason: String) : LeagueScreenState

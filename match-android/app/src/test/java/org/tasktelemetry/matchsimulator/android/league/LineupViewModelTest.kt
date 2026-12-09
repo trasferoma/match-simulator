@@ -38,6 +38,7 @@ private const val NO_LETTER_SELECTED_TEXT = "Scegli prima una lettera"
 private const val UNAVAILABLE_TEXT = "Il giocatore non è disponibile"
 private const val OUT_OF_THE_LIST = 500
 private const val ABSENCE_RETURN_ROUND = 3
+private const val AUTOMATIC_STYLE_INDEX = 0
 
 @Timeout(120)
 class LineupViewModelTest {
@@ -187,6 +188,46 @@ class LineupViewModelTest {
         settle()
 
         assertThat(state()).isEqualTo(lineup)
+    }
+
+    @Test
+    fun theLineupOpensWithTheAutomaticStyleSelected() {
+        newModel(seasonWithUser())
+
+        val styles = openLineup().view.styles()
+
+        assertThat(styles.single { option -> option.selected() }.index()).isEqualTo(AUTOMATIC_STYLE_INDEX)
+    }
+
+    @Test
+    fun aStyleOutsideTheCatalogIsIgnored() {
+        newModel(seasonWithUser())
+        val lineup = openLineup()
+
+        model.chooseStyle(OUT_OF_THE_LIST)
+        model.chooseStyle(-1)
+        settle()
+
+        assertThat(state()).isEqualTo(lineup)
+    }
+
+    @Test
+    fun theChosenStyleIsKeptUntilTheConfirmationAndDeliveredInTheConfirmedDraft() {
+        newModel(seasonWithUser())
+        val lineup = openLineup()
+        val chosen = lineup.view.styles().first { option -> !option.selected() }
+        val expectedStyle = lineup.desk.styleOptions()[chosen.index()]
+        assignWholeLineup(lineup)
+
+        model.chooseStyle(chosen.index())
+        settle()
+        assertThat(stateAs<Lineup>().view.styles().single { option -> option.selected() }.index())
+            .isEqualTo(chosen.index())
+
+        model.confirmLineup()
+        settle()
+
+        assertThat(repository.savedSeason().userLineup().get().style()).isEqualTo(expectedStyle)
     }
 
     @Test

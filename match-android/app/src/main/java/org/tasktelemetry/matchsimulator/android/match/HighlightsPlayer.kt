@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutGate
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutState
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightBeat
+import org.tasktelemetry.matchsimulator.narration.quick.QuickChronicle
+import org.tasktelemetry.matchsimulator.narration.quick.QuickStop
 
 class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
 
@@ -42,10 +44,34 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
         }
     }
 
+    fun leaveStop(): Boolean {
+        val current = screen.value
+        if (current !is MatchScreenState.AtStop) {
+            return false
+        }
+        val request = gate.currentRequest()
+        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request)
+        return true
+    }
+
+    fun leaveStopForDugout(): Boolean {
+        val current = screen.value
+        if (current !is MatchScreenState.AtStop) {
+            return false
+        }
+        gate.requestDugout()
+        val request = gate.currentRequest()
+        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request)
+        return true
+    }
+
     fun showResult(result: MatchResult) {
         val current = screen.value
-        check(current is MatchScreenState.Playing) { "the result needs a field to be shown on, but nothing was shown" }
-        screen.value = MatchScreenState.Finished(current.pitch, current.lines, result)
+        screen.value = when (current) {
+            is MatchScreenState.Playing -> MatchScreenState.Finished(current.pitch, current.lines, result)
+            is MatchScreenState.AtStop -> MatchScreenState.Finished(current.pitch, current.lines, result)
+            else -> error("the result needs a field to be shown on, but nothing was shown")
+        }
     }
 
     fun fail(failure: MatchFailure) {
@@ -58,6 +84,8 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
             is MatchStep.DugoutOpened -> openDugout(step.dugout)
             is MatchStep.DugoutChanged -> changeDugout(step.dugout)
             is MatchStep.Outcomes -> tellOutcomes(step.lines)
+            is MatchStep.Stopped -> stopTheMatch(step.stop)
+            is MatchStep.Chronicle -> catchUpTheChronicle(step.chronicle)
             MatchStep.DugoutClosed -> closeDugout()
         }
     }
@@ -141,6 +169,22 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
         check(current is MatchScreenState.Playing) { "the outcomes of the moves arrived with the dugout still open" }
         val told = current.lines + outcomes
         screen.value = current.copy(lines = told)
+    }
+
+    private fun stopTheMatch(stop: QuickStop) {
+        val current = screen.value
+        check(current is MatchScreenState.Starting || current is MatchScreenState.Playing) {
+            "the match stopped while it was not running"
+        }
+        val told = current.lines + stop.lines
+        screen.value = MatchScreenState.AtStop(stop.view, told, stop.title)
+    }
+
+    private fun catchUpTheChronicle(chronicle: QuickChronicle) {
+        val current = screen.value
+        check(current is MatchScreenState.Playing) { "the chronicle caught up while the match was not running" }
+        val told = current.lines + chronicle.lines
+        screen.value = current.copy(pitch = chronicle.view, lines = told)
     }
 
     private fun closeDugout() {

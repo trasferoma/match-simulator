@@ -9,7 +9,8 @@ public record LeagueHomeView(
         boolean seasonOver,
         String lineupLine,
         boolean lineupReady,
-        String cupLine) {
+        String cupLine,
+        String standingsLine) {
 
     public LeagueHomeView {
         Objects.requireNonNull(teamName, "home view team name must not be null");
@@ -17,5 +18,6 @@ public record LeagueHomeView(
         Objects.requireNonNull(nextMatchLine, "home view next match line must not be null");
         Objects.requireNonNull(lineupLine, "home view lineup line must not be null");
         Objects.requireNonNull(cupLine, "home view cup line must not be null");
+        Objects.requireNonNull(standingsLine, "home view standings line must not be null");
     }
 }

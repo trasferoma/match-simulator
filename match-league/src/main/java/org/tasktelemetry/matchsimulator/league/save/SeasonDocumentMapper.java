@@ -15,6 +15,7 @@ import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
+import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
@@ -62,6 +63,7 @@ class SeasonDocumentMapper {
     private static final String CLOSED_ROUNDS_FIELD = "closedRounds";
     private static final String ABSENCES_FIELD = "absences";
     private static final String USER_LINEUP_FIELD = "userLineup";
+    private static final String USER_LINEUP_STYLE_FIELD = USER_LINEUP_FIELD + ".style";
     private static final String CUP_FIELD = "cup";
     private static final String CUP_TURNS_FIELD = CUP_FIELD + ".closedTurns";
     private static final String SEASON_NUMBER_FIELD = "seasonNumber";
@@ -349,8 +351,15 @@ class SeasonDocumentMapper {
         String formation = writableFormationLabel(draft.formation());
         List<Player> roster = userRosterOf(season.league());
         List<LetterEntry> letters = toLetterEntries(draft, roster);
-        LineupEntry lineup = new LineupEntry(formation, letters);
+        String style = styleNameOf(draft);
+        LineupEntry lineup = new LineupEntry(formation, letters, style);
         return Optional.of(lineup);
+    }
+
+    private String styleNameOf(LineupDraft draft) {
+        return draft.style()
+                .map(PlayStyle::name)
+                .orElse(null);
     }
 
     private String writableFormationLabel(Formation formation) {
@@ -623,8 +632,17 @@ class SeasonDocumentMapper {
         String lettersField = USER_LINEUP_FIELD + ".letters";
         List<LetterEntry> letterEntries = requirePresent(entry.letters(), lettersField);
         LineupDraft empty = LineupDraft.empty(formation, coachConfig.maximumBenchSize());
-        LineupDraft draft = withLetters(empty, letterEntries, roster, lettersField);
+        LineupDraft lettered = withLetters(empty, letterEntries, roster, lettersField);
+        LineupDraft draft = withRememberedStyle(lettered, entry.style());
         return Optional.of(draft);
+    }
+
+    private LineupDraft withRememberedStyle(LineupDraft draft, String styleName) {
+        if (styleName == null) {
+            return draft;
+        }
+        PlayStyle style = toEnum(PlayStyle.class, styleName, USER_LINEUP_STYLE_FIELD);
+        return draft.withStyle(style);
     }
 
     private List<Player> rosterOfTheRememberedLineup(League league) {

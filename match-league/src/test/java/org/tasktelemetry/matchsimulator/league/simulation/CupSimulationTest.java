@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
 
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,8 @@ import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
+import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 
 class CupSimulationTest {
 
@@ -156,6 +159,25 @@ class CupSimulationTest {
 
         assertThat(waiting.pendingCupTurn()).isEmpty();
         assertThat(waiting.cup().closedTurns()).containsExactly(simulatedTurn);
+    }
+
+    @Test
+    void playCupTurnClosesTheTurnWithoutClosingARoundNorTouchingAbsencesAndRatings() {
+        League league = leagueWithUser();
+        Season reference = Season.started(league);
+        simulator.simulateRound(reference);
+        CupTie userTie = tieOfTeam(reference.cup().closedTurns().get(0), league.userTeamName());
+        Season waiting = seasonWithTheFirstRoundPlayedByTheUser(league);
+        int closedRounds = waiting.closedRoundCount();
+        Absences absencesBefore = waiting.absences();
+        Map<PlayerKey, SeasonPerformance> ratingsBefore = Map.copyOf(waiting.ratings().entries());
+
+        simulator.playCupTurn(waiting, userTie);
+
+        assertThat(waiting.cup().closedTurns()).hasSize(1);
+        assertThat(waiting.closedRoundCount()).isEqualTo(closedRounds);
+        assertThat(waiting.absences()).isEqualTo(absencesBefore);
+        assertThat(waiting.ratings().entries()).isEqualTo(ratingsBefore);
     }
 
     @Test

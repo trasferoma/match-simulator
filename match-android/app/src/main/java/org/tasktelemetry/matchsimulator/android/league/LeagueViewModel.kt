@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
-import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.InstantResult
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
@@ -105,6 +104,8 @@ class LeagueViewModel(
 
     override fun chooseFormation(index: Int) = enqueue { chooseLineupFormation(index) }
 
+    override fun chooseStyle(index: Int) = enqueue { chooseLineupStyle(index) }
+
     override fun selectLetter(letter: LineupLetter) = enqueue { selectLineupLetter(letter) }
 
     override fun tapPlayer(index: Int) = enqueue { tapLineupPlayer(index) }
@@ -121,8 +122,6 @@ class LeagueViewModel(
     override fun leaveResult() = enqueue(::leaveMatch)
 
     override fun showRatings() = enqueue(::showRatingsSheet)
-
-    override fun leaveInstantResult() = enqueue(::leaveInstantMatch)
 
     override fun abandonMatch() = enqueue(::leaveMatch)
 
@@ -331,6 +330,15 @@ class LeagueViewModel(
         screen.value = lineupScreenOf(changedDesk, current.viewMode)
     }
 
+    private fun chooseLineupStyle(index: Int) {
+        val current = screen.value as? Lineup ?: return
+        if (index !in current.view.styles().indices) {
+            return
+        }
+        val changedDesk = current.desk.chooseStyle(index)
+        screen.value = lineupScreenOf(changedDesk, current.viewMode)
+    }
+
     private fun selectLineupLetter(letter: LineupLetter) {
         val current = screen.value as? Lineup ?: return
         val changedDesk = current.desk.selectLetter(letter)
@@ -390,71 +398,13 @@ class LeagueViewModel(
             screen.value = nextMatchScreen(current.viewMode)
             return
         }
-        if (current.viewMode == MatchViewMode.INSTANT) {
-            playInstantly(match)
-            return
-        }
         val matchKey = issueMatchKey(match.round())
         finishedSummary = null
         screen.value = Playing(match, current.viewMode, matchKey)
     }
 
-    private fun playInstantly(match: UserMatch) {
-        screen.value = Preparing(Preparation.INSTANT_MATCH)
-        val currentSeason = requireSeason()
-        val played = runCatching { instantResultOf(currentSeason, match) }
-        val failure = played.exceptionOrNull()
-        if (failure != null) {
-            screen.value = RoundFailed(reasonOf(failure))
-            return
-        }
-        saveSeason()
-        screen.value = played.getOrThrow()
-    }
-
-    private fun instantResultOf(currentSeason: Season, match: UserMatch): InstantResult =
-        when (match.competition()) {
-            MatchCompetition.LEAGUE -> instantLeagueResult(currentSeason, match)
-            MatchCompetition.CUP -> instantCupResult(currentSeason, match)
-        }
-
-    private fun instantLeagueResult(currentSeason: Season, match: UserMatch): InstantResult {
-        val round = progression.playRoundInstantly(currentSeason)
-        val view = presenter.instantRoundResult(match, round)
-        val ratings = round.userSummary().ratings()
-        return InstantResult(view, ratings)
-    }
-
-    private fun instantCupResult(currentSeason: Season, match: UserMatch): InstantResult {
-        val turn = progression.playCupTurnInstantly(currentSeason)
-        val view = presenter.instantCupResult(match, turn)
-        val ratings = turn.userSummary().ratings()
-        return InstantResult(view, ratings)
-    }
-
-    private fun leaveInstantMatch() {
-        if (screen.value !is InstantResult) {
-            return
-        }
-        showHome()
-    }
-
     private fun showRatingsSheet() {
-        when (val current = screen.value) {
-            is InstantResult -> showRatingsOfInstantResult(current)
-            is Playing -> showRatingsOfPlayedMatch(current)
-            else -> Unit
-        }
-    }
-
-    private fun showRatingsOfInstantResult(current: InstantResult) {
-        val view = current.result
-        val homeName = view.homeName()
-        val awayName = view.awayName()
-        screen.value = MatchRatingsSheet(current.ratings, homeName, awayName, current)
-    }
-
-    private fun showRatingsOfPlayedMatch(current: Playing) {
+        val current = screen.value as? Playing ?: return
         val summary = finishedSummary ?: return
         val homeName = current.match.home().name()
         val awayName = current.match.away().name()
@@ -637,7 +587,6 @@ class LeagueViewModel(
     private fun goBack() {
         when (val current = screen.value) {
             is Start, is Preparing, is LeagueGenerated, is Playing -> Unit
-            is InstantResult -> showHome()
             is MatchRatingsSheet -> screen.value = current.returnTo
             is LoadFailed, is LeagueFailed -> returnToStart()
             is ChoosingTeam -> goBackFromTeamChoice(current)

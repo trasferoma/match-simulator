@@ -11,9 +11,6 @@ import org.tasktelemetry.matchsimulator.dugout.RoleWording;
 import org.tasktelemetry.matchsimulator.dugout.Skill;
 import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
-import org.tasktelemetry.matchsimulator.engine.MatchSide;
-import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
-import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.league.cup.UserCupMatch;
@@ -21,8 +18,6 @@ import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
-import org.tasktelemetry.matchsimulator.league.model.CupDecision;
-import org.tasktelemetry.matchsimulator.league.model.CupTie;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -31,17 +26,11 @@ import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
-import org.tasktelemetry.matchsimulator.league.simulation.InstantCupTurn;
-import org.tasktelemetry.matchsimulator.league.simulation.InstantRound;
-import org.tasktelemetry.matchsimulator.league.simulation.UserMatch;
 import org.tasktelemetry.matchsimulator.league.standings.Standings;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
 import org.tasktelemetry.matchsimulator.league.transition.SeasonReview;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
-import org.tasktelemetry.matchsimulator.summary.MatchIncident;
-import org.tasktelemetry.matchsimulator.summary.MatchSummary;
-import org.tasktelemetry.matchsimulator.summary.ScoredGoal;
 
 public final class LeaguePresenter {
 
@@ -141,8 +130,11 @@ public final class LeaguePresenter {
         String lineupLine = lineupPresenter.lineupLine(season);
         boolean lineupReady = lineupPresenter.isLineupReady(season);
         String cupLine = seasonProgress.cupStatusLineOf(season, userTeamName);
+        String standingsLine = cupMatch
+                .map(match -> describeCupStandingsLine(season, userTeamName, match))
+                .orElseGet(() -> describeLeagueStandingsLine(season, userTeamName));
         return new LeagueHomeView(userTeamName, roundHeading, nextMatchLine, season.isOver(), lineupLine,
-                lineupReady, cupLine);
+                lineupReady, cupLine, standingsLine);
     }
 
     public SeasonReviewView seasonReview(Season finished) {
@@ -196,110 +188,6 @@ public final class LeaguePresenter {
 
     public SeasonEvolutionView seasonEvolution(RosterEvolution evolution) {
         return evolutionPresenter.viewOf(evolution);
-    }
-
-    public InstantResultView instantRoundResult(UserMatch match, InstantRound round) {
-        Objects.requireNonNull(match, "user match must not be null");
-        Objects.requireNonNull(round, "instant round must not be null");
-        MatchSummary summary = round.userSummary();
-        String title = messages.text(LeagueText.ROUND_HEADING, match.round());
-        String scoreText = describeOfficialScore(summary);
-        String fieldScoreLine = describeFieldScoreLine(summary);
-        InstantOutcome outcome = new InstantOutcome(title, scoreText, fieldScoreLine, NO_TEXT, NO_TEXT);
-        return describeInstantResult(match, summary, outcome);
-    }
-
-    public InstantResultView instantCupResult(UserMatch match, InstantCupTurn turn) {
-        Objects.requireNonNull(match, "user match must not be null");
-        Objects.requireNonNull(turn, "instant cup turn must not be null");
-        MatchSummary summary = turn.userSummary();
-        CupTie tie = turn.userTie();
-        String title = messages.text(LeagueText.INSTANT_CUP_TITLE);
-        String scoreText = describeOfficialScore(summary);
-        String fieldScoreLine = describeFieldScoreLine(summary);
-        String shootoutLine = describeShootoutLine(tie);
-        String qualificationLine = messages.text(LeagueText.INSTANT_QUALIFICATION_LINE, tie.winner());
-        InstantOutcome outcome = new InstantOutcome(title, scoreText, fieldScoreLine, shootoutLine,
-                qualificationLine);
-        return describeInstantResult(match, summary, outcome);
-    }
-
-    private InstantResultView describeInstantResult(UserMatch match, MatchSummary summary, InstantOutcome outcome) {
-        String homeName = match.home().name();
-        String awayName = match.away().name();
-        String goalsTitle = messages.text(LeagueText.INSTANT_GOALS_TITLE);
-        List<String> goals = describeInstantGoals(match, summary);
-        String incidentsTitle = messages.text(LeagueText.INSTANT_INCIDENTS_TITLE);
-        List<String> incidents = describeUserIncidents(match, summary);
-        return new InstantResultView(outcome.title(), homeName, awayName, outcome.scoreText(),
-                outcome.fieldScoreLine(), outcome.shootoutLine(), outcome.qualificationLine(), goalsTitle, goals,
-                incidentsTitle, incidents);
-    }
-
-    private String describeOfficialScore(MatchSummary summary) {
-        Score score = summary.officialScore();
-        return messages.text(LeagueText.INSTANT_SCORE_LINE, score.home(), score.away());
-    }
-
-    private String describeFieldScoreLine(MatchSummary summary) {
-        if (!summary.isSuspended()) {
-            return NO_TEXT;
-        }
-        Score score = summary.fieldScore();
-        return messages.text(LeagueText.INSTANT_FIELD_SCORE_LINE, score.home(), score.away());
-    }
-
-    private String describeShootoutLine(CupTie tie) {
-        if (tie.decision() != CupDecision.PENALTIES) {
-            return NO_TEXT;
-        }
-        return messages.text(LeagueText.INSTANT_SHOOTOUT_LINE, tie.homeShootoutGoals(), tie.awayShootoutGoals());
-    }
-
-    private List<String> describeInstantGoals(UserMatch match, MatchSummary summary) {
-        return summary.goals().stream()
-                .map(goal -> describeInstantGoal(match, goal))
-                .toList();
-    }
-
-    private String describeInstantGoal(UserMatch match, ScoredGoal goal) {
-        String minute = goal.time().display();
-        String scorer = goal.scorer().name();
-        String teamName = teamNameOf(match, goal.side());
-        LeagueText line = goal.penalty() ? LeagueText.INSTANT_PENALTY_GOAL_LINE : LeagueText.INSTANT_GOAL_LINE;
-        return messages.text(line, minute, scorer, teamName);
-    }
-
-    private String teamNameOf(UserMatch match, MatchSide side) {
-        return switch (side) {
-            case HOME -> match.home().name();
-            case AWAY -> match.away().name();
-        };
-    }
-
-    private List<String> describeUserIncidents(UserMatch match, MatchSummary summary) {
-        MatchSide userSide = match.userSide();
-        return summary.incidents().stream()
-                .filter(incident -> incident.side() == userSide)
-                .map(this::describeIncident)
-                .toList();
-    }
-
-    private String describeIncident(MatchIncident incident) {
-        String playerName = incident.player().name();
-        LeagueText line = switch (incident) {
-            case MatchIncident.Injured injured -> injuryLineOf(injured.severity());
-            case MatchIncident.SentOff sentOff -> LeagueText.INSTANT_SENT_OFF_LINE;
-        };
-        return messages.text(line, playerName);
-    }
-
-    private LeagueText injuryLineOf(InjurySeverity severity) {
-        return switch (severity) {
-            case LIGHT -> LeagueText.INSTANT_LIGHT_INJURY_LINE;
-            case MEDIUM -> LeagueText.INSTANT_MEDIUM_INJURY_LINE;
-            case SERIOUS -> LeagueText.INSTANT_SERIOUS_INJURY_LINE;
-        };
     }
 
     private SquadView describeSquad(LeagueTeam team, List<SquadGroupView> groups) {
@@ -455,6 +343,53 @@ public final class LeaguePresenter {
         return messages.text(LeagueText.FINAL_POSITION, userRow.position(), title);
     }
 
+    private boolean hasStandingsToShow(Season season) {
+        boolean roundPlayed = season.closedRoundCount() > 0;
+        return roundPlayed && !season.isOver();
+    }
+
+    private String describeLeagueStandingsLine(Season season, String userTeamName) {
+        if (!hasStandingsToShow(season)) {
+            return NO_TEXT;
+        }
+        Fixture fixture = userFixtureOf(season);
+        String opponentName = opponentOf(fixture, userTeamName);
+        int userPosition = positionOf(season, userTeamName);
+        int opponentPosition = positionOf(season, opponentName);
+        return messages.text(LeagueText.STANDINGS_LINE, userPosition, opponentName, opponentPosition);
+    }
+
+    private String describeCupStandingsLine(Season season, String userTeamName, UserCupMatch cupMatch) {
+        if (!hasStandingsToShow(season)) {
+            return NO_TEXT;
+        }
+        String opponentName = opponentOf(cupMatch.tie(), userTeamName);
+        int userPosition = positionOf(season, userTeamName);
+        String userTitle = groupTitleOf(season, userTeamName);
+        int opponentPosition = positionOf(season, opponentName);
+        String opponentTitle = groupTitleOf(season, opponentName);
+        return messages.text(LeagueText.CUP_STANDINGS_LINE, userPosition, userTitle, opponentName,
+                opponentPosition, opponentTitle);
+    }
+
+    private String opponentOf(Fixture fixture, String teamName) {
+        boolean teamPlaysAtHome = fixture.home().equals(teamName);
+        return teamPlaysAtHome ? fixture.away() : fixture.home();
+    }
+
+    private int positionOf(Season season, String teamName) {
+        LeagueGroup group = groupOfTeam(season.league(), teamName);
+        Standings standings = standingsCalculator.calculate(season, group);
+        StandingsRow row = rowOfTeam(standings, teamName);
+        return row.position();
+    }
+
+    private String groupTitleOf(Season season, String teamName) {
+        League league = season.league();
+        LeagueGroup group = groupOfTeam(league, teamName);
+        return describeTitle(league, group);
+    }
+
     private StandingsView describeTable(Season season, LeagueGroup group, String userTeamName) {
         String title = describeTitle(season.league(), group);
         Standings standings = standingsCalculator.calculate(season, group);
@@ -487,9 +422,5 @@ public final class LeaguePresenter {
                 .filter(row -> row.teamName().equals(teamName))
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("the standings have no row for " + teamName));
-    }
-
-    private record InstantOutcome(
-            String title, String scoreText, String fieldScoreLine, String shootoutLine, String qualificationLine) {
     }
 }

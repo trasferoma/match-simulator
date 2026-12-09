@@ -59,6 +59,7 @@ fun LineupScreen(
         val boardModifier = Modifier.weight(1f).fillMaxWidth()
         TitleBar(title, teamName)
         FormationTabs(view, controls)
+        StyleTabs(view, controls)
         LetterButtons(view.buttons(), controls)
         NoticeLine(view.notice())
         RetroBoard(modifier = boardModifier) {
@@ -86,6 +87,18 @@ private fun FormationTabs(view: LineupView, controls: LineupControls) {
     Row(modifier = tabsModifier, horizontalArrangement = arrangement) {
         view.formations().forEach { formation ->
             RetroTab(formation.label(), formation.selected(), { controls.chooseFormation(formation.index()) })
+        }
+    }
+}
+
+@Composable
+private fun StyleTabs(view: LineupView, controls: LineupControls) {
+    val tabsModifier = Modifier.horizontalScroll(rememberScrollState())
+    val arrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)
+    Text(stringResource(R.string.league_lineup_style), style = MaterialTheme.typography.labelLarge)
+    Row(modifier = tabsModifier, horizontalArrangement = arrangement) {
+        view.styles().forEach { style ->
+            RetroTab(style.label(), style.selected(), { controls.chooseStyle(style.index()) })
         }
     }
 }

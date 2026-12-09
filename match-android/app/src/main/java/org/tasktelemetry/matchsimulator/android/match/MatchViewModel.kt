@@ -3,6 +3,7 @@ package org.tasktelemetry.matchsimulator.android.match
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.function.BooleanSupplier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -28,19 +29,22 @@ import org.tasktelemetry.matchsimulator.engine.team.PlayStyle
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfig
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfigReader
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsPace
+import org.tasktelemetry.matchsimulator.narration.quick.QuickDecision
 import org.tasktelemetry.matchsimulator.summary.MatchSummary
 
 class MatchViewModel(
     private val config: HighlightsConfig,
     private val highlightsGame: HighlightsGame,
     private val fullMatchGame: FullMatchGame,
+    private val quickMatchGame: QuickMatchGame,
     private val engineDispatcher: CoroutineDispatcher,
-) : ViewModel(), DugoutControls {
+) : ViewModel(), DugoutControls, QuickControls {
 
     private val gate = DugoutGate()
     private val player = HighlightsPlayer(gate)
     private val steps = Channel<MatchStep>(STEP_BUFFER_SIZE)
     private val commands = Channel<DugoutCommand>(Channel.UNLIMITED)
+    private val decisions = Channel<QuickDecision>(Channel.UNLIMITED)
     private val pauseRequest = AtomicBoolean(false)
     private val summary = CompletableDeferred<MatchSummary>()
     private var started = false
@@ -103,6 +107,23 @@ class MatchViewModel(
 
     override fun undoMoves() = forward(DugoutCommand.Undo)
 
+    override fun continueMatch() {
+        val left = player.leaveStop()
+        if (!left) {
+            return
+        }
+        decisions.trySend(QuickDecision.CONTINUE)
+    }
+
+    override fun openDugoutFromStop() {
+        val left = player.leaveStopForDugout()
+        if (!left) {
+            return
+        }
+        pauseRequest.set(true)
+        decisions.trySend(QuickDecision.OPEN_DUGOUT)
+    }
+
     override fun resume() {
         if (!gate.acceptsCommands()) {
             return
@@ -125,6 +146,7 @@ class MatchViewModel(
     private fun cancelChannels() {
         steps.cancel()
         commands.cancel()
+        decisions.cancel()
     }
 
     private fun createHumanControl(side: MatchSide, starRater: StarRater): HumanControl =
@@ -175,7 +197,7 @@ class MatchViewModel(
         when (viewMode) {
             MatchViewMode.HIGHLIGHTS -> playHighlightsWithReplays(home, away, seed, selections, control)
             MatchViewMode.FULL_MATCH -> playFullMatch(home, away, seed, selections, control)
-            MatchViewMode.INSTANT -> throw IllegalArgumentException(INSTANT_MODE_IS_NOT_SHOWN)
+            MatchViewMode.QUICK -> playQuickMatch(home, away, seed, selections, control)
         }
 
     private fun playHighlightsWithReplays(
@@ -199,6 +221,19 @@ class MatchViewModel(
     ): MatchSummary {
         val listener = ChannelFullMatchListener(steps)
         return fullMatchGame.play(home, away, seed, selections, listener, control)
+    }
+
+    private fun playQuickMatch(
+        home: Squad,
+        away: Squad,
+        seed: Long,
+        selections: MatchSelections,
+        control: HumanControl?,
+    ): MatchSummary {
+        val humanControl = requireNotNull(control) { QUICK_MODE_NEEDS_A_CONTROLLED_TEAM }
+        val listener = ChannelQuickStopListener(steps, decisions)
+        val dugoutPending = BooleanSupplier { pauseRequest.get() }
+        return quickMatchGame.play(home, away, seed, selections, listener, humanControl, dugoutPending)
     }
 
     private suspend fun showTheMatch(seed: Long, controlled: Boolean, onMatchOver: (MatchResult) -> Unit) {
@@ -228,13 +263,14 @@ class MatchViewModel(
     companion object {
 
         private const val STEP_BUFFER_SIZE = 16
-        private const val INSTANT_MODE_IS_NOT_SHOWN = "the instant mode is played by the league, never shown"
+        private const val QUICK_MODE_NEEDS_A_CONTROLLED_TEAM = "the quick mode needs a controlled team"
 
         fun standard(format: MatchFormat = MatchFormat.REGULAR): MatchViewModel {
             val config = HighlightsConfigReader().readDefault()
             val highlightsGame = LiveHighlightsGame.standardWithReplays(config, format)
             val fullMatchGame = LiveFullMatchGame.standard(config, format)
-            return MatchViewModel(config, highlightsGame, fullMatchGame, Dispatchers.Default)
+            val quickMatchGame = LiveQuickMatchGame.standard(format)
+            return MatchViewModel(config, highlightsGame, fullMatchGame, quickMatchGame, Dispatchers.Default)
         }
     }
 }

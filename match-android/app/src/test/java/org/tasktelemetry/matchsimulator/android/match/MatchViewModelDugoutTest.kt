@@ -571,10 +571,10 @@ class MatchViewModelDugoutTest {
     }
 
     private fun viewModelPlaying(game: HighlightsGame) =
-        MatchViewModel(config, game, noFullMatch, engineDispatcher)
+        MatchViewModel(config, game, noFullMatch, noQuickMatch, engineDispatcher)
 
     private fun viewModelPlayingFullMatch(game: FullMatchGame) =
-        MatchViewModel(config, noHighlights, game, engineDispatcher)
+        MatchViewModel(config, noHighlights, game, noQuickMatch, engineDispatcher)
 
     private fun aSubstitutionIn(view: DugoutView): Pair<RosterRow, RosterRow> {
         val onPitch = view.sections.first { it.kind == RosterKind.ON_PITCH }.rows

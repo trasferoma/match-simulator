@@ -123,6 +123,7 @@ private data class ViewModeOption(val mode: MatchViewMode, @StringRes val labelR
 private val viewModeOptions = listOf(
     ViewModeOption(MatchViewMode.HIGHLIGHTS, R.string.view_mode_highlights),
     ViewModeOption(MatchViewMode.FULL_MATCH, R.string.view_mode_full_match),
+    ViewModeOption(MatchViewMode.QUICK, R.string.view_mode_quick),
 )
 
 @Composable

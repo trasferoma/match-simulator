@@ -274,6 +274,42 @@ class LineupPresenterTest {
     }
 
     @Test
+    void aSurplusAfterAFormationChangeShowsAFixedNoticeAndLeavesTheTapNoticesFirst() {
+        LineupDesk desk = emptyDesk.chooseFormation(4);
+        desk = assign(desk, Role.DEFENDER, 4, LineupLetter.DEFENDER);
+        LineupDesk threeFiveTwo = desk.chooseFormation(3);
+        LineupDesk afterTheTap = threeFiveTwo.tapPlayer(indexOf(Role.DEFENDER, 5));
+
+        assertThat(presenter.view(desk).notice()).isEmpty();
+        assertThat(presenter.view(threeFiveTwo).notice())
+                .isEqualTo("Troppi difensori: 4 su 3. Tocca un giocatore con la D per toglierlo.");
+        assertThat(presenter.view(afterTheTap).notice()).isEqualTo("Scegli prima una lettera");
+    }
+
+    @Test
+    void everyDepartmentInSurplusHasItsOwnSentenceInTheNotice() {
+        LineupDesk desk = emptyDesk.chooseFormation(4);
+        desk = assign(desk, Role.DEFENDER, 4, LineupLetter.DEFENDER);
+        desk = assign(desk, Role.FORWARD, 3, LineupLetter.FORWARD);
+
+        LineupView view = presenter.view(desk.chooseFormation(3));
+
+        assertThat(view.notice()).isEqualTo("Troppi difensori: 4 su 3. Tocca un giocatore con la D per toglierlo."
+                + " Troppi attaccanti: 3 su 2. Tocca un giocatore con la A per toglierlo.");
+    }
+
+    @Test
+    void theSurplusNoticeDisappearsWhenThePlayersInExcessAreRemoved() {
+        LineupDesk desk = emptyDesk.chooseFormation(4);
+        desk = assign(desk, Role.DEFENDER, 4, LineupLetter.DEFENDER);
+        LineupDesk threeFiveTwo = desk.chooseFormation(3);
+        LineupDesk withoutSurplus = threeFiveTwo.tapPlayer(indexOf(Role.DEFENDER, 4));
+
+        assertThat(presenter.view(threeFiveTwo).notice()).isNotEmpty();
+        assertThat(presenter.view(withoutSurplus).notice()).isEmpty();
+    }
+
+    @Test
     void theConfirmationIsEnabledOnlyWithACompleteDraft() {
         LineupDesk desk = emptyDesk;
         desk = assign(desk, Role.GOALKEEPER, 1, LineupLetter.GOALKEEPER);

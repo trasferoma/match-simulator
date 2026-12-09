@@ -27,6 +27,9 @@ sealed interface MatchScreenState {
     data class InDugout(val pitch: PitchView, override val lines: List<String>, val dugout: DugoutState) :
         MatchScreenState
 
+    data class AtStop(val pitch: PitchView, override val lines: List<String>, val title: String) :
+        MatchScreenState
+
     data class Finished(val pitch: PitchView, override val lines: List<String>, val result: MatchResult) :
         MatchScreenState
 

@@ -26,6 +26,8 @@ public final class CupSeasons {
     private static final int ROUNDS_BEFORE_THE_FINAL = 5;
     private static final long TWO_SERIES_SEED = 7L;
     private static final int ROUNDS_OF_TWO_SERIES = 6;
+    private static final int TEAMS_OF_TWO_SERIES = 8;
+    private static final int ROUNDS_BEFORE_THE_FIRST_TURN_OF_TWO_SERIES = 1;
 
     public static final int NEVER = Integer.MAX_VALUE;
 
@@ -55,6 +57,14 @@ public final class CupSeasons {
         return new Season(league, rounds, absences, cup);
     }
 
+    public static Season firstTurnWaitingInTwoSeries(League league) {
+        CupSchedule schedule = CupSchedule.spreadOver(TEAMS_OF_TWO_SERIES, ROUNDS_OF_TWO_SERIES);
+        Cup cup = Cup.scheduled(schedule);
+        List<List<MatchResult>> rounds = roundsWhereTheSmallerNameWins(league,
+                ROUNDS_BEFORE_THE_FIRST_TURN_OF_TWO_SERIES);
+        return new Season(league, rounds, Absences.none(), cup);
+    }
+
     public static Season finalWaitingWithTheUserEliminated(League league, String userTeam) {
         Season notStarted = Season.started(league);
         CupDraw draw = CupDrawer.standard().draw(league.seed(), 1, notStarted.cupSurvivors());
@@ -69,7 +79,11 @@ public final class CupSeasons {
     }
 
     private static List<List<MatchResult>> roundsWhereTheSmallerNameWins(League league) {
-        return IntStream.rangeClosed(1, ROUNDS_OF_TWO_SERIES)
+        return roundsWhereTheSmallerNameWins(league, ROUNDS_OF_TWO_SERIES);
+    }
+
+    private static List<List<MatchResult>> roundsWhereTheSmallerNameWins(League league, int roundCount) {
+        return IntStream.rangeClosed(1, roundCount)
                 .mapToObj(round -> resultsWhereTheSmallerNameWins(league, round))
                 .toList();
     }

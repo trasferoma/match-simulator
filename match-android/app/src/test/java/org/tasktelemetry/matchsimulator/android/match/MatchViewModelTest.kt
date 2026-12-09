@@ -134,7 +134,7 @@ class MatchViewModelTest {
     @Test
     fun aSuspendedMatchCarriesTheOfficialScoreAndTheFieldScoreInItsResult() = runTest(main) {
         val suspended = suspendedSummary()
-        val viewModel = MatchViewModel(config, scriptedGame(suspended), noFullMatch, main)
+        val viewModel = MatchViewModel(config, scriptedGame(suspended), noFullMatch, noQuickMatch, main)
 
         viewModel.start(home, away, 7L)
         advanceUntilIdle()
@@ -155,8 +155,8 @@ class MatchViewModelTest {
             ReferenceMatch.played.summary
         }
         val chosen = MatchSelections(SideSelection.of(listOf(home.players().first())), SideSelection.free())
-        val withSelections = MatchViewModel(config, recordingGame, noFullMatch, main)
-        val withoutSelections = MatchViewModel(config, recordingGame, noFullMatch, main)
+        val withSelections = MatchViewModel(config, recordingGame, noFullMatch, noQuickMatch, main)
+        val withoutSelections = MatchViewModel(config, recordingGame, noFullMatch, noQuickMatch, main)
 
         withSelections.start(home, away, 7L, selections = chosen)
         advanceUntilIdle()
@@ -175,7 +175,7 @@ class MatchViewModelTest {
             preparation.prepare(homeSquad, awaySquad, homeSide, awaySide)
         }
         val game = LiveHighlightsGame(prepare, preparation::handControlTo, LiveHighlightsMatch.standard(config))
-        val viewModel = MatchViewModel(config, game, noFullMatch, Dispatchers.Default)
+        val viewModel = MatchViewModel(config, game, noFullMatch, noQuickMatch, Dispatchers.Default)
         val homeLineup = SideSelection.chosen(emptyList(), NaturalLineups.draftFor(home))
         val chosen = MatchSelections(homeLineup, SideSelection.free())
 
@@ -194,7 +194,7 @@ class MatchViewModelTest {
             preparation.prepare(homeSquad, awaySquad, homeSide, awaySide)
         }
         val game = LiveHighlightsGame(prepare, preparation::handControlTo, LiveHighlightsMatch.standard(config))
-        val viewModel = MatchViewModel(config, game, noFullMatch, Dispatchers.Default)
+        val viewModel = MatchViewModel(config, game, noFullMatch, noQuickMatch, Dispatchers.Default)
         val awayLineup = SideSelection.chosen(emptyList(), NaturalLineups.draftFor(away))
         val chosen = MatchSelections(SideSelection.free(), awayLineup)
 
@@ -206,7 +206,8 @@ class MatchViewModelTest {
 
     @Test
     fun theResultAppearsOnlyAfterThePauseThatFollowsALastMinuteGoal() = runTest(main) {
-        val viewModel = MatchViewModel(config, scriptedGame(ReferenceMatch.played.summary), noFullMatch, main)
+        val game = scriptedGame(ReferenceMatch.played.summary)
+        val viewModel = MatchViewModel(config, game, noFullMatch, noQuickMatch, main)
         val pauses = config.framePause().toMillis() + config.eventLinePause().toMillis() +
             config.afterGoalPause().toMillis()
 
@@ -242,7 +243,7 @@ class MatchViewModelTest {
                 throw stopped
             }
         }
-        val viewModel = MatchViewModel(config, recordingGame, noFullMatch, Dispatchers.Default)
+        val viewModel = MatchViewModel(config, recordingGame, noFullMatch, noQuickMatch, Dispatchers.Default)
 
         viewModel.start(home, away, ReferenceMatch.SEED)
         assertThat(coachDecided.await(SAFETY_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue()
@@ -260,7 +261,7 @@ class MatchViewModelTest {
         val failingGame = HighlightsGame { _, _, _, _, _, _ ->
             throw IllegalStateException("the match cannot be prepared", IllegalArgumentException("no goalkeeper"))
         }
-        val viewModel = MatchViewModel(config, failingGame, noFullMatch, main)
+        val viewModel = MatchViewModel(config, failingGame, noFullMatch, noQuickMatch, main)
 
         viewModel.start(home, away, 7L)
         advanceUntilIdle()
@@ -270,17 +271,6 @@ class MatchViewModelTest {
             .isEqualTo(ErrorSummary(IllegalStateException::class.java.name, "the match cannot be prepared"))
         assertThat(failed.failure.rootCause)
             .isEqualTo(ErrorSummary(IllegalArgumentException::class.java.name, "no goalkeeper"))
-    }
-
-    @Test
-    fun theInstantModeIsNeverShownAndEndsInTheFailedState() = runTest(main) {
-        val viewModel = MatchViewModel(config, scriptedGame(ReferenceMatch.played.summary), noFullMatch, main)
-
-        viewModel.start(home, away, 7L, null, MatchViewMode.INSTANT)
-        advanceUntilIdle()
-
-        val failed = viewModel.state.value as MatchScreenState.Failed
-        assertThat(failed.failure.error.type).isEqualTo(IllegalArgumentException::class.java.name)
     }
 
     private fun recordFieldsOf(viewModel: MatchViewModel, scope: CoroutineScope): FieldRecording {

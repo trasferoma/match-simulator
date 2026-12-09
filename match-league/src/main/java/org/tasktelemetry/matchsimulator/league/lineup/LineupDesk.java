@@ -1,5 +1,6 @@
 package org.tasktelemetry.matchsimulator.league.lineup;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -8,6 +9,7 @@ import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
 import org.tasktelemetry.matchsimulator.coach.config.Formation;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
+import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Team;
 import org.tasktelemetry.matchsimulator.league.availability.MatchSquad;
@@ -17,6 +19,7 @@ public final class LineupDesk {
     private static final String OPENING_FORMATION_LABEL = "4-4-2";
     private static final int MINIMUM_REQUIRED_RESERVES = 1;
     private static final LineupLetter NO_SELECTION = null;
+    private static final List<Optional<PlayStyle>> STYLE_OPTIONS = catalogOfStyleOptions();
 
     private final MatchSquad matchSquad;
     private final CoachConfig config;
@@ -66,6 +69,19 @@ public final class LineupDesk {
         return new LineupDesk(matchSquad, config, withFormation, NO_SELECTION, LineupNotice.NONE);
     }
 
+    public LineupDesk chooseStyle(int styleIndex) {
+        boolean indexInCatalog = styleIndex >= 0 && styleIndex < STYLE_OPTIONS.size();
+        if (!indexInCatalog) {
+            throw new IllegalArgumentException("style index must be between 0 and " + (STYLE_OPTIONS.size() - 1)
+                    + ", was " + styleIndex);
+        }
+        Optional<PlayStyle> style = STYLE_OPTIONS.get(styleIndex);
+        LineupDraft withStyle = style
+                .map(draft::withStyle)
+                .orElseGet(draft::withAutomaticStyle);
+        return new LineupDesk(matchSquad, config, withStyle, selectedLetter, LineupNotice.NONE);
+    }
+
     public LineupDesk selectLetter(LineupLetter letter) {
         Objects.requireNonNull(letter, "letter must not be null");
         if (!draft.canAssign(letter)) {
@@ -113,6 +129,14 @@ public final class LineupDesk {
         return formations().indexOf(draft.formation());
     }
 
+    public List<Optional<PlayStyle>> styleOptions() {
+        return STYLE_OPTIONS;
+    }
+
+    public int styleIndex() {
+        return STYLE_OPTIONS.indexOf(draft.style());
+    }
+
     public Optional<LineupLetter> selectedLetter() {
         return Optional.ofNullable(selectedLetter);
     }
@@ -152,6 +176,17 @@ public final class LineupDesk {
         LineupDraft withLetter = draft.withLetter(player, selectedLetter);
         LineupLetter stillSelected = withLetter.canAssign(selectedLetter) ? selectedLetter : NO_SELECTION;
         return new LineupDesk(matchSquad, config, withLetter, stillSelected, LineupNotice.NONE);
+    }
+
+    private static List<Optional<PlayStyle>> catalogOfStyleOptions() {
+        List<Optional<PlayStyle>> options = new ArrayList<>();
+        Optional<PlayStyle> automatic = Optional.empty();
+        options.add(automatic);
+        for (PlayStyle style : PlayStyle.values()) {
+            Optional<PlayStyle> explicit = Optional.of(style);
+            options.add(explicit);
+        }
+        return List.copyOf(options);
     }
 
     private static Formation openingFormationOf(CoachConfig config) {

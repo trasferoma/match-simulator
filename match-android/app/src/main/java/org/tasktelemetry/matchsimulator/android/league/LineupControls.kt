@@ -6,6 +6,8 @@ interface LineupControls {
 
     fun chooseFormation(index: Int)
 
+    fun chooseStyle(index: Int)
+
     fun selectLetter(letter: LineupLetter)
 
     fun tapPlayer(index: Int)

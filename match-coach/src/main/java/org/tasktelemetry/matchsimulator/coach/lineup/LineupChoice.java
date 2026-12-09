@@ -98,7 +98,7 @@ public final class LineupChoice {
             LineupDraft draft) {
         List<Player> available = listAvailable(own, selection);
         Assessment assessment = assess(available, opponent, side);
-        PlayStyle style = chooseStyle(assessment.response(), draft.formation());
+        PlayStyle style = styleOfDraft(draft, assessment.response());
         Team team = buildTeamFromDraft(own, selection, draft, style);
         return new PreMatchDecision(team, assessment.evaluation(), assessment.band(), draft.formation(),
                 own.players());
@@ -142,6 +142,14 @@ public final class LineupChoice {
 
     private Formation pickFormation(List<Formation> feasible, BandResponse response) {
         return formationPicker.pickClosestToGrade(feasible, response.formationGrade());
+    }
+
+    private PlayStyle styleOfDraft(LineupDraft draft, BandResponse response) {
+        Optional<PlayStyle> chosenByUser = draft.style();
+        if (chosenByUser.isPresent()) {
+            return chosenByUser.get();
+        }
+        return chooseStyle(response, draft.formation());
     }
 
     private PlayStyle chooseStyle(BandResponse response, Formation formation) {

@@ -185,6 +185,56 @@ class LeaguePresenterTest {
     }
 
     @Test
+    void homeAfterSomeRoundsShowsThePositionOfTheUserAndOfTheOpponentInTheSameGroup() {
+        League league = singleGroupLeague("Rossi");
+        LeagueGroup group = league.groups().get(0);
+        Season season = new Season(league);
+        closeRoundsWhereTheUserLoses(season, 3);
+
+        LeagueHomeView view = presenter.home(season);
+
+        int opponentPosition = positionOf(season, group, "Verdi");
+        assertThat(view.standingsLine()).isEqualTo("Classifica: tu 4° · Verdi " + opponentPosition + "°");
+    }
+
+    @Test
+    void homeBeforeAnyRoundIsPlayedHasAnEmptyStandingsLine() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.standingsLine()).isEmpty();
+    }
+
+    @Test
+    void homeOfAFinishedSeasonHasAnEmptyStandingsLine() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+        closeRoundsWhereTheUserLoses(season, ROUNDS_OF_A_GROUP_OF_FOUR);
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.standingsLine()).isEmpty();
+    }
+
+    @Test
+    void homeWithAWaitingCupTurnAgainstATeamOfAnotherGroupNamesTheGroupOfEachTeam() {
+        Fixture crossGroupTie = firstCrossGroupTieOfTheTwoSeriesCup();
+        League league = CupSeasons.twoSeriesLeague(crossGroupTie.home());
+        Season season = CupSeasons.firstTurnWaitingInTwoSeries(league);
+        LeagueGroup userGroup = groupOfTeam(league, crossGroupTie.home());
+        LeagueGroup opponentGroup = groupOfTeam(league, crossGroupTie.away());
+
+        LeagueHomeView view = presenter.home(season);
+
+        int userPosition = positionOf(season, userGroup, crossGroupTie.home());
+        int opponentPosition = positionOf(season, opponentGroup, crossGroupTie.away());
+        String expected = "Classifica: tu " + userPosition + "° in Serie " + userGroup.division() + " · "
+                + crossGroupTie.away() + " " + opponentPosition + "° in Serie " + opponentGroup.division();
+        assertThat(view.nextMatchLine()).startsWith("Prossima partita (coppa)");
+        assertThat(view.standingsLine()).isEqualTo(expected);
+    }
+
+    @Test
     void homeWithoutACupHasAnEmptyCupLine() {
         Season season = new Season(singleGroupLeague("Rossi"));
 
@@ -687,6 +737,23 @@ class LeaguePresenterTest {
         SeasonCalendar calendar = TestSquads.doubleRoundRobinOfFour("Rossi", "Verdi", "Blu", "Gialli");
         LeagueGroup group = new LeagueGroup(division, 1, teams, calendar);
         return new League(LEAGUE_SEED, List.of(group), "Rossi");
+    }
+
+    private static Fixture firstCrossGroupTieOfTheTwoSeriesCup() {
+        League league = CupSeasons.twoSeriesLeague(null);
+        Season season = CupSeasons.firstTurnWaitingInTwoSeries(league);
+        CupDraw draw = CupDrawer.standard().draw(league.seed(), 1, season.cupSurvivors());
+        return draw.ties().stream()
+                .filter(tie -> groupOfTeam(league, tie.home()) != groupOfTeam(league, tie.away()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static LeagueGroup groupOfTeam(League league, String teamName) {
+        return league.groups().stream()
+                .filter(group -> group.teamNames().contains(teamName))
+                .findFirst()
+                .orElseThrow();
     }
 
     private static Fixture firstTieOfTheFirstCupTurn() {

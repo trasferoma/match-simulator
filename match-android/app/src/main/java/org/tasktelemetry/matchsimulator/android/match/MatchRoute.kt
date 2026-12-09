@@ -32,6 +32,7 @@ fun MatchRoute(
             viewModel.frameMillis,
             viewModel::requestDugout,
         )
+        is MatchScreenState.AtStop -> StoppedMatchScreen(request, current, setupDescription, viewModel)
         is MatchScreenState.InDugout -> DugoutScreen(current.dugout, viewModel)
         is MatchScreenState.Finished -> FinishedMatch(request, current.result, exit, viewModel)
         is MatchScreenState.Failed -> FailureScreen(
@@ -73,7 +74,10 @@ private fun leaveAfterFailure(viewModel: MatchViewModel, exit: MatchExit) {
 }
 
 private fun isMatchRunning(state: MatchScreenState): Boolean =
-    state is MatchScreenState.Starting || state is MatchScreenState.Playing || state is MatchScreenState.InDugout
+    state is MatchScreenState.Starting ||
+        state is MatchScreenState.Playing ||
+        state is MatchScreenState.AtStop ||
+        state is MatchScreenState.InDugout
 
 @Composable
 private fun KeepScreenOnWhile(running: Boolean) {

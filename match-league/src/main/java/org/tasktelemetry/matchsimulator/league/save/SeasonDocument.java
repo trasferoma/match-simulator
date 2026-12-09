@@ -94,9 +94,11 @@ record SeasonDocument(
         }
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     record LineupEntry(
             @JsonProperty("formation") String formation,
-            @JsonProperty("letters") List<LetterEntry> letters) {
+            @JsonProperty("letters") List<LetterEntry> letters,
+            @JsonProperty("style") String style) {
 
         @JsonCreator
         LineupEntry {

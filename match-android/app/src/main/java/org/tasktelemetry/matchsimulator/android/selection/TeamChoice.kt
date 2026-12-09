@@ -21,7 +21,8 @@ data class TeamChoice(
 
     fun withViewMode(mode: MatchViewMode): TeamChoice = copy(viewMode = mode)
 
-    fun canPlayWith(teams: List<BundledTeam>): Boolean = homeIn(teams) != null && awayIn(teams) != null
+    fun canPlayWith(teams: List<BundledTeam>): Boolean =
+        homeIn(teams) != null && awayIn(teams) != null && !isQuickWithoutGuidedTeam()
 
     fun requestFor(
         teams: List<BundledTeam>,
@@ -38,6 +39,8 @@ data class TeamChoice(
         val team = teamOn(side, teams) ?: return null
         return GuidedTeam(team.squad, side)
     }
+
+    private fun isQuickWithoutGuidedTeam(): Boolean = viewMode == MatchViewMode.QUICK && controlledSide == null
 
     private fun teamOn(side: MatchSide, teams: List<BundledTeam>): BundledTeam.Valid? =
         when (side) {

@@ -16,20 +16,25 @@ class LeagueViewsTest {
     @Test
     void homeViewRejectsEveryNullText() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView(null, "Giornata 1", "Prossima partita", false, "", false, ""))
+                .isThrownBy(() -> new LeagueHomeView(null, "Giornata 1", "Prossima partita", false, "", false, "", ""))
                 .withMessageContaining("team name");
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView("Rossi", null, "Prossima partita", false, "", false, ""))
+                .isThrownBy(() -> new LeagueHomeView("Rossi", null, "Prossima partita", false, "", false, "", ""))
                 .withMessageContaining("round heading");
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", null, false, "", false, ""))
+                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", null, false, "", false, "", ""))
                 .withMessageContaining("next match line");
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, null, false, ""))
+                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, null, false, "", ""))
                 .withMessageContaining("lineup line");
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, "", false, null))
+                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, "", false, null,
+                        ""))
                 .withMessageContaining("cup line");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, "", false, "",
+                        null))
+                .withMessageContaining("standings line");
     }
 
     @Test
@@ -181,19 +186,30 @@ class LeagueViewsTest {
                 List.of(new LineupButtonView(LineupLetter.GOALKEEPER, "P 0/1", true, false)));
         List<SquadGroupView> groups = new ArrayList<>(List.of(new SquadGroupView("Portieri", List.of())));
 
-        LineupView view = new LineupView(formations, buttons, groups, 5, false, "");
+        List<StyleOptionView> styles = new ArrayList<>(List.of(new StyleOptionView(0, "Automatico", true)));
+
+        LineupView view = new LineupView(formations, styles, buttons, groups, 5, false, "");
         formations.clear();
+        styles.clear();
         buttons.clear();
         groups.clear();
 
         assertThat(view.formations()).hasSize(1);
+        assertThat(view.styles()).hasSize(1);
         assertThat(view.buttons()).hasSize(1);
         assertThat(view.groups()).hasSize(1);
         assertThatThrownBy(() -> view.buttons().clear()).isInstanceOf(UnsupportedOperationException.class);
-        assertThatNullPointerException().isThrownBy(() -> new LineupView(null, List.of(), List.of(), 5, false, ""));
-        assertThatNullPointerException().isThrownBy(() -> new LineupView(List.of(), null, List.of(), 5, false, ""));
-        assertThatNullPointerException().isThrownBy(() -> new LineupView(List.of(), List.of(), null, 5, false, ""));
-        assertThatNullPointerException().isThrownBy(() -> new LineupView(List.of(), List.of(), List.of(), 5, false, null));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new LineupView(null, List.of(), List.of(), List.of(), 5, false, ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new LineupView(List.of(), null, List.of(), List.of(), 5, false, ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new LineupView(List.of(), List.of(), null, List.of(), 5, false, ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new LineupView(List.of(), List.of(), List.of(), null, 5, false, ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new LineupView(List.of(), List.of(), List.of(), List.of(), 5, false, null));
+        assertThatNullPointerException().isThrownBy(() -> new StyleOptionView(0, null, false));
         assertThatNullPointerException().isThrownBy(() -> new LineupButtonView(null, "P 0/1", true, false));
         assertThatNullPointerException()
                 .isThrownBy(() -> new LineupButtonView(LineupLetter.GOALKEEPER, null, true, false));

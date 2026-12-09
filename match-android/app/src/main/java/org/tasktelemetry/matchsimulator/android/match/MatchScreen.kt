@@ -76,9 +76,42 @@ fun MatchScreen(
             CurrentLine(playing.currentLine)
         }
         if (layout.lineList) {
-            ToldLines(playing.lines)
+            val remainingSpace = Modifier.weight(1f)
+            ToldLines(playing.lines, remainingSpace)
+        }
+        if (layout.stopPanel && playing.dugoutRequest == DugoutRequest.REQUESTED) {
+            DugoutRequestedNotice()
         }
     }
+}
+
+@Composable
+fun StoppedMatchScreen(
+    request: MatchRequest,
+    stopped: MatchScreenState.AtStop,
+    setupDescription: SetupDescription,
+    controls: QuickControls,
+) {
+    val hasControlledTeam = request.controlledSide != null
+    val layout = MatchLayout.of(request.viewMode, fieldShown = false, hasControlledTeam = hasControlledTeam)
+    ScreenColumn {
+        if (layout.scoreboard) {
+            Scoreboard(request, stopped.pitch, setupDescription)
+        }
+        if (layout.lineList) {
+            val remainingSpace = Modifier.weight(1f)
+            ToldLines(stopped.lines, remainingSpace)
+        }
+        if (layout.stopPanel) {
+            QuickStopPanel(stopped.title, controls)
+        }
+    }
+}
+
+@Composable
+private fun DugoutRequestedNotice() {
+    val notice = stringResource(R.string.dugout_requested)
+    Text(notice, style = MaterialTheme.typography.bodyMedium, color = MatchTheme.colors.mutedText)
 }
 
 @Composable
@@ -195,7 +228,7 @@ private fun SideLabel(text: String) {
 }
 
 @Composable
-private fun ToldLines(lines: List<String>) {
+private fun ToldLines(lines: List<String>, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
     val newestFirst = lines.asReversed()
     LaunchedEffect(lines.size) {
@@ -205,7 +238,7 @@ private fun ToldLines(lines: List<String>) {
         state = listState,
         reverseLayout = true,
         verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         itemsIndexed(newestFirst, key = { index, _ -> lines.lastIndex - index }) { index, line ->
             ToldLine(line, isLast = index == 0)

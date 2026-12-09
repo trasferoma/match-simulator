@@ -134,6 +134,39 @@ class TeamChoiceTest {
     }
 
     @Test
+    fun theQuickViewWithoutAGuidedTeamCannotPlay() {
+        val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.QUICK)
+
+        assertThat(choice.controlledSide).isNull()
+        assertThat(choice.canPlayWith(teams)).isFalse()
+    }
+
+    @Test
+    fun theQuickViewWithAGuidedTeamCanPlay() {
+        MatchSide.entries.forEach { side ->
+            val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.QUICK).withControlledSide(side)
+
+            assertThat(choice.canPlayWith(teams)).isTrue()
+        }
+    }
+
+    @Test
+    fun theOtherViewsCanPlayWithoutAGuidedTeam() {
+        listOf(MatchViewMode.HIGHLIGHTS, MatchViewMode.FULL_MATCH).forEach { mode ->
+            val choice = TeamChoice.initial(teams).withViewMode(mode)
+
+            assertThat(choice.canPlayWith(teams)).isTrue()
+        }
+    }
+
+    @Test
+    fun theQuickViewStillNeedsValidTeamsEvenWithAGuidedTeam() {
+        val choice = TeamChoice(valid.fileName, invalid.fileName, "", MatchSide.HOME, MatchViewMode.QUICK)
+
+        assertThat(choice.canPlayWith(teams)).isFalse()
+    }
+
+    @Test
     fun withoutAControlledSideThereIsNoGuidedTeam() {
         val choice = TeamChoice.initial(teams)
 

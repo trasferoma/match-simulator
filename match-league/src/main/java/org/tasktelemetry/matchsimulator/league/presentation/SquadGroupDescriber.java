@@ -117,13 +117,17 @@ final class SquadGroupDescriber {
     }
 
     private SquadGroupView describeGroup(Role role, List<SquadEntry> entries) {
-        LeagueText titleText = titleTextOf(role);
-        String title = leagueMessages.text(titleText);
+        String title = departmentTitleOf(role);
         List<SquadPlayerView> players = entries.stream()
                 .filter(entry -> entry.role() == role)
                 .map(SquadEntry::view)
                 .toList();
         return new SquadGroupView(title, players);
+    }
+
+    String departmentTitleOf(Role role) {
+        LeagueText titleText = titleTextOf(role);
+        return leagueMessages.text(titleText);
     }
 
     private LeagueText titleTextOf(Role role) {

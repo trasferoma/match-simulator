@@ -15,7 +15,7 @@ import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 class LeagueTextMessagesTest {
 
-    private static final Object[] FOUR_ARGUMENTS = {"uno", "due", "tre", "quattro"};
+    private static final Object[] FIVE_ARGUMENTS = {"uno", "due", "tre", "quattro", "cinque"};
 
     private final UserMessages italian = LeaguePresenter.italianMessages();
 
@@ -92,7 +92,7 @@ class LeagueTextMessagesTest {
     @Test
     void everyMessageIsFilledWithoutLeavingPlaceholders() {
         for (LeagueText text : LeagueText.values()) {
-            assertThat(italian.text(text, FOUR_ARGUMENTS)).as(text.name()).doesNotContain("{");
+            assertThat(italian.text(text, FIVE_ARGUMENTS)).as(text.name()).doesNotContain("{");
         }
     }
 
@@ -202,28 +202,6 @@ class LeagueTextMessagesTest {
                 .isEqualTo("Rossi, difensore, 35 anni");
         assertThat(italian.text(LeagueText.ARRIVED_STARS, 2)).isEqualTo("Stelle: 2");
         assertThat(italian.text(LeagueText.VARIATION_INCREASE, 2)).isEqualTo("+2");
-    }
-
-    @Test
-    void theInstantResultTextsAreTheOnesOfTheSpecification() {
-        assertThat(italian.text(LeagueText.INSTANT_CUP_TITLE)).isEqualTo("Coppa");
-        assertThat(italian.text(LeagueText.INSTANT_SCORE_LINE, 2, 1)).isEqualTo("2 - 1");
-        assertThat(italian.text(LeagueText.INSTANT_FIELD_SCORE_LINE, 0, 1)).isEqualTo("Punteggio sul campo: 0 - 1");
-        assertThat(italian.text(LeagueText.INSTANT_SHOOTOUT_LINE, 4, 3)).isEqualTo("Rigori: 4 - 3");
-        assertThat(italian.text(LeagueText.INSTANT_QUALIFICATION_LINE, "Rossi")).isEqualTo("Passa il turno: Rossi");
-        assertThat(italian.text(LeagueText.INSTANT_GOALS_TITLE)).isEqualTo("Marcatori");
-        assertThat(italian.text(LeagueText.INSTANT_GOAL_LINE, "12'", "Bianchi", "Rossi"))
-                .isEqualTo("12' Bianchi (Rossi)");
-        assertThat(italian.text(LeagueText.INSTANT_PENALTY_GOAL_LINE, "30'", "Bianchi", "Rossi"))
-                .isEqualTo("30' Bianchi (Rossi, rigore)");
-        assertThat(italian.text(LeagueText.INSTANT_INCIDENTS_TITLE)).isEqualTo("Incidenti della tua squadra");
-        assertThat(italian.text(LeagueText.INSTANT_LIGHT_INJURY_LINE, "Bianchi"))
-                .isEqualTo("Bianchi: infortunio lieve");
-        assertThat(italian.text(LeagueText.INSTANT_MEDIUM_INJURY_LINE, "Bianchi"))
-                .isEqualTo("Bianchi: infortunio medio");
-        assertThat(italian.text(LeagueText.INSTANT_SERIOUS_INJURY_LINE, "Bianchi"))
-                .isEqualTo("Bianchi: infortunio grave");
-        assertThat(italian.text(LeagueText.INSTANT_SENT_OFF_LINE, "Bianchi")).isEqualTo("Bianchi: espulso");
     }
 
     @Test

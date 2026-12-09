@@ -40,6 +40,8 @@ class FriendlyLineupViewModel(
 
     override fun chooseFormation(index: Int) = enqueue { chooseFormationAt(index) }
 
+    override fun chooseStyle(index: Int) = enqueue { chooseStyleAt(index) }
+
     override fun selectLetter(letter: LineupLetter) = enqueue { selectLetterOnDesk(letter) }
 
     override fun tapPlayer(index: Int) = enqueue { tapPlayerOnDesk(index) }
@@ -92,6 +94,15 @@ class FriendlyLineupViewModel(
             return
         }
         val changedDesk = guided.desk.chooseFormation(index)
+        showDesk(guided, changedDesk)
+    }
+
+    private fun chooseStyleAt(index: Int) {
+        val guided = guidedWithOpenSheet() ?: return
+        if (index !in guided.view.styles().indices) {
+            return
+        }
+        val changedDesk = guided.desk.chooseStyle(index)
         showDesk(guided, changedDesk)
     }
 

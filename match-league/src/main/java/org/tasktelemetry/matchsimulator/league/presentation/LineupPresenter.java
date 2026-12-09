@@ -2,8 +2,10 @@ package org.tasktelemetry.matchsimulator.league.presentation;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
@@ -15,6 +17,7 @@ import org.tasktelemetry.matchsimulator.dugout.RoleWording;
 import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.AvailabilityRules;
@@ -33,15 +36,19 @@ import org.tasktelemetry.matchsimulator.message.UserMessages;
 public final class LineupPresenter {
 
     private static final String NO_TEXT = "";
+    private static final String SURPLUS_SEPARATOR = " ";
 
     private final UserMessages leagueMessages;
     private final SquadGroupDescriber groupDescriber;
+    private final StyleOptionDescriber styleDescriber;
     private final NextMatchLineupOpener opener;
 
     LineupPresenter(
-            UserMessages leagueMessages, SquadGroupDescriber groupDescriber, NextMatchLineupOpener opener) {
+            UserMessages leagueMessages, SquadGroupDescriber groupDescriber, StyleOptionDescriber styleDescriber,
+            NextMatchLineupOpener opener) {
         this.leagueMessages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
         this.groupDescriber = Objects.requireNonNull(groupDescriber, "group describer must not be null");
+        this.styleDescriber = Objects.requireNonNull(styleDescriber, "style describer must not be null");
         this.opener = Objects.requireNonNull(opener, "lineup opener must not be null");
     }
 
@@ -50,8 +57,9 @@ public final class LineupPresenter {
             StarScale leagueScale) {
         SquadGroupDescriber groupDescriber = new SquadGroupDescriber(leagueMessages, liveMessages, roleWording,
                 stars);
+        StyleOptionDescriber styleDescriber = new StyleOptionDescriber(leagueMessages, liveMessages);
         NextMatchLineupOpener opener = standardOpener(leagueScale);
-        return new LineupPresenter(leagueMessages, groupDescriber, opener);
+        return new LineupPresenter(leagueMessages, groupDescriber, styleDescriber, opener);
     }
 
     private static NextMatchLineupOpener standardOpener(StarScale leagueScale) {
@@ -69,11 +77,12 @@ public final class LineupPresenter {
     public LineupView view(LineupDesk desk) {
         Objects.requireNonNull(desk, "lineup desk must not be null");
         List<FormationOptionView> formations = describeFormations(desk);
+        List<StyleOptionView> styles = styleDescriber.describe(desk);
         List<LineupButtonView> buttons = describeButtons(desk);
         List<SquadGroupView> groups = describeGroups(desk);
         boolean confirmEnabled = isConfirmationPossible(desk);
         String notice = describeNotice(desk);
-        return new LineupView(formations, buttons, groups, StarRater.MAX_STARS, confirmEnabled, notice);
+        return new LineupView(formations, styles, buttons, groups, StarRater.MAX_STARS, confirmEnabled, notice);
     }
 
     public LineupDesk open(Season season) {
@@ -117,7 +126,32 @@ public final class LineupPresenter {
 
     private String describeNotice(LineupDesk desk) {
         LineupNotice notice = desk.notice();
-        return leagueMessages.text(notice);
+        if (notice != LineupNotice.NONE) {
+            return leagueMessages.text(notice);
+        }
+        return describeSurplus(desk.draft());
+    }
+
+    private String describeSurplus(LineupDraft draft) {
+        return Arrays.stream(Role.values())
+                .filter(role -> hasSurplus(draft, role))
+                .map(role -> describeSurplusOf(draft, role))
+                .collect(Collectors.joining(SURPLUS_SEPARATOR));
+    }
+
+    private boolean hasSurplus(LineupDraft draft, Role role) {
+        LineupLetter letter = LineupLetter.of(role);
+        return draft.surplusOf(letter) > 0;
+    }
+
+    private String describeSurplusOf(LineupDraft draft, Role role) {
+        LineupLetter letter = LineupLetter.of(role);
+        String departmentTitle = groupDescriber.departmentTitleOf(role);
+        String department = departmentTitle.toLowerCase(Locale.ITALIAN);
+        int assigned = draft.assignedOf(letter);
+        int required = draft.requiredOf(letter);
+        String symbol = groupDescriber.symbolOf(letter);
+        return leagueMessages.text(LeagueText.LINEUP_SURPLUS, department, assigned, required, symbol);
     }
 
     private List<FormationOptionView> describeFormations(LineupDesk desk) {

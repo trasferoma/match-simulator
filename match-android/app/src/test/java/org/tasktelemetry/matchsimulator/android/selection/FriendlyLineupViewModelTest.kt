@@ -20,6 +20,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 private const val SETTLE_SECONDS = 10L
 private const val WORKER_NAME = "friendly-lineup-test-worker"
 private const val OUT_OF_THE_LIST = 500
+private const val AUTOMATIC_STYLE_INDEX = 0
 
 @Timeout(120)
 class FriendlyLineupViewModelTest {
@@ -102,6 +103,38 @@ class FriendlyLineupViewModelTest {
         settle()
         val selected = guidedState().view.formations().single { option -> option.selected() }
         assertThat(selected.index()).isEqualTo(other.index())
+    }
+
+    @Test
+    fun theSheetOpensWithTheAutomaticStyleAndAStyleOutsideTheCatalogIsIgnored() {
+        val guided = openSheet()
+        assertThat(guided.view.styles().single { option -> option.selected() }.index())
+            .isEqualTo(AUTOMATIC_STYLE_INDEX)
+
+        model.chooseStyle(OUT_OF_THE_LIST)
+        model.chooseStyle(-1)
+        settle()
+
+        assertThat(guidedState().view).isEqualTo(guided.view)
+    }
+
+    @Test
+    fun theChosenStyleIsKeptUntilTheConfirmationAndPassedToTheSideSelection() {
+        val guided = openSheet()
+        val chosen = guided.view.styles().first { option -> !option.selected() }
+        val expectedStyle = guided.desk.styleOptions()[chosen.index()]
+        assignWholeLineup()
+
+        model.chooseStyle(chosen.index())
+        settle()
+        assertThat(guidedState().view.styles().single { option -> option.selected() }.index())
+            .isEqualTo(chosen.index())
+
+        model.confirmLineup()
+        settle()
+
+        val confirmedDraft = model.state.value.selections().home.humanLineup().get()
+        assertThat(confirmedDraft.style()).isEqualTo(expectedStyle)
     }
 
     @Test
@@ -238,6 +271,7 @@ class FriendlyLineupViewModelTest {
         model.selectLetter(LineupLetter.GOALKEEPER)
         model.tapPlayer(0)
         model.chooseFormation(0)
+        model.chooseStyle(1)
         model.confirmLineup()
         model.back()
         settle()

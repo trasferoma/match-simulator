@@ -12,6 +12,7 @@ import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
 import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.narration.StyleAbbreviation;
+import org.tasktelemetry.matchsimulator.narration.quick.QuickStopReason;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.engine.team.TeamRule;
@@ -47,6 +48,11 @@ class UserMessagesTest {
     @Test
     void everyLineupLetterHasItsItalianSymbol() {
         assertThat(LineupLetter.values()).allSatisfy(letter -> assertThat(italian.text(letter)).hasSize(1));
+    }
+
+    @Test
+    void everyQuickStopReasonHasItsItalianTitle() {
+        assertThat(QuickStopReason.values()).allSatisfy(reason -> assertThat(italian.text(reason)).isNotBlank());
     }
 
     @Test

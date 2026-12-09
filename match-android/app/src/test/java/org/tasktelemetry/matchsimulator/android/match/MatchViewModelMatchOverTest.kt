@@ -43,7 +43,7 @@ class MatchViewModelMatchOverTest {
     @Test
     fun theMatchOverIsDeliveredOnceWithTheSummaryAndTheSeedAndTheResultIsAlreadyShown() = runTest(main) {
         val summary = ReferenceMatch.played.summary
-        val viewModel = MatchViewModel(config, scriptedGame(summary), noFullMatch, main)
+        val viewModel = MatchViewModel(config, scriptedGame(summary), noFullMatch, noQuickMatch, main)
 
         startAndRecord(viewModel, SEED)
         advanceUntilIdle()
@@ -60,7 +60,7 @@ class MatchViewModelMatchOverTest {
     fun withStepsStillInTheChannelWhenTheEngineEndsTheMatchOverIsNotDeliveredUntilTheLastStepIsShown() = runTest(main) {
         val engineFinished = AtomicBoolean(false)
         val game = scriptedGame(ReferenceMatch.played.summary, engineFinished)
-        val viewModel = MatchViewModel(config, game, noFullMatch, main)
+        val viewModel = MatchViewModel(config, game, noFullMatch, noQuickMatch, main)
         val pauses = config.framePause().toMillis() + config.eventLinePause().toMillis() +
             config.afterGoalPause().toMillis()
 
@@ -87,7 +87,7 @@ class MatchViewModelMatchOverTest {
     fun leavingTheMatchAfterTheEngineEndedButBeforeTheResultIsShownDeliversNothing() = runTest(main) {
         val engineFinished = AtomicBoolean(false)
         val game = scriptedGame(ReferenceMatch.played.summary, engineFinished)
-        val viewModel = MatchViewModel(config, game, noFullMatch, main)
+        val viewModel = MatchViewModel(config, game, noFullMatch, noQuickMatch, main)
 
         startAndRecord(viewModel, SEED)
         runCurrent()
@@ -107,7 +107,7 @@ class MatchViewModelMatchOverTest {
             listener.segmentNarrated(ScriptedSegments.stopWithAGoal())
             throw IllegalStateException("the engine broke")
         }
-        val viewModel = MatchViewModel(config, failingGame, noFullMatch, main)
+        val viewModel = MatchViewModel(config, failingGame, noFullMatch, noQuickMatch, main)
 
         startAndRecord(viewModel, SEED)
         advanceUntilIdle()

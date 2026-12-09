@@ -520,3 +520,30 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** con squadre equilibrate il 26,9% delle partite a eliminazione arriva ai supplementari e il 13,0% ai rigori; i tiri segnati nella serie sono il 74,8% (serie da 10,98 tiri). Il tempo di una stagione con coppa supera la base del 11,6% (15448 ms contro 17233 ms): una partita di coppa costa circa 30 ms contro 13,5 ms. In 30 stagioni la serie A si rafforza (15 delle 20 rose più forti alla prima stagione, 16-19 poi) e la coppa la vince sempre una squadra di serie A. Il banco delle stagioni dura circa 13 minuti con i default.
 - **Alternative:** ritoccare `KnockoutConfig` (probabilità dei rigori); accettare il tempo; più imprevedibilità nei movimenti; meno stagioni o semi di default.
 - **Dal:** 2026-12-09.
+
+## Partita rapida e stile iniziale
+
+### Una partita rapida senza alcuna fermata finisce in errore
+- **Oggi:** se la partita si chiude con una sospensione prima della fine del primo tempo e senza gol, infortuni o espulsioni dell'utente, non c'è nessuna fermata: `HighlightsPlayer.showResult` parte da `Starting`, che non ha un tabellone, e la schermata va in `Failed` senza chiudere la giornata. Praticamente irraggiungibile.
+- **Alternative:** `QuickMatchView.matchFinished()` manda sempre un ultimo aggiornamento con il tabellone finale e il telefono lo accetta da `Starting` (cambia il contratto delle fermate in `match-live`); lasciare com'è.
+- **Dal:** 2026-12-09.
+
+### Durante l'attesa della panchina la cronaca raccoglie solo gli eventi che avrebbero fermato
+- **Oggi:** con la panchina richiesta a palla viva, `QuickMatchView` tiene da parte solo le consegne con un evento che avrebbe fermato la partita; le altre (una parata, un angolo) non entrano nelle righe pubblicate all'apertura, anche se il punteggio le conta tutte. Due test fissano la scelta.
+- **Alternative:** tenere da parte ogni consegna ricevuta mentre la richiesta è alzata, così la panchina si apre con tutte le righe.
+- **Dal:** 2026-12-09.
+
+### Un doppio tocco su «Continua» può chiudere una fermata mai vista
+- **Oggi:** `HighlightsPlayer.leaveStop` controlla solo che lo stato sia `AtStop`: se il secondo tocco arriva dopo che il motore ha già emesso la fermata successiva, la chiude senza che l'utente l'abbia vista. Servono due tocchi ravvicinati e fermate consecutive in pochi millisecondi; non riprodotto.
+- **Alternative:** un identificativo della fermata nella risposta, oppure ignorare i tocchi arrivati prima che la nuova fermata sia disegnata; lasciare.
+- **Dal:** 2026-12-09.
+
+### Le righe di una fermata sono quelle della cronaca standard, non tutte
+- **Oggi:** la fermata racconta gli eventi della consegna che la cronaca standard racconta da soli (gol con la riga di contesto, infortunio, sostituzione, cartellini, fine del tempo), non ogni evento.
+- **Alternative:** raccontare tutti gli eventi della consegna con la cronaca completa.
+- **Dal:** 2026-12-09.
+
+### Le tre modalità nell'amichevole su uno schermo stretto
+- **Oggi:** `TeamSelectionScreen` mette «Solo azioni importanti», «Partita intera» e «Partita rapida» in una riga con spaziatura uniforme; su uno schermo stretto potrebbero andare a capo. Il rendering non è stato provato.
+- **Alternative:** disporle in colonna come nella schermata della prossima partita.
+- **Dal:** 2026-12-09.

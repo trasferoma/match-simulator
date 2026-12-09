@@ -22,6 +22,7 @@ class MatchLayoutTest {
                     currentLine = false,
                     lineList = true,
                     dugoutButton = controlled,
+                    stopPanel = false,
                 ),
             )
         }
@@ -41,6 +42,7 @@ class MatchLayoutTest {
                     currentLine = true,
                     lineList = false,
                     dugoutButton = controlled,
+                    stopPanel = false,
                 ),
             )
         }
@@ -60,6 +62,7 @@ class MatchLayoutTest {
                     currentLine = true,
                     lineList = false,
                     dugoutButton = controlled,
+                    stopPanel = false,
                 ),
             )
         }
@@ -91,12 +94,42 @@ class MatchLayoutTest {
 
     @Test
     fun theListIsAbsentWheneverTheFieldIsShown() {
-        for (mode in MatchViewMode.entries) {
+        val modesWithAField = MatchViewMode.entries.filter { it != MatchViewMode.QUICK }
+        for (mode in modesWithAField) {
             for (controlled in bothControlStates) {
                 val layout = MatchLayout.of(mode, fieldShown = true, hasControlledTeam = controlled)
 
                 assertThat(layout.lineList).isFalse()
             }
+        }
+    }
+
+    @Test
+    fun theQuickMatchShowsScoreboardTheListAndTheStopPanelWithoutStripFieldCurrentLineOrDugoutButton() {
+        for (controlled in bothControlStates) {
+            val layout = MatchLayout.of(MatchViewMode.QUICK, fieldShown = false, hasControlledTeam = controlled)
+
+            assertThat(layout).isEqualTo(
+                MatchLayout(
+                    scoreboard = true,
+                    strip = false,
+                    field = false,
+                    replayLabel = false,
+                    currentLine = false,
+                    lineList = true,
+                    dugoutButton = false,
+                    stopPanel = true,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun onlyTheQuickMatchHasAStopPanel() {
+        for (mode in MatchViewMode.entries) {
+            val layout = MatchLayout.of(mode, fieldShown = false, hasControlledTeam = true)
+
+            assertThat(layout.stopPanel).isEqualTo(mode == MatchViewMode.QUICK)
         }
     }
 }

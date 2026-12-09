@@ -35,6 +35,11 @@ object ScriptedSegments {
         return PitchView(column, BallMark.STOPPED, Score(0, 0), setups, time)
     }
 
+    fun viewWithScore(home: Int, away: Int): PitchView {
+        val time = MatchTime(MatchPeriod.SECOND_HALF, 0)
+        return PitchView(0, BallMark.STOPPED, Score(home, away), setups, time)
+    }
+
     fun frameAt(column: Int): NarratedSegment = NarratedSegment.Frame("frame $column", viewAt(column))
 
     fun stopWithAGoal(): NarratedSegment {
