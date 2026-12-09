@@ -27,6 +27,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
+import org.tasktelemetry.matchsimulator.android.theme.RetroText
+import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 
@@ -35,7 +37,9 @@ fun TeamSelectionScreen(
     teams: List<BundledTeam>,
     choice: TeamChoice,
     seedRejected: Boolean,
+    lineup: FriendlyLineupState,
     onChoice: (TeamChoice) -> Unit,
+    onOpenLineup: () -> Unit,
     onPlay: () -> Unit,
 ) {
     val homeLabel = stringResource(R.string.home_team_label)
@@ -63,14 +67,20 @@ fun TeamSelectionScreen(
     val title = stringResource(R.string.app_name)
     val sameTeamHint = stringResource(R.string.same_team_hint)
     val playLabel = stringResource(R.string.play)
-    val canPlay = choice.canPlayWith(teams)
+    val lineupLabel = stringResource(R.string.league_lineup)
+    val guidedTeam = choice.guidedTeam(teams)
+    val canPlay = choice.canPlayWith(teams) && lineup.isReadyFor(guidedTeam)
+    val fullWidth = Modifier.fillMaxWidth()
     ScreenColumn {
-        Text(title, style = MaterialTheme.typography.headlineSmall)
+        RetroText(title, style = MaterialTheme.typography.headlineSmall)
         TeamPicker(homeLabel, teams, choice.homeFileName, chooseHome)
         TeamPicker(awayLabel, teams, choice.awayFileName, chooseAway)
         Text(sameTeamHint, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
         ControlledSidePicker(choice.controlledSide, chooseControlledSide)
         ViewModePicker(choice.viewMode, chooseViewMode)
+        if (guidedTeam != null) {
+            RetroTile(lineupLabel, onOpenLineup, fullWidth)
+        }
         SeedField(choice.seedText, seedRejected, typeSeed)
         Button(onClick = onPlay, enabled = canPlay, modifier = Modifier.fillMaxWidth()) {
             Text(playLabel)

@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
+import org.tasktelemetry.matchsimulator.android.theme.RetroText
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 
 @Composable
@@ -18,7 +19,7 @@ fun FailureScreen(failure: MatchFailure, @StringRes actionLabel: Int, onAction: 
     val errorText = failure.error.text()
     val actionText = stringResource(actionLabel)
     ScreenColumn {
-        Text(title, style = MaterialTheme.typography.headlineSmall)
+        RetroText(title, style = MaterialTheme.typography.headlineSmall)
         Text(errorText, color = MaterialTheme.colorScheme.error)
         failure.rootCause?.let { RootCause(it) }
         Button(onClick = onAction, modifier = Modifier.fillMaxWidth()) {

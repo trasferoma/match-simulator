@@ -11,6 +11,9 @@ import org.tasktelemetry.matchsimulator.engine.event.BallPosition;
 import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
+import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
+import org.tasktelemetry.matchsimulator.engine.event.InjuryOrigin;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
@@ -349,6 +352,7 @@ public final class Match {
         tireThePlayers(outcome);
         countGoal(before, outcome);
         sanctionFoul(before, outcome);
+        strikeFoulInjury(outcome);
     }
 
     private void tireThePlayers(ActionOutcome outcome) {
@@ -413,7 +417,39 @@ public final class Match {
 
     private void strikeInjuryOf(MatchSide side) {
         Optional<Player> injured = drawInjuredPlayer(side);
-        injured.ifPresent(player -> treatInjury(side, player));
+        injured.ifPresent(player -> treatInjury(side, player, InjuryOrigin.CHANCE));
+    }
+
+    private void strikeFoulInjury(ActionOutcome outcome) {
+        if (outcome.type() != EventType.FOUL || isFinished()) {
+            return;
+        }
+        FoulSeverity foulSeverity = foulSeverityOf(outcome);
+        if (!isFouledPlayerInjured(foulSeverity)) {
+            return;
+        }
+        Player fouled = fouledPlayerOf(outcome);
+        MatchSide fouledSide = fouledSideOf(outcome);
+        treatInjury(fouledSide, fouled, InjuryOrigin.FOUL);
+    }
+
+    private boolean isFouledPlayerInjured(FoulSeverity foulSeverity) {
+        return resolvers.injury().isInjuredByFoul(foulSeverity);
+    }
+
+    private Player fouledPlayerOf(ActionOutcome foul) {
+        return foul.participants().secondary().orElseThrow();
+    }
+
+    private MatchSide fouledSideOf(ActionOutcome foul) {
+        return foul.participants().secondarySide().orElseThrow();
+    }
+
+    private FoulSeverity foulSeverityOf(ActionOutcome foul) {
+        if (foul.detail() instanceof EventDetail.Foul detail) {
+            return detail.severity();
+        }
+        throw new IllegalArgumentException("a foul outcome needs a foul detail, but the detail is " + foul.detail());
     }
 
     private Optional<Player> drawInjuredPlayer(MatchSide side) {
@@ -421,8 +457,8 @@ public final class Match {
         return resolvers.injury().injuredIn(team);
     }
 
-    private void treatInjury(MatchSide side, Player injured) {
-        recordInjury(side, injured);
+    private void treatInjury(MatchSide side, Player injured, InjuryOrigin origin) {
+        recordInjury(side, injured, origin);
         forgetPassOf(side, injured);
         TeamOnPitch beforeInjury = teams.get(side);
         LineupOutcome outcome = replaceInjured(beforeInjury, injured);
@@ -462,18 +498,19 @@ public final class Match {
         return resolvers.injury().replaceInjured(beforeInjury, injured);
     }
 
-    private void recordInjury(MatchSide side, Player injured) {
+    private void recordInjury(MatchSide side, Player injured, InjuryOrigin origin) {
         int duration = resolvers.injury().drawInjurySeconds();
         advanceClock(duration);
+        InjurySeverity severity = resolvers.injury().drawSeverity(injured);
         Participants participants = Participants.of(injured, side);
-        EventDetail detail = playerRemovedDetail(side, injured);
+        EventDetail detail = injuryDetail(side, injured, severity, origin);
         appendEvent(EventType.INJURY, side, state, participants, duration, detail);
     }
 
-    private EventDetail playerRemovedDetail(MatchSide side, Player removed) {
-        TeamOnPitch withoutRemoved = teams.get(side).withoutPlayer(removed);
-        Deployment deploymentAfter = Deployment.of(withoutRemoved);
-        return EventDetail.playerRemoved(deploymentAfter);
+    private EventDetail injuryDetail(MatchSide side, Player injured, InjurySeverity severity, InjuryOrigin origin) {
+        TeamOnPitch withoutInjured = teams.get(side).withoutPlayer(injured);
+        Deployment deploymentAfter = Deployment.of(withoutInjured);
+        return EventDetail.injury(severity, origin, deploymentAfter);
     }
 
     private ActionOutcome resolveNextAction() {

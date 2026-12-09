@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.android.match
 
 import org.tasktelemetry.matchsimulator.android.ExampleTeams
+import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfigReader
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsListener
 import org.tasktelemetry.matchsimulator.narration.highlights.NarratedSegment
@@ -18,7 +19,7 @@ object ReferenceMatch {
         val config = HighlightsConfigReader().readDefault()
         val game = LiveHighlightsGame.standard(config)
         val listener = StopLinesListener()
-        val summary = game.play(ExampleTeams.home(), ExampleTeams.away(), SEED, listener, null)
+        val summary = game.play(ExampleTeams.home(), ExampleTeams.away(), SEED, MatchSelections.free(), listener, null)
         return Played(listener.toldLines, summary)
     }
 

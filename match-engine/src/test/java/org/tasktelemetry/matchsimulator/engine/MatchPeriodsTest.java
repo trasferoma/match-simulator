@@ -113,7 +113,7 @@ class MatchPeriodsTest {
 
     @Test
     void theAnnouncementComesRightAfterTheFirstActionThatReachesFortyFiveMinutes() {
-        List<MatchEvent> events = playToEnd(EngineConfig.defaults(), 10L);
+        List<MatchEvent> events = playToEnd(EngineConfig.defaults(), 3L);
 
         for (MatchPeriod half : List.of(MatchPeriod.FIRST_HALF, MatchPeriod.SECOND_HALF)) {
             List<MatchEvent> inHalf = eventsOfPeriod(events, half);

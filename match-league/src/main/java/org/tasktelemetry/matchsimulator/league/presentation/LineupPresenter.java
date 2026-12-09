@@ -1,0 +1,199 @@
+package org.tasktelemetry.matchsimulator.league.presentation;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.IntStream;
+
+import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
+import org.tasktelemetry.matchsimulator.coach.config.Formation;
+import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
+import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
+import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.dugout.RoleWording;
+import org.tasktelemetry.matchsimulator.dugout.StarRater;
+import org.tasktelemetry.matchsimulator.dugout.StarScale;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.league.availability.Absence;
+import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
+import org.tasktelemetry.matchsimulator.league.availability.AvailabilityRules;
+import org.tasktelemetry.matchsimulator.league.availability.MatchSquadAssembler;
+import org.tasktelemetry.matchsimulator.league.availability.UserLineupReadiness;
+import org.tasktelemetry.matchsimulator.league.generation.PrimaveraGenerator;
+import org.tasktelemetry.matchsimulator.league.generation.PrimaveraProfile;
+import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk;
+import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
+import org.tasktelemetry.matchsimulator.league.lineup.NextMatchLineupOpener;
+import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.seed.MatchSeedDeriver;
+import org.tasktelemetry.matchsimulator.message.UserMessages;
+
+public final class LineupPresenter {
+
+    private static final String NO_TEXT = "";
+
+    private final UserMessages leagueMessages;
+    private final SquadGroupDescriber groupDescriber;
+    private final NextMatchLineupOpener opener;
+
+    LineupPresenter(
+            UserMessages leagueMessages, SquadGroupDescriber groupDescriber, NextMatchLineupOpener opener) {
+        this.leagueMessages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
+        this.groupDescriber = Objects.requireNonNull(groupDescriber, "group describer must not be null");
+        this.opener = Objects.requireNonNull(opener, "lineup opener must not be null");
+    }
+
+    static LineupPresenter standard(
+            UserMessages leagueMessages, UserMessages liveMessages, RoleWording roleWording, StarRater stars,
+            StarScale leagueScale) {
+        SquadGroupDescriber groupDescriber = new SquadGroupDescriber(leagueMessages, liveMessages, roleWording,
+                stars);
+        NextMatchLineupOpener opener = standardOpener(leagueScale);
+        return new LineupPresenter(leagueMessages, groupDescriber, opener);
+    }
+
+    private static NextMatchLineupOpener standardOpener(StarScale leagueScale) {
+        AvailabilityRules rules = new AvailabilityRules();
+        PrimaveraProfile primaveraProfile = PrimaveraProfile.defaults();
+        PrimaveraGenerator generator = new PrimaveraGenerator(primaveraProfile, leagueScale);
+        MatchSeedDeriver seeds = new MatchSeedDeriver();
+        CoachConfig config = CoachConfig.defaults();
+        MatchSquadAssembler assembler = new MatchSquadAssembler(rules, generator, seeds, config);
+        UserLineupReadiness readiness = new UserLineupReadiness();
+        return new NextMatchLineupOpener(assembler, seeds, readiness, config);
+    }
+
+    public LineupView view(LineupDesk desk) {
+        Objects.requireNonNull(desk, "lineup desk must not be null");
+        List<FormationOptionView> formations = describeFormations(desk);
+        List<LineupButtonView> buttons = describeButtons(desk);
+        List<SquadGroupView> groups = describeGroups(desk);
+        boolean confirmEnabled = isConfirmationPossible(desk);
+        String notice = describeNotice(desk);
+        return new LineupView(formations, buttons, groups, StarRater.MAX_STARS, confirmEnabled, notice);
+    }
+
+    public LineupDesk open(Season season) {
+        return opener.open(season);
+    }
+
+    public List<SquadGroupView> squadGroups(Season season) {
+        LineupDesk desk = opener.open(season);
+        String teamName = desk.matchSquad().squad().name();
+        return groupDescriber.byDecreasingStars(desk, player -> describeAbsence(season, teamName, player));
+    }
+
+    public List<SquadGroupView> squadGroups(Squad squad) {
+        Objects.requireNonNull(squad, "squad must not be null");
+        List<Player> roster = squad.players();
+        return groupDescriber.byDecreasingStarsAllAvailable(roster);
+    }
+
+    public String lineupLine(Season season) {
+        if (season.isOver()) {
+            return NO_TEXT;
+        }
+        Optional<LineupDraft> ready = opener.readyLineupOf(season);
+        return ready
+                .map(this::describeReadyLineup)
+                .orElseGet(() -> describeUnreadyLineup(season));
+    }
+
+    public boolean isLineupReady(Season season) {
+        Optional<LineupDraft> ready = opener.readyLineupOf(season);
+        return ready.isPresent();
+    }
+
+    private List<SquadGroupView> describeGroups(LineupDesk desk) {
+        return groupDescriber.byDecreasingStars(desk, this::describeUnavailable);
+    }
+
+    private boolean isConfirmationPossible(LineupDesk desk) {
+        return desk.completeDraft().isPresent();
+    }
+
+    private String describeNotice(LineupDesk desk) {
+        LineupNotice notice = desk.notice();
+        return leagueMessages.text(notice);
+    }
+
+    private List<FormationOptionView> describeFormations(LineupDesk desk) {
+        int formationCount = desk.formations().size();
+        return IntStream.range(0, formationCount)
+                .mapToObj(index -> describeFormationAt(desk, index))
+                .toList();
+    }
+
+    private FormationOptionView describeFormationAt(LineupDesk desk, int index) {
+        Formation formation = desk.formations().get(index);
+        String label = formation.label();
+        boolean selected = index == desk.formationIndex();
+        return new FormationOptionView(index, label, selected);
+    }
+
+    private List<LineupButtonView> describeButtons(LineupDesk desk) {
+        return Arrays.stream(LineupLetter.values())
+                .map(letter -> describeButton(desk, letter))
+                .toList();
+    }
+
+    private LineupButtonView describeButton(LineupDesk desk, LineupLetter letter) {
+        LineupDraft draft = desk.draft();
+        String symbol = groupDescriber.symbolOf(letter);
+        int assigned = draft.assignedOf(letter);
+        int required = draft.requiredOf(letter);
+        String label = leagueMessages.text(LeagueText.LETTER_BUTTON, symbol, assigned, required);
+        boolean enabled = draft.canAssign(letter);
+        boolean selected = desk.isSelected(letter);
+        return new LineupButtonView(letter, label, enabled, selected);
+    }
+
+    private String describeUnavailable(Player player) {
+        return leagueMessages.text(LeagueText.UNAVAILABLE_STATUS);
+    }
+
+    String absenceLine(Season season, String teamName, Player player) {
+        int round = season.nextRound();
+        Optional<Absence> absence = season.absences().of(teamName, player.name());
+        return absence
+                .filter(registered -> registered.isAbsentAt(round))
+                .map(registered -> describeAbsenceAt(registered, round))
+                .orElse(NO_TEXT);
+    }
+
+    private String describeAbsence(Season season, String teamName, Player player) {
+        Absence absence = season.absences().of(teamName, player.name())
+                .orElseThrow(() -> new IllegalStateException(
+                        "the unavailable player " + player.name() + " has no registered absence"));
+        int round = season.nextRound();
+        return describeAbsenceAt(absence, round);
+    }
+
+    private String describeAbsenceAt(Absence absence, int round) {
+        int roundsLeft = absence.roundsLeftAt(round);
+        LeagueText text = absenceTextOf(absence.cause(), roundsLeft);
+        return leagueMessages.text(text, roundsLeft);
+    }
+
+    private LeagueText absenceTextOf(AbsenceCause cause, int roundsLeft) {
+        boolean singular = roundsLeft == 1;
+        return switch (cause) {
+            case INJURED -> singular ? LeagueText.INJURED_ONE_ROUND : LeagueText.INJURED_MANY_ROUNDS;
+            case SUSPENDED -> singular ? LeagueText.SUSPENDED_ONE_ROUND : LeagueText.SUSPENDED_MANY_ROUNDS;
+        };
+    }
+
+    private String describeReadyLineup(LineupDraft draft) {
+        String formationLabel = draft.formation().label();
+        return leagueMessages.text(LeagueText.LINEUP_READY_LINE, formationLabel);
+    }
+
+    private String describeUnreadyLineup(Season season) {
+        boolean hasRememberedLineup = season.userLineup().isPresent();
+        if (hasRememberedLineup) {
+            return leagueMessages.text(LeagueText.LINEUP_UNAVAILABLE_PLAYERS_LINE);
+        }
+        return leagueMessages.text(LeagueText.LINEUP_INCOMPLETE_LINE);
+    }
+}

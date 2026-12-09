@@ -10,6 +10,7 @@ import org.tasktelemetry.matchsimulator.coach.human.DugoutSession;
 import org.tasktelemetry.matchsimulator.coach.human.HumanCoach;
 import org.tasktelemetry.matchsimulator.coach.lineup.LineupChoice;
 import org.tasktelemetry.matchsimulator.coach.lineup.PreMatchDecision;
+import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
@@ -31,10 +32,15 @@ public final class MatchPreparation {
     }
 
     public PreparedMatch prepare(Squad home, Squad away) {
+        SideSelection free = SideSelection.free();
+        return prepare(home, away, free, free);
+    }
+
+    public PreparedMatch prepare(Squad home, Squad away, SideSelection homeSelection, SideSelection awaySelection) {
         Objects.requireNonNull(home, "home squad must not be null");
         Objects.requireNonNull(away, "away squad must not be null");
-        PreMatchDecision homeDecision = lineupChoice.decide(home, away, MatchSide.HOME);
-        PreMatchDecision awayDecision = lineupChoice.decide(away, home, MatchSide.AWAY);
+        PreMatchDecision homeDecision = lineupChoice.decide(home, away, MatchSide.HOME, homeSelection);
+        PreMatchDecision awayDecision = lineupChoice.decide(away, home, MatchSide.AWAY, awaySelection);
         MatchCoaches coaches = hireCoaches(home, away);
         TeamNames names = nameParticipants(home, away);
         return new PreparedMatch(homeDecision, awayDecision, names, coaches);

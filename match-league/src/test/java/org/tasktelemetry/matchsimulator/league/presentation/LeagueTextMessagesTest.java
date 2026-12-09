@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.dugout.Skill;
+import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
@@ -31,6 +32,13 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everyLineupNoticeHasItsItalianMessage() {
+        for (LineupNotice notice : LineupNotice.values()) {
+            assertThat(italian.has(notice)).as(notice.name()).isTrue();
+        }
+    }
+
+    @Test
     void everyAmbitionHasItsItalianMessage() {
         for (Ambition ambition : Ambition.values()) {
             assertThat(italian.has(ambition)).as(ambition.name()).isTrue();
@@ -52,9 +60,9 @@ class LeagueTextMessagesTest {
     }
 
     @Test
-    void theMessageFileHasNoKeyBeyondTheFourEnums() {
+    void theMessageFileHasNoKeyBeyondTheFiveEnums() {
         int expected = LeagueText.values().length + Skill.values().length + TeamTier.values().length
-                + Ambition.values().length;
+                + Ambition.values().length + LineupNotice.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
     }
@@ -72,6 +80,30 @@ class LeagueTextMessagesTest {
         assertThat(italian.text(LeagueText.FINAL_POSITION, 3, "Serie B"))
                 .isEqualTo("Stagione finita: 3° posto in Serie B");
         assertThat(italian.text(LeagueText.COACH_LINE, "Bianchi")).isEqualTo("Allenatore: Bianchi");
+    }
+
+    @Test
+    void theSquadAndLineupTextsAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(LeagueText.GOALKEEPERS_TITLE)).isEqualTo("Portieri");
+        assertThat(italian.text(LeagueText.DEFENDERS_TITLE)).isEqualTo("Difensori");
+        assertThat(italian.text(LeagueText.MIDFIELDERS_TITLE)).isEqualTo("Centrocampisti");
+        assertThat(italian.text(LeagueText.FORWARDS_TITLE)).isEqualTo("Attaccanti");
+        assertThat(italian.text(LeagueText.YOUTH_STATUS)).isEqualTo("Primavera");
+        assertThat(italian.text(LeagueText.UNAVAILABLE_STATUS)).isEqualTo("indisponibile");
+        assertThat(italian.text(LeagueText.INJURED_ONE_ROUND, 1)).isEqualTo("infortunato: 1 giornata");
+        assertThat(italian.text(LeagueText.INJURED_MANY_ROUNDS, 3)).isEqualTo("infortunato: 3 giornate");
+        assertThat(italian.text(LeagueText.SUSPENDED_ONE_ROUND, 1)).isEqualTo("squalificato: 1 giornata");
+        assertThat(italian.text(LeagueText.SUSPENDED_MANY_ROUNDS, 2)).isEqualTo("squalificato: 2 giornate");
+        assertThat(italian.text(LeagueText.LETTER_BUTTON, "D", 4, 3)).isEqualTo("D 4/3");
+        assertThat(italian.text(LeagueText.LINEUP_READY_LINE, "4-4-2")).isEqualTo("Formazione: 4-4-2");
+        assertThat(italian.text(LeagueText.LINEUP_INCOMPLETE_LINE)).isEqualTo("Formazione da completare");
+        assertThat(italian.text(LeagueText.LINEUP_UNAVAILABLE_PLAYERS_LINE))
+                .isEqualTo("Correggi la formazione");
+        assertThat(italian.text(LineupNotice.NONE)).isEmpty();
+        assertThat(italian.text(LineupNotice.NO_LETTER_SELECTED)).isEqualTo("Scegli prima una lettera");
+        assertThat(italian.text(LineupNotice.PLAYER_UNAVAILABLE)).isEqualTo("Il giocatore non è disponibile");
+        assertThat(italian.text(LineupNotice.LETTER_EXHAUSTED))
+                .isEqualTo("Tutti i posti di questa lettera sono già assegnati");
     }
 
     @Test

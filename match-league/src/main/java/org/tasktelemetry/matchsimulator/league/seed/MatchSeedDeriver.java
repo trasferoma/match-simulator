@@ -14,4 +14,10 @@ public final class MatchSeedDeriver {
         long awayId = SeedMixer.ofText(fixture.away());
         return SeedMixer.mix(afterHome, awayId);
     }
+
+    public long youthSeedOf(long matchSeed, String teamName) {
+        Objects.requireNonNull(teamName, "team name must not be null");
+        long teamId = SeedMixer.ofText(teamName);
+        return SeedMixer.mix(matchSeed, teamId);
+    }
 }

@@ -10,7 +10,9 @@ import static org.tasktelemetry.matchsimulator.engine.team.TeamFixtures.teamWith
 import static org.tasktelemetry.matchsimulator.engine.team.TeamFixtures.teamWithStarters;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -160,6 +162,86 @@ class TeamTest {
 
         assertThat(team.starters()).hasSize(11);
         assertThat(team.bench()).hasSize(7);
+    }
+
+    @Test
+    void aTeamWithoutStartingSectorsEqualsTheSameTeamBuiltWithAnEmptyMap() {
+        Team withoutMap = teamWithStarters(standardStarters());
+        Team withEmptyMap = new Team("Home", PlayStyle.BALANCED, standardStarters(), List.of(), Map.of());
+
+        assertThat(withoutMap).isEqualTo(withEmptyMap);
+        assertThat(withoutMap.startingSectors()).isEmpty();
+    }
+
+    @Test
+    void theSectorOfAStarterIsTheStartingSectorOrTheNaturalRole() {
+        List<Player> starters = standardStarters();
+        Player defender = starters.get(1);
+        Player midfielder = starters.get(5);
+        Team team = new Team("Home", PlayStyle.BALANCED, starters, List.of(), Map.of(defender, Role.MIDFIELDER));
+
+        assertThat(team.sectorOfStarter(defender)).isEqualTo(Role.MIDFIELDER);
+        assertThat(team.sectorOfStarter(midfielder)).isEqualTo(Role.MIDFIELDER);
+    }
+
+    @Test
+    void theSectorOfAPlayerWhoIsNotAStarterIsRefused() {
+        Team team = teamWithBench(standardBench());
+        Player benchPlayer = team.bench().get(0);
+
+        assertThatThrownBy(() -> team.sectorOfStarter(benchPlayer))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("is not a starter");
+    }
+
+    @Test
+    void goalkeepersAreCountedByStartingSector() {
+        List<Player> starters = standardStarters();
+        Map<Player, Role> sectors = Map.of(starters.get(1), Role.GOALKEEPER);
+
+        assertThatThrownBy(() -> new Team("Home", PlayStyle.BALANCED, starters, List.of(), sectors))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("exactly one goalkeeper among the starters, found 2");
+    }
+
+    @Test
+    void theGoalkeeperMovedToAnotherSectorLeavesTheTeamWithoutGoalkeeper() {
+        List<Player> starters = standardStarters();
+        Map<Player, Role> sectors = Map.of(starters.get(0), Role.DEFENDER);
+
+        assertThatThrownBy(() -> new Team("Home", PlayStyle.BALANCED, starters, List.of(), sectors))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("exactly one goalkeeper among the starters, found 0");
+    }
+
+    @Test
+    void theDepartmentsAreCountedByStartingSector() {
+        List<Player> starters = lineup("H", 1, 1, 8, 1);
+        Player onlyDefender = starters.get(1);
+        Map<Player, Role> sectors = Map.of(onlyDefender, Role.MIDFIELDER);
+
+        assertThatThrownBy(() -> new Team("Home", PlayStyle.BALANCED, starters, List.of(), sectors))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("at least one defender among the starters");
+    }
+
+    @Test
+    void isNotAffectedByLaterChangesToTheStartingSectorsItWasBuiltFrom() {
+        List<Player> starters = standardStarters();
+        Map<Player, Role> sectors = new LinkedHashMap<>();
+        sectors.put(starters.get(5), Role.FORWARD);
+        Team team = new Team("Home", PlayStyle.BALANCED, starters, List.of(), sectors);
+
+        sectors.clear();
+
+        assertThat(team.startingSectors()).containsOnlyKeys(starters.get(5));
+        assertThatThrownBy(() -> team.startingSectors().clear()).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void rejectsMissingStartingSectors() {
+        assertThatThrownBy(() -> new Team("Home", PlayStyle.BALANCED, standardStarters(), List.of(), null))
+                .isInstanceOf(NullPointerException.class);
     }
 
     @Test

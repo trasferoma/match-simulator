@@ -50,7 +50,7 @@ class PendingInterventionTest {
     private static final Moment CROSS_IN_FLIGHT = LiveBallMoments.withACrossInFlight();
     private static final Moment PENALTY_TO_TAKE = LiveBallMoments.withAPenaltyToTake();
     private static final Moment SCORING_A_GOAL = LiveBallMoments.beforeTheStepThatScoresAGoal();
-    private static final Moment ENDING_THE_FIRST_HALF = LiveBallMoments.beforeTheStepThatEndsTheFirstHalf();
+    private static final Moment ENDING_THE_FIRST_HALF = new LiveBallMoments.Moment(74L, 141);
     private static final Moment ENDING_THE_MATCH = LiveBallMoments.beforeTheStepThatEndsTheMatch();
     private static final InjuryMoment INJURING_A_FIELD_PLAYER = LiveBallMoments.beforeTheStepThatInjuresAFieldPlayer();
 

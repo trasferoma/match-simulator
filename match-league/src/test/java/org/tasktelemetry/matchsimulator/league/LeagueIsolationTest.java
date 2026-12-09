@@ -72,6 +72,14 @@ class LeagueIsolationTest {
     }
 
     @Test
+    void theAvailabilityClassesAreAmongTheCheckedSources() {
+        boolean includesAvailability = sources.mainSources().stream()
+                .anyMatch(file -> file.path().contains("/availability/"));
+
+        assertThat(includesAvailability).isTrue();
+    }
+
+    @Test
     void leagueImportsOnlyJavaJacksonAndTheProjectModules() {
         assertThat(violationsInLeague(this::importViolations)).isEmpty();
     }

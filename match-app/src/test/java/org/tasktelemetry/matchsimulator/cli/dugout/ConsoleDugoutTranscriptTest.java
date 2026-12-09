@@ -277,21 +277,21 @@ class ConsoleDugoutTranscriptTest {
              2 Luca Ferri         in difesa (difensore)           ****-  fresco
              3 Paolo Greco        in difesa (difensore)           ****-  fresco
              4 Davide Serra       in difesa (difensore)           ****-  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
-             6 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
-             7 Simone Fontana     in attacco (attaccante)         ****-  fresco
-             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             5 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             6 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
+             7 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
+             8 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             9 Simone Fontana     in attacco (attaccante)         ****-  fresco
             10 Daniele Costa      in attacco (attaccante)         ****-  fresco
             11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       ****-
-            13 Stefano Moretti    centrocampista  ****-
-            14 Nicola Rinaldi     centrocampista  ****-
-            15 Roberto Villa      attaccante      ****-
-            16 Giorgio Neri       portiere        ****-
-            17 Claudio Riva       difensore       ****-
-            18 Alessio Marini     centrocampista  ****-
+            12 Giorgio Neri       portiere        ****-
+            13 Andrea Conti       difensore       ****-
+            14 Claudio Riva       difensore       ****-
+            15 Stefano Moretti    centrocampista  ****-
+            16 Nicola Rinaldi     centrocampista  ****-
+            17 Alessio Marini     centrocampista  ****-
+            18 Roberto Villa      attaccante      ****-
             """;
 
     private static final String FULL_SHEET_SESSION = """
@@ -303,22 +303,22 @@ class ConsoleDugoutTranscriptTest {
              2 Luca Ferri         in difesa (difensore)           ****-  stanco
              3 Paolo Greco      ! in attacco (difensore)          ****-  fresco
              4 Davide Serra       in difesa (difensore)           ****-  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco  ammonito
-             7 Simone Fontana     in attacco (attaccante)         ****-  sfinito
-             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             5 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             6 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco  ammonito
+             8 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             9 Simone Fontana     in attacco (attaccante)         ****-  sfinito
             10 Daniele Costa      in attacco (attaccante)         ****-  fresco
             11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
-            13 Stefano Moretti    a centrocampo (centrocampista)  ****-  fresco
+            15 Stefano Moretti    a centrocampo (centrocampista)  ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       ****-
-            14 Nicola Rinaldi     centrocampista  ****-
-            15 Roberto Villa      attaccante      ****-
-            16 Giorgio Neri       portiere        ****-
-            17 Claudio Riva       difensore       ****-
-            18 Alessio Marini     centrocampista  ****-
+            12 Giorgio Neri       portiere        ****-
+            13 Andrea Conti       difensore       ****-
+            14 Claudio Riva       difensore       ****-
+            16 Nicola Rinaldi     centrocampista  ****-
+            17 Alessio Marini     centrocampista  ****-
+            18 Roberto Villa      attaccante      ****-
             Non più disponibili
-             6 Matteo Gallo       sostituito
+             7 Matteo Gallo       sostituito
             Mosse accettate: nessuna
             >\s
             """;
@@ -337,24 +337,25 @@ class ConsoleDugoutTranscriptTest {
             Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
             In campo
              1 Marco Bianchi      in porta (portiere)             ****-  fresco
-             2 Luca Ferri         in difesa (difensore)           ****-  fresco
              3 Paolo Greco        in difesa (difensore)           ****-  fresco
              4 Davide Serra       in difesa (difensore)           ****-  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
-             6 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
-             7 Simone Fontana     in attacco (attaccante)         ****-  fresco
-             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             5 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             6 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
+             7 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
+             8 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             9 Simone Fontana     in attacco (attaccante)         ****-  fresco
             10 Daniele Costa      in attacco (attaccante)         ****-  fresco
             11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
+            13 Andrea Conti       in difesa (difensore)           ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       ****-
-            13 Stefano Moretti    centrocampista  ****-
-            14 Nicola Rinaldi     centrocampista  ****-
-            15 Roberto Villa      attaccante      ****-
-            16 Giorgio Neri       portiere        ****-
-            17 Claudio Riva       difensore       ****-
-            18 Alessio Marini     centrocampista  ****-
+            12 Giorgio Neri       portiere        ****-
+            14 Claudio Riva       difensore       ****-
+            15 Stefano Moretti    centrocampista  ****-
+            16 Nicola Rinaldi     centrocampista  ****-
+            17 Alessio Marini     centrocampista  ****-
+            18 Roberto Villa      attaccante      ****-
+            Non più disponibili
+             2 Luca Ferri         sostituito
             Mosse accettate:
             1. cambio, fuori Luca Ferri e dentro Andrea Conti
             2. gioco offensivo
@@ -379,21 +380,21 @@ class ConsoleDugoutTranscriptTest {
              2 Luca Ferri         in difesa (difensore)           ****-  fresco
              3 Paolo Greco        in difesa (difensore)           ****-  fresco
              4 Davide Serra       in difesa (difensore)           ****-  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
-             6 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
-             7 Simone Fontana     in attacco (attaccante)         ****-  fresco
-             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
-            10 Daniele Costa      in attacco (attaccante)         ****-  fresco
+             5 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             6 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
+             7 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
+             8 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             9 Simone Fontana     in attacco (attaccante)         ****-  fresco
+            10 Daniele Costa    ! in difesa (attaccante)          ****-  fresco
             11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       ****-
-            13 Stefano Moretti    centrocampista  ****-
-            14 Nicola Rinaldi     centrocampista  ****-
-            15 Roberto Villa      attaccante      ****-
-            16 Giorgio Neri       portiere        ****-
-            17 Claudio Riva       difensore       ****-
-            18 Alessio Marini     centrocampista  ****-
+            12 Giorgio Neri       portiere        ****-
+            13 Andrea Conti       difensore       ****-
+            14 Claudio Riva       difensore       ****-
+            15 Stefano Moretti    centrocampista  ****-
+            16 Nicola Rinaldi     centrocampista  ****-
+            17 Alessio Marini     centrocampista  ****-
+            18 Roberto Villa      attaccante      ****-
             Mosse accettate:
             1. spostamenti: Daniele Costa in difesa
             Dopo le mosse: gioco offensivo, modulo 5-3-2
@@ -426,21 +427,21 @@ class ConsoleDugoutTranscriptTest {
              2 Luca Ferri         in difesa (difensore)           ****-  fresco
              3 Paolo Greco        in difesa (difensore)           ****-  fresco
              4 Davide Serra       in difesa (difensore)           ****-  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
-             6 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
-             7 Simone Fontana     in attacco (attaccante)         ****-  fresco
-             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             5 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             6 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
+             7 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
+             8 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             9 Simone Fontana     in attacco (attaccante)         ****-  fresco
             10 Daniele Costa      in attacco (attaccante)         ****-  fresco
             11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       ****-
-            13 Stefano Moretti    centrocampista  ****-
-            14 Nicola Rinaldi     centrocampista  ****-
-            15 Roberto Villa      attaccante      ****-
-            16 Giorgio Neri       portiere        ****-
-            17 Claudio Riva       difensore       ****-
-            18 Alessio Marini     centrocampista  ****-
+            12 Giorgio Neri       portiere        ****-
+            13 Andrea Conti       difensore       ****-
+            14 Claudio Riva       difensore       ****-
+            15 Stefano Moretti    centrocampista  ****-
+            16 Nicola Rinaldi     centrocampista  ****-
+            17 Alessio Marini     centrocampista  ****-
+            18 Roberto Villa      attaccante      ****-
             Mosse accettate: nessuna
             >\s""";
 
@@ -479,21 +480,21 @@ class ConsoleDugoutTranscriptTest {
              2 Luca Ferri         in difesa (difensore)           ****-  fresco
              3 Paolo Greco        in difesa (difensore)           ****-  fresco
              4 Davide Serra       in difesa (difensore)           ****-  fresco
-             5 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
-             6 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
-             7 Simone Fontana     in attacco (attaccante)         ****-  fresco
-             8 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
-             9 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             5 Enrico Pellegrini  in difesa (difensore)           ****-  fresco
+             6 Fabio Longo        a centrocampo (centrocampista)  ****-  fresco
+             7 Matteo Gallo       a centrocampo (centrocampista)  ****-  fresco
+             8 Tommaso Vitale     a centrocampo (centrocampista)  ****-  fresco
+             9 Simone Fontana     in attacco (attaccante)         ****-  fresco
             10 Daniele Costa      in attacco (attaccante)         ****-  fresco
             11 Emanuele Sala      in attacco (attaccante)         ****-  fresco
             In panchina
-            12 Andrea Conti       difensore       ****-
-            13 Stefano Moretti    centrocampista  ****-
-            14 Nicola Rinaldi     centrocampista  ****-
-            15 Roberto Villa      attaccante      ****-
-            16 Giorgio Neri       portiere        ****-
-            17 Claudio Riva       difensore       ****-
-            18 Alessio Marini     centrocampista  ****-
+            12 Giorgio Neri       portiere        ****-
+            13 Andrea Conti       difensore       ****-
+            14 Claudio Riva       difensore       ****-
+            15 Stefano Moretti    centrocampista  ****-
+            16 Nicola Rinaldi     centrocampista  ****-
+            17 Alessio Marini     centrocampista  ****-
+            18 Roberto Villa      attaccante      ****-
             Mosse accettate: nessuna
             > non c'è un modulo diverso da quello in campo fra i disponibili
             >\s""";

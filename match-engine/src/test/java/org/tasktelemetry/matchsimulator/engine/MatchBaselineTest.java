@@ -25,10 +25,10 @@ class MatchBaselineTest {
     private static final int TYPE_FIELD = 2;
     private static final int DETAIL_FIELD = 9;
     private static final int ORDER_FIELD = 0;
-    private static final long SEED_WITH_FORCED_MOVES = 1575L;
+    private static final long SEED_WITH_FORCED_MOVES = 1117L;
 
     @ParameterizedTest
-    @ValueSource(longs = {1, 2, 3, 4, 5, 42, 78, 1575})
+    @ValueSource(longs = {1, 2, 3, 4, 5, 42, 78, 1117})
     void withoutInterventionsTheMatchEqualsTheBaselineIgnoringOrderMovesAndTheLineupDetails(long seed)
             throws IOException {
         List<List<String>> baseline = comparableFieldsOf(baselineLines(seed));

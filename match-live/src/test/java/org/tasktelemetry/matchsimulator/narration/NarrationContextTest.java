@@ -14,6 +14,8 @@ import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.GoalContext;
+import org.tasktelemetry.matchsimulator.engine.event.InjuryOrigin;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
@@ -169,7 +171,8 @@ class NarrationContextTest {
         MatchEvent expulsion = fixture.add(EventType.RED_CARD, MatchSide.AWAY, ZoneRole.MIDFIELD,
                 NarrationEvents.participantsOf(AWAY_DEFENDER), EventDetail.playerRemoved(afterExpulsion));
         MatchEvent injury = fixture.add(EventType.INJURY, MatchSide.AWAY, ZoneRole.MIDFIELD,
-                NarrationEvents.participantsOf(AWAY_FORWARD), EventDetail.playerRemoved(afterInjury));
+                NarrationEvents.participantsOf(AWAY_FORWARD),
+                EventDetail.injury(InjurySeverity.LIGHT, InjuryOrigin.CHANCE, afterInjury));
         NarrationContext context = contextOfTheMatch();
 
         MatchSetups afterTheExpulsion = NarrationEvents.OPENING_SETUPS.withDeployment(MatchSide.AWAY, afterExpulsion);

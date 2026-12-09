@@ -10,6 +10,7 @@ import org.tasktelemetry.matchsimulator.android.match.MatchExit
 import org.tasktelemetry.matchsimulator.android.match.MatchResult
 import org.tasktelemetry.matchsimulator.android.match.MatchRoute
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
+import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.dugout.StarRater
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
 
@@ -38,8 +39,10 @@ private fun LeagueScreen(
         is LeagueScreenState.Home -> LeagueHomeScreen(state, controls)
         is LeagueScreenState.Standings -> StandingsScreen(state, controls)
         is LeagueScreenState.TeamSheet -> SquadScreen(state, controls)
-        is LeagueScreenState.PlayerSheet -> PlayerDetailScreen(state, controls)
+        is LeagueScreenState.PlayerSheet -> PlayerDetailScreen(state.player, controls)
+        is LeagueScreenState.LineupPlayerSheet -> PlayerDetailScreen(state.player, controls)
         is LeagueScreenState.NextMatch -> NextMatchScreen(state, controls)
+        is LeagueScreenState.Lineup -> LineupScreen(state, controls)
         is LeagueScreenState.Playing -> LeagueMatch(state, controls, dugoutStars, setupDescription)
         is LeagueScreenState.RoundFailed -> LeagueErrorScreen(state)
         is LeagueScreenState.LeagueFailed -> LeagueErrorScreen(state)
@@ -60,7 +63,16 @@ private fun LeagueMatch(
 
 private fun requestOf(state: LeagueScreenState.Playing, dugoutStars: StarRater): MatchRequest {
     val match = state.match
-    return MatchRequest(match.home(), match.away(), match.seed(), match.userSide(), state.viewMode, dugoutStars)
+    val selections = MatchSelections(match.homeSelection(), match.awaySelection())
+    return MatchRequest(
+        match.home(),
+        match.away(),
+        match.seed(),
+        match.userSide(),
+        state.viewMode,
+        dugoutStars,
+        selections,
+    )
 }
 
 private fun matchExitOf(state: LeagueScreenState.Playing, controls: LeagueControls): MatchExit {
@@ -77,8 +89,7 @@ private fun matchExitOf(state: LeagueScreenState.Playing, controls: LeagueContro
 }
 
 private fun deliverResult(controls: LeagueControls, matchKey: String, result: MatchResult) {
-    val officialScore = result.summary.officialScore()
-    controls.finishMatch(matchKey, officialScore)
+    controls.finishMatch(matchKey, result.summary)
 }
 
 private fun resultPendingNoticeOf(closing: RoundClosing): Int? =

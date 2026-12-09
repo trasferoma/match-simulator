@@ -61,7 +61,7 @@ class CoachConfigTest {
         assertThat(defaults.sectorLimits().defenders()).isEqualTo(new SectorLimit(3, 5));
         assertThat(defaults.sectorLimits().midfielders()).isEqualTo(new SectorLimit(2, 5));
         assertThat(defaults.sectorLimits().forwards()).isEqualTo(new SectorLimit(1, 4));
-        assertThat(defaults.maximumBenchSize()).isEqualTo(9);
+        assertThat(defaults.maximumBenchSize()).isEqualTo(4);
     }
 
     @Test

@@ -7,27 +7,59 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.league.availability.Absences;
+
 public final class Season {
 
     private static final List<List<MatchResult>> NO_CLOSED_ROUNDS = List.of();
+    private static final Absences NO_ABSENCES = Absences.none();
+    private static final List<Player> NO_YOUTH = List.of();
 
     private final League league;
     private final List<List<MatchResult>> closedRounds = new ArrayList<>();
+    private Absences absences;
+    private LineupDraft userLineup;
 
     public Season(League league) {
         this(league, NO_CLOSED_ROUNDS);
     }
 
     public Season(League league, List<List<MatchResult>> closedRoundResults) {
+        this(league, closedRoundResults, NO_ABSENCES);
+    }
+
+    public Season(League league, List<List<MatchResult>> closedRoundResults, Absences absences) {
         this.league = Objects.requireNonNull(league, "season league must not be null");
         Objects.requireNonNull(closedRoundResults, "season closed rounds must not be null");
+        Objects.requireNonNull(absences, "season absences must not be null");
         for (List<MatchResult> results : closedRoundResults) {
-            closeRound(results);
+            appendRound(results);
         }
+        requireAbsencesOfTheLeague(absences, closedRounds.size());
+        this.absences = absences;
+    }
+
+    public Season(League league, List<List<MatchResult>> closedRoundResults, Absences absences,
+            LineupDraft userLineup) {
+        this(league, closedRoundResults, absences);
+        Objects.requireNonNull(userLineup, "season user lineup must not be null");
+        requireUserTeam();
+        requireLineupOfTheUserRoster(userLineup, NO_YOUTH);
+        this.userLineup = userLineup;
     }
 
     public League league() {
         return league;
+    }
+
+    public Absences absences() {
+        return absences;
+    }
+
+    public Optional<LineupDraft> userLineup() {
+        return Optional.ofNullable(userLineup);
     }
 
     public int closedRoundCount() {
@@ -65,7 +97,31 @@ public final class Season {
                 .toList();
     }
 
+    public void confirmUserLineup(LineupDraft draft, List<Player> youthOfNextMatch) {
+        Objects.requireNonNull(draft, "lineup draft must not be null");
+        Objects.requireNonNull(youthOfNextMatch, "youth of the next match must not be null");
+        requireUserTeam();
+        requireCompleteLineup(draft);
+        requireLineupOfTheUserRoster(draft, youthOfNextMatch);
+        this.userLineup = draft;
+    }
+
     public void closeRound(List<MatchResult> results) {
+        closeRound(results, NO_ABSENCES);
+    }
+
+    public void closeRound(List<MatchResult> results, Absences newAbsences) {
+        Objects.requireNonNull(results, "round results must not be null");
+        Objects.requireNonNull(newAbsences, "season absences must not be null");
+        int round = nextRound();
+        List<MatchResult> inCalendarOrder = arrangeInCalendarOrder(round, results);
+        requireAbsencesOfTheLeague(newAbsences, round);
+        closedRounds.add(inCalendarOrder);
+        this.absences = newAbsences;
+        forgetLettersOfPlayersOutsideTheRoster();
+    }
+
+    private void appendRound(List<MatchResult> results) {
         Objects.requireNonNull(results, "round results must not be null");
         int round = nextRound();
         List<MatchResult> inCalendarOrder = arrangeInCalendarOrder(round, results);
@@ -116,6 +172,86 @@ public final class Season {
             throw new IllegalArgumentException("round " + round + " is missing the result of " + fixture);
         }
         return result;
+    }
+
+    private void requireUserTeam() {
+        if (league.userTeam().isEmpty()) {
+            throw new IllegalArgumentException("the season league has no user team to remember a lineup for");
+        }
+    }
+
+    private void requireCompleteLineup(LineupDraft draft) {
+        if (!draft.isComplete()) {
+            throw new IllegalArgumentException("the lineup to remember must be complete: every starter letter"
+                    + " and exactly " + draft.requiredReserves() + " reserves must be assigned");
+        }
+    }
+
+    private void requireLineupOfTheUserRoster(LineupDraft draft, List<Player> youth) {
+        List<Player> roster = userRoster();
+        for (Player player : draft.letters().keySet()) {
+            if (!roster.contains(player) && !youth.contains(player)) {
+                throw new IllegalArgumentException("the lineup names a player who is neither in the roster of the"
+                        + " user team nor among the youth players: " + player.name());
+            }
+        }
+    }
+
+    private void forgetLettersOfPlayersOutsideTheRoster() {
+        if (userLineup == null) {
+            return;
+        }
+        List<Player> roster = userRoster();
+        List<Player> outsideTheRoster = userLineup.letters().keySet().stream()
+                .filter(player -> !roster.contains(player))
+                .toList();
+        this.userLineup = userLineup.without(outsideTheRoster);
+    }
+
+    private List<Player> userRoster() {
+        Optional<String> userTeamName = league.userTeam();
+        if (userTeamName.isEmpty()) {
+            return List.of();
+        }
+        String teamName = userTeamName.get();
+        LeagueTeam userTeam = league.teamNamed(teamName);
+        return userTeam.squad().players();
+    }
+
+    private void requireAbsencesOfTheLeague(Absences toCheck, int closedRoundCount) {
+        for (Absences.Entry entry : toCheck.entries()) {
+            requireKnownPlayer(entry);
+            requireReturnAfterClosedRounds(entry, closedRoundCount);
+        }
+    }
+
+    private void requireKnownPlayer(Absences.Entry entry) {
+        Optional<LeagueTeam> team = findTeam(entry.teamName());
+        if (team.isEmpty()) {
+            throw new IllegalArgumentException("absence names an unknown team: " + entry.teamName());
+        }
+        boolean isInTheRoster = team.get().squad().players().stream()
+                .anyMatch(player -> player.name().equals(entry.playerName()));
+        if (!isInTheRoster) {
+            throw new IllegalArgumentException("absence names an unknown player of " + entry.teamName() + ": "
+                    + entry.playerName());
+        }
+    }
+
+    private void requireReturnAfterClosedRounds(Absences.Entry entry, int closedRoundCount) {
+        int returnRound = entry.absence().returnRound();
+        if (returnRound <= closedRoundCount) {
+            throw new IllegalArgumentException("absence of " + entry.playerName() + " of " + entry.teamName()
+                    + " must end after the closed rounds (" + closedRoundCount + "), but returns in round "
+                    + returnRound);
+        }
+    }
+
+    private Optional<LeagueTeam> findTeam(String teamName) {
+        return league.groups().stream()
+                .flatMap(group -> group.teams().stream())
+                .filter(team -> team.name().equals(teamName))
+                .findFirst();
     }
 
     private List<Fixture> fixturesOfRound(int round) {

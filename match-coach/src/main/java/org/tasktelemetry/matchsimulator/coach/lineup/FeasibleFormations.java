@@ -53,7 +53,7 @@ public final class FeasibleFormations {
         return true;
     }
 
-    private SquadRuleViolation noFeasibleFormation() {
+    SquadRuleViolation noFeasibleFormation() {
         List<String> catalogLabels = catalog.formations().stream()
                 .map(Formation::label)
                 .toList();

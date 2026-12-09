@@ -9,20 +9,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
 
 class LeagueViewsTest {
 
     @Test
     void homeViewRejectsEveryNullText() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView(null, "Giornata 1", "Prossima partita", false))
+                .isThrownBy(() -> new LeagueHomeView(null, "Giornata 1", "Prossima partita", false, "", false))
                 .withMessageContaining("team name");
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView("Rossi", null, "Prossima partita", false))
+                .isThrownBy(() -> new LeagueHomeView("Rossi", null, "Prossima partita", false, "", false))
                 .withMessageContaining("round heading");
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", null, false))
+                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", null, false, "", false))
                 .withMessageContaining("next match line");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, null, false))
+                .withMessageContaining("lineup line");
     }
 
     @Test
@@ -105,20 +109,25 @@ class LeagueViewsTest {
     }
 
     @Test
-    void squadViewCopiesItsPlayersAndKeepsTheirOrder() {
+    void squadViewCopiesItsGroupsAndTheirPlayersAndKeepsTheirOrder() {
         List<SquadPlayerView> players = new ArrayList<>(List.of(player("Bianchi", 5), player("Neri", 1)));
+        SquadGroupView group = new SquadGroupView("Portieri", players);
+        List<SquadGroupView> groups = new ArrayList<>(List.of(group));
 
-        SquadView view = squad(players, 5);
+        SquadView view = new SquadView("Rossi", "Allenatore: Gialli", "Salvezza", 5, groups);
         players.clear();
+        groups.clear();
 
-        assertThat(view.players()).extracting(SquadPlayerView::name).containsExactly("Bianchi", "Neri");
-        assertThatThrownBy(() -> view.players().add(player("Gialli", 3)))
+        assertThat(view.groups()).containsExactly(group);
+        assertThat(group.players()).extracting(SquadPlayerView::name).containsExactly("Bianchi", "Neri");
+        assertThatThrownBy(() -> group.players().add(player("Gialli", 3)))
                 .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> view.groups().add(group)).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test
     void squadPlayerAcceptsTheStarsFromOneToTheMaximum() {
-        assertThat(squad(List.of(player("Bianchi", 1), player("Neri", 5)), 5).players()).hasSize(2);
+        assertThat(squad(List.of(player("Bianchi", 1), player("Neri", 5)), 5).groups().get(0).players()).hasSize(2);
     }
 
     @Test
@@ -129,9 +138,9 @@ class LeagueViewsTest {
     }
 
     @Test
-    void squadPlayerRejectsANegativeRosterIndex() {
+    void squadPlayerRejectsANegativeIndex() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new SquadPlayerView("Bianchi", "Portiere", 3, -1))
+                .isThrownBy(() -> playerAt(-1, "Bianchi"))
                 .withMessageContaining("Bianchi");
     }
 
@@ -150,8 +159,47 @@ class LeagueViewsTest {
         assertThatNullPointerException().isThrownBy(() -> new SquadView("Rossi", null, "Salvezza", 5, List.of()));
         assertThatNullPointerException().isThrownBy(() -> new SquadView("Rossi", "Allenatore", null, 5, List.of()));
         assertThatNullPointerException().isThrownBy(() -> new SquadView("Rossi", "Allenatore", "Salvezza", 5, null));
-        assertThatNullPointerException().isThrownBy(() -> new SquadPlayerView(null, "Portiere", 3, 0));
-        assertThatNullPointerException().isThrownBy(() -> new SquadPlayerView("Bianchi", null, 3, 0));
+        assertThatNullPointerException().isThrownBy(() -> new SquadGroupView(null, List.of()));
+        assertThatNullPointerException().isThrownBy(() -> new SquadGroupView("Portieri", null));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SquadPlayerView(0, null, "Portiere", 3, "", false, "", true, false));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SquadPlayerView(0, "Bianchi", null, 3, "", false, "", true, false));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SquadPlayerView(0, "Bianchi", "Portiere", 3, null, false, "", true, false));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SquadPlayerView(0, "Bianchi", "Portiere", 3, "", false, null, true, false));
+    }
+
+    @Test
+    void lineupViewsCopyTheirListsAndRejectNulls() {
+        List<FormationOptionView> formations = new ArrayList<>(List.of(new FormationOptionView(0, "4-4-2", true)));
+        List<LineupButtonView> buttons = new ArrayList<>(
+                List.of(new LineupButtonView(LineupLetter.GOALKEEPER, "P 0/1", true, false)));
+        List<SquadGroupView> groups = new ArrayList<>(List.of(new SquadGroupView("Portieri", List.of())));
+
+        LineupView view = new LineupView(formations, buttons, groups, 5, false, "");
+        formations.clear();
+        buttons.clear();
+        groups.clear();
+
+        assertThat(view.formations()).hasSize(1);
+        assertThat(view.buttons()).hasSize(1);
+        assertThat(view.groups()).hasSize(1);
+        assertThatThrownBy(() -> view.buttons().clear()).isInstanceOf(UnsupportedOperationException.class);
+        assertThatNullPointerException().isThrownBy(() -> new LineupView(null, List.of(), List.of(), 5, false, ""));
+        assertThatNullPointerException().isThrownBy(() -> new LineupView(List.of(), null, List.of(), 5, false, ""));
+        assertThatNullPointerException().isThrownBy(() -> new LineupView(List.of(), List.of(), null, 5, false, ""));
+        assertThatNullPointerException().isThrownBy(() -> new LineupView(List.of(), List.of(), List.of(), 5, false, null));
+        assertThatNullPointerException().isThrownBy(() -> new LineupButtonView(null, "P 0/1", true, false));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new LineupButtonView(LineupLetter.GOALKEEPER, null, true, false));
+        assertThatNullPointerException().isThrownBy(() -> new FormationOptionView(0, null, false));
+    }
+
+    @Test
+    void aFormationOptionRejectsANegativeIndex() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new FormationOptionView(-1, "4-4-2", false));
     }
 
     private static StandingsLineView line(String teamName, boolean userTeam) {
@@ -167,10 +215,15 @@ class LeagueViewsTest {
     }
 
     private static SquadPlayerView player(String name, int stars) {
-        return new SquadPlayerView(name, "Portiere", stars, 0);
+        return new SquadPlayerView(0, name, "Portiere", stars, "", false, "", true, false);
+    }
+
+    private static SquadPlayerView playerAt(int index, String name) {
+        return new SquadPlayerView(index, name, "Portiere", 3, "", false, "", true, false);
     }
 
     private static SquadView squad(List<SquadPlayerView> players, int maxStars) {
-        return new SquadView("Rossi", "Allenatore: Gialli", "Salvezza", maxStars, players);
+        SquadGroupView group = new SquadGroupView("Portieri", players);
+        return new SquadView("Rossi", "Allenatore: Gialli", "Salvezza", maxStars, List.of(group));
     }
 }

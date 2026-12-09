@@ -14,6 +14,8 @@ import org.tasktelemetry.matchsimulator.engine.event.BallPosition;
 import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
+import org.tasktelemetry.matchsimulator.engine.event.InjuryOrigin;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
@@ -233,8 +235,15 @@ class FieldLineupsTest {
 
     private static MatchEvent removal(int order, EventType type, Player player) {
         Participants participants = Participants.of(player, MatchSide.HOME);
-        EventDetail detail = EventDetail.playerRemoved(DEPLOYMENT);
+        EventDetail detail = removalDetailOf(type);
         return event(order, type, MatchSide.HOME, participants, detail);
+    }
+
+    private static EventDetail removalDetailOf(EventType type) {
+        if (type == EventType.INJURY) {
+            return EventDetail.injury(InjurySeverity.LIGHT, InjuryOrigin.CHANCE, DEPLOYMENT);
+        }
+        return EventDetail.playerRemoved(DEPLOYMENT);
     }
 
     private static MatchEvent event(int order, EventType type, MatchSide side, Participants participants) {

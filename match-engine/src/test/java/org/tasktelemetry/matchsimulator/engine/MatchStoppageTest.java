@@ -28,6 +28,7 @@ class MatchStoppageTest {
 
     private static final int MATCHES = 60;
     private static final int FOUL_MATCHES = 300;
+    private static final long FIRST_SEED_OF_THE_ACTIONS_AT_THE_WHISTLE = 1009;
     private static final int LONG_CROSS_MATCHES = 200;
     private static final int REGULATION_SECONDS = 45 * 60;
     private static final Set<EventType> SHOT_TYPES = EnumSet.of(EventType.GOAL, EventType.SHOT_SAVED,
@@ -126,7 +127,7 @@ class MatchStoppageTest {
     void anythingOtherThanAPenaltyConcededAtTheWhistleIsNotPlayed() {
         int endedByAnAction = 0;
 
-        for (List<MatchEvent> events : playMany(withFoulsEverywhere(), FOUL_MATCHES)) {
+        for (List<MatchEvent> events : playManyFrom(withFoulsEverywhere(), FIRST_SEED_OF_THE_ACTIONS_AT_THE_WHISTLE, FOUL_MATCHES)) {
             for (MatchPeriod half : List.of(MatchPeriod.FIRST_HALF, MatchPeriod.SECOND_HALF)) {
                 List<MatchEvent> afterTheExpiry = playedEventsAfterTheExpiryStarted(events, half);
                 if (afterTheExpiry.isEmpty() || isPenaltyFoul(afterTheExpiry.get(0))
@@ -265,8 +266,12 @@ private EngineConfig withFoulsEverywhere() {
     }
 
     private List<List<MatchEvent>> playMany(EngineConfig config, int count) {
+        return playManyFrom(config, 1, count);
+    }
+
+    private List<List<MatchEvent>> playManyFrom(EngineConfig config, long firstSeed, int count) {
         List<List<MatchEvent>> matches = new ArrayList<>();
-        for (long seed = 1; seed <= count; seed++) {
+        for (long seed = firstSeed; seed < firstSeed + count; seed++) {
             Match match = new MatchEngine(config).start(home, away, seed);
             while (!match.isFinished()) {
                 match.step();

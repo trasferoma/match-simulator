@@ -27,6 +27,7 @@ import org.tasktelemetry.matchsimulator.narration.ReferenceChronicle;
 class LiveMatchClosingInterventionTest {
 
     private static final int SEEDS = 300;
+    private static final int LONG_BENCH_SIZE = 9;
     private static final int FIRST_HALF_FROM_MINUTE = 43;
     private static final int SECOND_HALF_FROM_MINUTE = 87;
 
@@ -72,8 +73,8 @@ class LiveMatchClosingInterventionTest {
     }
 
     private List<MatchEvent> play(long seed, MatchPeriod period, int fromMinute, RecordingObserver observer) {
-        PreparedMatch base = ReferenceChronicle.prepare(ReferenceChronicle.homeTeamFile(),
-                ReferenceChronicle.awayTeamFile());
+        PreparedMatch base = ReferenceChronicle.prepareWithBenchOf(ReferenceChronicle.homeTeamFile(),
+                ReferenceChronicle.awayTeamFile(), LONG_BENCH_SIZE);
         Coach substituting = new LateSubstitutionCoach(period, fromMinute);
         Coach idle = new LateSubstitutionCoach(period, Integer.MAX_VALUE);
         MatchCoaches coaches = new MatchCoaches(substituting, idle);

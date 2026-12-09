@@ -104,14 +104,18 @@ public final class SeasonReader {
         if (!version.isIntegralNumber()) {
             throw errors.wrongValueType(FORMAT_VERSION_FIELD, null);
         }
-        if (!isCurrentVersion(version)) {
+        if (!isReadableVersion(version)) {
             String versionText = version.toString();
             throw errors.unknownVersion(versionText, SeasonDocument.FORMAT_VERSION);
         }
     }
 
-    private boolean isCurrentVersion(JsonNode version) {
-        return version.canConvertToInt() && version.intValue() == SeasonDocument.FORMAT_VERSION;
+    private boolean isReadableVersion(JsonNode version) {
+        if (!version.canConvertToInt()) {
+            return false;
+        }
+        int number = version.intValue();
+        return number >= SeasonDocument.OLDEST_READABLE_VERSION && number <= SeasonDocument.FORMAT_VERSION;
     }
 
     private String describePath(JacksonException exception) {

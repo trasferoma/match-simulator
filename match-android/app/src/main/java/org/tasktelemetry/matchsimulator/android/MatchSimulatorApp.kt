@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.android
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,11 +10,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.tasktelemetry.matchsimulator.android.league.LeagueRoute
+import org.tasktelemetry.matchsimulator.android.league.LineupScreen
 import org.tasktelemetry.matchsimulator.android.league.SeasonRepository
 import org.tasktelemetry.matchsimulator.android.match.MatchExit
 import org.tasktelemetry.matchsimulator.android.match.MatchNavigationViewModel
 import org.tasktelemetry.matchsimulator.android.match.MatchRoute
 import org.tasktelemetry.matchsimulator.android.selection.BundledTeam
+import org.tasktelemetry.matchsimulator.android.selection.FriendlyLineupViewModel
 import org.tasktelemetry.matchsimulator.android.selection.SeedChoice
 import org.tasktelemetry.matchsimulator.android.selection.SeedInput
 import org.tasktelemetry.matchsimulator.android.selection.TeamChoice
@@ -45,19 +48,31 @@ private fun FriendlyApp(
     var choice by rememberSaveable(stateSaver = TeamChoice.Saver) { mutableStateOf(TeamChoice.initial(teams)) }
     var seedRejected by rememberSaveable { mutableStateOf(false) }
     val navigation = viewModel<MatchNavigationViewModel>()
+    val lineupModel = viewModel<FriendlyLineupViewModel> { FriendlyLineupViewModel.standard() }
     val playing = navigation.match.collectAsState().value
+    val lineup = lineupModel.state.collectAsState().value
+    val guidedTeam = choice.guidedTeam(teams)
+    LaunchedEffect(guidedTeam) { lineupModel.follow(guidedTeam) }
 
-    val request = playing?.let { choice.requestFor(teams, it.seed) }
+    val request = playing?.let { choice.requestFor(teams, it.seed, lineup.selections()) }
     if (playing == null || request == null) {
+        val sheet = lineup.sheet()
+        if (sheet != null) {
+            BackHandler(onBack = lineupModel::back)
+            LineupScreen(sheet.teamName, sheet.view, lineupModel)
+            return
+        }
         BackHandler(onBack = onBackToStart)
         TeamSelectionScreen(
             teams = teams,
             choice = choice,
             seedRejected = seedRejected,
+            lineup = lineup,
             onChoice = {
                 choice = it
                 seedRejected = false
             },
+            onOpenLineup = lineupModel::openLineup,
             onPlay = {
                 when (val seedChoice = seedInput.read(choice.seedText)) {
                     is SeedChoice.Accepted -> navigation.startMatch(seedChoice.seed)

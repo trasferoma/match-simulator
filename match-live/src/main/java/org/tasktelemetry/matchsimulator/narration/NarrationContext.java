@@ -119,6 +119,7 @@ public final class NarrationContext {
             case EventDetail.StyleChange change -> setups.withStyle(side, change.to());
             case EventDetail.LineupChange change -> setups.withDeployment(side, change.after());
             case EventDetail.PlayerRemoved removal -> setups.withDeployment(side, removal.deploymentAfter());
+            case EventDetail.PlayerInjured injury -> setups.withDeployment(side, injury.deploymentAfter());
             default -> setups;
         };
     }

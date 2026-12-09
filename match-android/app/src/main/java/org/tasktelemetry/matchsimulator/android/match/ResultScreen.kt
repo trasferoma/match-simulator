@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,8 +25,14 @@ import androidx.compose.ui.text.style.TextAlign
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
+import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
+import org.tasktelemetry.matchsimulator.android.theme.RetroText
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.engine.state.Score
+import org.tasktelemetry.matchsimulator.summary.MatchSummary
+import org.tasktelemetry.matchsimulator.summary.report.MatchReportPresenter
+import org.tasktelemetry.matchsimulator.summary.report.MatchReportView
+import org.tasktelemetry.matchsimulator.summary.report.ReportSection
 
 @Composable
 fun ResultScreen(
@@ -40,12 +50,14 @@ fun ResultScreen(
     val officialScore = summary.officialScore()
     val seedNotEnough = stringResource(R.string.seed_not_enough)
     val actionText = stringResource(actionLabel)
+    val report = remember(summary, request) { reportOf(request, summary) }
     ScreenColumn {
         if (summary.isSuspended) {
             SuspendedResult(request, officialScore, fieldScoreLabel, fieldScore)
         } else {
             OfficialResult(request, officialScore, R.string.result_label)
         }
+        MatchReport(report, Modifier.weight(1f))
         LabelledValue(seedLabel, seed)
         if (result.controlled) {
             Text(seedNotEnough, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
@@ -54,6 +66,36 @@ fun ResultScreen(
         Button(onClick = onAction, enabled = pendingNotice == null, modifier = Modifier.fillMaxWidth()) {
             Text(actionText)
         }
+    }
+}
+
+private fun reportOf(request: MatchRequest, summary: MatchSummary): MatchReportView {
+    val presenter = MatchReportPresenter.italian()
+    val homeName = request.home.name()
+    val awayName = request.away.name()
+    return presenter.reportOf(summary, homeName, awayName)
+}
+
+@Composable
+private fun MatchReport(report: MatchReportView, modifier: Modifier) {
+    RetroBoard(modifier = modifier.fillMaxWidth()) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)) {
+            report.sections().forEach { section -> reportSection(section) }
+        }
+    }
+}
+
+private fun LazyListScope.reportSection(section: ReportSection) {
+    item {
+        Text(
+            section.title(),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MatchTheme.colors.tileText,
+        )
+    }
+    items(section.lines()) { line ->
+        Text(line, style = MaterialTheme.typography.bodyMedium, color = MatchTheme.colors.boardText)
     }
 }
 
@@ -97,7 +139,7 @@ private fun OfficialResult(request: MatchRequest, score: Score, @StringRes label
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MatchTheme.colors.mutedText)
         TeamNames(request)
-        Text(scoreText, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+        RetroText(scoreText, style = MaterialTheme.typography.displayMedium)
     }
 }
 

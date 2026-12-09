@@ -21,6 +21,15 @@ final class RosterRanking {
         return bestFirst(outfield);
     }
 
+    public List<Player> bestInGoalFirst(List<Player> players) {
+        Comparator<Player> byGoalkeepingDescending = Comparator
+                .comparingInt((Player player) -> player.attributes().goalkeeping())
+                .reversed();
+        return players.stream()
+                .sorted(byGoalkeepingDescending)
+                .toList();
+    }
+
     public List<Player> inRosterOrder(List<Player> roster, List<Player> chosen) {
         return roster.stream()
                 .filter(chosen::contains)

@@ -11,6 +11,7 @@ data class MatchRequest(
     val controlledSide: MatchSide? = null,
     val viewMode: MatchViewMode = MatchViewMode.HIGHLIGHTS,
     val starRater: StarRater = WHOLE_SCALE_STAR_RATER,
+    val selections: MatchSelections = MatchSelections.free(),
 ) {
 
     private companion object {

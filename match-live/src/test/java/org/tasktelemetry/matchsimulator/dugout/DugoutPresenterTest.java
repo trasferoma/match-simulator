@@ -139,6 +139,45 @@ class DugoutPresenterTest {
     }
 
     @Test
+    void everyRowShowsTheStartingLetterOfItsPlayerAndTheBenchShowsR() {
+        Player goalkeeper = fixture.starter(Role.GOALKEEPER, 0);
+        Player defender = fixture.starter(Role.DEFENDER, 0);
+        Player midfielder = fixture.starter(Role.MIDFIELDER, 0);
+        Player forward = fixture.starter(Role.FORWARD, 0);
+        Player reserve = fixture.benchPlayer(Role.FORWARD, 0);
+        TeamSheet sheet = fixture.sheetAfter(fixture.kickOff(), fixture.moved(defender, Role.FORWARD, 40));
+
+        DugoutView view = viewOf(sheet);
+
+        assertThat(rowOf(view, fixture.numberOf(sheet, goalkeeper)).letter()).isEqualTo("P");
+        assertThat(rowOf(view, fixture.numberOf(sheet, defender)).letter()).isEqualTo("D");
+        assertThat(rowOf(view, fixture.numberOf(sheet, midfielder)).letter()).isEqualTo("C");
+        assertThat(rowOf(view, fixture.numberOf(sheet, forward)).letter()).isEqualTo("A");
+        assertThat(rowOf(view, fixture.numberOf(sheet, reserve)).letter()).isEqualTo("R");
+    }
+
+    @Test
+    void theLetterIsDisabledForTheInjuredAndTheSentOffAndEnabledForTheOthersEvenTheSubstituted() {
+        Player injured = fixture.starter(Role.DEFENDER, 0);
+        Player sentOff = fixture.starter(Role.FORWARD, 0);
+        Player substituted = fixture.starter(Role.MIDFIELDER, 1);
+        Player entering = fixture.benchPlayer(Role.MIDFIELDER, 0);
+        Player waiting = fixture.benchPlayer(Role.FORWARD, 0);
+        Player playing = fixture.starter(Role.MIDFIELDER, 0);
+        TeamSheet sheet = fixture.sheetAfter(fixture.kickOff(), fixture.injury(injured, 10),
+                fixture.redCard(sentOff, 20), fixture.substitution(substituted, entering, 50));
+
+        DugoutView view = viewOf(sheet);
+
+        assertThat(rowOf(view, fixture.numberOf(sheet, injured)).letterEnabled()).isFalse();
+        assertThat(rowOf(view, fixture.numberOf(sheet, sentOff)).letterEnabled()).isFalse();
+        assertThat(rowOf(view, fixture.numberOf(sheet, substituted)).letterEnabled()).isTrue();
+        assertThat(rowOf(view, fixture.numberOf(sheet, waiting)).letterEnabled()).isTrue();
+        assertThat(rowOf(view, fixture.numberOf(sheet, playing)).letterEnabled()).isTrue();
+        assertThat(rowOf(view, fixture.numberOf(sheet, injured)).letter()).isEqualTo("D");
+    }
+
+    @Test
     void aRowOnTheBenchHasOnlyTheRoleAndARowOfWhoLeftHasTheReason() {
         Player leaving = fixture.starter(Role.MIDFIELDER, 1);
         Player entering = fixture.benchPlayer(Role.MIDFIELDER, 0);
@@ -271,6 +310,76 @@ class DugoutPresenterTest {
         assertThat(after.plannedMoves().get(1)).startsWith("1. spostamenti: ");
         assertThat(after.plannedMoves().get(2))
                 .isEqualTo("Dopo le mosse: gioco " + messages.text(sheet.style()) + ", modulo " + target.label());
+    }
+
+    @Test
+    void afterAConfirmedFormationChangeTheRowsShowTheNewPositionsAndTheOutOfPositionMarks() {
+        TeamSheet sheet = fixture.sheetAtKickOff();
+        PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());
+        DugoutDesk desk = presenter.deskFor(sheet, moves);
+        Deployment target = desk.view().formationChoices().get(0).formation();
+        long outOfPositionBefore = outOfPositionCount(desk.view());
+
+        desk.confirm(desk.proposeFormation(target));
+
+        DugoutView after = desk.view();
+        assertThat(playersAt(after, messages.text(Role.FORWARD))).isEqualTo(target.forwards());
+        assertThat(playersAt(after, messages.text(Role.DEFENDER))).isEqualTo(target.defenders());
+        assertThat(playersAt(after, messages.text(Role.MIDFIELDER))).isEqualTo(target.midfielders());
+        assertThat(outOfPositionBefore).isZero();
+        assertThat(outOfPositionCount(after)).isPositive();
+    }
+
+    @Test
+    void aPlannedSubstitutionMovesTheEnteringPlayerOnThePitchAndTheLeavingOneAmongTheUnavailable() {
+        Player leaving = fixture.starter(Role.MIDFIELDER, 1);
+        Player entering = fixture.benchPlayer(Role.MIDFIELDER, 0);
+        TeamSheet sheet = fixture.sheetAtKickOff();
+        PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());
+        DugoutDesk desk = presenter.deskFor(sheet, moves);
+
+        desk.substitute(fixture.numberOf(sheet, leaving), fixture.numberOf(sheet, entering));
+
+        DugoutView after = desk.view();
+        assertThat(rowOf(after, fixture.numberOf(sheet, leaving)).unavailableReason()).isEqualTo("sostituito");
+        assertThat(rowOf(after, fixture.numberOf(sheet, entering)).position())
+                .isEqualTo("a centrocampo (centrocampista)");
+    }
+
+    @Test
+    void aPlayerPlannedToEnterAndThenToLeaveEndsAmongTheUnavailableAndTheSecondEnteringOneIsOnThePitch() {
+        Player first = fixture.starter(Role.MIDFIELDER, 1);
+        Player second = fixture.benchPlayer(Role.MIDFIELDER, 0);
+        Player third = fixture.benchPlayer(Role.MIDFIELDER, 1);
+        TeamSheet sheet = fixture.sheetAtKickOff();
+        PlannedMoves moves = fixture.plannedMoves(sheet, DugoutFixture.acceptEverything());
+        DugoutDesk desk = presenter.deskFor(sheet, moves);
+
+        desk.substitute(fixture.numberOf(sheet, first), fixture.numberOf(sheet, second));
+        desk.substitute(fixture.numberOf(sheet, second), fixture.numberOf(sheet, third));
+
+        DugoutView after = desk.view();
+        assertThat(rowOf(after, fixture.numberOf(sheet, first)).unavailableReason()).isEqualTo("sostituito");
+        assertThat(rowOf(after, fixture.numberOf(sheet, second)).unavailableReason()).isEqualTo("sostituito");
+        assertThat(rowOf(after, fixture.numberOf(sheet, third)).position())
+                .isEqualTo("a centrocampo (centrocampista)");
+        assertThat(after.sections()).extracting(RosterSection::kind)
+                .contains(RosterKind.ON_PITCH, RosterKind.UNAVAILABLE);
+    }
+
+    private long playersAt(DugoutView view, String sectorText) {
+        return view.sections().stream()
+                .filter(section -> section.kind() == RosterKind.ON_PITCH)
+                .flatMap(section -> section.rows().stream())
+                .filter(row -> row.position().startsWith(sectorText))
+                .count();
+    }
+
+    private long outOfPositionCount(DugoutView view) {
+        return view.sections().stream()
+                .flatMap(section -> section.rows().stream())
+                .filter(RosterRow::outOfPosition)
+                .count();
     }
 
     @Test

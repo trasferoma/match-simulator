@@ -24,7 +24,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Team;
 class LineupFromEventsTest {
 
     private static final int SEEDS = 60;
-    private static final long SEED_WITH_FORCED_MOVES = 1575L;
+    private static final long SEED_WITH_FORCED_MOVES = 1117L;
     private static final int STEPS_BETWEEN_SUBSTITUTIONS = 25;
 
     private final Team home = TestTeams.team("Home", PlayStyle.ATTACKING, 65);

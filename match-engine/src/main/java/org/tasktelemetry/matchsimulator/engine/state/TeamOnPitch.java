@@ -43,7 +43,7 @@ public record TeamOnPitch(Team team, List<Player> players, Map<Player, Role> rea
     }
 
     public static TeamOnPitch startingWith(Team team) {
-        return new TeamOnPitch(team, team.starters());
+        return new TeamOnPitch(team, team.starters(), team.startingSectors(), List.of(), 0);
     }
 
     public Player goalkeeper() {

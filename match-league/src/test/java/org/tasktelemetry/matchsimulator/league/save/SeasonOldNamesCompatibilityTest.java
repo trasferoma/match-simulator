@@ -60,12 +60,12 @@ class SeasonOldNamesCompatibilityTest {
     }
 
     @Test
-    void theFormatVersionStaysOne() {
+    void theFormatVersionIsTheCurrentOne() {
         Season season = new Season(leagueWithOldNames());
 
         JsonNode root = json.readTree(SeasonSaveRoundTripTest.save(season));
 
-        assertThat(root.get("formatVersion").intValue()).isEqualTo(1);
+        assertThat(root.get("formatVersion").intValue()).isEqualTo(2);
     }
 
     private League leagueWithOldNames() {

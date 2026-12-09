@@ -1,9 +1,9 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
-import org.tasktelemetry.matchsimulator.engine.state.Score
+import org.tasktelemetry.matchsimulator.summary.MatchSummary
 
-interface LeagueControls {
+interface LeagueControls : LineupControls {
 
     fun start(kind: LeagueStart)
 
@@ -13,17 +13,29 @@ interface LeagueControls {
 
     fun continueSaved()
 
+    fun selectTeamGroup(index: Int)
+
     fun selectTeam(name: String)
+
+    fun openTeamDetail(name: String)
+
+    fun chooseSheetTeam()
+
+    fun requestTeamConfirmation()
+
+    fun cancelTeamConfirmation()
 
     fun confirmTeam()
 
     fun openNextMatch()
 
+    fun openLineup()
+
     fun chooseViewMode(mode: MatchViewMode)
 
     fun play()
 
-    fun finishMatch(matchKey: String, officialScore: Score)
+    fun finishMatch(matchKey: String, summary: MatchSummary)
 
     fun leaveResult()
 
@@ -37,9 +49,9 @@ interface LeagueControls {
 
     fun openPlayer(index: Int)
 
+    fun openLineupPlayer(index: Int)
+
     fun confirmExitWithoutSave()
 
     fun cancelExit()
-
-    fun back()
 }

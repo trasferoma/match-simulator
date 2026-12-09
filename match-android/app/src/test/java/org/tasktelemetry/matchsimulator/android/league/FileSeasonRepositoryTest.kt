@@ -9,12 +9,18 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.tasktelemetry.matchsimulator.android.NaturalLineups
+import org.tasktelemetry.matchsimulator.league.availability.Absence
+import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause
+import org.tasktelemetry.matchsimulator.league.availability.Absences
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.save.InvalidSaveFileException
 import org.tasktelemetry.matchsimulator.league.save.SaveFileProblem
 import org.tasktelemetry.matchsimulator.league.save.SeasonWriter
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
+
+private const val ABSENCE_ROUNDS = 2
 
 class FileSeasonRepositoryTest {
 
@@ -50,6 +56,21 @@ class FileSeasonRepositoryTest {
         assertThat(repository.hasSave()).isTrue()
         assertThat(bytesOf(loaded)).isEqualTo(bytesOf(season))
         assertThat(loaded.closedRoundCount()).isEqualTo(1)
+    }
+
+    @Test
+    fun theAbsencesAndTheRememberedLineupSurviveTheRoundTrip() {
+        val repository = FileSeasonRepository(saveDirectory)
+        val season = seasonWithAbsenceAndLineup()
+
+        repository.save(season)
+        val loaded = repository.load()
+
+        assertThat(loaded.absences()).isEqualTo(season.absences())
+        assertThat(loaded.absences().entries()).hasSize(1)
+        assertThat(loaded.userLineup()).isEqualTo(season.userLineup())
+        assertThat(loaded.userLineup()).isPresent()
+        assertThat(bytesOf(loaded)).isEqualTo(bytesOf(season))
     }
 
     @Test
@@ -136,7 +157,7 @@ class FileSeasonRepositoryTest {
     @Test
     fun anUnknownFormatVersionIsRefusedAndLeftIdentical() {
         val saved = savedText()
-        val content = saved.replace("\"formatVersion\":1", "\"formatVersion\":2").toByteArray()
+        val content = saved.replace("\"formatVersion\":2", "\"formatVersion\":3").toByteArray()
 
         val problem = problemOfLoadingTheFileWith(content)
 
@@ -197,6 +218,17 @@ class FileSeasonRepositoryTest {
         val output = ByteArrayOutputStream()
         SeasonWriter().write(season, output)
         return output.toByteArray()
+    }
+
+    private fun seasonWithAbsenceAndLineup(): Season {
+        val closed = seasonWithOneClosedRound()
+        val league = closed.league()
+        val squad = league.teamNamed(league.userTeamName()).squad()
+        val absentPlayer = squad.players().last()
+        val absence = Absence(AbsenceCause.INJURED, closed.nextRound() + ABSENCE_ROUNDS)
+        val absences = Absences.none().with(squad.name(), absentPlayer.name(), absence)
+        val draft = NaturalLineups.draftFor(squad)
+        return Season(league, closed.closedResults(), absences, draft)
     }
 
     private fun seasonWithOneClosedRound(): Season {

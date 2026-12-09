@@ -73,6 +73,31 @@ class MatchEventTest {
     }
 
     @Test
+    void injuryCarriesItsSeverityItsOriginAndTheDeploymentAfterTheExit() {
+        Deployment deployment = new Deployment(4, 4, 1);
+
+        EventDetail detail = EventDetail.injury(InjurySeverity.SERIOUS, InjuryOrigin.FOUL, deployment);
+
+        assertThat(detail).isEqualTo(new EventDetail.PlayerInjured(InjurySeverity.SERIOUS, InjuryOrigin.FOUL,
+                deployment));
+    }
+
+    @Test
+    void injuryRejectsMissingValues() {
+        Deployment deployment = new Deployment(4, 4, 1);
+
+        assertThatThrownBy(() -> EventDetail.injury(null, InjuryOrigin.CHANCE, deployment))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("severity");
+        assertThatThrownBy(() -> EventDetail.injury(InjurySeverity.LIGHT, null, deployment))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("origin");
+        assertThatThrownBy(() -> EventDetail.injury(InjurySeverity.LIGHT, InjuryOrigin.CHANCE, null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("deployment");
+    }
+
+    @Test
     void rejectsAnOrderBelowOneAndANegativeDuration() {
         assertThatThrownBy(() -> eventWith(0, 5)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> eventWith(1, -1)).isInstanceOf(IllegalArgumentException.class);

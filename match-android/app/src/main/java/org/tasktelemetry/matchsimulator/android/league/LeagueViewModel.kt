@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LineupPlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
@@ -26,17 +28,22 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standin
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.coach.human.LineupLetter
 import org.tasktelemetry.matchsimulator.dugout.StarRater
-import org.tasktelemetry.matchsimulator.engine.state.Score
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
+import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult
 import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
+import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
+import org.tasktelemetry.matchsimulator.league.presentation.SquadGroupView
+import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
+import org.tasktelemetry.matchsimulator.summary.MatchSummary
 
 class LeagueViewModel(
     private val repository: SeasonRepository,
@@ -55,6 +62,7 @@ class LeagueViewModel(
     private var saveFailure: String? = null
     private var closingFailure: String? = null
     private var matchesStarted = 0
+    private var parkedLineup: Lineup? = null
 
     val state: StateFlow<LeagueScreenState> = screen.asStateFlow()
 
@@ -68,18 +76,38 @@ class LeagueViewModel(
 
     override fun continueSaved() = enqueue(::continueSavedLeague)
 
+    override fun selectTeamGroup(index: Int) = enqueue { selectChoiceGroup(index) }
+
     override fun selectTeam(name: String) = enqueue { selectTeamNamed(name) }
+
+    override fun openTeamDetail(name: String) = enqueue { openTeamDetailNamed(name) }
+
+    override fun chooseSheetTeam() = enqueue(::chooseTeamOfSheet)
+
+    override fun requestTeamConfirmation() = enqueue(::askToConfirmSelectedTeam)
+
+    override fun cancelTeamConfirmation() = enqueue(::dropTeamConfirmationRequest)
 
     override fun confirmTeam() = enqueue(::confirmSelectedTeam)
 
     override fun openNextMatch() = enqueue(::openNextMatchScreen)
 
+    override fun openLineup() = enqueue(::openLineupScreen)
+
+    override fun chooseFormation(index: Int) = enqueue { chooseLineupFormation(index) }
+
+    override fun selectLetter(letter: LineupLetter) = enqueue { selectLineupLetter(letter) }
+
+    override fun tapPlayer(index: Int) = enqueue { tapLineupPlayer(index) }
+
+    override fun confirmLineup() = enqueue(::confirmLineupDraft)
+
     override fun chooseViewMode(mode: MatchViewMode) = enqueue { chooseMatchViewMode(mode) }
 
     override fun play() = enqueue(::playNextMatch)
 
-    override fun finishMatch(matchKey: String, officialScore: Score) =
-        enqueue { closeRoundAndSave(matchKey, officialScore) }
+    override fun finishMatch(matchKey: String, summary: MatchSummary) =
+        enqueue { closeRoundAndSave(matchKey, summary) }
 
     override fun leaveResult() = enqueue(::leaveMatch)
 
@@ -92,6 +120,8 @@ class LeagueViewModel(
     override fun openSquad() = enqueue(::openSquadScreen)
 
     override fun openPlayer(index: Int) = enqueue { openPlayerScreen(index) }
+
+    override fun openLineupPlayer(index: Int) = enqueue { openLineupPlayerScreen(index) }
 
     override fun confirmExitWithoutSave() = enqueue(::leaveWithoutSaving)
 
@@ -178,6 +208,14 @@ class LeagueViewModel(
         return homeScreen()
     }
 
+    private fun selectChoiceGroup(index: Int) {
+        val current = screen.value as? ChoosingTeam ?: return
+        if (index !in current.choice.groups().indices) {
+            return
+        }
+        screen.value = current.copy(selectedGroup = index)
+    }
+
     private fun selectTeamNamed(name: String) {
         val current = screen.value as? ChoosingTeam ?: return
         if (!offersTeam(current.choice, name)) {
@@ -191,6 +229,35 @@ class LeagueViewModel(
             .flatMap { group -> group.teams() }
             .map { line -> line.teamName() }
         return name in offeredNames
+    }
+
+    private fun openTeamDetailNamed(name: String) {
+        val current = screen.value as? ChoosingTeam ?: return
+        if (!offersTeam(current.choice, name)) {
+            return
+        }
+        val league = requirePendingLeague()
+        val squad = presenter.squadOf(league, name)
+        screen.value = TeamSheet(squad, current)
+    }
+
+    private fun chooseTeamOfSheet() {
+        val current = screen.value as? TeamSheet ?: return
+        val choosing = current.choosing ?: return
+        screen.value = choosing.copy(selectedTeam = current.squad.teamName())
+    }
+
+    private fun askToConfirmSelectedTeam() {
+        val current = screen.value as? ChoosingTeam ?: return
+        if (current.selectedTeam == null) {
+            return
+        }
+        screen.value = current.copy(confirmationRequested = true)
+    }
+
+    private fun dropTeamConfirmationRequest() {
+        val current = screen.value as? ChoosingTeam ?: return
+        screen.value = current.copy(confirmationRequested = false)
     }
 
     private fun confirmSelectedTeam() {
@@ -212,6 +279,81 @@ class LeagueViewModel(
         screen.value = NextMatch(current.home, MatchViewMode.HIGHLIGHTS)
     }
 
+    private fun openLineupScreen() {
+        val current = screen.value as? NextMatch ?: return
+        val currentSeason = requireSeason()
+        val desk = deskOfNextMatchLineup(currentSeason)
+        screen.value = lineupScreenOf(desk, current.viewMode)
+    }
+
+    private fun deskOfNextMatchLineup(currentSeason: Season): LineupDesk {
+        val parked = parkedLineup
+        if (parked != null) {
+            return parked.desk
+        }
+        return presenter.lineupPresenter().open(currentSeason)
+    }
+
+    private fun parkLineupAndShowNextMatch(current: Lineup) {
+        parkedLineup = current
+        screen.value = nextMatchScreen(current.viewMode)
+    }
+
+    private fun chooseLineupFormation(index: Int) {
+        val current = screen.value as? Lineup ?: return
+        if (index !in current.view.formations().indices) {
+            return
+        }
+        val changedDesk = current.desk.chooseFormation(index)
+        screen.value = lineupScreenOf(changedDesk, current.viewMode)
+    }
+
+    private fun selectLineupLetter(letter: LineupLetter) {
+        val current = screen.value as? Lineup ?: return
+        val changedDesk = current.desk.selectLetter(letter)
+        screen.value = lineupScreenOf(changedDesk, current.viewMode)
+    }
+
+    private fun tapLineupPlayer(index: Int) {
+        val current = screen.value as? Lineup ?: return
+        if (!offersPlayer(current.view.groups(), index)) {
+            return
+        }
+        val changedDesk = current.desk.tapPlayer(index)
+        screen.value = lineupScreenOf(changedDesk, current.viewMode)
+    }
+
+    private fun confirmLineupDraft() {
+        val current = screen.value as? Lineup ?: return
+        val draft = current.desk.completeDraft().orElse(null) ?: return
+        val youth = current.desk.matchSquad().youth()
+        val currentSeason = requireSeason()
+        currentSeason.confirmUserLineup(draft, youth)
+        parkedLineup = null
+        saveSeason()
+        screen.value = nextMatchScreen(current.viewMode)
+    }
+
+    private fun offersPlayer(groups: List<SquadGroupView>, index: Int): Boolean =
+        playersOf(groups).any { player -> player.index() == index }
+
+    private fun offersRosterPlayer(groups: List<SquadGroupView>, index: Int): Boolean =
+        playersOf(groups).any { player -> player.index() == index && !player.youth() }
+
+    private fun playersOf(groups: List<SquadGroupView>): List<SquadPlayerView> =
+        groups.flatMap { group -> group.players() }
+
+    private fun lineupScreenOf(desk: LineupDesk, viewMode: MatchViewMode): Lineup {
+        val view = presenter.lineupPresenter().view(desk)
+        return Lineup(desk, view, viewMode)
+    }
+
+    private fun nextMatchScreen(viewMode: MatchViewMode): NextMatch {
+        val currentSeason = requireSeason()
+        val homeView = presenter.home(currentSeason)
+        return NextMatch(homeView, viewMode)
+    }
+
     private fun chooseMatchViewMode(mode: MatchViewMode) {
         val current = screen.value as? NextMatch ?: return
         screen.value = current.copy(viewMode = mode)
@@ -219,15 +361,20 @@ class LeagueViewModel(
 
     private fun playNextMatch() {
         val current = screen.value as? NextMatch ?: return
+        parkedLineup = null
         val match = plannedUserMatch()
+        if (match == null) {
+            screen.value = nextMatchScreen(current.viewMode)
+            return
+        }
         val matchKey = issueMatchKey(match.round())
         screen.value = Playing(match, current.viewMode, matchKey)
     }
 
-    private fun plannedUserMatch(): UserMatch {
+    private fun plannedUserMatch(): UserMatch? {
         val currentSeason = requireSeason()
         val planned = planner.nextUserMatch(currentSeason)
-        return planned.orElseThrow { IllegalStateException("the next round has no match for the user team") }
+        return planned.orElse(null)
     }
 
     private fun issueMatchKey(round: Int): String {
@@ -235,13 +382,13 @@ class LeagueViewModel(
         return "$MATCH_KEY_PREFIX$round-$matchesStarted"
     }
 
-    private fun closeRoundAndSave(matchKey: String, officialScore: Score) {
+    private fun closeRoundAndSave(matchKey: String, summary: MatchSummary) {
         val playing = screen.value as? Playing ?: return
         if (!isAwaitingResultOf(playing, matchKey)) {
             return
         }
         screen.value = playing.copy(roundClosing = RoundClosing.IN_PROGRESS)
-        val closing = closeUserRound(playing.match, officialScore)
+        val closing = closeUserRound(playing.match, summary)
         screen.value = playing.copy(roundClosing = closing)
     }
 
@@ -251,8 +398,8 @@ class LeagueViewModel(
         return isSameMatch && isNotClosed
     }
 
-    private fun closeUserRound(match: UserMatch, officialScore: Score): RoundClosing {
-        val userResult = match.resultWith(officialScore)
+    private fun closeUserRound(match: UserMatch, summary: MatchSummary): RoundClosing {
+        val userResult = match.resultWith(summary)
         val currentSeason = requireSeason()
         val failure = runCatching { closeRound(currentSeason, userResult) }.exceptionOrNull()
         if (failure != null) {
@@ -304,12 +451,30 @@ class LeagueViewModel(
 
     private fun openPlayerScreen(index: Int) {
         val current = screen.value as? TeamSheet ?: return
-        if (index !in current.squad.players().indices) {
+        if (!offersRosterPlayer(current.squad.groups(), index)) {
+            return
+        }
+        val player = playerDetailOf(current, index)
+        screen.value = PlayerSheet(player, current.squad, current.choosing)
+    }
+
+    private fun openLineupPlayerScreen(index: Int) {
+        val current = screen.value as? Lineup ?: return
+        if (!offersRosterPlayer(current.view.groups(), index)) {
             return
         }
         val currentSeason = requireSeason()
         val player = presenter.playerDetail(currentSeason, index)
-        screen.value = PlayerSheet(player, current.squad)
+        screen.value = LineupPlayerSheet(player, current)
+    }
+
+    private fun playerDetailOf(sheet: TeamSheet, index: Int): PlayerDetailView {
+        if (sheet.choosing == null) {
+            val currentSeason = requireSeason()
+            return presenter.playerDetail(currentSeason, index)
+        }
+        val league = requirePendingLeague()
+        return presenter.playerDetailOf(league, sheet.squad.teamName(), index)
     }
 
     private fun leaveWithoutSaving() {
@@ -331,11 +496,23 @@ class LeagueViewModel(
     private fun goBack() {
         when (val current = screen.value) {
             is Start, is Preparing, is Playing -> Unit
-            is LoadFailed, is LeagueFailed, is ChoosingTeam -> returnToStart()
+            is LoadFailed, is LeagueFailed -> returnToStart()
+            is ChoosingTeam -> goBackFromTeamChoice(current)
             is Home -> goBackFromHome(current)
-            is PlayerSheet -> screen.value = TeamSheet(current.squad)
-            is Standings, is TeamSheet, is NextMatch, is RoundFailed -> showHome()
+            is PlayerSheet -> screen.value = TeamSheet(current.squad, current.choosing)
+            is TeamSheet -> screen.value = current.choosing ?: homeScreen()
+            is LineupPlayerSheet -> screen.value = current.lineup
+            is Lineup -> parkLineupAndShowNextMatch(current)
+            is Standings, is NextMatch, is RoundFailed -> showHome()
         }
+    }
+
+    private fun goBackFromTeamChoice(current: ChoosingTeam) {
+        if (current.confirmationRequested) {
+            screen.value = current.copy(confirmationRequested = false)
+            return
+        }
+        returnToStart()
     }
 
     private fun goBackFromHome(current: Home) {
@@ -366,6 +543,7 @@ class LeagueViewModel(
     }
 
     private fun discardSession() {
+        parkedLineup = null
         pendingLeague = null
         season = null
         saveFailure = null

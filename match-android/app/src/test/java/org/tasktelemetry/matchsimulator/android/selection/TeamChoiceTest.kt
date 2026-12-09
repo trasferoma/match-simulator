@@ -4,6 +4,7 @@ import androidx.compose.runtime.saveable.SaverScope
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.tasktelemetry.matchsimulator.android.ExampleTeams
+import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 
@@ -130,5 +131,40 @@ class TeamChoiceTest {
             assertThat(saved as List<*>).hasSize(5)
             assertThat(saved?.let(TeamChoice.Saver::restore)).isEqualTo(choice)
         }
+    }
+
+    @Test
+    fun withoutAControlledSideThereIsNoGuidedTeam() {
+        val choice = TeamChoice.initial(teams)
+
+        assertThat(choice.guidedTeam(teams)).isNull()
+    }
+
+    @Test
+    fun theGuidedTeamIsTheSquadOnTheControlledSide() {
+        val choice = TeamChoice.initial(teams).withAway(other.fileName)
+
+        assertThat(choice.withControlledSide(MatchSide.HOME).guidedTeam(teams))
+            .isEqualTo(GuidedTeam(valid.squad, MatchSide.HOME))
+        assertThat(choice.withControlledSide(MatchSide.AWAY).guidedTeam(teams))
+            .isEqualTo(GuidedTeam(other.squad, MatchSide.AWAY))
+    }
+
+    @Test
+    fun anInvalidTeamOnTheControlledSideIsNotGuided() {
+        val choice = TeamChoice(valid.fileName, invalid.fileName, "", MatchSide.AWAY)
+
+        assertThat(choice.guidedTeam(teams)).isNull()
+    }
+
+    @Test
+    fun theRequestCarriesTheGivenSelections() {
+        val choice = TeamChoice.initial(teams).withControlledSide(MatchSide.HOME)
+        val unavailable = valid.squad.players().take(1)
+        val chosen = MatchSelections(SideSelection.of(unavailable), SideSelection.free())
+
+        val request = choice.requestFor(teams, 5L, chosen)
+
+        assertThat(request!!.selections).isEqualTo(chosen)
     }
 }

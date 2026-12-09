@@ -351,3 +351,75 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** «Ironsides», «Zeppelins», «Wolverines» e «Titans» sono nomi comuni, ma suonano come marchi o soprannomi sportivi esistenti («Titans» è richiesto dalla specifica); «Griffins» e «Gryphons» sono lo stesso animale scritto in due modi. Nessuna regola dei suffissi è violata. Il progetto è non commerciale.
 - **Alternative:** togliere i suffissi più esposti (cambia l'ordine del file e quindi tutte le leghe generate); lasciarli.
 - **Dal:** 2026-12-07.
+
+## Formazione con lettere e disponibilità
+
+### Frequenza di infortuni, squalifiche e Primavera non tarata
+- **Oggi:** i valori di infortuni, durata delle assenze, squalifiche e presenza dei Primavera sono di orientamento, senza un obiettivo reale da cui tararli (D20).
+- **Da decidere:** se trovare una fonte per tarare la frequenza delle assenze, o lasciare i valori dichiarati di orientamento.
+- **Dal:** 2026-12-08.
+
+### Un cambio pianificato non parte all'intervallo se l'ultimo passo contiene un gol
+- **Oggi:** con i semi 33, 61, 152 e 287 di `PendingInterventionTest` la sostituzione già accettata non viene eseguita all'intervallo quando l'ultimo passo del primo tempo contiene un gol.
+- **Da decidere:** se è un difetto del motore da correggere o una conseguenza accettata di come si ferma il tempo.
+- **Dal:** 2026-12-08.
+
+### Il resoconto di fine partita è raggruppato per squadra e non in ordine cronologico
+- **Oggi:** gol, ammoniti, espulsi, infortunati e sostituzioni sono per squadra (prima casa, poi ospite), cronologici dentro ogni squadra; con molte sostituzioni il resoconto è lungo e scorre.
+- **Alternative:** un'unica sequenza cronologica; un riepilogo più corto; lasciarlo così (l'utente lo valuta dopo averlo visto).
+- **Dal:** 2026-12-08.
+
+### Il controllo «giocatori senza posto» è scritto in due punti
+- **Oggi:** `LineupDesk.withoutLettersOfPlayersWithoutAPlace` ripete a parole identiche `UserLineupReadiness.playersWithoutAPlace`, e `FixtureSidesAssembler.selectionOf` calcola due volte la bozza giocabile.
+- **Alternative:** un unico metodo sulla bozza usato da tutti e tre; lasciare le due definizioni (se divergono, la scheda mostrerebbe una formazione diversa da quella che abilita «Gioca»).
+- **Dal:** 2026-12-08.
+
+### `MatchIncident` e `TimedOccurrence` sono due modelli quasi sovrapposti
+- **Oggi:** il calcolatore del riepilogo produce entrambi dagli stessi eventi; `MatchIncident` non ha il minuto e serve ad `AbsenceRecorder` e `IncidentAttributor`.
+- **Alternative:** unificarli (tocca i due consumatori e i loro test); lasciarli separati.
+- **Dal:** 2026-12-08.
+
+### `LeaguePresenter.home` riassembla la rosa della partita tre volte
+- **Oggi:** ogni schermata della home ricostruisce `MatchSquad` per la riga della formazione, per il tasto «Gioca» e per la prossima partita.
+- **Alternative:** assemblarla una volta e passarla; lasciare com'è (solo costo di calcolo).
+- **Dal:** 2026-12-08.
+
+### Duplicazioni minori nella UI del campionato
+- **Oggi:** `OUT_OF_POSITION_MARK` è scritta in `DugoutScreen` e `LineupScreen`; `GroupTabs` e `TableTabs` sono quasi uguali; `SquadCellsRow` è al terzo uso; `confirmTeam` del ViewModel vale solo con la finestra aperta; `MatchViewModel.start` ha 8 parametri.
+- **Alternative:** estrarre componenti e un `MatchRequest` condiviso; lasciare le duplicazioni finché non crescono.
+- **Dal:** 2026-12-08.
+
+### Amichevole: la formazione resta confermata fra partite consecutive? C'è un indicatore sul tasto?
+- **Oggi:** la scheda dell'amichevole non ricorda la formazione oltre la partita e il tasto «Gioca» non dice se la formazione è confermata.
+- **Da decidere:** se la formazione dell'amichevole resta fra una partita e la successiva e se serve un indicatore sul tasto.
+- **Dal:** 2026-12-08.
+
+### La pillola «Panchina» della schermata partita è ancora in stile standard
+- **Oggi:** il restyle retro ha coperto la schermata della panchina e i dialoghi del campionato, non la pillola «Panchina» della schermata partita.
+- **Alternative:** portarla a `RetroTile`; lasciarla.
+- **Dal:** 2026-12-08.
+
+### Un cambio programmato mostra subito chi esce come «sostituito»
+- **Oggi:** la panchina mostra la formazione proiettata con le mosse accettate: chi esce passa subito fra i non più disponibili, prima che il cambio avvenga; «Annulla» lo ripristina.
+- **Alternative:** mostrare la formazione reale e segnare le mosse a parte; lasciare la proiezione.
+- **Dal:** 2026-12-08.
+
+### Amichevole con una rosa da file di 11 giocatori non si può confermare
+- **Oggi:** le riserve richieste sono min(4, selezionabili − 11) con minimo 1, perché `LineupDraft` rifiuta valori sotto 1; con 11 selezionabili e nessun Primavera la formazione non è confermabile. Con 12-14 giocatori le riserve richieste sono 1-3. I file di esempio hanno 18 giocatori.
+- **Alternative:** ammettere 0 riserve in `LineupDraft`; imporre un minimo di 12 giocatori nel file squadra; lasciare il limite.
+- **Dal:** 2026-12-08.
+
+### Due Primavera di squadre diverse nella stessa partita possono avere lo stesso nome
+- **Oggi:** i nomi dei Primavera sono unici solo nella rosa della propria squadra; la cronaca e il tabellino mostrerebbero due «Primavera 9.1» se le due squadre ne hanno uno.
+- **Alternative:** rendere i nomi unici per partita; lasciare (la `Player` ha attributi diversi, e D56 identifica il giocatore insieme alla squadra).
+- **Dal:** 2026-12-08.
+
+### Le squadre automatiche con meno di 15 disponibili ricevono Primavera
+- **Oggi:** con la soglia di 15 (11 titolari più 4 riserve) anche le squadre non guidate dall'utente ricevono Primavera in panchina quando le assenze lasciano meno di 15 disponibili; i risultati delle stagioni simulate cambiano. `CalibrationAcceptanceTest` e `LeagueShapeAcceptanceTest` sono verdi dopo il cambio; la frequenza reale dei Primavera non è misurata.
+- **Alternative:** limitare i Primavera alla squadra dell'utente (un parametro in `MatchSquadAssembler`); misurare la frequenza e lasciare.
+- **Dal:** 2026-12-08.
+
+### In serie C c'è poca differenza visibile fra squadre medie e deboli
+- **Oggi:** le fasce di forza della prima serie sono forti 71-80, medie 62-70, deboli 55-61 e le serie inferiori applicano solo uno spostamento di livello; le stelle (D65) hanno una scala assoluta per tutto il campionato, quindi pochi punti di forza fanno spesso meno di una stella di differenza. La causa non è misurata.
+- **Alternative:** allargare le fasce (tocca la taratura); rendere le stelle più sensibili con una scala più fine (D65); lasciare.
+- **Dal:** 2026-12-08.

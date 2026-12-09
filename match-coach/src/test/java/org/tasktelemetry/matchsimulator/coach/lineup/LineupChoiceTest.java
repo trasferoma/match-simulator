@@ -328,6 +328,17 @@ class LineupChoiceTest {
     }
 
     @Test
+    void theDefaultConfigurationHasASingleBenchCeilingOfFourUsedByTheChoice() {
+        Squad own = TestSquads.squad("A", largeRosterRankedByName());
+        Squad opponent = TestSquads.fullSquad("B", 50);
+
+        PreMatchDecision decision = choice.decide(own, opponent, MatchSide.HOME);
+
+        assertThat(defaults.maximumBenchSize()).isEqualTo(4);
+        assertThat(decision.team().bench()).hasSize(4);
+    }
+
+    @Test
     void startersAndBenchDoNotShareAPlayerAndTheTeamIsBuiltWithTheSquadNameAndTheChosenStyle() {
         LineupChoice fourFourTwo = choiceAlwaysAimingAtTheFourFourTwo(9);
         Squad own = TestSquads.squad("A", largeRosterRankedByName());
@@ -342,7 +353,7 @@ class LineupChoiceTest {
 
     @Test
     void aRosterWithoutAFeasibleFormationIsRejected() {
-        Squad own = TestSquads.uniformSquad("A", 1, 2, 7, 1, 50);
+        Squad own = TestSquads.uniformSquad("A", 1, 2, 6, 1, 50);
         Squad opponent = TestSquads.fullSquad("B", 50);
 
         assertThatThrownBy(() -> choice.decide(own, opponent, MatchSide.HOME))

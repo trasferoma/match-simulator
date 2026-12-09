@@ -15,6 +15,8 @@ import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
 import org.tasktelemetry.matchsimulator.engine.event.GoalContext;
+import org.tasktelemetry.matchsimulator.engine.event.InjuryOrigin;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
@@ -163,7 +165,7 @@ class MatchSummaryCalculatorTest {
     void theTimeOfAnInjuryOrASubstitutionBelongsToNeitherSideBecauseTheirEventsCarryTheSideOfThePlayer() {
         events.add(plainEvent(EventType.PASS_COMPLETED, MatchSide.HOME, homeMidfielder, 30));
         events.add(event(EventType.INJURY, MatchSide.AWAY, firstHalf(40), Participants.of(awayDefender, MatchSide.AWAY), 100,
-                EventDetail.none()));
+                lightInjury()));
         events.add(event(EventType.SUBSTITUTION, MatchSide.AWAY, firstHalf(41),
                 Participants.of(awayDefender, MatchSide.AWAY, awayForward, MatchSide.AWAY), 35,
                 EventDetail.lineupChange(Role.FORWARD, ChangeReason.INJURY, DEPLOYMENT, DEPLOYMENT)));
@@ -323,14 +325,128 @@ void aGoalWithoutAScorerIsRejected() {
     @Test
     void injuriesAreCountedForTheSideOfTheInjuredPlayer() {
         events.add(event(EventType.INJURY, MatchSide.HOME, firstHalf(10), Participants.of(homeMidfielder, MatchSide.HOME), 100,
-                EventDetail.none()));
+                lightInjury()));
         events.add(event(EventType.INJURY, MatchSide.HOME, firstHalf(20), Participants.of(homeMidfielder, MatchSide.HOME), 70,
-                EventDetail.none()));
+                lightInjury()));
 
         MatchSummary summary = calculator.summarize(events);
 
         assertThat(summary.home().contour().injuries()).isEqualTo(2);
         assertThat(summary.away().contour().injuries()).isZero();
+    }
+
+    @Test
+    void aDirectRedAndASecondYellowAreSentOffIncidentsOfThePlayerAndSideOfTheEvent() {
+        events.add(plainEvent(EventType.RED_CARD, MatchSide.HOME, homeForward, 0));
+        events.add(plainEvent(EventType.SECOND_YELLOW_CARD, MatchSide.AWAY, awayDefender, 0));
+
+        MatchSummary summary = calculator.summarize(events);
+
+        assertThat(summary.incidents()).containsExactly(new MatchIncident.SentOff(MatchSide.HOME, homeForward),
+                new MatchIncident.SentOff(MatchSide.AWAY, awayDefender));
+    }
+
+    @Test
+    void anInjuryIsAnIncidentWithTheSeverityOfItsDetailWhateverItsOrigin() {
+        events.add(event(EventType.INJURY, MatchSide.HOME, firstHalf(10),
+                Participants.of(homeMidfielder, MatchSide.HOME), 0,
+                EventDetail.injury(InjurySeverity.SERIOUS, InjuryOrigin.FOUL, DEPLOYMENT)));
+        events.add(event(EventType.INJURY, MatchSide.AWAY, firstHalf(20),
+                Participants.of(awayDefender, MatchSide.AWAY), 0,
+                EventDetail.injury(InjurySeverity.MEDIUM, InjuryOrigin.CHANCE, DEPLOYMENT)));
+
+        MatchSummary summary = calculator.summarize(events);
+
+        assertThat(summary.incidents()).containsExactly(
+                new MatchIncident.Injured(MatchSide.HOME, homeMidfielder, InjurySeverity.SERIOUS),
+                new MatchIncident.Injured(MatchSide.AWAY, awayDefender, InjurySeverity.MEDIUM));
+    }
+
+    @Test
+    void incidentsFollowTheOrderOfTheEventsAndAYellowCardIsNotAnIncident() {
+        events.add(plainEvent(EventType.YELLOW_CARD, MatchSide.HOME, homeMidfielder, 0));
+        events.add(event(EventType.INJURY, MatchSide.AWAY, firstHalf(20),
+                Participants.of(awayDefender, MatchSide.AWAY), 0, lightInjury()));
+        events.add(plainEvent(EventType.RED_CARD, MatchSide.HOME, homeForward, 0));
+
+        MatchSummary summary = calculator.summarize(events);
+
+        assertThat(summary.incidents()).extracting(MatchIncident::player)
+                .containsExactly(awayDefender, homeForward);
+    }
+
+    @Test
+    void withoutIncidentEventsThereAreNoIncidents() {
+        events.add(goal(MatchSide.HOME, homeForward, firstHalf(100), 0.30));
+
+        MatchSummary summary = calculator.summarize(events);
+
+        assertThat(summary.incidents()).isEmpty();
+    }
+
+    @Test
+    void aGoalFromAPenaltyIsMarkedAsSuch() {
+        events.add(goal(MatchSide.HOME, homeForward, firstHalf(100), 0.30));
+        events.add(penaltyGoal(MatchSide.AWAY, awayForward, 0.76));
+
+        MatchSummary summary = calculator.summarize(events);
+
+        assertThat(summary.goals()).extracting(ScoredGoal::penalty).containsExactly(false, true);
+    }
+
+    @Test
+    void cardsInjuriesAndSubstitutionsAreOccurrencesWithTheirMinuteInTheOrderOfTheEvents() {
+        events.add(event(EventType.YELLOW_CARD, MatchSide.HOME, firstHalf(600), Participants.of(homeMidfielder, MatchSide.HOME),
+                0, EventDetail.none()));
+        events.add(event(EventType.INJURY, MatchSide.AWAY, firstHalf(1200), Participants.of(awayDefender, MatchSide.AWAY),
+                0, EventDetail.injury(InjurySeverity.SERIOUS, InjuryOrigin.FOUL, DEPLOYMENT)));
+        events.add(event(EventType.SUBSTITUTION, MatchSide.AWAY, firstHalf(1260),
+                Participants.of(awayDefender, MatchSide.AWAY, awayGoalkeeper, MatchSide.AWAY), 35,
+                EventDetail.lineupChange(Role.GOALKEEPER, ChangeReason.INJURY, DEPLOYMENT, DEPLOYMENT)));
+        events.add(event(EventType.SECOND_YELLOW_CARD, MatchSide.HOME, secondHalf(300),
+                Participants.of(homeMidfielder, MatchSide.HOME), 0, EventDetail.none()));
+        events.add(event(EventType.RED_CARD, MatchSide.AWAY, secondHalf(600), Participants.of(awayForward, MatchSide.AWAY),
+                0, EventDetail.none()));
+
+        MatchSummary summary = calculator.summarize(events);
+
+        assertThat(summary.occurrences()).containsExactly(
+                new TimedOccurrence.YellowCard(MatchSide.HOME, firstHalf(600), homeMidfielder),
+                new TimedOccurrence.Injury(MatchSide.AWAY, firstHalf(1200), awayDefender, InjurySeverity.SERIOUS),
+                new TimedOccurrence.Substitution(MatchSide.AWAY, firstHalf(1260), awayDefender, awayGoalkeeper),
+                new TimedOccurrence.Dismissal(MatchSide.HOME, secondHalf(300), homeMidfielder, true),
+                new TimedOccurrence.Dismissal(MatchSide.AWAY, secondHalf(600), awayForward, false));
+    }
+
+    @Test
+    void aSubstitutionEventWithoutTheEnteringPlayerIsRefused() {
+        events.add(event(EventType.SUBSTITUTION, MatchSide.AWAY, firstHalf(1260),
+                Participants.of(awayDefender, MatchSide.AWAY), 35,
+                EventDetail.lineupChange(Role.GOALKEEPER, ChangeReason.INJURY, DEPLOYMENT, DEPLOYMENT)));
+
+        assertThatThrownBy(() -> calculator.summarize(events)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("entering");
+    }
+
+    @Test
+    void aSuspendedMatchKeepsTheIncidentsThatHappenedBeforeTheSuspension() {
+        events.add(plainEvent(EventType.RED_CARD, MatchSide.HOME, homeForward, 0));
+        events.add(event(EventType.MATCH_SUSPENDED, MatchSide.AWAY, firstHalf(500), Participants.nobody(), 0,
+                EventDetail.suspension(MatchSide.AWAY, new Score(0, 0), new Score(0, 3))));
+
+        MatchSummary summary = calculator.summarize(events);
+
+        assertThat(summary.isSuspended()).isTrue();
+        assertThat(summary.incidents()).containsExactly(new MatchIncident.SentOff(MatchSide.HOME, homeForward));
+    }
+
+    @Test
+    void anInjuryEventWithoutTheInjuryDetailIsRefused() {
+        events.add(event(EventType.INJURY, MatchSide.HOME, firstHalf(10),
+                Participants.of(homeMidfielder, MatchSide.HOME), 0, EventDetail.none()));
+
+        assertThatThrownBy(() -> calculator.summarize(events)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("injury");
     }
 
     @Test
@@ -452,6 +568,10 @@ void aGoalWithoutAScorerIsRejected() {
         ShotProfile profile = footShot(expectedGoals);
         EventDetail detail = EventDetail.shot(profile);
         return event(type, side, firstHalf(10), Participants.of(shooter, side), 0, detail);
+    }
+
+    private EventDetail lightInjury() {
+        return EventDetail.injury(InjurySeverity.LIGHT, InjuryOrigin.CHANCE, DEPLOYMENT);
     }
 
     private MatchEvent plainEvent(EventType type, MatchSide side, Player primary, int seconds) {

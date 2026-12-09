@@ -110,8 +110,13 @@ final class FieldLineups {
 
     private static List<Slot> startersOf(Team team) {
         return team.starters().stream()
-                .map(player -> new Slot(player, player.role()))
+                .map(starter -> startingSlotOf(team, starter))
                 .toList();
+    }
+
+    private static Slot startingSlotOf(Team team, Player starter) {
+        Role startingSector = team.sectorOfStarter(starter);
+        return new Slot(starter, startingSector);
     }
 
     private List<FieldPlayer> fieldPlayersOf(MatchSide side) {

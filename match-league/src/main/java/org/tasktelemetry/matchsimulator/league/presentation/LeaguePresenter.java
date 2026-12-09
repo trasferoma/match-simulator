@@ -1,10 +1,8 @@
 package org.tasktelemetry.matchsimulator.league.presentation;
 
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.IntStream;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.dugout.RoleSkills;
@@ -14,7 +12,6 @@ import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
-import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
@@ -32,24 +29,28 @@ import org.tasktelemetry.matchsimulator.message.UserMessages;
 public final class LeaguePresenter {
 
     private static final String PRESENTATION_RESOURCE = "/league/message/presentation_it.properties";
+    private static final String NO_TEXT = "";
 
     private final UserMessages messages;
     private final RoleWording roleWording;
     private final StandingsCalculator standingsCalculator;
     private final StarRater starRater;
     private final RoleSkills roleSkills;
+    private final LineupPresenter lineupPresenter;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
             RoleWording roleWording,
             StandingsCalculator standings,
             StarRater stars,
-            RoleSkills skills) {
+            RoleSkills skills,
+            LineupPresenter lineup) {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
         this.roleWording = Objects.requireNonNull(roleWording, "role wording must not be null");
         this.standingsCalculator = Objects.requireNonNull(standings, "standings calculator must not be null");
         this.starRater = Objects.requireNonNull(stars, "star rater must not be null");
         this.roleSkills = Objects.requireNonNull(skills, "role skills must not be null");
+        this.lineupPresenter = Objects.requireNonNull(lineup, "lineup presenter must not be null");
     }
 
     public static LeaguePresenter italian() {
@@ -61,11 +62,17 @@ public final class LeaguePresenter {
         LeagueProfile leagueProfile = LeagueProfile.defaults();
         StarScale leagueScale = StarScaleDeriver.standard().derive(leagueProfile);
         StarRater stars = new StarRater(skills, leagueScale);
-        return new LeaguePresenter(leagueMessages, roleWording, standings, stars, skills);
+        LineupPresenter lineup = LineupPresenter.standard(leagueMessages, liveMessages, roleWording, stars,
+                leagueScale);
+        return new LeaguePresenter(leagueMessages, roleWording, standings, stars, skills, lineup);
     }
 
     public StarRater starRater() {
         return starRater;
+    }
+
+    public LineupPresenter lineupPresenter() {
+        return lineupPresenter;
     }
 
     static UserMessages italianMessages() {
@@ -84,7 +91,10 @@ public final class LeaguePresenter {
         String userTeamName = userTeamNameOf(season);
         String roundHeading = describeRound(season);
         String nextMatchLine = describeNextMatch(season, userTeamName);
-        return new LeagueHomeView(userTeamName, roundHeading, nextMatchLine, season.isOver());
+        String lineupLine = lineupPresenter.lineupLine(season);
+        boolean lineupReady = lineupPresenter.isLineupReady(season);
+        return new LeagueHomeView(userTeamName, roundHeading, nextMatchLine, season.isOver(), lineupLine,
+                lineupReady);
     }
 
     public StandingsBoardView standings(Season season) {
@@ -101,29 +111,57 @@ public final class LeaguePresenter {
     public SquadView squad(Season season) {
         String userTeamName = userTeamNameOf(season);
         LeagueTeam team = season.league().teamNamed(userTeamName);
+        List<SquadGroupView> groups = lineupPresenter.squadGroups(season);
+        return describeSquad(team, groups);
+    }
+
+    public SquadView squadOf(League league, String teamName) {
+        LeagueTeam team = teamOf(league, teamName);
+        List<SquadGroupView> groups = lineupPresenter.squadGroups(team.squad());
+        return describeSquad(team, groups);
+    }
+
+    public PlayerDetailView playerDetail(Season season, int playerIndex) {
+        String userTeamName = userTeamNameOf(season);
+        LeagueTeam team = season.league().teamNamed(userTeamName);
+        Player player = playerAt(team, playerIndex);
+        String absenceLine = lineupPresenter.absenceLine(season, userTeamName, player);
+        return describePlayer(player, absenceLine);
+    }
+
+    public PlayerDetailView playerDetailOf(League league, String teamName, int playerIndex) {
+        LeagueTeam team = teamOf(league, teamName);
+        Player player = playerAt(team, playerIndex);
+        return describePlayer(player, NO_TEXT);
+    }
+
+    private SquadView describeSquad(LeagueTeam team, List<SquadGroupView> groups) {
         Squad squad = team.squad();
         String coachName = squad.coach().name();
         String coachLine = messages.text(LeagueText.COACH_LINE, coachName);
         String ambitionLabel = describeAmbitionOf(team);
-        List<SquadPlayerView> players = describePlayersByRoleThenStars(squad.players());
-        return new SquadView(squad.name(), coachLine, ambitionLabel, StarRater.MAX_STARS, players);
+        return new SquadView(squad.name(), coachLine, ambitionLabel, StarRater.MAX_STARS, groups);
     }
 
-    public PlayerDetailView playerDetail(Season season, int playerIndex) {
-        Player player = playerAt(season, playerIndex);
+    private PlayerDetailView describePlayer(Player player, String statusLine) {
         String roleLabel = roleWording.describe(player.role());
+        String ageLine = messages.text(LeagueText.AGE_LINE, player.age());
         int stars = starRater.starsOf(player);
         String keySkillsTitle = messages.text(LeagueText.KEY_SKILLS_TITLE);
         List<PlayerSkillView> keySkills = describeKeySkills(player);
         String otherSkillsTitle = messages.text(LeagueText.OTHER_SKILLS_TITLE);
         List<PlayerSkillView> otherSkills = describeOtherSkills(player);
-        return new PlayerDetailView(player.name(), roleLabel, stars, StarRater.MAX_STARS, keySkillsTitle,
-                keySkills, otherSkillsTitle, otherSkills);
+        return new PlayerDetailView(player.name(), roleLabel, ageLine, stars, StarRater.MAX_STARS,
+                keySkillsTitle, keySkills, otherSkillsTitle, otherSkills, statusLine);
     }
 
-    private Player playerAt(Season season, int playerIndex) {
-        String userTeamName = userTeamNameOf(season);
-        LeagueTeam team = season.league().teamNamed(userTeamName);
+    private LeagueTeam teamOf(League league, String teamName) {
+        Objects.requireNonNull(league, "league must not be null");
+        Objects.requireNonNull(teamName, "team name must not be null");
+        return league.teamNamed(teamName);
+    }
+
+    private Player playerAt(LeagueTeam team, int playerIndex) {
         List<Player> players = team.squad().players();
         boolean indexInRoster = playerIndex >= 0 && playerIndex < players.size();
         if (!indexInRoster) {
@@ -243,36 +281,6 @@ public final class LeaguePresenter {
         boolean isUserTeam = row.teamName().equals(userTeamName);
         return new StandingsLineView(row.position(), row.teamName(), row.played(), row.wins(), row.draws(),
                 row.losses(), row.goalsFor(), row.goalsAgainst(), row.points(), isUserTeam);
-    }
-
-    private List<SquadPlayerView> describePlayersByRoleThenStars(List<Player> roster) {
-        Comparator<RatedPlayer> byRole = Comparator.comparing(RatedPlayer::role);
-        Comparator<RatedPlayer> byStarsDescending = Comparator.comparingInt(RatedPlayer::stars).reversed();
-        Comparator<RatedPlayer> byRoleThenStars = byRole.thenComparing(byStarsDescending);
-        return IntStream.range(0, roster.size())
-                .mapToObj(rosterIndex -> ratePlayerAt(roster, rosterIndex))
-                .sorted(byRoleThenStars)
-                .map(this::describePlayer)
-                .toList();
-    }
-
-    private RatedPlayer ratePlayerAt(List<Player> roster, int rosterIndex) {
-        Player player = roster.get(rosterIndex);
-        int stars = starRater.starsOf(player);
-        return new RatedPlayer(rosterIndex, player, stars);
-    }
-
-    private SquadPlayerView describePlayer(RatedPlayer ratedPlayer) {
-        Player player = ratedPlayer.player();
-        String roleLabel = roleWording.describe(player.role());
-        return new SquadPlayerView(player.name(), roleLabel, ratedPlayer.stars(), ratedPlayer.rosterIndex());
-    }
-
-    private record RatedPlayer(int rosterIndex, Player player, int stars) {
-
-        Role role() {
-            return player.role();
-        }
     }
 
     private Fixture userFixtureOf(Season season) {

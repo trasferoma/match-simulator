@@ -63,12 +63,15 @@
     <string name="league_choose_team_title">Scegli la tua squadra</string>
     <string name="league_team_detail">%1$s · %2$s</string>
     <string name="league_start_championship">Inizia il campionato</string>
+    <string name="league_guide_team_message">Guidare %1$s?</string>
+    <string name="league_guide_team_confirm">Conferma</string>
 
     <string name="league_next_match">Prossima partita</string>
     <string name="league_standings">Classifica</string>
     <string name="league_squad">La squadra</string>
     <string name="league_save_failed">Ultimo salvataggio non riuscito: %1$s</string>
     <string name="league_exit_without_save_message">Il salvataggio non è riuscito: uscendo perdi quello che hai giocato dopo l\'ultimo salvataggio.\n%1$s</string>
+    <string name="league_exit">Esci</string>
     <string name="league_exit_anyway">Esci comunque</string>
     <string name="league_stay">Resta</string>
 
@@ -85,6 +88,11 @@
     <string name="league_column_player_role">Ruolo</string>
     <string name="league_column_player_stars">Stelle</string>
     <string name="league_done">Fatto</string>
+    <string name="league_choose_this_team">Scegli questa squadra</string>
+    <string name="league_team_open_detail">Dettaglio</string>
+    <string name="league_lineup">Formazione</string>
+    <string name="league_lineup_confirm">Conferma</string>
+    <string name="league_lineup_back">Indietro</string>
     <string name="league_skill_description">%1$s: %2$d su %3$d</string>
 
     <string name="league_preparing_generating">Preparazione del campionato…</string>

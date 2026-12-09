@@ -2,15 +2,14 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.InfoBar
+import org.tasktelemetry.matchsimulator.android.theme.RetroDialog
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TileRow
@@ -23,6 +22,7 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
     val nextMatchLabel = stringResource(R.string.league_next_match)
     val standingsLabel = stringResource(R.string.league_standings)
     val squadLabel = stringResource(R.string.league_squad)
+    val exitLabel = stringResource(R.string.league_exit)
     val nextMatchAvailable = !view.seasonOver()
     val saveFailure = state.saveFailure
     val fullWidth = Modifier.fillMaxWidth()
@@ -39,6 +39,7 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
             RetroTile(standingsLabel, controls::openStandings, cell)
             RetroTile(squadLabel, controls::openSquad, cell)
         }
+        RetroTile(exitLabel, controls::back, fullWidth)
         Spacer(filler)
         InfoBar(view.nextMatchLine())
         if (saveFailure != null) {
@@ -56,12 +57,7 @@ private fun SaveFailureNotice(cause: String) {
 @Composable
 private fun ExitWithoutSaveDialog(cause: String, controls: LeagueControls) {
     val message = stringResource(R.string.league_exit_without_save_message, cause)
-    val exitLabel = stringResource(R.string.league_exit_anyway)
+    val exitAnywayLabel = stringResource(R.string.league_exit_anyway)
     val stayLabel = stringResource(R.string.league_stay)
-    AlertDialog(
-        onDismissRequest = controls::cancelExit,
-        text = { Text(message) },
-        confirmButton = { TextButton(onClick = controls::confirmExitWithoutSave) { Text(exitLabel) } },
-        dismissButton = { TextButton(onClick = controls::cancelExit) { Text(stayLabel) } },
-    )
+    RetroDialog(null, message, exitAnywayLabel, controls::confirmExitWithoutSave, stayLabel, controls::cancelExit)
 }

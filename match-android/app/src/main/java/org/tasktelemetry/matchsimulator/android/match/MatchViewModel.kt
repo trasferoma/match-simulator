@@ -16,6 +16,7 @@ import org.tasktelemetry.matchsimulator.android.dugout.DugoutControls
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutGate
 import org.tasktelemetry.matchsimulator.android.dugout.HumanControl
 import org.tasktelemetry.matchsimulator.android.dugout.PhoneDugout
+import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.dugout.DugoutPresenter
@@ -55,6 +56,7 @@ class MatchViewModel(
         viewMode: MatchViewMode = MatchViewMode.HIGHLIGHTS,
         onMatchOver: (MatchResult) -> Unit = {},
         starRater: StarRater = StarRater(),
+        selections: MatchSelections = MatchSelections.free(),
     ) {
         check(!started) { "the match has already been started" }
         started = true
@@ -63,7 +65,7 @@ class MatchViewModel(
         if (isControlled) {
             watchTheEndOfTheMatch()
         }
-        viewModelScope.launch(engineDispatcher) { playTheMatch(home, away, seed, control, viewMode) }
+        viewModelScope.launch(engineDispatcher) { playTheMatch(home, away, seed, selections, control, viewMode) }
         viewModelScope.launch { showTheMatch(seed, isControlled, onMatchOver) }
     }
 
@@ -140,9 +142,16 @@ class MatchViewModel(
         player.announceMatchOver()
     }
 
-    private fun playTheMatch(home: Squad, away: Squad, seed: Long, control: HumanControl?, viewMode: MatchViewMode) {
+    private fun playTheMatch(
+        home: Squad,
+        away: Squad,
+        seed: Long,
+        selections: MatchSelections,
+        control: HumanControl?,
+        viewMode: MatchViewMode,
+    ) {
         try {
-            val matchSummary = playInTheMode(viewMode, home, away, seed, control)
+            val matchSummary = playInTheMode(viewMode, home, away, seed, selections, control)
             gate.matchOver()
             summary.complete(matchSummary)
             steps.close()
@@ -159,22 +168,35 @@ class MatchViewModel(
         home: Squad,
         away: Squad,
         seed: Long,
+        selections: MatchSelections,
         control: HumanControl?,
     ): MatchSummary =
         when (viewMode) {
-            MatchViewMode.HIGHLIGHTS -> playHighlightsWithReplays(home, away, seed, control)
-            MatchViewMode.FULL_MATCH -> playFullMatch(home, away, seed, control)
+            MatchViewMode.HIGHLIGHTS -> playHighlightsWithReplays(home, away, seed, selections, control)
+            MatchViewMode.FULL_MATCH -> playFullMatch(home, away, seed, selections, control)
         }
 
-    private fun playHighlightsWithReplays(home: Squad, away: Squad, seed: Long, control: HumanControl?): MatchSummary {
+    private fun playHighlightsWithReplays(
+        home: Squad,
+        away: Squad,
+        seed: Long,
+        selections: MatchSelections,
+        control: HumanControl?,
+    ): MatchSummary {
         val pace = HighlightsPace.withReplays(config)
         val listener = ChannelHighlightsListener(pace, steps)
-        return highlightsGame.play(home, away, seed, listener, control)
+        return highlightsGame.play(home, away, seed, selections, listener, control)
     }
 
-    private fun playFullMatch(home: Squad, away: Squad, seed: Long, control: HumanControl?): MatchSummary {
+    private fun playFullMatch(
+        home: Squad,
+        away: Squad,
+        seed: Long,
+        selections: MatchSelections,
+        control: HumanControl?,
+    ): MatchSummary {
         val listener = ChannelFullMatchListener(steps)
-        return fullMatchGame.play(home, away, seed, listener, control)
+        return fullMatchGame.play(home, away, seed, selections, listener, control)
     }
 
     private suspend fun showTheMatch(seed: Long, controlled: Boolean, onMatchOver: (MatchResult) -> Unit) {

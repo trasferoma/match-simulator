@@ -36,14 +36,17 @@ private val viewModeOptions = listOf(highlightsOption, fullMatchOption)
 fun NextMatchScreen(state: LeagueScreenState.NextMatch, controls: LeagueControls) {
     val view = state.home
     val playLabel = stringResource(R.string.play)
+    val lineupLabel = stringResource(R.string.league_lineup)
     val fullWidth = Modifier.fillMaxWidth()
     ScreenColumn {
         val filler = Modifier.weight(1f)
         TitleBar(view.teamName(), view.roundHeading())
         InfoBar(view.nextMatchLine())
+        InfoBar(view.lineupLine())
+        RetroTile(lineupLabel, controls::openLineup, fullWidth)
         ViewModePicker(state.viewMode, controls)
         Spacer(filler)
-        RetroTile(playLabel, controls::play, fullWidth)
+        RetroTile(playLabel, controls::play, fullWidth, enabled = view.lineupReady())
     }
 }
 

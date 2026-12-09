@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import org.tasktelemetry.matchsimulator.android.R
+import org.tasktelemetry.matchsimulator.android.theme.RetroText
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 
 @Composable
@@ -35,7 +36,7 @@ private fun loadFailureDetail(state: LeagueScreenState.LoadFailed): String = whe
 private fun ErrorContent(@StringRes titleResource: Int, detail: String, footer: String?) {
     val title = stringResource(titleResource)
     ScreenColumn {
-        Text(title, style = MaterialTheme.typography.headlineSmall)
+        RetroText(title, style = MaterialTheme.typography.headlineSmall)
         Text(detail, color = MaterialTheme.colorScheme.error)
         if (footer != null) {
             Text(footer)

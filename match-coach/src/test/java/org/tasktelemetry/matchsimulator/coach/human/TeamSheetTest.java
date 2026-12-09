@@ -2,7 +2,10 @@ package org.tasktelemetry.matchsimulator.coach.human;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -217,5 +220,81 @@ class TeamSheetTest {
 
     private static List<Player> rosterOf(Team team) {
         return Stream.concat(team.starters().stream(), team.bench().stream()).toList();
+    }
+
+    @Test
+    void theStartingLetterOfAStarterIsTheOneOfHisStartingSectorAndTheBenchIsReserve() {
+        TeamSheet sheet = homeSheet();
+        Player goalkeeper = ScenarioTeams.starter(home, Role.GOALKEEPER, 1);
+
+        assertThat(sheet.startingLetterOf(goalkeeper)).isEqualTo(LineupLetter.GOALKEEPER);
+        assertThat(sheet.startingLetterOf(defender)).isEqualTo(LineupLetter.DEFENDER);
+        assertThat(sheet.startingLetterOf(midfielder)).isEqualTo(LineupLetter.MIDFIELDER);
+        assertThat(sheet.startingLetterOf(forward)).isEqualTo(LineupLetter.FORWARD);
+        assertThat(sheet.startingLetterOf(benchForward)).isEqualTo(LineupLetter.RESERVE);
+    }
+
+    @Test
+    void aStarterOutOfPositionAtTheStartHasTheLetterOfTheSectorHeStartsIn() {
+        Map<Player, Role> startingSectors = new LinkedHashMap<>();
+        startingSectors.put(midfielder, Role.DEFENDER);
+        Team shifted = new Team("Home", PlayStyle.BALANCED, home.starters(), home.bench(), startingSectors);
+        TeamSheet sheet = reader.start(HOME, ScenarioTeams.preMatch(shifted, AssessmentBand.EVEN), away);
+
+        assertThat(sheet.startingLetterOf(midfielder)).isEqualTo(LineupLetter.DEFENDER);
+    }
+
+    @Test
+    void theStartingLetterDoesNotChangeWhenTheMatchMovesOnAndTheSubstitutedKeepsHis() {
+        TeamSheet after = reader.advance(homeSheet(), List.of(
+                events.substitution(HOME, defender, benchForward, Role.FORWARD, ChangeReason.MANAGER_DECISION, 61, 0)));
+
+        assertThat(after.startingLetterOf(defender)).isEqualTo(LineupLetter.DEFENDER);
+        assertThat(after.startingLetterOf(benchForward)).isEqualTo(LineupLetter.RESERVE);
+    }
+
+    @Test
+    void theRosterIsNumberedByDepartmentWhateverTheOrderOfTheTeamStartersAndBench() {
+        Team scrambled = new Team("Home", PlayStyle.BALANCED, home.starters().reversed(), home.bench().reversed());
+        TeamSheet sheet = reader.start(HOME, ScenarioTeams.preMatch(scrambled, AssessmentBand.EVEN), away);
+
+        List<SheetPlayer> players = sheet.players();
+
+        assertThat(players).extracting(SheetPlayer::number)
+                .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18);
+        assertThat(players.get(0).player().role()).isEqualTo(Role.GOALKEEPER);
+        assertThat(players.subList(0, 11)).extracting(player -> player.player().role())
+                .isSortedAccordingTo(Comparator.naturalOrder());
+        assertThat(players.subList(11, 18)).extracting(player -> player.player().role())
+                .isSortedAccordingTo(Comparator.naturalOrder());
+        assertThat(players.subList(0, 11)).extracting(SheetPlayer::player)
+                .containsExactlyInAnyOrderElementsOf(home.starters());
+        assertThat(players.subList(11, 18)).extracting(SheetPlayer::player)
+                .containsExactlyInAnyOrderElementsOf(home.bench());
+    }
+
+    @Test
+    void aStarterOutOfPositionIsNumberedAmongTheDepartmentHeStartsIn() {
+        Map<Player, Role> startingSectors = new LinkedHashMap<>();
+        startingSectors.put(forward, Role.DEFENDER);
+        Team shifted = new Team("Home", PlayStyle.BALANCED, home.starters(), home.bench(), startingSectors);
+        TeamSheet sheet = reader.start(HOME, ScenarioTeams.preMatch(shifted, AssessmentBand.EVEN), away);
+
+        List<Player> defendingLine = sheet.players().subList(1, 6).stream().map(SheetPlayer::player).toList();
+
+        assertThat(defendingLine).contains(forward);
+    }
+
+    @Test
+    void aPlayerKeepsHisNumberWhenTheDepartmentOrderIsAppliedAndTheMatchMovesOn() {
+        Team scrambled = new Team("Home", PlayStyle.BALANCED, home.starters().reversed(), home.bench().reversed());
+        TeamSheet start = reader.start(HOME, ScenarioTeams.preMatch(scrambled, AssessmentBand.EVEN), away);
+        int numberOfTheDefender = sheetPlayer(start, defender).number();
+
+        TeamSheet changed = reader.advance(start, List.of(
+                events.substitution(HOME, defender, benchForward, Role.FORWARD, ChangeReason.MANAGER_DECISION, 61, 0)));
+
+        assertThat(changed.playerNumbered(numberOfTheDefender)).hasValueSatisfying(
+                found -> assertThat(found.player()).isEqualTo(defender));
     }
 }

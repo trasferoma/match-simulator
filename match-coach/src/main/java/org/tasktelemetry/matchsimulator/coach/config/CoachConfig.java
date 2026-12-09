@@ -39,7 +39,7 @@ public record CoachConfig(
         FormationCatalog formations = FormationCatalog.defaults();
         StylePrudenceScale styleScale = StylePrudenceScale.defaults();
         SectorLimits sectorLimits = SectorLimits.defaults();
-        int maximumBenchSize = 9;
+        int maximumBenchSize = 4;
         TimingConfig timing = TimingConfig.defaults();
         ResultTimingConfig resultTiming = ResultTimingConfig.defaults();
         FlowConfig flow = FlowConfig.defaults();

@@ -6,6 +6,8 @@ import java.util.Optional;
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.engine.config.DurationRange;
 import org.tasktelemetry.matchsimulator.engine.config.InjuryConfig;
+import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
 import org.tasktelemetry.matchsimulator.engine.state.TeamOnPitch;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
@@ -45,6 +47,31 @@ public final class InjuryResolver {
         return random.nextIntInclusive(range.minSeconds(), range.maxSeconds());
     }
 
+    public boolean isInjuredByFoul(FoulSeverity foulSeverity) {
+        double probability = config.foulInjuryProbability().get(foulSeverity);
+        return random.occurs(probability);
+    }
+
+    public double lightProbabilityOf(Player player) {
+        double staminaAboveNeutral = player.attributes().stamina() - config.neutralStamina();
+        double staminaShift = config.staminaSlope() * staminaAboveNeutral;
+        return shiftOdds(config.lightShare(), staminaShift);
+    }
+
+    public InjurySeverity drawSeverity(Player injured) {
+        double lightProbability = lightProbabilityOf(injured);
+        double draw = random.nextDouble();
+        if (draw < lightProbability) {
+            return InjurySeverity.LIGHT;
+        }
+        double mediumShareOfTheRest = config.mediumShare() / (1.0 - config.lightShare());
+        double mediumLimit = lightProbability + (1.0 - lightProbability) * mediumShareOfTheRest;
+        if (draw < mediumLimit) {
+            return InjurySeverity.MEDIUM;
+        }
+        return InjurySeverity.SERIOUS;
+    }
+
     public LineupOutcome replaceInjured(TeamOnPitch team, Player injured) {
         Optional<Player> replacement = injurySubstitution.chooseReplacement(team, injured);
         if (replacement.isEmpty()) {
@@ -71,6 +98,12 @@ public final class InjuryResolver {
         Substitution substitution = new Substitution(injured, replacement, sector, ChangeReason.INJURY);
         List<Substitution> substitutions = List.of(substitution);
         return countThenRepair(changed, substitutions);
+    }
+
+    private static double shiftOdds(double probability, double shift) {
+        double odds = probability / (1.0 - probability);
+        double shiftedOdds = odds * StrictMath.exp(shift);
+        return shiftedOdds / (1.0 + shiftedOdds);
     }
 
     private LineupOutcome countThenRepair(TeamOnPitch team, List<Substitution> substitutions) {

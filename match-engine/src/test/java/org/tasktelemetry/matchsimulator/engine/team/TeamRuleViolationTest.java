@@ -10,6 +10,7 @@ import static org.tasktelemetry.matchsimulator.engine.team.TeamFixtures.teamWith
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -72,6 +73,34 @@ class TeamRuleViolationTest {
 
         assertViolation(() -> new Player("Marco Rossi", Role.DEFENDER, tooOld, attributes),
                 TeamRule.PLAYER_AGE_OUT_OF_RANGE, Player.MIN_AGE, Player.MAX_AGE, tooOld);
+    }
+
+    @Test
+    void aStartingSectorForANonStarterNamesTheRuleWithTheName() {
+        Player benchPlayer = standardBench().get(1);
+        Map<Player, Role> sectors = Map.of(benchPlayer, Role.FORWARD);
+
+        assertViolation(() -> new Team("Home", PlayStyle.BALANCED, standardStarters(), standardBench(), sectors),
+                TeamRule.STARTING_SECTOR_NOT_A_STARTER, benchPlayer.name());
+    }
+
+    @Test
+    void aStartingSectorEqualToTheRoleNamesTheRuleWithTheName() {
+        List<Player> starters = standardStarters();
+        Player defender = starters.get(1);
+        Map<Player, Role> sectors = Map.of(defender, Role.DEFENDER);
+
+        assertViolation(() -> new Team("Home", PlayStyle.BALANCED, starters, List.of(), sectors),
+                TeamRule.STARTING_SECTOR_REDUNDANT, defender.name());
+    }
+
+    @Test
+    void twoGoalkeepersBySectorNameTheRuleWithTheFoundCount() {
+        List<Player> starters = standardStarters();
+        Map<Player, Role> sectors = Map.of(starters.get(1), Role.GOALKEEPER);
+
+        assertViolation(() -> new Team("Home", PlayStyle.BALANCED, starters, List.of(), sectors),
+                TeamRule.ONE_GOALKEEPER, 2L);
     }
 
     private void assertViolation(Runnable action, TeamRule rule, Object... arguments) {

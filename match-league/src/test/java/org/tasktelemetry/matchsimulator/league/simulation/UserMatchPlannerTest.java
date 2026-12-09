@@ -3,12 +3,21 @@ package org.tasktelemetry.matchsimulator.league.simulation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
+import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection;
+import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
-import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.RosterSquads;
+import org.tasktelemetry.matchsimulator.league.availability.Absence;
+import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
+import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -28,6 +37,7 @@ class UserMatchPlannerTest {
     void theFirstMatchIsTheFixtureOfTheFirstRoundWithTheUserAtHome() {
         League league = league("Rossi");
         Season season = new Season(league);
+        rememberAPlayableLineup(season);
 
         Optional<UserMatch> match = planner.nextUserMatch(season);
 
@@ -43,6 +53,7 @@ class UserMatchPlannerTest {
         League league = league("Rossi");
         Season season = new Season(league);
         closeRoundsWithDraws(season, 3);
+        rememberAPlayableLineup(season);
 
         UserMatch match = planner.nextUserMatch(season).orElseThrow();
 
@@ -57,6 +68,7 @@ class UserMatchPlannerTest {
         League league = league("Rossi");
         Season season = new Season(league);
         closeRoundsWithDraws(season, 3);
+        rememberAPlayableLineup(season);
 
         UserMatch match = planner.nextUserMatch(season).orElseThrow();
 
@@ -67,6 +79,7 @@ class UserMatchPlannerTest {
     @Test
     void theSameSeasonGivesTheSameMatchEveryTime() {
         Season season = new Season(league("Rossi"));
+        rememberAPlayableLineup(season);
 
         UserMatch first = planner.nextUserMatch(season).orElseThrow();
         UserMatch second = planner.nextUserMatch(season).orElseThrow();
@@ -79,6 +92,7 @@ class UserMatchPlannerTest {
     @Test
     void aClosedRoundMovesTheMatchToTheNextRoundWithAnotherSeed() {
         Season season = new Season(league("Rossi"));
+        rememberAPlayableLineup(season);
         UserMatch first = planner.nextUserMatch(season).orElseThrow();
         closeRoundsWithDraws(season, 1);
 
@@ -119,11 +133,153 @@ class UserMatchPlannerTest {
     @Test
     void nullArgumentsAreRejected() {
         assertThatNullPointerException().isThrownBy(() -> planner.nextUserMatch(null));
-        assertThatNullPointerException().isThrownBy(() -> new UserMatchPlanner(null));
+        assertThatNullPointerException().isThrownBy(() -> planner.userLineupReady(null));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new UserMatchPlanner(null, FixtureSidesAssembler.standard()))
+                .withMessageContaining("seed deriver");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new UserMatchPlanner(seedDeriver, null))
+                .withMessageContaining("sides assembler");
+    }
+
+    @Test
+    void withEveryoneAvailableTheSelectionsAreFreeOfUnavailablePlayersAndThereAreNoPrimavera() {
+        Season season = new Season(league("Rossi"));
+        rememberAPlayableLineup(season);
+
+        UserMatch match = planner.nextUserMatch(season).orElseThrow();
+
+        assertThat(match.homeSelection().unavailable()).isEmpty();
+        assertThat(match.awaySelection()).isEqualTo(SideSelection.of(List.of()));
+        assertThat(match.youth()).isEmpty();
+    }
+
+    @Test
+    void theUnavailablePlayersOfTheTwoSidesAreInTheirSelectionsAndTheSquadsGetThePrimavera() {
+        League league = league("Rossi");
+        Squad rossi = league.teamNamed("Rossi").squad();
+        Squad verdi = league.teamNamed("Verdi").squad();
+        Absences absences = absentUntilTheEnd(Absences.none(), rossi, 1, 3, 3, 2);
+        absences = absentUntilTheEnd(absences, verdi, 0, 1, 0, 0);
+        Season season = new Season(league, List.of(), absences);
+        rememberAPlayableLineup(season);
+
+        UserMatch match = planner.nextUserMatch(season).orElseThrow();
+
+        assertThat(match.homeSelection().unavailable()).hasSize(9);
+        assertThat(match.awaySelection().unavailable()).hasSize(1);
+        assertThat(match.youth()).hasSize(6);
+        assertThat(match.home().players()).hasSize(rossi.players().size() + 6);
+        assertThat(match.home().players()).endsWith(match.youth().toArray(new Player[0]));
+        assertThat(match.away()).isEqualTo(verdi);
+    }
+
+    @Test
+    void thePrimaveraOfTheMatchAreTheSameEveryTimeItIsPlanned() {
+        League league = league("Rossi");
+        Squad rossi = league.teamNamed("Rossi").squad();
+        Absences absences = absentUntilTheEnd(Absences.none(), rossi, 1, 3, 3, 2);
+        Season season = new Season(league, List.of(), absences);
+        rememberAPlayableLineup(season);
+
+        UserMatch first = planner.nextUserMatch(season).orElseThrow();
+        UserMatch second = UserMatchPlanner.standard().nextUserMatch(season).orElseThrow();
+
+        assertThat(second.youth()).isEqualTo(first.youth());
+        assertThat(second).isEqualTo(first);
+    }
+
+    @Test
+    void theRememberedLineupIsInTheSelectionOfTheUserSideWhenItIsReady() {
+        League league = league("Rossi");
+        Season season = new Season(league);
+        LineupDraft draft = RememberedLineups.completeFourFourTwo(league.teamNamed("Rossi").squad());
+        season.confirmUserLineup(draft, List.of());
+
+        UserMatch match = planner.nextUserMatch(season).orElseThrow();
+
+        assertThat(match.userSelection().humanLineup()).contains(draft);
+        assertThat(match.awaySelection().humanLineup()).isEmpty();
+        assertThat(planner.userLineupReady(season)).isTrue();
+    }
+
+    @Test
+    void theLineupIsNotReadyWithoutARememberedOneOrWhenAStarterIsUnavailable() {
+        League league = league("Rossi");
+        Squad rossi = league.teamNamed("Rossi").squad();
+        LineupDraft draft = RememberedLineups.completeFourFourTwo(rossi);
+        Season withoutLineup = new Season(league);
+        Player starter = RosterSquads.player(rossi, Role.DEFENDER, 1);
+        Absences starterAbsent = Absences.none()
+                .with("Rossi", starter.name(), new Absence(AbsenceCause.INJURED, 99));
+        Season withUnavailableStarter = new Season(league, List.of(), starterAbsent);
+        withUnavailableStarter.confirmUserLineup(draft, List.of());
+
+        assertThat(planner.userLineupReady(withoutLineup)).isFalse();
+        assertThat(planner.userLineupReady(withUnavailableStarter)).isFalse();
+    }
+
+    @Test
+    void thereIsNoMatchToPlayAndNoPlayerIsReplacedWhenTheRememberedLineupHasAnUnavailableStarter() {
+        League league = league("Rossi");
+        Squad rossi = league.teamNamed("Rossi").squad();
+        Player starter = RosterSquads.player(rossi, Role.DEFENDER, 1);
+        Absences starterAbsent = Absences.none()
+                .with("Rossi", starter.name(), new Absence(AbsenceCause.INJURED, 99));
+        Season withUnavailableStarter = new Season(league, List.of(), starterAbsent);
+        withUnavailableStarter.confirmUserLineup(RememberedLineups.completeFourFourTwo(rossi), List.of());
+        Season withoutLineup = new Season(league);
+
+        assertThat(planner.nextUserMatch(withUnavailableStarter)).isEmpty();
+        assertThat(planner.nextUserMatch(withoutLineup)).isEmpty();
+    }
+
+    @Test
+    void theLineupIsNotReadyWhenThereIsNoUserMatch() {
+        Season withoutUserTeam = new Season(league(null));
+        Season over = new Season(league("Rossi"));
+        closeRoundsWithDraws(over, ROUNDS_OF_A_GROUP_OF_FOUR);
+
+        assertThat(planner.userLineupReady(withoutUserTeam)).isFalse();
+        assertThat(planner.userLineupReady(over)).isFalse();
+    }
+
+    private void rememberAPlayableLineup(Season season) {
+        Fixture fixture = season.userFixtureOfNextRound().orElseThrow();
+        int round = season.nextRound();
+        long seed = seedDeriver.seedOf(season.league().seed(), round, fixture);
+        FixtureSides sides = FixtureSidesAssembler.standard().assemble(season, round, seed, fixture);
+        boolean userAtHome = fixture.home().equals(season.league().userTeamName());
+        FixtureSide userSide = userAtHome ? sides.home() : sides.away();
+        List<Player> unavailable = userSide.matchSquad().unavailable();
+        LineupDraft draft = RememberedLineups.ofThePlayersAvailableIn(userSide.squad(), unavailable);
+        season.confirmUserLineup(draft, userSide.youth());
+    }
+
+    private static Absences absentUntilTheEnd(
+            Absences current, Squad roster, int goalkeepers, int defenders, int midfielders, int forwards) {
+        List<Player> absent = new ArrayList<>();
+        absent.addAll(firstOf(roster, Role.GOALKEEPER, goalkeepers));
+        absent.addAll(firstOf(roster, Role.DEFENDER, defenders));
+        absent.addAll(firstOf(roster, Role.MIDFIELDER, midfielders));
+        absent.addAll(firstOf(roster, Role.FORWARD, forwards));
+        Absence absence = new Absence(AbsenceCause.INJURED, 99);
+        Absences updated = current;
+        for (Player player : absent) {
+            updated = updated.with(roster.name(), player.name(), absence);
+        }
+        return updated;
+    }
+
+    private static List<Player> firstOf(Squad roster, Role role, int count) {
+        return roster.players().stream()
+                .filter(player -> player.role() == role)
+                .limit(count)
+                .toList();
     }
 
     private static League league(String userTeamName) {
-        LeagueGroup group = TestSquads.groupOfFour("A", 1, "Rossi", "Verdi", "Blu", "Gialli");
+        LeagueGroup group = RosterSquads.groupOfFour("A", 1, "Rossi", "Verdi", "Blu", "Gialli");
         return new League(LEAGUE_SEED, List.of(group), userTeamName);
     }
 

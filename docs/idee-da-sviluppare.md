@@ -42,13 +42,19 @@ Ogni gruppo è pensato per diventare una spec sola. L'ordine è quello consiglia
 - Calciomercato.
 - Perché insieme: si reggono l'uno sull'altro. Ordine interno: stipendi e contratti, budget, mercato. Se la spec risulta troppo grande, dividere dopo il budget (mercato a parte).
 
-**Gruppo 4: struttura del campionato**
-- Promozione e retrocessione.
-- Partita di coppa con incassi crescenti.
-- Giudizio della dirigenza.
-- Perché insieme: sono gli eventi di fine stagione. La coppa porta incassi nel budget e il giudizio della dirigenza guarda risultati e budget: dipende dal gruppo 3.
+**Gruppo 4: economia della struttura del campionato** (dopo il gruppo 3; diviso dal vecchio gruppo 4 il 2026-12-08; il giudizio intero spostato qui dall'utente il 2026-12-08)
+- Incassi crescenti della coppa nel budget.
+- Giudizio della dirigenza (soglie, verdetto) con budget e risultati, e le sue conseguenze: esonero, che oggi nel gioco sarebbe game over per l'allenatore umano (indicato dall'utente il 2026-12-08).
+- Dipende dal gruppo 3 e dalla spec del gruppo 5, che prepara la coppa senza soldi.
 
-**Gruppo 5: nomi delle squadre** (idea dell'utente, 2026-12-07; indipendente dagli altri gruppi, piccola, si può fare in qualunque momento). Stato al 2026-12-07 sera: spec e piano scritti in C:\build\git\spec\match-misulator\nomi_squadre (piano IN_PROGRESS, solo la Fase 1 chiusa; liste di città e suffissi, convertitore della forma breve e adattamento delle schermate ancora da fare)
+**Gruppo 5: struttura del campionato** — DA SVILUPPARE ADESSO (deciso dall'utente il 2026-12-08; spec in C:\build\git\spec\match-misulator\struttura_campionato)
+- Promozione e retrocessione.
+- Partita di coppa (a eliminazione, senza incassi).
+- Il giudizio della dirigenza e l'esonero NON sono qui: stanno nel gruppo 4 (deciso dall'utente il 2026-12-08).
+- Perché insieme: sono gli eventi di fine stagione. Non dipende dal gruppo 3.
+- Da verificare in spec: oggi sembra non esserci né più divisioni né passaggio di stagione.
+
+**Gruppo 6: nomi delle squadre** (idea dell'utente, 2026-12-07; indipendente dagli altri gruppi, piccola, si può fare in qualunque momento). Stato al 2026-12-07 sera: spec e piano scritti in C:\build\git\spec\match-misulator\nomi_squadre (piano IN_PROGRESS, solo la Fase 1 chiusa; liste di città e suffissi, convertitore della forma breve e adattamento delle schermate ancora da fare)
 - I nomi attuali sono ritenuti strani. Nuove fonti: mitologia (es. Atalanta), proverbi o parole latine o greche famose, capoluoghi di provincia agganciati a uno sponsor (es. «Messaggero Roma», dove il Messaggero è un quotidiano).
 - Dove vive oggi: i nomi squadra stanno in un catalogo (NameCatalog, NameCatalogReader, risorse in match-league/src/main/resources/league) e li estrae NameSelector con il generatore col seme; il cambio riguarda soprattutto i dati del catalogo.
 - Decisioni dell'utente (2026-12-07): nomi inventati; nomi corti. Il nome è «città + suffisso inglese»: la città viene da una lista di città della letteratura (es. Minas Tirith), il suffisso è un plurale inglese (Dolphins, Dragons, Titans, Guardians, ecc.). Ogni città e ogni suffisso, una volta assegnati a una squadra, non si riusano nella stessa lega.

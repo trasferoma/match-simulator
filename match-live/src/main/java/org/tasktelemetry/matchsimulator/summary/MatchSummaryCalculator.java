@@ -35,7 +35,68 @@ public final class MatchSummaryCalculator {
         TeamStatistics home = calculateStatistics(events, MatchSide.HOME);
         TeamStatistics away = calculateStatistics(events, MatchSide.AWAY);
         Suspension suspension = findSuspension(events);
-        return new MatchSummary(goals, home, away, suspension);
+        List<TimedOccurrence> occurrences = listOccurrences(events);
+        List<MatchIncident> incidents = listIncidents(occurrences);
+        return new MatchSummary(goals, home, away, suspension, incidents, occurrences);
+    }
+
+    private List<TimedOccurrence> listOccurrences(List<MatchEvent> events) {
+        return events.stream()
+                .filter(this::isTimedOccurrence)
+                .map(this::toTimedOccurrence)
+                .toList();
+    }
+
+    private boolean isTimedOccurrence(MatchEvent event) {
+        EventType type = event.type();
+        return type.isCard() || INJURY_TYPES.contains(type) || SUBSTITUTION_TYPES.contains(type);
+    }
+
+    private TimedOccurrence toTimedOccurrence(MatchEvent event) {
+        Player player = event.participants().primary()
+                .orElseThrow(() -> new IllegalStateException("an occurrence event must name its player: " + event));
+        return switch (event.type()) {
+            case YELLOW_CARD -> new TimedOccurrence.YellowCard(event.side(), event.time(), player);
+            case RED_CARD -> new TimedOccurrence.Dismissal(event.side(), event.time(), player, false);
+            case SECOND_YELLOW_CARD -> new TimedOccurrence.Dismissal(event.side(), event.time(), player, true);
+            case INJURY -> toInjury(event, player);
+            case SUBSTITUTION -> toSubstitution(event, player);
+            default -> throw new IllegalStateException("event is not a timed occurrence: " + event);
+        };
+    }
+
+    private TimedOccurrence toInjury(MatchEvent injury, Player player) {
+        if (injury.detail() instanceof EventDetail.PlayerInjured detail) {
+            return new TimedOccurrence.Injury(injury.side(), injury.time(), player, detail.severity());
+        }
+        throw new IllegalStateException("an injury event must carry the injury detail: " + injury);
+    }
+
+    private TimedOccurrence toSubstitution(MatchEvent substitution, Player leaving) {
+        Player entering = substitution.participants().secondary()
+                .orElseThrow(() -> new IllegalStateException(
+                        "a substitution event must name the entering player: " + substitution));
+        return new TimedOccurrence.Substitution(substitution.side(), substitution.time(), leaving, entering);
+    }
+
+    private List<MatchIncident> listIncidents(List<TimedOccurrence> occurrences) {
+        return occurrences.stream()
+                .filter(this::isIncident)
+                .map(this::toIncident)
+                .toList();
+    }
+
+    private boolean isIncident(TimedOccurrence occurrence) {
+        return occurrence instanceof TimedOccurrence.Dismissal || occurrence instanceof TimedOccurrence.Injury;
+    }
+
+    private MatchIncident toIncident(TimedOccurrence occurrence) {
+        return switch (occurrence) {
+            case TimedOccurrence.Dismissal dismissal -> new MatchIncident.SentOff(dismissal.side(), dismissal.player());
+            case TimedOccurrence.Injury injury ->
+                    new MatchIncident.Injured(injury.side(), injury.player(), injury.severity());
+            default -> throw new IllegalStateException("occurrence is not an incident: " + occurrence);
+        };
     }
 
     private Suspension findSuspension(List<MatchEvent> events) {
@@ -63,7 +124,12 @@ public final class MatchSummaryCalculator {
     private ScoredGoal toScoredGoal(MatchEvent goal) {
         Player scorer = goal.participants().primary()
                 .orElseThrow(() -> new IllegalStateException("a goal event must name its scorer: " + goal));
-        return new ScoredGoal(goal.side(), scorer, goal.time());
+        boolean penalty = isPenalty(goal);
+        return new ScoredGoal(goal.side(), scorer, goal.time(), penalty);
+    }
+
+    private boolean isPenalty(MatchEvent goal) {
+        return goal.detail() instanceof EventDetail.Goal detail && detail.profile().penalty();
     }
 
     private TeamStatistics calculateStatistics(List<MatchEvent> events, MatchSide side) {

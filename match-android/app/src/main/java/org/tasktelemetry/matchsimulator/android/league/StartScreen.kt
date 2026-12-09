@@ -1,11 +1,9 @@
 package org.tasktelemetry.matchsimulator.android.league
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import org.tasktelemetry.matchsimulator.android.R
+import org.tasktelemetry.matchsimulator.android.theme.RetroDialog
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TileRow
@@ -42,10 +40,5 @@ private fun OverwriteDialog(controls: LeagueControls) {
     val message = stringResource(R.string.league_overwrite_message)
     val confirmLabel = stringResource(R.string.league_overwrite_confirm)
     val cancelLabel = stringResource(R.string.league_cancel)
-    AlertDialog(
-        onDismissRequest = controls::cancelOverwrite,
-        text = { Text(message) },
-        confirmButton = { TextButton(onClick = controls::confirmOverwrite) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = controls::cancelOverwrite) { Text(cancelLabel) } },
-    )
+    RetroDialog(null, message, confirmLabel, controls::confirmOverwrite, cancelLabel, controls::cancelOverwrite)
 }

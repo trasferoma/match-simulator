@@ -2,10 +2,12 @@ package org.tasktelemetry.matchsimulator.coach.human;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 
 import org.tasktelemetry.matchsimulator.coach.reading.LineupReading;
@@ -94,6 +96,14 @@ public final class TeamSheet {
                 .findFirst();
     }
 
+    public LineupLetter startingLetterOf(Player player) {
+        if (!team.starters().contains(player)) {
+            return LineupLetter.RESERVE;
+        }
+        Role startingSector = team.sectorOfStarter(player);
+        return LineupLetter.of(startingSector);
+    }
+
     public ProjectedLineup lineup() {
         PlayStyle style = style();
         List<SheetPlayer> players = players();
@@ -117,9 +127,18 @@ public final class TeamSheet {
     }
 
     private List<Player> roster() {
-        List<Player> startersThenBench = new ArrayList<>(team.starters());
-        startersThenBench.addAll(team.bench());
+        List<Player> starters = inDepartmentOrder(team.starters(), team::sectorOfStarter);
+        List<Player> bench = inDepartmentOrder(team.bench(), Player::role);
+        List<Player> startersThenBench = new ArrayList<>(starters);
+        startersThenBench.addAll(bench);
         return startersThenBench;
+    }
+
+    private List<Player> inDepartmentOrder(List<Player> players, Function<Player, Role> departmentOf) {
+        Comparator<Player> byDepartment = Comparator.comparing(departmentOf);
+        return players.stream()
+                .sorted(byDepartment)
+                .toList();
     }
 
     private SheetPlayer describe(int number, Player player) {

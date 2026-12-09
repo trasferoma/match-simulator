@@ -75,8 +75,16 @@ class TeamStrengthTest {
     }
 
     @Test
-    void aSquadWithFewerThanTenOutfieldPlayersHasNoStrength() {
+    void withElevenPlayersAndSpareGoalkeepersTheSparesFillTheMissingOutfieldSlots() {
         List<Player> players = TestSquads.uniformPlayers("p", 2, 3, 3, 3, 50);
+        Squad squad = TestSquads.squad("A", players);
+
+        assertThat(strength.of(squad)).isCloseTo(50.0, within(EXACT));
+    }
+
+    @Test
+    void aSquadWithFewerThanTenOutfieldPlayersHasNoStrength() {
+        List<Player> players = TestSquads.uniformPlayers("p", 1, 3, 3, 3, 50);
         Squad squad = TestSquads.squad("A", players);
 
         assertThatThrownBy(() -> strength.of(squad))

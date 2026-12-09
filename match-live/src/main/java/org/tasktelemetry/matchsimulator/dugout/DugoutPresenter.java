@@ -8,7 +8,10 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
 import org.tasktelemetry.matchsimulator.coach.human.PlannedMoves;
+import org.tasktelemetry.matchsimulator.coach.human.PlayerStatus;
+import org.tasktelemetry.matchsimulator.coach.human.ProjectedLineup;
 import org.tasktelemetry.matchsimulator.coach.human.SheetPlayer;
 import org.tasktelemetry.matchsimulator.coach.human.TeamSheet;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
@@ -69,11 +72,17 @@ public final class DugoutPresenter {
 
     DugoutView viewOf(TeamSheet sheet, PlannedMoves moves) {
         List<String> header = describeHeader(sheet, moves);
-        List<RosterSection> sections = describeSections(sheet.players());
+        List<SheetPlayer> projectedPlayers = projectedPlayersOf(moves);
+        List<RosterSection> sections = describeSections(sheet, projectedPlayers);
         List<String> plannedMoves = describePlannedMoves(moves);
         List<FormationChoice> formationChoices = offerFormations(moves);
         List<StyleChoice> styleChoices = offerStyles();
         return new DugoutView(header, sections, plannedMoves, formationChoices, styleChoices);
+    }
+
+    private List<SheetPlayer> projectedPlayersOf(PlannedMoves moves) {
+        ProjectedLineup projected = moves.projectedLineup();
+        return projected.players();
     }
 
     List<FormationChoice> offerFormations(PlannedMoves moves) {
@@ -142,13 +151,13 @@ public final class DugoutPresenter {
         return messages.text(DugoutText.AVAILABLE_FORMATIONS, labels);
     }
 
-    private List<RosterSection> describeSections(List<SheetPlayer> players) {
+    private List<RosterSection> describeSections(TeamSheet sheet, List<SheetPlayer> players) {
         RosterSection onPitch = describeSection(RosterKind.ON_PITCH, DugoutText.ON_PITCH_TITLE, players,
-                SheetPlayer::isOnPitch, this::describePitchRow);
+                SheetPlayer::isOnPitch, player -> describePitchRow(sheet, player));
         RosterSection onBench = describeSection(RosterKind.ON_BENCH, DugoutText.ON_BENCH_TITLE, players,
-                SheetPlayer::isAvailableOnBench, this::describeBenchRow);
+                SheetPlayer::isAvailableOnBench, player -> describeBenchRow(sheet, player));
         RosterSection unavailable = describeSection(RosterKind.UNAVAILABLE, DugoutText.UNAVAILABLE_TITLE, players,
-                this::isUnavailable, this::describeUnavailableRow);
+                this::isUnavailable, player -> describeUnavailableRow(sheet, player));
         return Stream.of(onPitch, onBench, unavailable)
                 .filter(section -> !section.rows().isEmpty())
                 .toList();
@@ -168,29 +177,41 @@ public final class DugoutPresenter {
         return player.status().isUnavailable();
     }
 
-    private RosterRow describePitchRow(SheetPlayer player) {
+    private RosterRow describePitchRow(TeamSheet sheet, SheetPlayer player) {
         String position = describePosition(player);
         String fatigue = messages.text(player.fatigue());
         String caution = describeCautioned(player);
-        return describeRow(player, position, fatigue, caution, NO_TEXT);
+        return describeRow(sheet, player, position, fatigue, caution, NO_TEXT);
     }
 
-    private RosterRow describeBenchRow(SheetPlayer player) {
-        return describeRow(player, NO_TEXT, NO_TEXT, NO_TEXT, NO_TEXT);
+    private RosterRow describeBenchRow(TeamSheet sheet, SheetPlayer player) {
+        return describeRow(sheet, player, NO_TEXT, NO_TEXT, NO_TEXT, NO_TEXT);
     }
 
-    private RosterRow describeUnavailableRow(SheetPlayer player) {
+    private RosterRow describeUnavailableRow(TeamSheet sheet, SheetPlayer player) {
         String reason = messages.text(player.status());
-        return describeRow(player, NO_TEXT, NO_TEXT, NO_TEXT, reason);
+        return describeRow(sheet, player, NO_TEXT, NO_TEXT, NO_TEXT, reason);
     }
 
-    private RosterRow describeRow(SheetPlayer player, String position, String fatigue, String caution,
+    private RosterRow describeRow(TeamSheet sheet, SheetPlayer player, String position, String fatigue, String caution,
             String unavailableReason) {
         String role = roleWording.describe(player.player().role());
         int stars = starRater.starsOf(player.player());
         boolean outOfPosition = isOutOfPositionOnPitch(player);
+        String letter = describeStartingLetter(sheet, player);
+        boolean letterEnabled = isLetterEnabled(player);
         return new RosterRow(player.number(), player.player().name(), position, role, stars, outOfPosition, fatigue,
-                caution, unavailableReason);
+                caution, unavailableReason, letter, letterEnabled);
+    }
+
+    private String describeStartingLetter(TeamSheet sheet, SheetPlayer player) {
+        LineupLetter letter = sheet.startingLetterOf(player.player());
+        return messages.text(letter);
+    }
+
+    private boolean isLetterEnabled(SheetPlayer player) {
+        PlayerStatus status = player.status();
+        return status != PlayerStatus.INJURED && status != PlayerStatus.SENT_OFF;
     }
 
     private boolean isOutOfPositionOnPitch(SheetPlayer player) {

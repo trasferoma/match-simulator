@@ -31,6 +31,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Role;
 class HalfTimeInterventionTest {
 
     private static final long SEED = ReferenceMatch.SEED;
+    private static final long SEED_WITH_THE_BENCH_OF_EVERY_ROLE_STILL_AVAILABLE = 1L;
     private static final MatchTime START_OF_THE_SECOND_HALF = new MatchTime(MatchPeriod.SECOND_HALF, 0);
 
     @Test
@@ -83,7 +84,7 @@ class HalfTimeInterventionTest {
 
     @Test
     void aSubstitutionAtHalfTimeCountsAmongTheSubstitutionsMadeAndTheLimit() {
-        Match match = ReferenceMatch.start(SEED);
+        Match match = ReferenceMatch.start(SEED_WITH_THE_BENCH_OF_EVERY_ROLE_STILL_AVAILABLE);
         stepUntilHalfTime(match);
         substituteSameRole(match, MatchSide.HOME, Role.DEFENDER, 0);
         substituteSameRole(match, MatchSide.HOME, Role.DEFENDER, 1);

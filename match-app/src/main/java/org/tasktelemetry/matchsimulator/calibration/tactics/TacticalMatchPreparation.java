@@ -52,7 +52,7 @@ final class TacticalMatchPreparation {
     }
 
     private Team restyle(Team team, TacticVariant tactic) {
-        return new Team(team.name(), tactic.style(), team.starters(), team.bench());
+        return new Team(team.name(), tactic.style(), team.starters(), team.bench(), team.startingSectors());
     }
 
     private MatchCoaches hireIdleCoaches() {

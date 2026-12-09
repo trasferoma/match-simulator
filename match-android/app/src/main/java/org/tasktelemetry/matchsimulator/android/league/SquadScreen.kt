@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
@@ -30,9 +29,10 @@ import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
 @Composable
 fun SquadScreen(state: LeagueScreenState.TeamSheet, controls: LeagueControls) {
     val squad = state.squad
-    val players = squad.players()
+    val groups = squad.groups()
     val maxStars = squad.maxStars()
     val doneLabel = stringResource(R.string.league_done)
+    val chooseLabel = stringResource(R.string.league_choose_this_team)
     ScreenColumn {
         val boardModifier = Modifier.weight(1f).fillMaxWidth()
         TitleBar(squad.teamName(), null)
@@ -42,8 +42,14 @@ fun SquadScreen(state: LeagueScreenState.TeamSheet, controls: LeagueControls) {
             val listModifier = Modifier.weight(1f)
             SquadHeader()
             LazyColumn(modifier = listModifier) {
-                items(players) { player -> PlayerRow(player, maxStars, controls) }
+                groups.forEach { group ->
+                    item { SquadGroupTitle(group.title()) }
+                    items(group.players()) { player -> PlayerRow(player, maxStars, controls) }
+                }
             }
+        }
+        if (state.choosing != null) {
+            RetroTile(chooseLabel, controls::chooseSheetTeam, Modifier.fillMaxWidth())
         }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
     }
@@ -55,26 +61,47 @@ private fun SquadHeader() {
     val role = stringResource(R.string.league_column_player_role)
     val stars = stringResource(R.string.league_column_player_stars)
     val headerColor = MatchTheme.colors.tileText
-    SquadCellsRow(Modifier, name, role, headerColor) { StarsCell(stars, headerColor, Modifier) }
+    val nameCell = @Composable { cellModifier: Modifier -> HeaderNameCell(name, headerColor, cellModifier) }
+    SquadCellsRow(Modifier, nameCell, role, headerColor) { StarsCell(stars, headerColor, Modifier) }
 }
 
 @Composable
 private fun PlayerRow(player: SquadPlayerView, maxStars: Int, controls: LeagueControls) {
+    val boardText = MatchTheme.colors.boardText
+    val rowClick = rowClickOf(player, controls)
+    val nameCell = @Composable { cellModifier: Modifier -> PlayerNameCell(player, boardText, cellModifier) }
+    SquadCellsRow(rowClick, nameCell, player.roleLabel(), boardText) {
+        PlayerStarsCell(player, maxStars)
+    }
+}
+
+@Composable
+internal fun PlayerStarsCell(player: SquadPlayerView, maxStars: Int) {
     val stars = player.stars()
     val starsDescription = stringResource(R.string.dugout_stars_description, stars, maxStars)
     val starsText = starsOf(stars, maxStars)
     val starsColor = MaterialTheme.colorScheme.primary
     val starsModifier = Modifier.semantics { contentDescription = starsDescription }
-    val rowClick = Modifier.clickable(role = Role.Button) { controls.openPlayer(player.rosterIndex()) }
-    SquadCellsRow(rowClick, player.name(), player.roleLabel(), MatchTheme.colors.boardText) {
-        StarsCell(starsText, starsColor, starsModifier)
+    StarsCell(starsText, starsColor, starsModifier)
+}
+
+private fun rowClickOf(player: SquadPlayerView, controls: LeagueControls): Modifier {
+    if (player.youth()) {
+        return Modifier
     }
+    return Modifier.clickable(role = Role.Button) { controls.openPlayer(player.index()) }
+}
+
+@Composable
+private fun HeaderNameCell(name: String, color: Color, modifier: Modifier) {
+    val headerModifier = modifier.padding(start = LETTER_CELL_WIDTH)
+    Text(name, style = MaterialTheme.typography.bodyMedium, color = color, maxLines = 1, modifier = headerModifier)
 }
 
 @Composable
 private fun SquadCellsRow(
     modifier: Modifier,
-    name: String,
+    nameCell: @Composable (Modifier) -> Unit,
     role: String,
     textColor: Color,
     starsCell: @Composable () -> Unit,
@@ -84,14 +111,7 @@ private fun SquadCellsRow(
     val roleModifier = Modifier.width(dimensions.squadRoleWidth)
     Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
         val nameModifier = Modifier.weight(1f)
-        Text(
-            name,
-            style = MaterialTheme.typography.bodyMedium,
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = nameModifier,
-        )
+        nameCell(nameModifier)
         Text(role, style = MaterialTheme.typography.bodyMedium, color = textColor, maxLines = 1, modifier = roleModifier)
         starsCell()
     }

@@ -24,9 +24,12 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.tasktelemetry.matchsimulator.android.ExampleTeams
+import org.tasktelemetry.matchsimulator.android.NaturalLineups
+import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.coach.Coach
 import org.tasktelemetry.matchsimulator.coach.MatchMoment
+import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent
@@ -49,7 +52,7 @@ class MatchViewModelTest {
     private val config: HighlightsConfig = HighlightsConfigReader().readDefault()
     private val home = ExampleTeams.home()
     private val away = ExampleTeams.away()
-    private val noFullMatch = FullMatchGame { _, _, _, _, _ -> error("the full match is not played in this test") }
+    private val noFullMatch = FullMatchGame { _, _, _, _, _, _ -> error("the full match is not played in this test") }
 
     @BeforeEach
     fun installTheVirtualMainThread() {
@@ -73,11 +76,11 @@ class MatchViewModelTest {
         assertThat(finished.lines).isEqualTo(expected)
         assertThat(finished.lines.take(3)).containsExactly(
             "0' L'arbitro dà il via alla partita.",
-            "3' Davide Serra (Lilliput Dragons) tocca in modo leggero Leonardo Santoro (Utopia Titans) dentro l'area, ed è rigore.",
-            "*** 5' Gol su rigore per Utopia Titans: Michele Caruso spiazza il portiere.",
+            "6' Michele Caruso (Utopia Titans) intercetta il passaggio e recupera palla.",
+            "6' Riccardo Mancini (Utopia Titans) crossa in area e la palla arriva in mezzo.",
         )
         val result = (finished as MatchScreenState.Finished).result
-        assertThat(result.summary.officialScore()).isEqualTo(Score(1, 1))
+        assertThat(result.summary.officialScore()).isEqualTo(Score(2, 1))
         assertThat(home.name()).isEqualTo("Lilliput Dragons")
         assertThat(away.name()).isEqualTo("Utopia Titans")
     }
@@ -144,6 +147,64 @@ class MatchViewModelTest {
     }
 
     @Test
+    fun theSelectionsOfTheStartReachTheGameAndWithoutOnesTheyAreFree() = runTest(main) {
+        val received = CopyOnWriteArrayList<MatchSelections>()
+        val recordingGame = HighlightsGame { _, _, _, selections, listener, _ ->
+            received.add(selections)
+            listener.chronicleFinished()
+            ReferenceMatch.played.summary
+        }
+        val chosen = MatchSelections(SideSelection.of(listOf(home.players().first())), SideSelection.free())
+        val withSelections = MatchViewModel(config, recordingGame, noFullMatch, main)
+        val withoutSelections = MatchViewModel(config, recordingGame, noFullMatch, main)
+
+        withSelections.start(home, away, 7L, selections = chosen)
+        advanceUntilIdle()
+        withoutSelections.start(home, away, 7L)
+        advanceUntilIdle()
+
+        assertThat(received).containsExactly(chosen, MatchSelections.free())
+    }
+
+    @Test
+    fun theSelectionsOfTheLiveGameReachThePreparationOfTheMatch() = runTest(main) {
+        val prepared = CopyOnWriteArrayList<Pair<SideSelection, SideSelection>>()
+        val preparation = MatchPreparation.standard()
+        val prepare = { homeSquad: Squad, awaySquad: Squad, homeSide: SideSelection, awaySide: SideSelection ->
+            prepared.add(homeSide to awaySide)
+            preparation.prepare(homeSquad, awaySquad, homeSide, awaySide)
+        }
+        val game = LiveHighlightsGame(prepare, preparation::handControlTo, LiveHighlightsMatch.standard(config))
+        val viewModel = MatchViewModel(config, game, noFullMatch, Dispatchers.Default)
+        val homeLineup = SideSelection.chosen(emptyList(), NaturalLineups.draftFor(home))
+        val chosen = MatchSelections(homeLineup, SideSelection.free())
+
+        viewModel.start(home, away, ReferenceMatch.SEED, selections = chosen)
+        viewModel.state.first { it is MatchScreenState.Finished }
+
+        assertThat(prepared).containsExactly(chosen.home to chosen.away)
+    }
+
+    @Test
+    fun theSelectionOfTheGuidedAwaySideReachesThePreparationOnTheAwaySide() = runTest(main) {
+        val prepared = CopyOnWriteArrayList<Pair<SideSelection, SideSelection>>()
+        val preparation = MatchPreparation.standard()
+        val prepare = { homeSquad: Squad, awaySquad: Squad, homeSide: SideSelection, awaySide: SideSelection ->
+            prepared.add(homeSide to awaySide)
+            preparation.prepare(homeSquad, awaySquad, homeSide, awaySide)
+        }
+        val game = LiveHighlightsGame(prepare, preparation::handControlTo, LiveHighlightsMatch.standard(config))
+        val viewModel = MatchViewModel(config, game, noFullMatch, Dispatchers.Default)
+        val awayLineup = SideSelection.chosen(emptyList(), NaturalLineups.draftFor(away))
+        val chosen = MatchSelections(SideSelection.free(), awayLineup)
+
+        viewModel.start(home, away, ReferenceMatch.SEED, selections = chosen)
+        viewModel.state.first { it is MatchScreenState.Finished }
+
+        assertThat(prepared).containsExactly(SideSelection.free() to awayLineup)
+    }
+
+    @Test
     fun theResultAppearsOnlyAfterThePauseThatFollowsALastMinuteGoal() = runTest(main) {
         val viewModel = MatchViewModel(config, scriptedGame(ReferenceMatch.played.summary), noFullMatch, main)
         val pauses = config.framePause().toMillis() + config.eventLinePause().toMillis() +
@@ -171,10 +232,10 @@ class MatchViewModelTest {
         val coachesClosed = CountDownLatch(1)
         val engineStopped = CountDownLatch(1)
         val engineStoppedBy = AtomicReference<Throwable>()
-        val recordingGame = HighlightsGame { homeSquad, awaySquad, seed, listener, control ->
+        val recordingGame = HighlightsGame { homeSquad, awaySquad, seed, selections, listener, control ->
             val game = gameWithRecordingCoach(coachDecided, coachesClosed)
             try {
-                game.play(homeSquad, awaySquad, seed, listener, control)
+                game.play(homeSquad, awaySquad, seed, selections, listener, control)
             } catch (stopped: CancellationException) {
                 engineStoppedBy.set(stopped)
                 engineStopped.countDown()
@@ -196,7 +257,7 @@ class MatchViewModelTest {
 
     @Test
     fun aFailureOfTheGameShowsTheFailedStateWithTheErrorAndItsDeepestCauseInsteadOfCrashing() = runTest(main) {
-        val failingGame = HighlightsGame { _, _, _, _, _ ->
+        val failingGame = HighlightsGame { _, _, _, _, _, _ ->
             throw IllegalStateException("the match cannot be prepared", IllegalArgumentException("no goalkeeper"))
         }
         val viewModel = MatchViewModel(config, failingGame, noFullMatch, main)
@@ -228,7 +289,7 @@ class MatchViewModelTest {
         fun cancel() = job.cancel()
     }
 
-    private fun scriptedGame(summary: MatchSummary) = HighlightsGame { _, _, _, listener, _ ->
+    private fun scriptedGame(summary: MatchSummary) = HighlightsGame { _, _, _, _, listener, _ ->
         listener.segmentNarrated(ScriptedSegments.frameAt(1))
         listener.segmentNarrated(ScriptedSegments.stopWithAGoal())
         listener.chronicleFinished()
@@ -244,8 +305,8 @@ class MatchViewModelTest {
 
     private fun gameWithRecordingCoach(coachDecided: CountDownLatch, coachesClosed: CountDownLatch): HighlightsGame {
         val preparation = MatchPreparation.standard()
-        val prepare = { homeSquad: Squad, awaySquad: Squad ->
-            val prepared = preparation.prepare(homeSquad, awaySquad)
+        val prepare = { homeSquad: Squad, awaySquad: Squad, homeSide: SideSelection, awaySide: SideSelection ->
+            val prepared = preparation.prepare(homeSquad, awaySquad, homeSide, awaySide)
             val realCoach = prepared.coaches().home()
             val recordingCoach = RecordingCoach(realCoach, coachDecided, coachesClosed)
             prepared.withCoach(MatchSide.HOME, recordingCoach)

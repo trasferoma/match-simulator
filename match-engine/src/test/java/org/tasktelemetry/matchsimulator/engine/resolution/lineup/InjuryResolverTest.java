@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,8 @@ import org.tasktelemetry.matchsimulator.engine.TestTeams;
 import org.tasktelemetry.matchsimulator.engine.config.DurationRange;
 import org.tasktelemetry.matchsimulator.engine.config.InjuryConfig;
 import org.tasktelemetry.matchsimulator.engine.config.LineupConfig;
+import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
 import org.tasktelemetry.matchsimulator.engine.state.TeamOnPitch;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
@@ -89,6 +92,134 @@ class InjuryResolverTest {
 
         assertThat(seconds).allMatch(range::contains);
         assertThat(seconds).contains(range.minSeconds(), range.maxSeconds());
+    }
+
+    @Test
+    void theProbabilityOfALightInjuryIsTheConfiguredShareAtTheNeutralStamina() {
+        InjuryResolver resolver = resolver();
+
+        double light = resolver.lightProbabilityOf(playerWithStamina(70));
+
+        assertThat(light).isEqualTo(0.60, within(EXACT));
+    }
+
+    @Test
+    void theProbabilityOfALightInjuryFollowsTheOddsShiftOfTheStaminaBelowAndAboveTheNeutralOne() {
+        InjuryResolver resolver = resolver();
+
+        double lowStamina = resolver.lightProbabilityOf(playerWithStamina(40));
+        double highStamina = resolver.lightProbabilityOf(playerWithStamina(90));
+
+        assertThat(lowStamina).isEqualTo(lightProbabilityByTheSpecificationFormula(40), within(EXACT));
+        assertThat(highStamina).isEqualTo(lightProbabilityByTheSpecificationFormula(90), within(EXACT));
+        assertThat(lowStamina).isCloseTo(0.38, within(ONE_POINT));
+        assertThat(highStamina).isCloseTo(0.73, within(ONE_POINT));
+    }
+
+    @Test
+    void aZeroSlopeMakesTheLightProbabilityIndependentOfTheStamina() {
+        InjuryConfig flat = new InjuryConfig(0.002, new DurationRange(60, 150), 0.60, 0.30, 70, 0.0,
+                InjuryConfig.defaults().foulInjuryProbability());
+        InjuryResolver resolver = resolverWith(flat);
+
+        assertThat(resolver.lightProbabilityOf(playerWithStamina(10))).isEqualTo(0.60, within(EXACT));
+        assertThat(resolver.lightProbabilityOf(playerWithStamina(100))).isEqualTo(0.60, within(EXACT));
+    }
+
+    @Test
+    void theSeverityOfAnInjuryAtTheNeutralStaminaFollowsTheConfiguredSharesAtAFixedSeed() {
+        InjuryResolver resolver = resolver();
+
+        Map<InjurySeverity, Integer> counts = countSeverities(resolver, playerWithStamina(70));
+
+        assertThat(share(counts, InjurySeverity.LIGHT)).isCloseTo(0.60, within(ONE_POINT));
+        assertThat(share(counts, InjurySeverity.MEDIUM)).isCloseTo(0.30, within(ONE_POINT));
+        assertThat(share(counts, InjurySeverity.SERIOUS)).isCloseTo(0.10, within(ONE_POINT));
+    }
+
+    @Test
+    void aLowerStaminaMakesTheLightInjuryLessFrequentAndAHigherOneMoreFrequent() {
+        InjuryResolver resolver = resolver();
+
+        Map<InjurySeverity, Integer> low = countSeverities(resolver, playerWithStamina(40));
+        Map<InjurySeverity, Integer> high = countSeverities(resolver, playerWithStamina(90));
+
+        assertThat(share(low, InjurySeverity.LIGHT)).isCloseTo(
+                lightProbabilityByTheSpecificationFormula(40), within(ONE_POINT));
+        assertThat(share(high, InjurySeverity.LIGHT)).isCloseTo(
+                lightProbabilityByTheSpecificationFormula(90), within(ONE_POINT));
+        assertThat(share(low, InjurySeverity.LIGHT)).isLessThan(share(high, InjurySeverity.LIGHT));
+    }
+
+    @Test
+    void theRestAfterTheLightInjuryIsSplitBetweenMediumAndSeriousInTheConfiguredRatio() {
+        InjuryResolver resolver = resolver();
+        double lightProbability = lightProbabilityByTheSpecificationFormula(40);
+        double expectedMedium = (1.0 - lightProbability) * 0.30 / 0.40;
+
+        Map<InjurySeverity, Integer> counts = countSeverities(resolver, playerWithStamina(40));
+
+        assertThat(share(counts, InjurySeverity.MEDIUM)).isCloseTo(expectedMedium, within(ONE_POINT));
+        assertThat(share(counts, InjurySeverity.SERIOUS)).isCloseTo(1.0 - lightProbability - expectedMedium,
+                within(ONE_POINT));
+    }
+
+    @Test
+    void drawingTheSeverityConsumesExactlyOneDrawOfTheMatchGenerator() {
+        MatchRandom reference = new MatchRandom(SEED);
+        reference.nextDouble();
+        double nextAfterOneDraw = reference.nextDouble();
+        MatchRandom random = new MatchRandom(SEED);
+        InjuryResolver resolver = resolverOn(random, InjuryConfig.defaults());
+
+        resolver.drawSeverity(playerWithStamina(70));
+
+        assertThat(random.nextDouble()).isEqualTo(nextAfterOneDraw);
+    }
+
+    @Test
+    void theInjuryProbabilityPerActionDoesNotChangeWithTheStamina() {
+        InjuryResolver resolver = resolver();
+        TeamOnPitch tired = TeamOnPitch.startingWith(teamWithStamina(20));
+        TeamOnPitch fresh = TeamOnPitch.startingWith(teamWithStamina(100));
+        InjuryResolver forTired = resolverWith(InjuryConfig.defaults());
+        InjuryResolver forFresh = resolverWith(InjuryConfig.defaults());
+
+        int tiredInjuries = countInjuries(forTired, tired);
+        int freshInjuries = countInjuries(forFresh, fresh);
+
+        assertThat(resolver.injuryProbability()).isEqualTo(InjuryConfig.defaults().probabilityPerAction());
+        assertThat(tiredInjuries).isEqualTo(freshInjuries);
+    }
+
+    @Test
+    void aFoulInjuryHappensWithTheProbabilityOfTheSeverityOfTheFoulAtAFixedSeed() {
+        Map<FoulSeverity, Double> foulProbability = new EnumMap<>(FoulSeverity.class);
+        foulProbability.put(FoulSeverity.LIGHT, 0.10);
+        foulProbability.put(FoulSeverity.HARD, 0.30);
+        foulProbability.put(FoulSeverity.RECKLESS, 0.60);
+        InjuryConfig config = new InjuryConfig(0.002, new DurationRange(60, 150), 0.60, 0.30, 70, 0.03,
+                foulProbability);
+
+        for (FoulSeverity severity : FoulSeverity.values()) {
+            InjuryResolver resolver = resolverWith(config);
+            int injuries = countFoulInjuries(resolver, severity);
+
+            assertThat(injuries / (double) DRAWS).isCloseTo(foulProbability.get(severity), within(ONE_POINT));
+        }
+    }
+
+    @Test
+    void aFoulInjuryConsumesExactlyOneDrawOfTheMatchGenerator() {
+        MatchRandom reference = new MatchRandom(SEED);
+        reference.nextDouble();
+        double nextAfterOneDraw = reference.nextDouble();
+        MatchRandom random = new MatchRandom(SEED);
+        InjuryResolver resolver = resolverOn(random, InjuryConfig.defaults());
+
+        resolver.isInjuredByFoul(FoulSeverity.HARD);
+
+        assertThat(random.nextDouble()).isEqualTo(nextAfterOneDraw);
     }
 
     @Test
@@ -365,6 +496,10 @@ class InjuryResolverTest {
 
     private InjuryResolver resolverWith(InjuryConfig injuryConfig) {
         MatchRandom random = new MatchRandom(SEED);
+        return resolverOn(random, injuryConfig);
+    }
+
+    private InjuryResolver resolverOn(MatchRandom random, InjuryConfig injuryConfig) {
         InjurySubstitution injurySubstitution = new InjurySubstitution(lineupConfig);
         MinimumPlayersRule minimumPlayers = new MinimumPlayersRule();
         LineupRepair repair = new LineupRepair(lineupConfig);
@@ -379,6 +514,51 @@ class InjuryResolverTest {
             }
         }
         return injuries;
+    }
+
+    private Map<InjurySeverity, Integer> countSeverities(InjuryResolver resolver, Player injured) {
+        Map<InjurySeverity, Integer> counts = new EnumMap<>(InjurySeverity.class);
+        for (int draw = 0; draw < DRAWS; draw++) {
+            InjurySeverity severity = resolver.drawSeverity(injured);
+            counts.merge(severity, 1, Integer::sum);
+        }
+        return counts;
+    }
+
+    private double share(Map<InjurySeverity, Integer> counts, InjurySeverity severity) {
+        return counts.getOrDefault(severity, 0) / (double) DRAWS;
+    }
+
+    private int countFoulInjuries(InjuryResolver resolver, FoulSeverity severity) {
+        int injuries = 0;
+        for (int draw = 0; draw < DRAWS; draw++) {
+            if (resolver.isInjuredByFoul(severity)) {
+                injuries++;
+            }
+        }
+        return injuries;
+    }
+
+    private double lightProbabilityByTheSpecificationFormula(int stamina) {
+        double odds = 0.60 / 0.40;
+        double shiftedOdds = odds * Math.exp(0.03 * (stamina - 70));
+        return shiftedOdds / (1.0 + shiftedOdds);
+    }
+
+    private Player playerWithStamina(int stamina) {
+        PlayerAttributes attributes = attributesWithStamina(stamina);
+        return TestTeams.player("P" + stamina, Role.MIDFIELDER, attributes);
+    }
+
+    private Team teamWithStamina(int stamina) {
+        PlayerAttributes attributes = attributesWithStamina(stamina);
+        List<Player> starters = TestTeams.squad("T", "S", attributes, 1, 4, 4, 2);
+        return new Team("T", PlayStyle.BALANCED, starters, List.of());
+    }
+
+    private PlayerAttributes attributesWithStamina(int stamina) {
+        return new PlayerAttributes(STARTER_RATING, STARTER_RATING, STARTER_RATING, STARTER_RATING, STARTER_RATING,
+                STARTER_RATING, STARTER_RATING, STARTER_RATING, stamina);
     }
 
     private TeamOnPitch withSubstitutionsMade(TeamOnPitch team, int substitutions) {

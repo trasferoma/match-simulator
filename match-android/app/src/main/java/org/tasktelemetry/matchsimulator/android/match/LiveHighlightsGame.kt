@@ -1,7 +1,9 @@
 package org.tasktelemetry.matchsimulator.android.match
 
 import org.tasktelemetry.matchsimulator.android.dugout.HumanControl
+import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.coach.human.DugoutSession
+import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.live.MatchPreparation
@@ -13,7 +15,7 @@ import org.tasktelemetry.matchsimulator.narration.highlights.LiveHighlightsMatch
 import org.tasktelemetry.matchsimulator.summary.MatchSummary
 
 class LiveHighlightsGame(
-    private val prepare: (Squad, Squad) -> PreparedMatch,
+    private val prepare: (Squad, Squad, SideSelection, SideSelection) -> PreparedMatch,
     private val handControlTo: (PreparedMatch, MatchSide, DugoutSession) -> PreparedMatch,
     private val match: LiveHighlightsMatch,
 ) : HighlightsGame {
@@ -22,10 +24,11 @@ class LiveHighlightsGame(
         home: Squad,
         away: Squad,
         seed: Long,
+        selections: MatchSelections,
         listener: HighlightsListener,
         control: HumanControl?,
     ): MatchSummary {
-        val prepared = prepare(home, away)
+        val prepared = prepare(home, away, selections.home, selections.away)
         val liveHighlights = match.createLiveHighlights(prepared, listener)
         val playable = if (control == null) prepared else handControl(prepared, control, liveHighlights)
         return match.play(playable, seed, liveHighlights)

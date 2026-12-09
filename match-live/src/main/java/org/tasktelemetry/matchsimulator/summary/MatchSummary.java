@@ -7,13 +7,29 @@ import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 
 public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away,
-        Suspension suspension) {
+        Suspension suspension, List<MatchIncident> incidents, List<TimedOccurrence> occurrences) {
+
+    private static final List<MatchIncident> NO_INCIDENTS = List.of();
+    private static final List<TimedOccurrence> NO_OCCURRENCES = List.of();
 
     public MatchSummary {
         Objects.requireNonNull(goals, "goals must not be null");
         Objects.requireNonNull(home, "home statistics must not be null");
         Objects.requireNonNull(away, "away statistics must not be null");
+        Objects.requireNonNull(incidents, "incidents must not be null");
+        Objects.requireNonNull(occurrences, "occurrences must not be null");
         goals = List.copyOf(goals);
+        incidents = List.copyOf(incidents);
+        occurrences = List.copyOf(occurrences);
+    }
+
+    public MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away, Suspension suspension,
+            List<MatchIncident> incidents) {
+        this(goals, home, away, suspension, incidents, NO_OCCURRENCES);
+    }
+
+    public MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away, Suspension suspension) {
+        this(goals, home, away, suspension, NO_INCIDENTS);
     }
 
     public MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away) {

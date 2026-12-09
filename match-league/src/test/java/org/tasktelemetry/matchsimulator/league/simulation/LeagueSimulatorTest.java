@@ -3,6 +3,7 @@ package org.tasktelemetry.matchsimulator.league.simulation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.availability.TeamIncident;
 import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
@@ -190,6 +192,40 @@ class LeagueSimulatorTest {
         League withUser = league.withUserTeam(firstTeamName(league));
         Season finishedWithUser = new Season(withUser, season.closedResults());
         assertThatIllegalStateException().isThrownBy(() -> simulator.playRound(finishedWithUser, anyResult));
+    }
+
+    @Test
+    void theIncidentsOfAPlayedFixtureBelongToPlayersOfTheRosterOfTheirTeam() {
+        League league = smallLeague();
+        Season season = new Season(league);
+        Fixture fixture = fixturesOfRound(league, 1).get(0);
+
+        List<TeamIncident> incidents = IntStream.rangeClosed(1, 30)
+                .mapToObj(round -> simulator.playFixture(season, round, fixture))
+                .flatMap(played -> played.incidents().stream())
+                .toList();
+
+        assertThat(incidents).isNotEmpty();
+        assertThat(incidents).allSatisfy(incident -> assertBelongsToAFixtureTeam(league, fixture, incident));
+    }
+
+    @Test
+    void playFixtureRejectsNullArguments() {
+        League league = smallLeague();
+        Season season = new Season(league);
+        Fixture fixture = fixturesOfRound(league, 1).get(0);
+
+        assertThatNullPointerException()
+                .isThrownBy(() -> simulator.playFixture(null, 1, fixture))
+                .withMessageContaining("season");
+        assertThatNullPointerException()
+                .isThrownBy(() -> simulator.playFixture(season, 1, null))
+                .withMessageContaining("fixture");
+    }
+
+    private static void assertBelongsToAFixtureTeam(League league, Fixture fixture, TeamIncident incident) {
+        assertThat(incident.teamName()).isIn(fixture.home(), fixture.away());
+        assertThat(league.teamNamed(incident.teamName()).squad().players()).contains(incident.incident().player());
     }
 
     private List<MatchResult> simulateAll(League league, int round, List<Fixture> fixtures) {

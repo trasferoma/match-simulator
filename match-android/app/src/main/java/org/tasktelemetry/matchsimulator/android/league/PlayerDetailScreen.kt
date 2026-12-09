@@ -29,13 +29,13 @@ import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
+import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerSkillView
 
 private data class SkillColors(val text: Color, val bar: Color)
 
 @Composable
-fun PlayerDetailScreen(state: LeagueScreenState.PlayerSheet, controls: LeagueControls) {
-    val player = state.player
+fun PlayerDetailScreen(player: PlayerDetailView, controls: LeagueControls) {
     val doneLabel = stringResource(R.string.league_done)
     val starsDescription = stringResource(R.string.dugout_stars_description, player.stars(), player.maxStars())
     val starsText = starsOf(player.stars(), player.maxStars())
@@ -46,6 +46,8 @@ fun PlayerDetailScreen(state: LeagueScreenState.PlayerSheet, controls: LeagueCon
         val boardModifier = Modifier.weight(1f).fillMaxWidth()
         TitleBar(player.name(), null)
         Text(player.roleLabel(), style = MaterialTheme.typography.bodyLarge)
+        Text(player.ageLine(), style = MaterialTheme.typography.bodyLarge)
+        StatusLine(player.statusLine())
         Text(
             starsText,
             style = MaterialTheme.typography.bodyLarge,
@@ -61,6 +63,14 @@ fun PlayerDetailScreen(state: LeagueScreenState.PlayerSheet, controls: LeagueCon
         }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
     }
+}
+
+@Composable
+private fun StatusLine(status: String) {
+    if (status.isBlank()) {
+        return
+    }
+    Text(status, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
 }
 
 @Composable

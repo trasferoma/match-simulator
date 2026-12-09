@@ -2,11 +2,18 @@ package org.tasktelemetry.matchsimulator.league.presentation;
 
 import java.util.Objects;
 
-public record LeagueHomeView(String teamName, String roundHeading, String nextMatchLine, boolean seasonOver) {
+public record LeagueHomeView(
+        String teamName,
+        String roundHeading,
+        String nextMatchLine,
+        boolean seasonOver,
+        String lineupLine,
+        boolean lineupReady) {
 
     public LeagueHomeView {
         Objects.requireNonNull(teamName, "home view team name must not be null");
         Objects.requireNonNull(roundHeading, "home view round heading must not be null");
         Objects.requireNonNull(nextMatchLine, "home view next match line must not be null");
+        Objects.requireNonNull(lineupLine, "home view lineup line must not be null");
     }
 }

@@ -18,6 +18,8 @@ import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.FatigueBand;
 import org.tasktelemetry.matchsimulator.engine.event.GoalContext;
+import org.tasktelemetry.matchsimulator.engine.event.InjuryOrigin;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
@@ -41,12 +43,13 @@ public final class DugoutFixture {
 
     public static final String HOME_COACH = "Giorgio Parodi";
 
+    private static final int TRANSCRIPT_BENCH_SIZE = 9;
     private static final double GOAL_EXPECTED_GOALS = 0.2;
     private static final Deployment ANY_DEPLOYMENT = new Deployment(4, 4, 2);
 
     private final CoachConfig config = CoachConfig.defaults();
-    private final PreparedMatch prepared = ReferenceChronicle.prepare(ReferenceChronicle.homeTeamFile(),
-            ReferenceChronicle.awayTeamFile());
+    private final PreparedMatch prepared = ReferenceChronicle.prepareWithBenchOf(ReferenceChronicle.homeTeamFile(),
+            ReferenceChronicle.awayTeamFile(), TRANSCRIPT_BENCH_SIZE);
     private final TeamSheetReader reader = new TeamSheetReader(config);
     private int nextOrder = 1;
 
@@ -126,6 +129,17 @@ public final class DugoutFixture {
     public MatchEvent yellowCard(Player player, int minute) {
         return plain(EventType.YELLOW_CARD, MatchSide.HOME, Participants.of(player, MatchSide.HOME),
                 timeAt(minute), EventDetail.none());
+    }
+
+    public MatchEvent redCard(Player player, int minute) {
+        return plain(EventType.RED_CARD, MatchSide.HOME, Participants.of(player, MatchSide.HOME), timeAt(minute),
+                EventDetail.none());
+    }
+
+    public MatchEvent injury(Player player, int minute) {
+        EventDetail detail = EventDetail.injury(InjurySeverity.LIGHT, InjuryOrigin.CHANCE, ANY_DEPLOYMENT);
+        return plain(EventType.INJURY, MatchSide.HOME, Participants.of(player, MatchSide.HOME), timeAt(minute),
+                detail);
     }
 
     public MatchEvent substitution(Player leaving, Player entering, int minute) {

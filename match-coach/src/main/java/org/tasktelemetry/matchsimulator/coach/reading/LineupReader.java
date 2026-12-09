@@ -32,7 +32,8 @@ public final class LineupReader {
     public LineupReading start(Team team, List<Player> rosterOrder) {
         Map<Player, Role> sectors = new LinkedHashMap<>();
         for (Player starter : team.starters()) {
-            sectors.put(starter, starter.role());
+            Role startingSector = team.sectorOfStarter(starter);
+            sectors.put(starter, startingSector);
         }
         int styleGrade = styleScale.gradeOf(team.style());
         int sectorsContribution = contributionOfAll(sectors);

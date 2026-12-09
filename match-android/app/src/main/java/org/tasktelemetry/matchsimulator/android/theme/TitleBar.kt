@@ -64,6 +64,6 @@ private fun TitleBox(text: String, modifier: Modifier) {
         .retroBevel(colors.tileHighlight, colors.tileShade, dimensions.tileBevel)
         .padding(horizontal = dimensions.smallSpacing)
     Box(modifier = boxModifier, contentAlignment = Alignment.Center) {
-        Text(text, style = textStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        RetroText(text, style = textStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

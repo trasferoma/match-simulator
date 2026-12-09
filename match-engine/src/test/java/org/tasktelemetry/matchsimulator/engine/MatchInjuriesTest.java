@@ -17,6 +17,8 @@ import org.tasktelemetry.matchsimulator.engine.config.LineupConfig;
 import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
+import org.tasktelemetry.matchsimulator.engine.event.InjuryOrigin;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.state.MatchPeriod;
 import org.tasktelemetry.matchsimulator.engine.state.TeamOnPitch;
@@ -81,6 +83,31 @@ class MatchInjuriesTest {
     }
 
     @Test
+    void everyInjuryOfTheMatchesPlayedWithTheDefaultConfigurationCarriesThePlayerInjuredDetail() {
+        List<MatchEvent> injuries = playMany(EngineConfig.defaults(), home, away, 200).stream()
+                .flatMap(List::stream)
+                .filter(this::isInjury)
+                .toList();
+
+        assertThat(injuries).isNotEmpty()
+                .allSatisfy(injury -> assertThat(injury.detail()).isInstanceOf(EventDetail.PlayerInjured.class));
+    }
+
+    @Test
+    void theInjuriesWithoutFoulsAreOfChanceOriginAndEverySeverityOccurs() {
+        EngineConfig config = withInjuries(FREQUENT_INJURIES, MAXIMUM_SUBSTITUTIONS);
+        List<EventDetail.PlayerInjured> details = playMany(config, home, away, MATCHES).stream()
+                .flatMap(List::stream)
+                .filter(this::isInjury)
+                .map(injury -> (EventDetail.PlayerInjured) injury.detail())
+                .toList();
+
+        assertThat(details).isNotEmpty().allSatisfy(detail -> assertThat(detail.origin()).isEqualTo(InjuryOrigin.CHANCE));
+        assertThat(details).extracting(EventDetail.PlayerInjured::severity)
+                .contains(InjurySeverity.LIGHT, InjurySeverity.MEDIUM, InjurySeverity.SERIOUS);
+    }
+
+    @Test
     void theFirstInjuryOfASideCarriesTheDeploymentWithoutTheInjuredPlayer() {
         EngineConfig config = withInjuries(FREQUENT_INJURIES, MAXIMUM_SUBSTITUTIONS);
         int checked = 0;
@@ -97,8 +124,9 @@ class MatchInjuriesTest {
                 Team team = side == MatchSide.HOME ? home : away;
                 Player injured = injury.get().participants().primary().orElseThrow();
                 TeamOnPitch withoutInjured = TeamOnPitch.startingWith(team).withoutPlayer(injured);
-                assertThat(injury.get().detail())
-                        .isEqualTo(EventDetail.playerRemoved(Deployment.of(withoutInjured)));
+                EventDetail.PlayerInjured detail = (EventDetail.PlayerInjured) injury.get().detail();
+                assertThat(detail.deploymentAfter()).isEqualTo(Deployment.of(withoutInjured));
+                assertThat(detail.origin()).isEqualTo(InjuryOrigin.CHANCE);
                 checked++;
             }
         }

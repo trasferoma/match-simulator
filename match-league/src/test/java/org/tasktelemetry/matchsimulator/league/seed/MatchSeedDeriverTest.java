@@ -9,6 +9,7 @@ import org.tasktelemetry.matchsimulator.league.model.Fixture;
 class MatchSeedDeriverTest {
 
     private static final long LEAGUE_SEED = 42L;
+    private static final long MATCH_SEED = 987654321L;
 
     private final MatchSeedDeriver deriver = new MatchSeedDeriver();
 
@@ -65,5 +66,35 @@ class MatchSeedDeriverTest {
         assertThatNullPointerException()
                 .isThrownBy(() -> deriver.seedOf(LEAGUE_SEED, 1, null))
                 .withMessageContaining("fixture");
+    }
+
+    @Test
+    void theYouthSeedOfTheSameMatchAndTeamIsTheSame() {
+        long first = deriver.youthSeedOf(MATCH_SEED, "Alpha");
+        long second = new MatchSeedDeriver().youthSeedOf(MATCH_SEED, "Alpha");
+
+        assertThat(first).isEqualTo(second);
+    }
+
+    @Test
+    void theMatchSeedChangesTheYouthSeed() {
+        assertThat(deriver.youthSeedOf(MATCH_SEED, "Alpha")).isNotEqualTo(deriver.youthSeedOf(MATCH_SEED + 1, "Alpha"));
+    }
+
+    @Test
+    void theTeamChangesTheYouthSeed() {
+        assertThat(deriver.youthSeedOf(MATCH_SEED, "Alpha")).isNotEqualTo(deriver.youthSeedOf(MATCH_SEED, "Beta"));
+    }
+
+    @Test
+    void theYouthSeedIsNotTheMatchSeed() {
+        assertThat(deriver.youthSeedOf(MATCH_SEED, "Alpha")).isNotEqualTo(MATCH_SEED);
+    }
+
+    @Test
+    void aNullTeamNameIsRejectedForTheYouthSeed() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> deriver.youthSeedOf(MATCH_SEED, null))
+                .withMessageContaining("team name");
     }
 }

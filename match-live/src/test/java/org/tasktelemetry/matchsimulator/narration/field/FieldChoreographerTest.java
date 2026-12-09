@@ -17,6 +17,8 @@ import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
+import org.tasktelemetry.matchsimulator.engine.event.InjuryOrigin;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
@@ -716,8 +718,15 @@ class FieldChoreographerTest {
 
     private static MatchEvent removal(int order, EventType type, MatchSide side, int index) {
         Participants participants = Participants.of(player(side, index), side);
-        EventDetail detail = EventDetail.playerRemoved(DEPLOYMENT);
+        EventDetail detail = removalDetailOf(type);
         return event(order, type, side, ZoneRole.MIDFIELD, participants, detail);
+    }
+
+    private static EventDetail removalDetailOf(EventType type) {
+        if (type == EventType.INJURY) {
+            return EventDetail.injury(InjurySeverity.LIGHT, InjuryOrigin.CHANCE, DEPLOYMENT);
+        }
+        return EventDetail.playerRemoved(DEPLOYMENT);
     }
 
     private static MatchSide sideOf(Player player) {

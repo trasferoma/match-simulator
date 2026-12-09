@@ -13,9 +13,11 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import org.tasktelemetry.matchsimulator.android.NaturalLineups
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
@@ -27,8 +29,16 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
 import org.tasktelemetry.matchsimulator.android.match.MatchNavigationViewModel
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.coach.human.LineupLetter
+import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.dugout.StarRater
+import org.tasktelemetry.matchsimulator.engine.MatchSide
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity
 import org.tasktelemetry.matchsimulator.engine.state.Score
+import org.tasktelemetry.matchsimulator.league.availability.Absence
+import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause
+import org.tasktelemetry.matchsimulator.league.availability.Absences
+import org.tasktelemetry.matchsimulator.league.availability.TeamIncident
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult
 import org.tasktelemetry.matchsimulator.league.model.Fixture
@@ -37,7 +47,9 @@ import org.tasktelemetry.matchsimulator.league.model.MatchResult
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
+import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
+import org.tasktelemetry.matchsimulator.summary.MatchIncident
 
 private const val WAIT_SECONDS = 10L
 private const val WAIT_MILLIS = 10_000L
@@ -45,6 +57,7 @@ private const val WORKER_NAME = "league-test-worker"
 private const val DISK_FULL = "the disk is full"
 private const val SEED = 12345L
 private const val KEY_PREFIX = "league-"
+private const val OUTSIDE_ROSTER_INDEX = 1000
 
 private val sharedLeagueFactory: LeagueFactory by lazy { LeagueFactory.standard() }
 private val bundledLeague: League by lazy { sharedLeagueFactory.bundled() }
@@ -113,6 +126,8 @@ private fun closeRoundWithoutGoals(season: Season) {
 private fun seasonWithUser(closedRounds: Int = 0): Season {
     val userTeam = bundledLeague.groups().first().teamNames().first()
     val season = Season(bundledLeague.withUserTeam(userTeam))
+    val rememberedLineup = NaturalLineups.draftFor(bundledLeague.teamNamed(userTeam).squad())
+    season.confirmUserLineup(rememberedLineup, emptyList())
     repeat(closedRounds) { closeRoundWithoutGoals(season) }
     return season
 }
@@ -344,6 +359,143 @@ class LeagueViewModelTest {
 
     @Nested
     @Timeout(120)
+    inner class InspectingTheTeamsOffered {
+
+        @Test
+        fun openingTheDetailShowsTheSquadOfThatTeamAndKeepsTheSelection() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            val selected = firstTeamOffered(choosing)
+            val other = secondTeamOffered(choosing)
+
+            model.openTeamDetail(other)
+            settle()
+
+            val sheet = stateAs<TeamSheet>()
+            assertThat(sheet.squad.teamName()).isEqualTo(other)
+            assertThat(sheet.choosing?.selectedTeam).isEqualTo(selected)
+        }
+
+        @Test
+        fun backFromTheDetailReturnsToTheListWithTheSameSelection() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            val selected = firstTeamOffered(choosing)
+            model.openTeamDetail(secondTeamOffered(choosing))
+            settle()
+
+            model.back()
+            settle()
+
+            val returned = stateAs<ChoosingTeam>()
+            assertThat(returned.selectedTeam).isEqualTo(selected)
+            assertThat(returned.choice).isEqualTo(choosing.choice)
+        }
+
+        @Test
+        fun aPlayerOfTheDetailOpensItsDetailAndBackReturnsToTheSquadDetail() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            val other = secondTeamOffered(choosing)
+            model.openTeamDetail(other)
+            settle()
+            val sheet = stateAs<TeamSheet>()
+            val listed = sheet.squad.groups().first().players().first()
+
+            model.openPlayer(listed.index())
+            settle()
+            val detail = stateAs<PlayerSheet>()
+            model.back()
+            settle()
+
+            assertThat(detail.player.name()).isEqualTo(listed.name())
+            assertThat(detail.player.stars()).isEqualTo(listed.stars())
+            assertThat(state()).isEqualTo(sheet)
+        }
+
+        @Test
+        fun anIndexOutsideTheRosterOfTheDetailIsIgnored() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            model.openTeamDetail(secondTeamOffered(choosing))
+            settle()
+            val sheet = stateAs<TeamSheet>()
+
+            model.openPlayer(-1)
+            model.openPlayer(OUTSIDE_ROSTER_INDEX)
+            settle()
+
+            assertThat(state()).isEqualTo(sheet)
+        }
+
+        @Test
+        fun aNameThatIsNotOfferedDoesNotOpenTheDetail() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            val before = state()
+
+            model.openTeamDetail("Squadra Inesistente")
+            settle()
+
+            assertThat(before).isEqualTo(choosing.copy(selectedTeam = firstTeamOffered(choosing)))
+            assertThat(state()).isEqualTo(before)
+        }
+
+        @Test
+        fun choosingTheTeamOfTheDetailSelectsItAndReturnsToTheList() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            val other = secondTeamOffered(choosing)
+            model.openTeamDetail(other)
+            settle()
+
+            model.chooseSheetTeam()
+            settle()
+
+            assertThat(stateAs<ChoosingTeam>().selectedTeam).isEqualTo(other)
+        }
+
+        @Test
+        fun confirmingAfterTheDetailStartsTheSeasonWithTheSelectedTeam() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            val selected = firstTeamOffered(choosing)
+            model.openTeamDetail(secondTeamOffered(choosing))
+            settle()
+            model.back()
+            settle()
+
+            model.confirmTeam()
+            settle()
+
+            assertThat(stateAs<Home>().home.teamName()).isEqualTo(selected)
+            assertThat(repository.savedSeason().league().userTeamName()).isEqualTo(selected)
+        }
+
+        @Test
+        fun theDetailOfAnotherTeamCanBeOpenedAfterComingBack() {
+            val choosing = chooseFirstTeamOfAFreshLeague()
+            val first = firstTeamOffered(choosing)
+            val second = secondTeamOffered(choosing)
+            model.openTeamDetail(second)
+            settle()
+            model.back()
+            settle()
+
+            model.openTeamDetail(first)
+            settle()
+
+            assertThat(stateAs<TeamSheet>().squad.teamName()).isEqualTo(first)
+        }
+
+        @Test
+        fun theDetailOfTheUserSquadDoesNotOfferTheChoiceOfTheTeam() {
+            openHomeOnSavedSeason()
+            model.openSquad()
+            settle()
+
+            model.chooseSheetTeam()
+            settle()
+
+            assertThat(stateAs<TeamSheet>().choosing).isNull()
+        }
+    }
+
+    @Nested
+    @Timeout(120)
     inner class ContinuingASavedSeason {
 
         @Test
@@ -508,8 +660,8 @@ class LeagueViewModelTest {
             settle()
             val sheet = stateAs<TeamSheet>()
 
-            sheet.squad.players().forEach { listed ->
-                model.openPlayer(listed.rosterIndex())
+            sheet.squad.groups().flatMap { group -> group.players() }.forEach { listed ->
+                model.openPlayer(listed.index())
                 settle()
                 val detail = stateAs<PlayerSheet>()
                 assertThat(detail.player.name()).isEqualTo(listed.name())
@@ -545,7 +697,7 @@ class LeagueViewModelTest {
             settle()
             val sheet = stateAs<TeamSheet>()
 
-            model.openPlayer(sheet.squad.players().size)
+            model.openPlayer(sheet.squad.groups().sumOf { group -> group.players().size })
             model.openPlayer(-1)
             settle()
 
@@ -628,7 +780,7 @@ class LeagueViewModelTest {
             model.abandonMatch()
             model.confirmExitWithoutSave()
             model.cancelExit()
-            model.finishMatch("${KEY_PREFIX}1-1", Score(1, 0))
+            model.finishMatch("${KEY_PREFIX}1-1", summaryOf(Score(1, 0)))
             settle()
 
             assertThat(state()).isEqualTo(home)
@@ -697,6 +849,27 @@ class LeagueViewModelTest {
         }
 
         @Test
+        fun playStartsNoMatchWhenTheRememberedLineupHasAnUnavailableStarter() {
+            val userTeam = bundledLeague.groups().first().teamNames().first()
+            val league = bundledLeague.withUserTeam(userTeam)
+            val draft = NaturalLineups.draftFor(league.teamNamed(userTeam).squad())
+            val starter = draft.letters().entries.first { entry -> entry.value != LineupLetter.RESERVE }.key
+            val absences = Absences.none().with(userTeam, starter.name(), Absence(AbsenceCause.INJURED, 99))
+            val season = Season(league, emptyList(), absences)
+            season.confirmUserLineup(draft, emptyList())
+            newModel(season)
+            model.continueSaved()
+            settle()
+            model.openNextMatch()
+
+            model.play()
+            settle()
+
+            val nextMatch = stateAs<NextMatch>()
+            assertThat(nextMatch.home.lineupReady()).isFalse()
+        }
+
+        @Test
         fun playFromTheHomeOrWhilePlayingDoesNothing() {
             val home = openHomeOnSavedSeason()
             model.play()
@@ -743,6 +916,7 @@ class LeagueViewModelTest {
             model.selectTeam(firstTeamOffered(stateAs<ChoosingTeam>()))
             model.confirmTeam()
             model.openNextMatch()
+            confirmTheNaturalLineupFromTheNextMatch()
             model.play()
             settle()
             val third = stateAs<Playing>()
@@ -793,7 +967,7 @@ class LeagueViewModelTest {
         fun theResultDeliveredByAnotherThreadClosesAndSavesTheRoundWithNobodyObservingTheState() {
             val playing = openPlaying()
 
-            val delivering = thread { model.finishMatch(playing.matchKey, Score(2, 1)) }
+            val delivering = thread { model.finishMatch(playing.matchKey, summaryOf(Score(2, 1))) }
             delivering.join(WAIT_MILLIS)
             settle()
 
@@ -804,10 +978,43 @@ class LeagueViewModelTest {
         }
 
         @Test
+        fun theDeliveredSummaryCarriesItsIncidentsToTheRoundClosing() {
+            val playing = openPlaying()
+            val incident = incidentOfTheUserSideIn(playing.match)
+
+            model.finishMatch(playing.matchKey, summaryWith(listOf(incident)))
+            settle()
+
+            val userTeamName = userSquadOf(playing.match).name()
+            val expected = listOf(TeamIncident(userTeamName, incident))
+            assertThat(closer.calls.single().userResult.incidents()).isEqualTo(expected)
+        }
+
+        @Test
+        fun theRealSimulatorRegistersTheIncidentsOfTheDeliveredSummaryInTheSavedSeason() {
+            newModelWithRealSimulator(seasonWithUser(), LeagueSimulator.standard())
+            model.continueSaved()
+            model.openNextMatch()
+            model.play()
+            settle()
+            val playing = stateAs<Playing>()
+            val incident = incidentOfTheUserSideIn(playing.match)
+
+            model.finishMatch(playing.matchKey, summaryWith(listOf(incident)))
+            model.leaveResult()
+            settle()
+
+            val userTeamName = userSquadOf(playing.match).name()
+            val absence = repository.savedSeason().absences().of(userTeamName, incident.player().name())
+            assertThat(absence).isPresent()
+            assertThat(absence.get().cause()).isEqualTo(AbsenceCause.INJURED)
+        }
+
+        @Test
         fun theRoundIsPublishedAsInProgressBeforeTheSimulationRuns() {
             val playing = openPlaying()
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             settle()
 
             val expected = playing.copy(roundClosing = RoundClosing.IN_PROGRESS)
@@ -818,8 +1025,8 @@ class LeagueViewModelTest {
         fun theSameResultDeliveredTwiceClosesOneRound() {
             val playing = openPlaying()
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             settle()
 
             assertThat(closer.calls).hasSize(1)
@@ -834,7 +1041,7 @@ class LeagueViewModelTest {
             val deliveries = List(2) {
                 thread {
                     gate.await(WAIT_SECONDS, TimeUnit.SECONDS)
-                    model.finishMatch(playing.matchKey, Score(1, 0))
+                    model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
                 }
             }
             gate.countDown()
@@ -850,7 +1057,7 @@ class LeagueViewModelTest {
             val first = openPlaying()
             val second = replay()
 
-            model.finishMatch(first.matchKey, Score(5, 0))
+            model.finishMatch(first.matchKey, summaryOf(Score(5, 0)))
             settle()
 
             assertThat(state()).isSameAs(second)
@@ -866,7 +1073,7 @@ class LeagueViewModelTest {
             settle()
             val home = state()
 
-            model.finishMatch(first.matchKey, Score(5, 0))
+            model.finishMatch(first.matchKey, summaryOf(Score(5, 0)))
             settle()
             assertThat(state()).isSameAs(home)
             assertThat(closer.calls).isEmpty()
@@ -875,7 +1082,7 @@ class LeagueViewModelTest {
             model.play()
             settle()
             val second = stateAs<Playing>()
-            model.finishMatch(second.matchKey, Score(3, 0))
+            model.finishMatch(second.matchKey, summaryOf(Score(3, 0)))
             settle()
 
             assertThat(closer.calls.single().userResult).isEqualTo(second.match.resultWith(Score(3, 0)))
@@ -885,7 +1092,7 @@ class LeagueViewModelTest {
         @Test
         fun leavingTheResultAfterTheClosureOpensTheHomeAtTheNextRound() {
             val playing = openPlaying()
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
 
             model.leaveResult()
             settle()
@@ -898,7 +1105,7 @@ class LeagueViewModelTest {
         @Test
         fun abandoningAfterTheClosureLeadsToTheSameHomeAsLeavingTheResult() {
             val playing = openPlaying()
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
 
             model.abandonMatch()
             settle()
@@ -911,7 +1118,7 @@ class LeagueViewModelTest {
             val playing = openPlaying()
             closer.failure = IllegalArgumentException("simulation failed")
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             settle()
 
             assertThat(state()).isEqualTo(playing.copy(roundClosing = RoundClosing.FAILED))
@@ -922,7 +1129,7 @@ class LeagueViewModelTest {
         fun leavingAfterAFailedSimulationShowsTheRoundErrorAndBackReturnsToTheSameRound() {
             val playing = openPlaying()
             closer.failure = IllegalArgumentException("simulation failed")
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
 
             model.leaveResult()
             settle()
@@ -937,7 +1144,7 @@ class LeagueViewModelTest {
         fun abandoningAfterAFailedSimulationShowsTheRoundError() {
             val playing = openPlaying()
             closer.failure = IllegalArgumentException("simulation failed")
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
 
             model.abandonMatch()
             settle()
@@ -949,14 +1156,14 @@ class LeagueViewModelTest {
         fun theMatchCanBePlayedAgainAfterAFailedSimulation() {
             val playing = openPlaying()
             closer.failure = IllegalArgumentException("simulation failed")
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             model.leaveResult()
             model.back()
             settle()
             closer.failure = null
 
             val replayed = replay()
-            model.finishMatch(replayed.matchKey, Score(1, 0))
+            model.finishMatch(replayed.matchKey, summaryOf(Score(1, 0)))
             settle()
 
             assertThat(state()).isEqualTo(replayed.copy(roundClosing = RoundClosing.DONE))
@@ -968,7 +1175,7 @@ class LeagueViewModelTest {
             val playing = openPlaying()
             repository.failSaving(1)
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             model.leaveResult()
             settle()
 
@@ -981,14 +1188,14 @@ class LeagueViewModelTest {
         fun theWarningDisappearsAtTheFirstSuccessfulSave() {
             val playing = openPlaying()
             repository.failSaving(1)
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             model.leaveResult()
             model.openNextMatch()
             model.play()
             settle()
             val second = stateAs<Playing>()
 
-            model.finishMatch(second.matchKey, Score(0, 0))
+            model.finishMatch(second.matchKey, summaryOf(Score(0, 0)))
             model.leaveResult()
             settle()
 
@@ -1008,7 +1215,7 @@ class LeagueViewModelTest {
             settle()
             val playing = stateAs<Playing>()
 
-            model.finishMatch(playing.matchKey, Score(3, 2))
+            model.finishMatch(playing.matchKey, summaryOf(Score(3, 2)))
             model.leaveResult()
             settle()
 
@@ -1026,7 +1233,7 @@ class LeagueViewModelTest {
         fun theCommandsAreServedOnTheWorkerThreadAndNotOnTheCallingOne() {
             val playing = openPlaying()
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             settle()
 
             val workerThread = workerThread()
@@ -1055,7 +1262,7 @@ class LeagueViewModelTest {
             val release = occupyTheWorker()
 
             model.leaveResult()
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             release.countDown()
             settle()
 
@@ -1063,7 +1270,7 @@ class LeagueViewModelTest {
             assertThat(closer.calls).isEmpty()
             assertThat(repository.saveAttemptCount).isZero()
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             settle()
             assertThat(closer.calls).isEmpty()
         }
@@ -1073,7 +1280,7 @@ class LeagueViewModelTest {
             val playing = openPlaying()
             val release = occupyTheWorker()
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             model.leaveResult()
             release.countDown()
             settle()
@@ -1090,7 +1297,7 @@ class LeagueViewModelTest {
             val playing = openPlaying()
             val release = occupyTheWorker()
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             model.abandonMatch()
             release.countDown()
             settle()
@@ -1105,7 +1312,7 @@ class LeagueViewModelTest {
             closer.failure = IllegalArgumentException("simulation failed")
             val release = occupyTheWorker()
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             model.leaveResult()
             release.countDown()
             settle()
@@ -1122,7 +1329,7 @@ class LeagueViewModelTest {
             closer.failure = IllegalArgumentException("simulation failed")
             val release = occupyTheWorker()
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             model.abandonMatch()
             release.countDown()
             settle()
@@ -1136,7 +1343,7 @@ class LeagueViewModelTest {
             repository.failSaving(1)
             val release = occupyTheWorker()
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             model.leaveResult()
             release.countDown()
             settle()
@@ -1176,7 +1383,7 @@ class LeagueViewModelTest {
             val playing = openPlaying()
             repository.failSaving(1) { IllegalStateException("save broke") }
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             settle()
             assertThat(state()).isEqualTo(playing.copy(roundClosing = RoundClosing.DONE))
 
@@ -1191,7 +1398,7 @@ class LeagueViewModelTest {
             val playing = openPlaying()
             closer.failure = RuntimeException("sim broke")
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             settle()
             assertThat(state()).isEqualTo(playing.copy(roundClosing = RoundClosing.FAILED))
 
@@ -1233,7 +1440,7 @@ class LeagueViewModelTest {
             val playing = openPlaying()
             closer.failure = NoClassDefFoundError("missing")
 
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             settle()
 
             assertThat(state()).isEqualTo(playing.copy(roundClosing = RoundClosing.FAILED))
@@ -1281,7 +1488,7 @@ class LeagueViewModelTest {
         fun afterAFailedClosureAndAFailedLoadNoFinalStateIsTransient() {
             val playing = openPlaying()
             closer.failure = RuntimeException("sim broke")
-            model.finishMatch(playing.matchKey, Score(1, 0))
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             settle()
             assertThat(isTransient(state())).isFalse()
 
@@ -1402,7 +1609,7 @@ class LeagueViewModelTest {
                 settle()
                 val playing = stateAs<Playing>()
                 closer.failure = IllegalArgumentException("simulation failed")
-                model.finishMatch(playing.matchKey, Score(1, 0))
+                model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
                 model.leaveResult()
             }
         }
@@ -1436,11 +1643,22 @@ class LeagueViewModelTest {
 
         private fun homeWithAFailedSave(): Home {
             chooseFirstTeamOfAFreshLeague()
-            repository.failSaving(2)
+            repository.failSaving(3)
             model.confirmTeam()
+            model.openNextMatch()
+            confirmTheNaturalLineupFromTheNextMatch()
+            model.back()
             settle()
             return stateAs()
         }
+    }
+
+    private fun userSquadOf(match: UserMatch): Squad =
+        if (match.userSide() == MatchSide.HOME) match.home() else match.away()
+
+    private fun incidentOfTheUserSideIn(match: UserMatch): MatchIncident.Injured {
+        val injured = userSquadOf(match).players().first()
+        return MatchIncident.Injured(match.userSide(), injured, InjurySeverity.LIGHT)
     }
 
     private fun newModel(saved: Season? = null, presenter: LeaguePresenter = LeaguePresenter.italian()) {
@@ -1488,7 +1706,7 @@ class LeagueViewModelTest {
 
     private fun send(command: String, playing: Playing) {
         when (command) {
-            "finish" -> model.finishMatch(playing.matchKey, Score(1, 0))
+            "finish" -> model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
             "leave" -> model.leaveResult()
             "abandon" -> model.abandonMatch()
             else -> error("unknown command $command")
@@ -1498,6 +1716,9 @@ class LeagueViewModelTest {
     private fun firstTeamOffered(choosing: ChoosingTeam): String =
         choosing.choice.groups().first().teams().first().teamName()
 
+    private fun secondTeamOffered(choosing: ChoosingTeam): String =
+        choosing.choice.groups().flatMap { group -> group.teams() }[1].teamName()
+
     private fun chooseFirstTeamOfAFreshLeague(): ChoosingTeam {
         newModel()
         model.start(LeagueStart.BUNDLED)
@@ -1506,6 +1727,18 @@ class LeagueViewModelTest {
         model.selectTeam(firstTeamOffered(offered))
         settle()
         return offered
+    }
+
+    private fun confirmTheNaturalLineupFromTheNextMatch() {
+        model.openLineup()
+        settle()
+        val lineup = stateAs<Lineup>()
+        NaturalLineups.assignmentsOf(lineup.desk).forEach { assignment ->
+            model.selectLetter(assignment.second)
+            model.tapPlayer(assignment.first)
+        }
+        model.confirmLineup()
+        settle()
     }
 
     private fun openHomeOnSavedSeason(closedRounds: Int = 0): Home {

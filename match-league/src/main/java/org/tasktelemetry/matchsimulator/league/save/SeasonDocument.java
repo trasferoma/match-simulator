@@ -16,9 +16,13 @@ record SeasonDocument(
         @JsonProperty("seed") Long seed,
         @JsonProperty("userTeam") String userTeam,
         @JsonProperty("groups") List<GroupEntry> groups,
-        @JsonProperty("closedRounds") List<ClosedRoundEntry> closedRounds) {
+        @JsonProperty("closedRounds") List<ClosedRoundEntry> closedRounds,
+        @JsonProperty("absences") List<AbsenceEntry> absences,
+        @JsonProperty("userLineup") LineupEntry userLineup) {
 
-    static final int FORMAT_VERSION = 1;
+    static final int FORMAT_VERSION = 2;
+    static final int OLDEST_READABLE_VERSION = 1;
+    static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
 
     @JsonCreator
     SeasonDocument {
@@ -70,6 +74,35 @@ record SeasonDocument(
 
         @JsonCreator
         ResultEntry {
+        }
+    }
+
+    record AbsenceEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("player") String player,
+            @JsonProperty("cause") String cause,
+            @JsonProperty("returnRound") Integer returnRound) {
+
+        @JsonCreator
+        AbsenceEntry {
+        }
+    }
+
+    record LineupEntry(
+            @JsonProperty("formation") String formation,
+            @JsonProperty("letters") List<LetterEntry> letters) {
+
+        @JsonCreator
+        LineupEntry {
+        }
+    }
+
+    record LetterEntry(
+            @JsonProperty("player") String player,
+            @JsonProperty("letter") String letter) {
+
+        @JsonCreator
+        LetterEntry {
         }
     }
 }

@@ -30,6 +30,7 @@ import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutRequest
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
+import org.tasktelemetry.matchsimulator.android.theme.RetroText
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.narration.PitchView
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
@@ -170,7 +171,7 @@ private fun ScoreAndMinute(pitch: PitchView) {
         modifier = Modifier.padding(horizontal = MatchTheme.dimensions.spacing),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(score, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        RetroText(score, style = MaterialTheme.typography.headlineMedium)
         Text(minute, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
     }
 }

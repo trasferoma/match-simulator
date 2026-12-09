@@ -86,6 +86,7 @@ private fun startedMatchFor(request: MatchRequest, onMatchOver: (MatchResult) ->
         request.viewMode,
         onMatchOver,
         request.starRater,
+        request.selections,
     )
     return viewModel
 }

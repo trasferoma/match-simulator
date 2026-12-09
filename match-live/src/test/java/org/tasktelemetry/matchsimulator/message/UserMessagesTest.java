@@ -8,6 +8,7 @@ import java.io.StringReader;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.narration.StyleAbbreviation;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
@@ -40,6 +41,11 @@ class UserMessagesTest {
     void everySectorAndEveryPlayStyleHasItsItalianWord() {
         assertThat(Role.values()).allSatisfy(role -> assertThat(italian.text(role)).isNotBlank());
         assertThat(PlayStyle.values()).allSatisfy(style -> assertThat(italian.text(style)).isNotBlank());
+    }
+
+    @Test
+    void everyLineupLetterHasItsItalianSymbol() {
+        assertThat(LineupLetter.values()).allSatisfy(letter -> assertThat(italian.text(letter)).hasSize(1));
     }
 
     @Test

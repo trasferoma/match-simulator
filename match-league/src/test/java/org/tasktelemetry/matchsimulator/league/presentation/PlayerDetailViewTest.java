@@ -62,6 +62,12 @@ class PlayerDetailViewTest {
     }
 
     @Test
+    void aNullAgeLineIsRejected() {
+        assertThatNullPointerException().isThrownBy(() -> new PlayerDetailView("Rossi", "portiere", null, 3, 5,
+                "Chiave", List.of(KEY), "Altre", List.of(), ""));
+    }
+
+    @Test
     void aSkillValueMustNotExceedTheMaximum() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new PlayerSkillView("Tiro", 101, 100))

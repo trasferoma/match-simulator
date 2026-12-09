@@ -3,6 +3,8 @@ package org.tasktelemetry.matchsimulator.narration;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
+import org.tasktelemetry.matchsimulator.coach.lineup.LineupChoice;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
@@ -37,6 +39,20 @@ public final class ReferenceChronicle {
         Squad home = reader.read(homeFile);
         Squad away = reader.read(awayFile);
         return MatchPreparation.standard().prepare(home, away);
+    }
+
+    public static PreparedMatch prepareWithBenchOf(Path homeFile, Path awayFile, int maximumBenchSize) {
+        TeamFileReader reader = TeamFileReader.italian();
+        Squad home = reader.read(homeFile);
+        Squad away = reader.read(awayFile);
+        CoachConfig defaults = CoachConfig.defaults();
+        CoachConfig config = new CoachConfig(defaults.assessment(), defaults.bandResponses(), defaults.formations(),
+                defaults.styleScale(), defaults.sectorLimits(), maximumBenchSize, defaults.timing(),
+                defaults.resultTiming(), defaults.flow(), defaults.sectorStrain(), defaults.tacticalReading(),
+                defaults.substitutions(), defaults.fatigueResponse());
+        LineupChoice lineupChoice = new LineupChoice(config);
+        MatchPreparation preparation = new MatchPreparation(lineupChoice, config);
+        return preparation.prepare(home, away);
     }
 
     public static List<MatchEvent> play(Path homeFile, Path awayFile, long seed) {

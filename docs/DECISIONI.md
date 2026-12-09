@@ -137,6 +137,15 @@ Nelle «SPEC» è la specifica della prima versione, `C:\build\git\spec\match-mi
   salva.** Perché: classifica, calendario, risultati, salvataggio e spareggi usano il nome come chiave; una forma salvata
   a parte potrebbe non coincidere più con il nome, e i salvataggi esistenti restano validi senza cambiare formato.
   Fonte: specifica «nomi delle squadre»; `TeamShortNameConverter`, `TeamNameSelector`.
+- **D67. Ciò che dura da una partita all'altra (assenze, formazione ricordata) vive nel campionato ed è derivato dagli
+  eventi; il motore non conosce le giornate.** Perché: il motore resta una partita sola (D8) e un nuovo stato fra le
+  partite, come stanchezza o forma, si aggiunge nel campionato e si ricostruisce dagli eventi (D9) senza toccarlo.
+  Fonte: `spec-formazione-lettere-disponibilita.md` (decisione dell'utente del 2026-12-08); `Season`, `Absences`.
+- **D68. Una scelta dell'utente che non si può più eseguire non viene sostituita in silenzio dall'automatismo:** si
+  libera solo il posto colpito e si chiede all'utente di correggerlo; finché non lo fa, l'azione non parte. Perché: una
+  partita partita con modulo e atteggiamento scelti dall'allenatore automatico, senza che l'utente lo sapesse, lo ha
+  privato di una decisione che era sua. Fonte: decisione dell'utente del 2026-12-08; `UserMatchPlanner`,
+  `UserLineupReadiness`, `LineupDesk`.
 
 ### Tecnologia
 

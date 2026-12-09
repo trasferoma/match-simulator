@@ -51,6 +51,10 @@ public sealed interface EventDetail {
         return new PlayerRemoved(deploymentAfter);
     }
 
+    static EventDetail injury(InjurySeverity severity, InjuryOrigin origin, Deployment deploymentAfter) {
+        return new PlayerInjured(severity, origin, deploymentAfter);
+    }
+
     static EventDetail fatigue(FatigueBand band) {
         return new Fatigue(band);
     }
@@ -149,6 +153,16 @@ public sealed interface EventDetail {
 
         public PlayerRemoved {
             Objects.requireNonNull(deploymentAfter, "deployment after the removal must not be null");
+        }
+    }
+
+    record PlayerInjured(InjurySeverity severity, InjuryOrigin origin, Deployment deploymentAfter)
+            implements EventDetail {
+
+        public PlayerInjured {
+            Objects.requireNonNull(severity, "injury severity must not be null");
+            Objects.requireNonNull(origin, "injury origin must not be null");
+            Objects.requireNonNull(deploymentAfter, "deployment after the injury must not be null");
         }
     }
 

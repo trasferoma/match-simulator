@@ -27,7 +27,7 @@ class MatchViewModelMatchOverTest {
     private val config: HighlightsConfig = HighlightsConfigReader().readDefault()
     private val home = ExampleTeams.home()
     private val away = ExampleTeams.away()
-    private val noFullMatch = FullMatchGame { _, _, _, _, _ -> error("the full match is not played in this test") }
+    private val noFullMatch = FullMatchGame { _, _, _, _, _, _ -> error("the full match is not played in this test") }
     private val deliveries = CopyOnWriteArrayList<Delivery>()
 
     @BeforeEach
@@ -102,7 +102,7 @@ class MatchViewModelMatchOverTest {
 
     @Test
     fun anEngineThatFailsAfterWritingStepsDeliversNothingAndShowsTheFailure() = runTest(main) {
-        val failingGame = HighlightsGame { _, _, _, listener, _ ->
+        val failingGame = HighlightsGame { _, _, _, _, listener, _ ->
             listener.segmentNarrated(ScriptedSegments.frameAt(1))
             listener.segmentNarrated(ScriptedSegments.stopWithAGoal())
             throw IllegalStateException("the engine broke")
@@ -126,7 +126,7 @@ class MatchViewModelMatchOverTest {
     }
 
     private fun scriptedGame(summary: MatchSummary, engineFinished: AtomicBoolean = AtomicBoolean(false)) =
-        HighlightsGame { _, _, _, listener, _ ->
+        HighlightsGame { _, _, _, _, listener, _ ->
             listener.segmentNarrated(ScriptedSegments.frameAt(1))
             listener.segmentNarrated(ScriptedSegments.stopWithAGoal())
             listener.chronicleFinished()

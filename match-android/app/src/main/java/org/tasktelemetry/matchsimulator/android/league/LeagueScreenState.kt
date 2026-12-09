@@ -1,7 +1,9 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
+import org.tasktelemetry.matchsimulator.league.presentation.LineupView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.StandingsBoardView
@@ -34,7 +36,12 @@ sealed interface LeagueScreenState {
 
     data class LoadFailed(val problem: LoadProblem, val detail: String) : LeagueScreenState
 
-    data class ChoosingTeam(val choice: TeamChoiceView, val selectedTeam: String?) : LeagueScreenState
+    data class ChoosingTeam(
+        val choice: TeamChoiceView,
+        val selectedTeam: String?,
+        val selectedGroup: Int = 0,
+        val confirmationRequested: Boolean = false,
+    ) : LeagueScreenState
 
     data class Home(
         val home: LeagueHomeView,
@@ -44,11 +51,19 @@ sealed interface LeagueScreenState {
 
     data class Standings(val board: StandingsBoardView, val selectedTable: Int) : LeagueScreenState
 
-    data class TeamSheet(val squad: SquadView) : LeagueScreenState
+    data class TeamSheet(val squad: SquadView, val choosing: ChoosingTeam? = null) : LeagueScreenState
 
-    data class PlayerSheet(val player: PlayerDetailView, val squad: SquadView) : LeagueScreenState
+    data class PlayerSheet(
+        val player: PlayerDetailView,
+        val squad: SquadView,
+        val choosing: ChoosingTeam? = null,
+    ) : LeagueScreenState
+
+    data class LineupPlayerSheet(val player: PlayerDetailView, val lineup: Lineup) : LeagueScreenState
 
     data class NextMatch(val home: LeagueHomeView, val viewMode: MatchViewMode) : LeagueScreenState
+
+    data class Lineup(val desk: LineupDesk, val view: LineupView, val viewMode: MatchViewMode) : LeagueScreenState
 
     data class Playing(
         val match: UserMatch,

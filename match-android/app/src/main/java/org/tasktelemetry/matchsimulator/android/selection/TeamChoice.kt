@@ -23,11 +23,27 @@ data class TeamChoice(
 
     fun canPlayWith(teams: List<BundledTeam>): Boolean = homeIn(teams) != null && awayIn(teams) != null
 
-    fun requestFor(teams: List<BundledTeam>, seed: Long): MatchRequest? {
+    fun requestFor(
+        teams: List<BundledTeam>,
+        seed: Long,
+        selections: MatchSelections = MatchSelections.free(),
+    ): MatchRequest? {
         val home = homeIn(teams) ?: return null
         val away = awayIn(teams) ?: return null
-        return MatchRequest(home.squad, away.squad, seed, controlledSide, viewMode)
+        return MatchRequest(home.squad, away.squad, seed, controlledSide, viewMode, selections = selections)
     }
+
+    fun guidedTeam(teams: List<BundledTeam>): GuidedTeam? {
+        val side = controlledSide ?: return null
+        val team = teamOn(side, teams) ?: return null
+        return GuidedTeam(team.squad, side)
+    }
+
+    private fun teamOn(side: MatchSide, teams: List<BundledTeam>): BundledTeam.Valid? =
+        when (side) {
+            MatchSide.HOME -> homeIn(teams)
+            MatchSide.AWAY -> awayIn(teams)
+        }
 
     private fun homeIn(teams: List<BundledTeam>): BundledTeam.Valid? = validTeamIn(teams, homeFileName)
 

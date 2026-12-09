@@ -126,6 +126,8 @@ class LeaguePresenterTest {
         assertThat(view.roundHeading()).isEqualTo("Giornata 1");
         assertThat(view.nextMatchLine()).isEqualTo("Prossima partita: in casa contro Verdi");
         assertThat(view.seasonOver()).isFalse();
+        assertThat(view.lineupLine()).isEqualTo("Formazione da completare");
+        assertThat(view.lineupReady()).isFalse();
     }
 
     @Test
@@ -150,6 +152,8 @@ class LeaguePresenterTest {
         assertThat(view.roundHeading()).isEqualTo("Fine stagione");
         assertThat(view.nextMatchLine()).isEqualTo("Stagione finita: 4° posto in Serie A");
         assertThat(view.seasonOver()).isTrue();
+        assertThat(view.lineupLine()).isEmpty();
+        assertThat(view.lineupReady()).isFalse();
     }
 
     @Test
@@ -258,9 +262,9 @@ class LeaguePresenterTest {
         assertThat(view.coachLine()).isEqualTo("Allenatore: Rossi coach");
         assertThat(view.ambitionLabel()).isEqualTo("punta alla miglior posizione");
         assertThat(view.maxStars()).isEqualTo(StarRater.MAX_STARS);
-        assertThat(view.players()).extracting(SquadPlayerView::name)
+        assertThat(rosterLines(view)).extracting(SquadPlayerView::name)
                 .containsExactly("Rossi goalkeeper", "Rossi defender", "Rossi midfielder", "Rossi forward");
-        assertThat(view.players()).extracting(SquadPlayerView::roleLabel)
+        assertThat(rosterLines(view)).extracting(SquadPlayerView::roleLabel)
                 .containsExactly("portiere", "difensore", "centrocampista", "attaccante");
     }
 
@@ -274,7 +278,7 @@ class LeaguePresenterTest {
         List<Integer> expected = squad.players().stream()
                 .map(starRater::starsOf)
                 .toList();
-        assertThat(view.players()).extracting(SquadPlayerView::stars).containsExactlyElementsOf(expected);
+        assertThat(rosterLines(view)).extracting(SquadPlayerView::stars).containsExactlyElementsOf(expected);
     }
 
     @Test
@@ -322,9 +326,9 @@ class LeaguePresenterTest {
 
         SquadView view = presenter.squad(season);
 
-        assertThat(view.players()).hasSize(18);
-        for (SquadPlayerView line : view.players()) {
-            Player player = squad.players().get(line.rosterIndex());
+        assertThat(rosterLines(view)).hasSize(18);
+        for (SquadPlayerView line : rosterLines(view)) {
+            Player player = squad.players().get(line.index());
             assertThat(line.name()).isEqualTo(player.name());
             assertThat(line.roleLabel()).isEqualTo(roleWording.describe(player.role()));
             assertThat(line.stars()).isEqualTo(starRater.starsOf(player));
@@ -337,7 +341,7 @@ class LeaguePresenterTest {
 
         SquadView view = presenter.squad(season);
 
-        assertThat(view.players()).extracting(SquadPlayerView::roleLabel)
+        assertThat(rosterLines(view)).extracting(SquadPlayerView::roleLabel)
                 .containsExactly("portiere", "difensore", "centrocampista", "centrocampista", "attaccante",
                         "attaccante", "attaccante");
     }
@@ -350,7 +354,7 @@ class LeaguePresenterTest {
 
         SquadView view = presenter.squad(season);
 
-        assertThat(view.players()).extracting(SquadPlayerView::name)
+        assertThat(rosterLines(view)).extracting(SquadPlayerView::name)
                 .containsSubsequence("M forte", "M debole")
                 .containsSubsequence("F forte", "F debole 1");
     }
@@ -361,7 +365,7 @@ class LeaguePresenterTest {
 
         SquadView view = presenter.squad(season);
 
-        assertThat(view.players()).extracting(SquadPlayerView::name)
+        assertThat(rosterLines(view)).extracting(SquadPlayerView::name)
                 .containsExactly("G debole", "D debole", "M forte", "M debole", "F forte", "F debole 1",
                         "F debole 2");
     }
@@ -372,10 +376,10 @@ class LeaguePresenterTest {
 
         SquadView view = presenter.squad(season);
 
-        assertThat(view.players()).extracting(SquadPlayerView::rosterIndex)
+        assertThat(rosterLines(view)).extracting(SquadPlayerView::index)
                 .containsExactlyInAnyOrder(0, 1, 2, 3, 4, 5, 6);
-        for (SquadPlayerView line : view.players()) {
-            PlayerDetailView detail = presenter.playerDetail(season, line.rosterIndex());
+        for (SquadPlayerView line : rosterLines(view)) {
+            PlayerDetailView detail = presenter.playerDetail(season, line.index());
             assertThat(detail.name()).isEqualTo(line.name());
         }
     }
@@ -411,7 +415,7 @@ class LeaguePresenterTest {
         League league = generatedLeague();
         String userTeamName = league.groups().get(1).teamNames().get(2);
         Season season = new Season(league.withUserTeam(userTeamName));
-        int playerCount = presenter.squad(season).players().size();
+        int playerCount = rosterLines(presenter.squad(season)).size();
 
         for (int index = 0; index < playerCount; index++) {
             PlayerDetailView view = presenter.playerDetail(season, index);
@@ -448,12 +452,26 @@ class LeaguePresenterTest {
         Squad squad = season.league().teamNamed(userTeamName).squad();
         SquadView squadView = presenter.squad(season);
 
-        for (SquadPlayerView line : squadView.players()) {
-            Player player = squad.players().get(line.rosterIndex());
-            PlayerDetailView detail = presenter.playerDetail(season, line.rosterIndex());
+        for (SquadPlayerView line : rosterLines(squadView)) {
+            Player player = squad.players().get(line.index());
+            PlayerDetailView detail = presenter.playerDetail(season, line.index());
             assertThat(detail.name()).isEqualTo(line.name());
             assertThat(detail.stars()).isEqualTo(starRater.starsOf(player));
             assertThat(detail.maxStars()).isEqualTo(StarRater.MAX_STARS);
+        }
+    }
+
+    @Test
+    void theDetailShowsTheAgeOfThePlayer() {
+        League league = generatedLeague();
+        String userTeamName = league.groups().get(1).teamNames().get(2);
+        Season season = new Season(league.withUserTeam(userTeamName));
+        Squad squad = season.league().teamNamed(userTeamName).squad();
+
+        for (int index = 0; index < squad.players().size(); index++) {
+            Player player = squad.players().get(index);
+            PlayerDetailView view = presenter.playerDetail(season, index);
+            assertThat(view.ageLine()).as(player.name()).isEqualTo("Età: " + player.age() + " anni");
         }
     }
 
@@ -546,9 +564,16 @@ class LeaguePresenterTest {
         return new StarRater(scale);
     }
 
+    private static List<SquadPlayerView> rosterLines(SquadView view) {
+        return view.groups().stream()
+                .flatMap(group -> group.players().stream())
+                .filter(line -> !line.youth())
+                .toList();
+    }
+
     private int starsOfRosterPlayer(Season season, int rosterIndex) {
-        return presenter.squad(season).players().stream()
-                .filter(line -> line.rosterIndex() == rosterIndex)
+        return rosterLines(presenter.squad(season)).stream()
+                .filter(line -> line.index() == rosterIndex)
                 .findFirst()
                 .orElseThrow()
                 .stars();
