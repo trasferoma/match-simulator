@@ -102,6 +102,16 @@
     <string name="league_preparing_saving">Salvataggio del campionato…</string>
     <string name="league_preparing_new_season">Preparazione della nuova stagione…</string>
 
+    <string name="league_generation_message">Attendi mentre viene creato l\'ambiente di gioco…</string>
+    <string name="league_generation_goalkeeper">Portiere</string>
+    <string name="league_generation_defender">Difensore</string>
+    <string name="league_generation_midfield">Centrocampo</string>
+    <string name="league_generation_forward">Attacco</string>
+    <string name="league_generation_series_a">Serie A</string>
+    <string name="league_generation_series_b">Serie B</string>
+    <string name="league_generation_series_c">Serie C</string>
+    <string name="league_generation_overall_percent">%1$d%%</string>
+
     <string name="league_load_failed_title">Il campionato salvato non si può caricare</string>
     <string name="league_load_no_user_team">Il campionato salvato non ha una squadra dell\'utente</string>
     <string name="league_file_untouched">Il file non è stato modificato.</string>

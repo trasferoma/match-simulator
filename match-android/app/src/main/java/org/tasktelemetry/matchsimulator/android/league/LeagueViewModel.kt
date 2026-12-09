@@ -17,6 +17,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Choosin
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.InstantResult
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LineupPlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
@@ -81,6 +82,8 @@ class LeagueViewModel(
     override fun cancelOverwrite() = enqueue(::keepSavedLeague)
 
     override fun continueSaved() = enqueue(::continueSavedLeague)
+
+    override fun finishGenerationIntro() = enqueue(::leaveGenerationIntro)
 
     override fun selectTeamGroup(index: Int) = enqueue { selectChoiceGroup(index) }
 
@@ -189,7 +192,13 @@ class LeagueViewModel(
         val league = newLeagues.create(kind)
         val teamChoice = presenter.teamChoice(league)
         pendingLeague = league
-        screen.value = ChoosingTeam(teamChoice, null)
+        val choosing = ChoosingTeam(teamChoice, null)
+        screen.value = LeagueGenerated(choosing)
+    }
+
+    private fun leaveGenerationIntro() {
+        val current = screen.value as? LeagueGenerated ?: return
+        screen.value = current.choosing
     }
 
     private fun continueSavedLeague() {
@@ -627,7 +636,7 @@ class LeagueViewModel(
 
     private fun goBack() {
         when (val current = screen.value) {
-            is Start, is Preparing, is Playing -> Unit
+            is Start, is Preparing, is LeagueGenerated, is Playing -> Unit
             is InstantResult -> showHome()
             is MatchRatingsSheet -> screen.value = current.returnTo
             is LoadFailed, is LeagueFailed -> returnToStart()

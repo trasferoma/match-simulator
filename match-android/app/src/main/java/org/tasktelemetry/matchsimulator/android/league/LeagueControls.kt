@@ -13,6 +13,8 @@ interface LeagueControls : LineupControls {
 
     fun continueSaved()
 
+    fun finishGenerationIntro()
+
     fun selectTeamGroup(index: Int)
 
     fun selectTeam(name: String)

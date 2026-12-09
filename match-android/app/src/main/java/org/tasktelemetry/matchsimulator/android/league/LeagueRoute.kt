@@ -34,7 +34,8 @@ private fun LeagueScreen(
 ) {
     when (state) {
         is LeagueScreenState.Start -> StartScreen(state, controls, onFriendly)
-        is LeagueScreenState.Preparing -> LeagueWaitingScreen(state)
+        is LeagueScreenState.Preparing -> PreparationScreen(state)
+        is LeagueScreenState.LeagueGenerated -> LeagueGenerationScreen(true, controls::finishGenerationIntro)
         is LeagueScreenState.LoadFailed -> LeagueErrorScreen(state)
         is LeagueScreenState.ChoosingTeam -> LeagueTeamChoiceScreen(state, controls)
         is LeagueScreenState.Home -> LeagueHomeScreen(state, controls)
@@ -51,6 +52,15 @@ private fun LeagueScreen(
         is LeagueScreenState.RoundFailed -> LeagueErrorScreen(state)
         is LeagueScreenState.LeagueFailed -> LeagueErrorScreen(state)
     }
+}
+
+@Composable
+private fun PreparationScreen(state: LeagueScreenState.Preparing) {
+    if (state.reason == Preparation.GENERATING) {
+        LeagueGenerationScreen(false) {}
+        return
+    }
+    LeagueWaitingScreen(state)
 }
 
 @Composable

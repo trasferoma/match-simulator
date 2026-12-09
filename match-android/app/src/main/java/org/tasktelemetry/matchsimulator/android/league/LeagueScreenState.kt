@@ -40,6 +40,8 @@ sealed interface LeagueScreenState {
 
     data class Preparing(val reason: Preparation) : LeagueScreenState
 
+    data class LeagueGenerated(val choosing: ChoosingTeam) : LeagueScreenState
+
     data class LoadFailed(val problem: LoadProblem, val detail: String) : LeagueScreenState
 
     data class ChoosingTeam(

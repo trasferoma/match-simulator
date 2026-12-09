@@ -17,6 +17,7 @@ import org.tasktelemetry.matchsimulator.android.NaturalLineups
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
@@ -205,8 +206,7 @@ class LeagueViewModelTest {
         fun aNewLeagueWithoutASaveGeneratesTheBundledLeagueAndOffersEveryTeam() {
             newModel()
 
-            model.start(LeagueStart.BUNDLED)
-            settle()
+            startAndSkipTheIntro(LeagueStart.BUNDLED)
 
             val choosing = stateAs<ChoosingTeam>()
             val expected = LeaguePresenter.italian().teamChoice(bundledLeague)
@@ -215,11 +215,66 @@ class LeagueViewModelTest {
         }
 
         @Test
+        fun theGeneratedLeagueIsShownWithTheIntroBeforeTheTeamChoice() {
+            newModel()
+
+            model.start(LeagueStart.BUNDLED)
+            settle()
+
+            val generated = stateAs<LeagueGenerated>()
+            val expected = LeaguePresenter.italian().teamChoice(bundledLeague)
+            assertThat(generated.choosing.choice).isEqualTo(expected)
+            assertThat(generated.choosing.selectedTeam).isNull()
+        }
+
+        @Test
+        fun finishingTheIntroOpensTheTeamChoiceCarriedByTheIntroState() {
+            newModel()
+            model.start(LeagueStart.BUNDLED)
+            settle()
+            val generated = stateAs<LeagueGenerated>()
+
+            model.finishGenerationIntro()
+            settle()
+
+            assertThat(state()).isEqualTo(generated.choosing)
+        }
+
+        @Test
+        fun finishingTheIntroOutsideTheIntroDoesNothing() {
+            newModel(seasonWithUser())
+            val start = state()
+
+            model.finishGenerationIntro()
+            settle()
+            assertThat(state()).isSameAs(start)
+
+            model.continueSaved()
+            settle()
+            val home = state()
+            model.finishGenerationIntro()
+            settle()
+            assertThat(state()).isSameAs(home)
+        }
+
+        @Test
+        fun backDuringTheIntroDoesNothing() {
+            newModel()
+            model.start(LeagueStart.BUNDLED)
+            settle()
+            val generated = state()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isSameAs(generated)
+        }
+
+        @Test
         fun aGeneratedLeagueUsesTheSeedOfTheGeneratorWhilePreparing() {
             newModel()
 
-            model.start(LeagueStart.GENERATED)
-            settle()
+            startAndSkipTheIntro(LeagueStart.GENERATED)
 
             val choosing = stateAs<ChoosingTeam>()
             val expected = LeaguePresenter.italian().teamChoice(sharedLeagueFactory.generated(SEED))
@@ -261,6 +316,9 @@ class LeagueViewModelTest {
             model.confirmOverwrite()
             settle()
 
+            assertThat(state()).isInstanceOf(LeagueGenerated::class.java)
+            model.finishGenerationIntro()
+            settle()
             assertThat(state()).isInstanceOf(ChoosingTeam::class.java)
             assertThat(repository.savedFileContent()).isEqualTo(before)
             assertThat(repository.saveAttemptCount).isZero()
@@ -279,8 +337,7 @@ class LeagueViewModelTest {
         @Test
         fun startingAgainOutsideTheStartScreenDoesNothing() {
             newModel()
-            model.start(LeagueStart.BUNDLED)
-            settle()
+            startAndSkipTheIntro(LeagueStart.BUNDLED)
             val choosing = state()
 
             model.start(LeagueStart.GENERATED)
@@ -328,8 +385,7 @@ class LeagueViewModelTest {
         @Test
         fun confirmingWithoutASelectedTeamDoesNothing() {
             newModel()
-            model.start(LeagueStart.BUNDLED)
-            settle()
+            startAndSkipTheIntro(LeagueStart.BUNDLED)
 
             model.confirmTeam()
             settle()
@@ -361,6 +417,7 @@ class LeagueViewModelTest {
             val before = repository.savedFileContent()
             model.start(LeagueStart.BUNDLED)
             model.confirmOverwrite()
+            model.finishGenerationIntro()
             settle()
 
             model.back()
@@ -939,6 +996,7 @@ class LeagueViewModelTest {
             model.back()
             model.start(LeagueStart.BUNDLED)
             model.confirmOverwrite()
+            model.finishGenerationIntro()
             settle()
             model.selectTeam(firstTeamOffered(stateAs<ChoosingTeam>()))
             model.confirmTeam()
@@ -1504,8 +1562,7 @@ class LeagueViewModelTest {
             assertThat(isTransient(state())).isFalse()
 
             model.back()
-            model.start(LeagueStart.BUNDLED)
-            settle()
+            startAndSkipTheIntro(LeagueStart.BUNDLED)
 
             assertThat(state()).isInstanceOf(ChoosingTeam::class.java)
             assertThat(isTransient(state())).isFalse()
@@ -1875,10 +1932,15 @@ class LeagueViewModelTest {
     private fun secondTeamOffered(choosing: ChoosingTeam): String =
         choosing.choice.groups().flatMap { group -> group.teams() }[1].teamName()
 
+    private fun startAndSkipTheIntro(kind: LeagueStart) {
+        model.start(kind)
+        model.finishGenerationIntro()
+        settle()
+    }
+
     private fun chooseFirstTeamOfAFreshLeague(): ChoosingTeam {
         newModel()
-        model.start(LeagueStart.BUNDLED)
-        settle()
+        startAndSkipTheIntro(LeagueStart.BUNDLED)
         val offered = stateAs<ChoosingTeam>()
         model.selectTeam(firstTeamOffered(offered))
         settle()

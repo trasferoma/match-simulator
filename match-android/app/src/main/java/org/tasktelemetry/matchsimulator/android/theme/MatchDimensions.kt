@@ -39,6 +39,8 @@ data class MatchDimensions(
     val skillLabelWidth: Dp,
     val skillValueWidth: Dp,
     val skillBarHeight: Dp,
+    val generationCellHeight: Dp,
+    val generationLabelWeight: Float,
 ) {
 
     companion object {
@@ -75,6 +77,8 @@ data class MatchDimensions(
             skillLabelWidth = 120.dp,
             skillValueWidth = 36.dp,
             skillBarHeight = 10.dp,
+            generationCellHeight = 40.dp,
+            generationLabelWeight = 1.4f,
         )
     }
 }
