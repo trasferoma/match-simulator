@@ -5,6 +5,7 @@ import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
 import org.tasktelemetry.matchsimulator.league.presentation.LineupView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
+import org.tasktelemetry.matchsimulator.league.presentation.SeasonReviewView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.StandingsBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
@@ -14,6 +15,7 @@ enum class Preparation {
     GENERATING,
     LOADING,
     SAVING,
+    NEW_SEASON,
 }
 
 enum class LoadProblem {
@@ -48,6 +50,8 @@ sealed interface LeagueScreenState {
         val saveFailure: String?,
         val exitWithoutSaveRequested: Boolean = false,
     ) : LeagueScreenState
+
+    data class SeasonSummary(val review: SeasonReviewView) : LeagueScreenState
 
     data class Standings(val board: StandingsBoardView, val selectedTable: Int) : LeagueScreenState
 

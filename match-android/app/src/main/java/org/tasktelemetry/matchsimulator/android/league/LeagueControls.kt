@@ -41,6 +41,10 @@ interface LeagueControls : LineupControls {
 
     fun abandonMatch()
 
+    fun openSeasonSummary()
+
+    fun startNewSeason()
+
     fun openStandings()
 
     fun selectTable(index: Int)

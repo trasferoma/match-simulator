@@ -5,6 +5,7 @@ import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.coach.human.DugoutSession
 import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
+import org.tasktelemetry.matchsimulator.engine.MatchFormat
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.live.MatchPreparation
 import org.tasktelemetry.matchsimulator.live.PreparedMatch
@@ -18,6 +19,7 @@ class LiveHighlightsGame(
     private val prepare: (Squad, Squad, SideSelection, SideSelection) -> PreparedMatch,
     private val handControlTo: (PreparedMatch, MatchSide, DugoutSession) -> PreparedMatch,
     private val match: LiveHighlightsMatch,
+    private val format: MatchFormat = MatchFormat.REGULAR,
 ) : HighlightsGame {
 
     override fun play(
@@ -31,8 +33,14 @@ class LiveHighlightsGame(
         val prepared = prepare(home, away, selections.home, selections.away)
         val liveHighlights = match.createLiveHighlights(prepared, listener)
         val playable = if (control == null) prepared else handControl(prepared, control, liveHighlights)
-        return match.play(playable, seed, liveHighlights)
+        return playInTheFormat(playable, seed, liveHighlights)
     }
+
+    private fun playInTheFormat(playable: PreparedMatch, seed: Long, liveHighlights: LiveHighlights): MatchSummary =
+        when (format) {
+            MatchFormat.REGULAR -> match.play(playable, seed, liveHighlights)
+            MatchFormat.KNOCKOUT -> match.playKnockout(playable, seed, liveHighlights)
+        }
 
     private fun handControl(
         prepared: PreparedMatch,
@@ -47,19 +55,22 @@ class LiveHighlightsGame(
 
     companion object {
 
-        fun standard(config: HighlightsConfig): LiveHighlightsGame {
+        fun standard(config: HighlightsConfig, format: MatchFormat = MatchFormat.REGULAR): LiveHighlightsGame {
             val match = LiveHighlightsMatch.standard(config)
-            return around(match)
+            return around(match, format)
         }
 
-        fun standardWithReplays(config: HighlightsConfig): LiveHighlightsGame {
+        fun standardWithReplays(
+            config: HighlightsConfig,
+            format: MatchFormat = MatchFormat.REGULAR,
+        ): LiveHighlightsGame {
             val match = LiveHighlightsMatch.standardWithReplays(config)
-            return around(match)
+            return around(match, format)
         }
 
-        private fun around(match: LiveHighlightsMatch): LiveHighlightsGame {
+        private fun around(match: LiveHighlightsMatch, format: MatchFormat): LiveHighlightsGame {
             val preparation = MatchPreparation.standard()
-            return LiveHighlightsGame(preparation::prepare, preparation::handControlTo, match)
+            return LiveHighlightsGame(preparation::prepare, preparation::handControlTo, match, format)
         }
     }
 }

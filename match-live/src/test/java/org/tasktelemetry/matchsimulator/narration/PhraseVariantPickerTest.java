@@ -16,6 +16,7 @@ import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
 import org.tasktelemetry.matchsimulator.engine.pitch.ZoneRole;
+import org.tasktelemetry.matchsimulator.engine.state.MatchPeriod;
 import org.tasktelemetry.matchsimulator.engine.state.PlayPhase;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
@@ -42,6 +43,17 @@ class PhraseVariantPickerTest {
         MatchEvent save = eventAt(EventType.SHOT_SAVED, secondHalfSeconds(120), AWAY_DEFENDER.name());
 
         assertThat(picker.fingerprintOf(save)).isEqualTo("47|SHOT_SAVED|Neri".hashCode());
+    }
+
+    @Test
+    void theMinuteInExtraTimeContinuesFromNinetyAndFromOneHundredAndFive() {
+        MatchTime firstExtraHalf = new MatchTime(MatchPeriod.EXTRA_TIME_FIRST_HALF, 120);
+        MatchTime secondExtraHalf = new MatchTime(MatchPeriod.EXTRA_TIME_SECOND_HALF, 120);
+        MatchEvent inTheFirst = eventAt(EventType.SHOT_SAVED, firstExtraHalf, "Verdi");
+        MatchEvent inTheSecond = eventAt(EventType.SHOT_SAVED, secondExtraHalf, "Verdi");
+
+        assertThat(picker.fingerprintOf(inTheFirst)).isEqualTo("92|SHOT_SAVED|Verdi".hashCode());
+        assertThat(picker.fingerprintOf(inTheSecond)).isEqualTo("107|SHOT_SAVED|Verdi".hashCode());
     }
 
     @Test

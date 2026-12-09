@@ -21,6 +21,7 @@ import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.dugout.DugoutPresenter
 import org.tasktelemetry.matchsimulator.dugout.StarRater
+import org.tasktelemetry.matchsimulator.engine.MatchFormat
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.engine.event.Deployment
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle
@@ -227,10 +228,10 @@ class MatchViewModel(
 
         private const val STEP_BUFFER_SIZE = 16
 
-        fun standard(): MatchViewModel {
+        fun standard(format: MatchFormat = MatchFormat.REGULAR): MatchViewModel {
             val config = HighlightsConfigReader().readDefault()
-            val highlightsGame = LiveHighlightsGame.standardWithReplays(config)
-            val fullMatchGame = LiveFullMatchGame.standard(config)
+            val highlightsGame = LiveHighlightsGame.standardWithReplays(config, format)
+            val fullMatchGame = LiveFullMatchGame.standard(config, format)
             return MatchViewModel(config, highlightsGame, fullMatchGame, Dispatchers.Default)
         }
     }

@@ -77,7 +77,7 @@ private fun KeepScreenOnWhile(running: Boolean) {
 }
 
 private fun startedMatchFor(request: MatchRequest, onMatchOver: (MatchResult) -> Unit): MatchViewModel {
-    val viewModel = MatchViewModel.standard()
+    val viewModel = MatchViewModel.standard(request.format)
     viewModel.start(
         request.home,
         request.away,

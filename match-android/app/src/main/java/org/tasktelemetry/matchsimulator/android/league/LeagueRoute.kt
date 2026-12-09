@@ -43,6 +43,7 @@ private fun LeagueScreen(
         is LeagueScreenState.LineupPlayerSheet -> PlayerDetailScreen(state.player, controls)
         is LeagueScreenState.NextMatch -> NextMatchScreen(state, controls)
         is LeagueScreenState.Lineup -> LineupScreen(state, controls)
+        is LeagueScreenState.SeasonSummary -> SeasonSummaryScreen(state, controls)
         is LeagueScreenState.Playing -> LeagueMatch(state, controls, dugoutStars, setupDescription)
         is LeagueScreenState.RoundFailed -> LeagueErrorScreen(state)
         is LeagueScreenState.LeagueFailed -> LeagueErrorScreen(state)
@@ -72,6 +73,7 @@ private fun requestOf(state: LeagueScreenState.Playing, dugoutStars: StarRater):
         state.viewMode,
         dugoutStars,
         selections,
+        match.format(),
     )
 }
 

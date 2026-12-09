@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.MatchFormat;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
@@ -18,6 +19,13 @@ import org.tasktelemetry.matchsimulator.league.RosterSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.cup.CupDraw;
+import org.tasktelemetry.matchsimulator.league.cup.CupDrawer;
+import org.tasktelemetry.matchsimulator.league.model.Cup;
+import org.tasktelemetry.matchsimulator.league.model.CupDecision;
+import org.tasktelemetry.matchsimulator.league.model.CupSchedule;
+import org.tasktelemetry.matchsimulator.league.model.CupTie;
+import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -242,6 +250,126 @@ class UserMatchPlannerTest {
 
         assertThat(planner.userLineupReady(withoutUserTeam)).isFalse();
         assertThat(planner.userLineupReady(over)).isFalse();
+    }
+
+    @Test
+    void withAWaitingTurnTheMatchIsTheCupTieOfTheUserDrawnForTheTurn() {
+        League league = league("Rossi");
+        Season season = seasonWithTheFirstTurnWaiting(league, Absences.none());
+        rememberAPlayableLineup(season);
+        CupDraw draw = CupDrawer.standard().draw(LEAGUE_SEED, 1, season.cupSurvivors());
+        int tieIndex = draw.tieIndexOf("Rossi").orElseThrow();
+        Fixture tie = draw.ties().get(tieIndex);
+
+        UserMatch match = planner.nextUserMatch(season).orElseThrow();
+
+        assertThat(match.competition()).isEqualTo(MatchCompetition.CUP);
+        assertThat(match.format()).isEqualTo(MatchFormat.KNOCKOUT);
+        assertThat(match.round()).isEqualTo(1);
+        assertThat(match.home().name()).isEqualTo(tie.home());
+        assertThat(match.away().name()).isEqualTo(tie.away());
+        assertThat(match.seed()).isEqualTo(seedDeriver.cupSeedOf(LEAGUE_SEED, 1, tieIndex));
+        MatchSide expectedSide = tie.home().equals("Rossi") ? MatchSide.HOME : MatchSide.AWAY;
+        assertThat(match.userSide()).isEqualTo(expectedSide);
+        assertThat(planner.userLineupReady(season)).isTrue();
+    }
+
+    @Test
+    void theCupMatchIsTheSameEveryTimeItIsPlanned() {
+        Season season = seasonWithTheFirstTurnWaiting(league("Rossi"), Absences.none());
+        rememberAPlayableLineup(season);
+
+        UserMatch first = planner.nextUserMatch(season).orElseThrow();
+        UserMatch second = UserMatchPlanner.standard().nextUserMatch(season).orElseThrow();
+
+        assertThat(second).isEqualTo(first);
+    }
+
+    @Test
+    void thePlayersAbsentInTheNextRoundAreNotFieldedInTheCupMatch() {
+        League league = league("Rossi");
+        Squad rossi = league.teamNamed("Rossi").squad();
+        Absences absences = absentUntilTheEnd(Absences.none(), rossi, 0, 1, 0, 0);
+        Season season = seasonWithTheFirstTurnWaiting(league, absences);
+        rememberAPlayableLineup(season);
+        Player absent = RosterSquads.player(rossi, Role.DEFENDER, 1);
+
+        UserMatch match = planner.nextUserMatch(season).orElseThrow();
+
+        assertThat(match.userSelection().unavailable()).containsExactly(absent);
+    }
+
+    @Test
+    void withAWaitingTurnThereIsNoCupMatchToPlayWithoutARememberedLineup() {
+        Season season = seasonWithTheFirstTurnWaiting(league("Rossi"), Absences.none());
+
+        assertThat(planner.nextUserMatch(season)).isEmpty();
+        assertThat(planner.userLineupReady(season)).isFalse();
+    }
+
+    @Test
+    void whenTheUserIsOutOfTheWaitingTurnTheMatchIsTheNextLeagueFixture() {
+        League league = league("Rossi");
+        Season season = seasonWithTheUserEliminatedAndTheFinalWaiting(league);
+        rememberAPlayableLineup(season);
+
+        UserMatch match = planner.nextUserMatch(season).orElseThrow();
+
+        assertThat(season.pendingCupTurn()).isPresent();
+        assertThat(match.competition()).isEqualTo(MatchCompetition.LEAGUE);
+        assertThat(match.round()).isEqualTo(6);
+    }
+
+    @Test
+    void aCupWithNoWaitingTurnLeavesTheLeagueMatchAsItIs() {
+        League league = league("Rossi");
+        Season season = Season.started(league);
+        closeRoundsWithDraws(season, 1);
+        rememberAPlayableLineup(season);
+
+        UserMatch match = planner.nextUserMatch(season).orElseThrow();
+
+        assertThat(season.pendingCupTurn()).isEmpty();
+        assertThat(match.competition()).isEqualTo(MatchCompetition.LEAGUE);
+        assertThat(match.round()).isEqualTo(2);
+    }
+
+    private Season seasonWithTheFirstTurnWaiting(League league, Absences absences) {
+        Cup cup = Cup.scheduled(CupSchedule.spreadOver(4, ROUNDS_OF_A_GROUP_OF_FOUR));
+        return new Season(league, drawnRounds(league, 2), absences, cup);
+    }
+
+    private Season seasonWithTheUserEliminatedAndTheFinalWaiting(League league) {
+        Season notStarted = Season.started(league);
+        CupDraw draw = CupDrawer.standard().draw(LEAGUE_SEED, 1, notStarted.cupSurvivors());
+        List<CupTie> ties = draw.ties().stream()
+                .map(fixture -> tieWonAgainstTheUser(fixture, "Rossi"))
+                .toList();
+        CupTurnResult firstTurn = new CupTurnResult(1, ties, draw.byes());
+        Cup cup = Cup.scheduled(CupSchedule.spreadOver(4, ROUNDS_OF_A_GROUP_OF_FOUR)).withClosedTurn(firstTurn);
+        return new Season(league, drawnRounds(league, 5), Absences.none(), cup);
+    }
+
+    private static CupTie tieWonAgainstTheUser(Fixture fixture, String userTeam) {
+        if (fixture.home().equals(userTeam)) {
+            return new CupTie(fixture.home(), fixture.away(), 0, 1, 0, 0, fixture.away(), CupDecision.FULL_TIME);
+        }
+        return new CupTie(fixture.home(), fixture.away(), 1, 0, 0, 0, fixture.home(), CupDecision.FULL_TIME);
+    }
+
+    private static List<List<MatchResult>> drawnRounds(League league, int roundCount) {
+        List<List<MatchResult>> rounds = new ArrayList<>();
+        for (int round = 1; round <= roundCount; round++) {
+            rounds.add(drawsOfRound(league, round));
+        }
+        return rounds;
+    }
+
+    private static List<MatchResult> drawsOfRound(League league, int round) {
+        return league.groups().stream()
+                .flatMap(group -> group.calendar().fixturesOf(round).stream())
+                .map(fixture -> new MatchResult(round, fixture.home(), fixture.away(), 0, 0))
+                .toList();
     }
 
     private void rememberAPlayableLineup(Season season) {

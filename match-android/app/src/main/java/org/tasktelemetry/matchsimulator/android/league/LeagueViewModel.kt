@@ -24,6 +24,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerS
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Preparing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonSummary
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standings
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
@@ -32,7 +33,6 @@ import org.tasktelemetry.matchsimulator.coach.human.LineupLetter
 import org.tasktelemetry.matchsimulator.dugout.StarRater
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
-import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult
 import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
@@ -40,7 +40,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadGroupView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
-import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
+import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
 import org.tasktelemetry.matchsimulator.summary.MatchSummary
@@ -48,7 +48,7 @@ import org.tasktelemetry.matchsimulator.summary.MatchSummary
 class LeagueViewModel(
     private val repository: SeasonRepository,
     private val newLeagues: NewLeagueFactory,
-    private val closeRound: (Season, ExternalMatchResult) -> Unit,
+    private val progression: SeasonProgression,
     private val presenter: LeaguePresenter,
     private val planner: UserMatchPlanner,
     private val seasonWorker: ExecutorCoroutineDispatcher,
@@ -112,6 +112,10 @@ class LeagueViewModel(
     override fun leaveResult() = enqueue(::leaveMatch)
 
     override fun abandonMatch() = enqueue(::leaveMatch)
+
+    override fun openSeasonSummary() = enqueue(::openSeasonSummaryScreen)
+
+    override fun startNewSeason() = enqueue(::startFollowingSeason)
 
     override fun openStandings() = enqueue(::openStandingsScreen)
 
@@ -265,7 +269,7 @@ class LeagueViewModel(
         val teamName = current.selectedTeam ?: return
         val league = requirePendingLeague()
         val leagueWithUserTeam = league.withUserTeam(teamName)
-        season = Season(leagueWithUserTeam)
+        season = Season.started(leagueWithUserTeam)
         pendingLeague = null
         saveSeason()
         showHome()
@@ -399,9 +403,8 @@ class LeagueViewModel(
     }
 
     private fun closeUserRound(match: UserMatch, summary: MatchSummary): RoundClosing {
-        val userResult = match.resultWith(summary)
         val currentSeason = requireSeason()
-        val failure = runCatching { closeRound(currentSeason, userResult) }.exceptionOrNull()
+        val failure = runCatching { closeRoundOf(currentSeason, match, summary) }.exceptionOrNull()
         if (failure != null) {
             closingFailure = reasonOf(failure)
             return RoundClosing.FAILED
@@ -409,6 +412,26 @@ class LeagueViewModel(
         saveSeason()
         return RoundClosing.DONE
     }
+
+    private fun closeRoundOf(currentSeason: Season, match: UserMatch, summary: MatchSummary) {
+        when (match.competition()) {
+            MatchCompetition.LEAGUE -> closeLeagueRound(currentSeason, match, summary)
+            MatchCompetition.CUP -> closeCupTurn(currentSeason, match, summary)
+        }
+    }
+
+    private fun closeLeagueRound(currentSeason: Season, match: UserMatch, summary: MatchSummary) {
+        val userResult = match.resultWith(summary)
+        progression.closeRound(currentSeason, userResult)
+    }
+
+    private fun closeCupTurn(currentSeason: Season, match: UserMatch, summary: MatchSummary) {
+        val knockoutResult = summary.knockoutResult().orElseThrow { missingKnockoutResult(match) }
+        progression.closeCupTurn(currentSeason, match, knockoutResult)
+    }
+
+    private fun missingKnockoutResult(match: UserMatch): IllegalStateException =
+        IllegalStateException("the cup match of turn ${match.round()} ended without a knockout result")
 
     private fun leaveMatch() {
         val playing = screen.value as? Playing ?: return
@@ -421,6 +444,27 @@ class LeagueViewModel(
             return RoundFailed(reason)
         }
         return homeScreen()
+    }
+
+    private fun openSeasonSummaryScreen() {
+        val current = screen.value as? Home ?: return
+        if (!current.home.seasonOver()) {
+            return
+        }
+        val finished = requireSeason()
+        val review = presenter.seasonReview(finished)
+        screen.value = SeasonSummary(review)
+    }
+
+    private fun startFollowingSeason() {
+        if (screen.value !is SeasonSummary) {
+            return
+        }
+        screen.value = Preparing(Preparation.NEW_SEASON)
+        val finished = requireSeason()
+        season = progression.startNextSeason(finished)
+        saveSeason()
+        showHome()
     }
 
     private fun openStandingsScreen() {
@@ -503,7 +547,7 @@ class LeagueViewModel(
             is TeamSheet -> screen.value = current.choosing ?: homeScreen()
             is LineupPlayerSheet -> screen.value = current.lineup
             is Lineup -> parkLineupAndShowNextMatch(current)
-            is Standings, is NextMatch, is RoundFailed -> showHome()
+            is Standings, is NextMatch, is RoundFailed, is SeasonSummary -> showHome()
         }
     }
 
@@ -605,11 +649,11 @@ class LeagueViewModel(
         fun standard(repository: SeasonRepository): LeagueViewModel {
             val leagueFactory = LeagueFactory.standard()
             val newLeagues = NewLeagueFactory(leagueFactory, Random.Default::nextLong)
-            val simulator = LeagueSimulator.standard()
+            val progression = SeasonProgression.standard()
             val presenter = LeaguePresenter.italian()
             val planner = UserMatchPlanner.standard()
             val seasonWorker = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
-            return LeagueViewModel(repository, newLeagues, simulator::playRound, presenter, planner, seasonWorker)
+            return LeagueViewModel(repository, newLeagues, progression, presenter, planner, seasonWorker)
         }
     }
 }

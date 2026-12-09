@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.tasktelemetry.matchsimulator.engine.config.KnockoutConfig;
 import org.tasktelemetry.matchsimulator.engine.event.BallPosition;
 import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
@@ -21,6 +22,8 @@ import org.tasktelemetry.matchsimulator.engine.intervention.Intervention;
 import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult;
 import org.tasktelemetry.matchsimulator.engine.intervention.PreviewVerdict;
 import org.tasktelemetry.matchsimulator.engine.intervention.RefusalReason;
+import org.tasktelemetry.matchsimulator.engine.knockout.ShootoutKickOutcome;
+import org.tasktelemetry.matchsimulator.engine.knockout.ShootoutSequence;
 import org.tasktelemetry.matchsimulator.engine.pitch.PitchLayout;
 import org.tasktelemetry.matchsimulator.engine.pitch.Zone;
 import org.tasktelemetry.matchsimulator.engine.pitch.ZoneRole;
@@ -45,6 +48,13 @@ public final class Match {
     private record PendingIntervention(Intervention intervention, Score scoreAtRequest) {
     }
 
+    private record TakenKick(Player taker, Player goalkeeper, ShootoutKickOutcome outcome, int kickNumber) {
+
+        boolean isScored() {
+            return outcome == ShootoutKickOutcome.SCORED;
+        }
+    }
+
     private record DeploymentShift(Deployment before, Deployment after) {
 
         static DeploymentShift between(TeamOnPitch teamBefore, TeamOnPitch teamAfter) {
@@ -59,15 +69,21 @@ public final class Match {
     private final ActionResolvers resolvers;
     private final List<MatchEvent> events = new ArrayList<>();
     private final Map<MatchSide, PendingIntervention> pendingInterventions = new EnumMap<>(MatchSide.class);
+    private final MatchFormat format;
+    private final KnockoutConfig knockout;
 
     private MatchClock clock = MatchClock.beforeKickOff();
     private MatchState state;
     private Score score = Score.goalless();
+    private ShootoutSequence shootout;
 
-    Match(PitchLayout layout, Map<MatchSide, TeamOnPitch> teams, ActionResolvers resolvers) {
+    Match(PitchLayout layout, Map<MatchSide, TeamOnPitch> teams, ActionResolvers resolvers, MatchFormat format,
+            KnockoutConfig knockout) {
         this.layout = layout;
         this.teams = teams;
         this.resolvers = resolvers;
+        this.format = format;
+        this.knockout = knockout;
         this.state = restartAtCentre(MatchSide.HOME);
     }
 
@@ -75,7 +91,12 @@ public final class Match {
         switch (clock.period()) {
             case BEFORE_KICK_OFF -> startPeriod(MatchPeriod.FIRST_HALF, MatchSide.HOME, EventType.KICK_OFF);
             case HALF_TIME -> startPeriod(MatchPeriod.SECOND_HALF, MatchSide.AWAY, EventType.SECOND_HALF_START);
-            case FIRST_HALF, SECOND_HALF -> playAction();
+            case REGULATION_BREAK ->
+                    startPeriod(MatchPeriod.EXTRA_TIME_FIRST_HALF, MatchSide.HOME, EventType.EXTRA_TIME_START);
+            case EXTRA_TIME_BREAK -> startPeriod(MatchPeriod.EXTRA_TIME_SECOND_HALF, MatchSide.AWAY,
+                    EventType.EXTRA_TIME_SECOND_HALF_START);
+            case FIRST_HALF, SECOND_HALF, EXTRA_TIME_FIRST_HALF, EXTRA_TIME_SECOND_HALF -> playAction();
+            case SHOOTOUT -> playShootoutStep();
             case FINISHED, SUSPENDED -> throw new IllegalStateException("the match is over, no step can be played");
         }
         settlePendingInterventions();
@@ -181,7 +202,7 @@ public final class Match {
         List<PendingIntervention> due = List.copyOf(pendingInterventions.values());
         pendingInterventions.clear();
         for (PendingIntervention pending : due) {
-            if (isFinished()) {
+            if (!clock.period().isInProgress()) {
                 return;
             }
             executeIfStillValid(pending);
@@ -300,7 +321,7 @@ public final class Match {
     }
 
     private void recordVoluntarySubstitution(MatchSide side, Substitution substitution, DeploymentShift shift) {
-        if (clock.period() == MatchPeriod.HALF_TIME) {
+        if (clock.period().isBreak()) {
             appendSubstitution(side, substitution, shift, 0);
             return;
         }
@@ -676,22 +697,115 @@ public final class Match {
         if (!clock.reachedRegulationTime() || clock.isStoppageAnnounced()) {
             return;
         }
-        int minutes = resolvers.stoppage().announcedMinutes(events, clock.period());
+        int minutes = announcedStoppageMinutesOf(clock.period());
         clock = clock.withAnnouncedStoppage(minutes);
         EventDetail detail = EventDetail.stoppageAnnounced(minutes);
         recordPeriodEvent(EventType.STOPPAGE_ANNOUNCED, detail);
+    }
+
+    private int announcedStoppageMinutesOf(MatchPeriod period) {
+        if (period.isExtraTime()) {
+            return knockout.extraTimeStoppageMinutes();
+        }
+        return resolvers.stoppage().announcedMinutes(events, period);
     }
 
     private void closePeriodIfExpired() {
         if (!clock.hasExpired()) {
             return;
         }
-        if (clock.period() == MatchPeriod.FIRST_HALF) {
-            endPeriod(EventType.FIRST_HALF_END, MatchPeriod.HALF_TIME);
-            recoverAtHalfTime();
+        switch (clock.period()) {
+            case FIRST_HALF -> closeFirstHalf();
+            case SECOND_HALF -> closeSecondHalf();
+            case EXTRA_TIME_FIRST_HALF -> endPeriod(EventType.EXTRA_TIME_FIRST_HALF_END, MatchPeriod.EXTRA_TIME_BREAK);
+            case EXTRA_TIME_SECOND_HALF -> closeExtraTime();
+            default -> throw new IllegalStateException("only a half can expire, but the period is "
+                    + clock.period());
+        }
+    }
+
+    private void closeFirstHalf() {
+        endPeriod(EventType.FIRST_HALF_END, MatchPeriod.HALF_TIME);
+        recoverAtHalfTime();
+    }
+
+    private void closeSecondHalf() {
+        if (isLevelInAKnockout()) {
+            endPeriod(EventType.REGULATION_TIME_END, MatchPeriod.REGULATION_BREAK);
             return;
         }
         endPeriod(EventType.MATCH_END, MatchPeriod.FINISHED);
+    }
+
+    private void closeExtraTime() {
+        if (isLevelInAKnockout()) {
+            endPeriod(EventType.EXTRA_TIME_END, MatchPeriod.SHOOTOUT);
+            return;
+        }
+        endPeriod(EventType.MATCH_END, MatchPeriod.FINISHED);
+    }
+
+    private boolean isLevelInAKnockout() {
+        boolean isKnockout = format == MatchFormat.KNOCKOUT;
+        return isKnockout && score.home() == score.away();
+    }
+
+    private void playShootoutStep() {
+        if (shootout == null) {
+            startShootout();
+            return;
+        }
+        takeNextShootoutKick();
+    }
+
+    private void startShootout() {
+        List<Player> homePlayers = teams.get(MatchSide.HOME).players();
+        List<Player> awayPlayers = teams.get(MatchSide.AWAY).players();
+        shootout = ShootoutSequence.starting(knockout.kicksPerSide(), homePlayers, awayPlayers);
+        EventDetail detail = EventDetail.none();
+        recordPeriodEvent(EventType.SHOOTOUT_START, detail);
+    }
+
+    private void takeNextShootoutKick() {
+        MatchSide kickingSide = sideDueToKick();
+        TakenKick kick = resolveNextShootoutKick(kickingSide);
+        countShootoutKick(kick);
+        recordShootoutKick(kickingSide, kick);
+        endMatchIfShootoutDecided();
+    }
+
+    private MatchSide sideDueToKick() {
+        return shootout.nextSide();
+    }
+
+    private void countShootoutKick(TakenKick kick) {
+        shootout = shootout.withKick(kick.isScored());
+    }
+
+    private void endMatchIfShootoutDecided() {
+        if (shootout.isDecided()) {
+            endPeriod(EventType.MATCH_END, MatchPeriod.FINISHED);
+        }
+    }
+
+    private TakenKick resolveNextShootoutKick(MatchSide kickingSide) {
+        Player taker = shootout.nextTaker();
+        int kickNumber = shootout.nextKickNumber();
+        MatchSide defendingSide = kickingSide.opposite();
+        Player goalkeeper = teams.get(defendingSide).goalkeeper();
+        ShootoutKickOutcome outcome = resolvers.shootout().resolveKick(taker, goalkeeper);
+        return new TakenKick(taker, goalkeeper, outcome, kickNumber);
+    }
+
+    private void recordShootoutKick(MatchSide kickingSide, TakenKick kick) {
+        MatchSide defendingSide = kickingSide.opposite();
+        int homeScore = shootout.scoreOf(MatchSide.HOME);
+        int awayScore = shootout.scoreOf(MatchSide.AWAY);
+        EventDetail detail = EventDetail.shootoutKick(kick.outcome(), homeScore, awayScore, kick.kickNumber());
+        Participants participants = Participants.of(kick.taker(), kickingSide, kick.goalkeeper(), defendingSide);
+        Zone defendingBox = layout.ownBoxZone(defendingSide);
+        MatchState atThePenaltySpot = MatchState.forSetPiece(kickingSide, defendingBox, SetPieceKind.PENALTY);
+        appendEvent(EventType.SHOOTOUT_KICK, kickingSide, atThePenaltySpot, participants, 0, detail);
     }
 
     private void endPeriod(EventType type, MatchPeriod next) {
@@ -744,10 +858,21 @@ public final class Match {
     }
 
     private MatchTime timeOfNextEvent() {
-        if (clock.period() == MatchPeriod.HALF_TIME) {
-            return new MatchTime(MatchPeriod.SECOND_HALF, 0);
+        MatchPeriod period = clock.period();
+        if (period.isBreak()) {
+            MatchPeriod halfAfterTheBreak = period.halfAfterBreak();
+            return new MatchTime(halfAfterTheBreak, 0);
         }
-        return new MatchTime(clock.period(), clock.seconds());
+        if (period == MatchPeriod.SHOOTOUT) {
+            return timeOfTheLastEvent();
+        }
+        return new MatchTime(period, clock.seconds());
+    }
+
+    private MatchTime timeOfTheLastEvent() {
+        int lastIndex = events.size() - 1;
+        MatchEvent last = events.get(lastIndex);
+        return last.time();
     }
 
     private BallPosition ballPositionAt(MatchState ballAt) {

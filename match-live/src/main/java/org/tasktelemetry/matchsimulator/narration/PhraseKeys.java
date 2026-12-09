@@ -15,6 +15,7 @@ public final class PhraseKeys {
     private static final String GOAL_CONTEXT = "GOAL_CONTEXT";
     private static final String NO_SEGMENT = "";
     private static final String DEPLOYMENT_CHANGE = "LINEUP_CHANGE.DEPLOYMENT";
+    private static final String SHOOTOUT_END = "MATCH_END.SHOOTOUT";
 
     public String keyOf(MatchEvent event) {
         String type = event.type().name();
@@ -25,6 +26,10 @@ public final class PhraseKeys {
 
     public String keyOf(GoalHighlight highlight) {
         return GOAL_CONTEXT + SEPARATOR + highlight.name();
+    }
+
+    public String shootoutEndKey() {
+        return SHOOTOUT_END;
     }
 
     public Optional<String> deploymentChangeKeyOf(MatchEvent event) {
@@ -49,6 +54,7 @@ public final class PhraseKeys {
             case EventDetail.Goal goal -> goalSegmentOf(goal.profile());
             case EventDetail.Foul foul -> foulSegmentsOf(foul);
             case EventDetail.Fatigue fatigue -> segment(fatigue.band().name());
+            case EventDetail.ShootoutKick kick -> segment(kick.outcome().name());
         };
     }
 

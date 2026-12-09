@@ -33,7 +33,7 @@ public record MatchClock(MatchPeriod period, int seconds, int announcedStoppageM
     }
 
     public boolean reachedRegulationTime() {
-        return seconds >= MatchPeriod.REGULATION_SECONDS;
+        return period.isPlayed() && seconds >= period.lengthSeconds();
     }
 
     public boolean isStoppageAnnounced() {
@@ -41,8 +41,11 @@ public record MatchClock(MatchPeriod period, int seconds, int announcedStoppageM
     }
 
     public boolean hasExpired() {
+        if (!isStoppageAnnounced()) {
+            return false;
+        }
         int stoppageSeconds = announcedStoppageMinutes * MatchPeriod.SECONDS_PER_MINUTE;
-        return isStoppageAnnounced() && seconds > MatchPeriod.REGULATION_SECONDS + stoppageSeconds;
+        return seconds > period.lengthSeconds() + stoppageSeconds;
     }
 
     private void requirePlayed() {

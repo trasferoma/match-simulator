@@ -19,11 +19,12 @@ import org.tasktelemetry.matchsimulator.android.theme.tileCell
 @Composable
 fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
     val view = state.home
+    val seasonOver = view.seasonOver()
     val nextMatchLabel = stringResource(R.string.league_next_match)
+    val seasonEndLabel = stringResource(R.string.league_season_end)
     val standingsLabel = stringResource(R.string.league_standings)
     val squadLabel = stringResource(R.string.league_squad)
     val exitLabel = stringResource(R.string.league_exit)
-    val nextMatchAvailable = !view.seasonOver()
     val saveFailure = state.saveFailure
     val fullWidth = Modifier.fillMaxWidth()
     val failureCause = saveFailure.orEmpty()
@@ -33,7 +34,11 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
     ScreenColumn {
         val filler = Modifier.weight(1f)
         TitleBar(view.teamName(), view.roundHeading())
-        RetroTile(nextMatchLabel, controls::openNextMatch, fullWidth, enabled = nextMatchAvailable)
+        if (seasonOver) {
+            RetroTile(seasonEndLabel, controls::openSeasonSummary, fullWidth)
+        } else {
+            RetroTile(nextMatchLabel, controls::openNextMatch, fullWidth)
+        }
         TileRow {
             val cell = tileCell()
             RetroTile(standingsLabel, controls::openStandings, cell)

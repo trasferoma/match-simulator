@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.engine.config.ShotConfig;
+import org.tasktelemetry.matchsimulator.engine.knockout.ShootoutResolver;
 import org.tasktelemetry.matchsimulator.engine.pitch.PitchLayout;
 import org.tasktelemetry.matchsimulator.engine.resolution.CounterAttackResolver;
 import org.tasktelemetry.matchsimulator.engine.resolution.Matchups;
@@ -45,13 +46,21 @@ public final class MatchEngine {
     }
 
     public Match start(Team home, Team away, long seed) {
+        return startWithFormat(home, away, seed, MatchFormat.REGULAR);
+    }
+
+    public Match startKnockout(Team home, Team away, long seed) {
+        return startWithFormat(home, away, seed, MatchFormat.KNOCKOUT);
+    }
+
+    private Match startWithFormat(Team home, Team away, long seed, MatchFormat format) {
         Objects.requireNonNull(home, "home team must not be null");
         Objects.requireNonNull(away, "away team must not be null");
         MatchRandom random = new MatchRandom(seed);
         PitchLayout layout = PitchLayout.standard();
         ActionResolvers resolvers = newActionResolvers(layout, random);
         Map<MatchSide, TeamOnPitch> teams = teamsOnPitch(home, away);
-        return new Match(layout, teams, resolvers);
+        return new Match(layout, teams, resolvers, format, config.knockout());
     }
 
     private ActionResolvers newActionResolvers(PitchLayout layout, MatchRandom random) {
@@ -85,9 +94,11 @@ public final class MatchEngine {
         StoppageTime stoppageTime = new StoppageTime(config.stoppage());
         EnergyDrain energyDrain = new EnergyDrain(config.fatigue(), config.playStyles());
         HalfTimeRecovery halfTimeRecovery = new HalfTimeRecovery(config.fatigue());
+        ShootoutResolver shootoutResolver = new ShootoutResolver(config.knockout(), random);
         return new ActionResolvers(possessionResolver, counterAttackResolver, setPieceResolver, crossResolver,
                 foulResolver, offsideRule, dismissalResolver, minimumPlayers, injuryResolver, substitutionTimer,
-                voluntarySubstitution, sectorMove, formationChange, stoppageTime, energyDrain, halfTimeRecovery);
+                voluntarySubstitution, sectorMove, formationChange, stoppageTime, energyDrain, halfTimeRecovery,
+                shootoutResolver);
     }
 
     private ShotResolver newShotResolver(PitchLayout layout, MatchRandom random, Matchups matchups) {

@@ -3,6 +3,8 @@ package org.tasktelemetry.matchsimulator.league.simulation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
@@ -14,6 +16,11 @@ import org.tasktelemetry.matchsimulator.league.availability.AbsenceRecorder;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.availability.AvailabilityProfile;
 import org.tasktelemetry.matchsimulator.league.availability.TeamIncident;
+import org.tasktelemetry.matchsimulator.league.cup.CupDraw;
+import org.tasktelemetry.matchsimulator.league.cup.CupDrawer;
+import org.tasktelemetry.matchsimulator.league.cup.CupTieReader;
+import org.tasktelemetry.matchsimulator.league.model.CupTie;
+import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
@@ -32,12 +39,16 @@ import org.tasktelemetry.matchsimulator.summary.MatchSummaryCalculator;
 
 public final class LeagueSimulator {
 
+    private static final List<CupTie> NO_PLAYED_TIES = List.of();
+
     private final MatchPreparation preparation;
     private final LiveMatch liveMatch;
     private final MatchSummaryCalculator summaryCalculator;
     private final MatchSeedDeriver seedDeriver;
     private final FixtureSidesAssembler sidesAssembler;
     private final AbsenceRecorder absenceRecorder;
+    private final CupDrawer cupDrawer;
+    private final CupTieReader cupTieReader = CupTieReader.standard();
     private final IncidentAttributor incidentAttributor = new IncidentAttributor();
 
     public LeagueSimulator(
@@ -53,6 +64,7 @@ public final class LeagueSimulator {
         this.seedDeriver = Objects.requireNonNull(seedDeriver, "seed deriver must not be null");
         this.sidesAssembler = Objects.requireNonNull(sidesAssembler, "fixture sides assembler must not be null");
         this.absenceRecorder = Objects.requireNonNull(absenceRecorder, "absence recorder must not be null");
+        this.cupDrawer = new CupDrawer(seedDeriver);
     }
 
     public static LeagueSimulator standard() {
@@ -98,13 +110,26 @@ public final class LeagueSimulator {
         int round = season.nextRound();
         Fixture userFixture = userFixtureOf(season);
         requireUserResult(userFixture, userResult);
+        simulateWaitingCupTurnWithoutTheUser(season);
         SimulatedFixture userMatch = registeredUserMatch(round, userResult);
         List<SimulatedFixture> played = playRoundExcept(season, round, userFixture, userMatch);
         closeRound(season, round, played);
+        simulateWaitingCupTurnWithoutTheUser(season);
+    }
+
+    public void playCupTurn(Season season, CupTie userTie) {
+        Objects.requireNonNull(season, "season must not be null");
+        Objects.requireNonNull(userTie, "user cup tie must not be null");
+        CupDraw draw = requireWaitingCupDraw(season);
+        Fixture userFixture = requireUserFixtureOf(season, draw);
+        requireUserTie(userFixture, userTie);
+        List<CupTie> playedByTheUser = List.of(userTie);
+        closeCupTurn(season, draw, playedByTheUser);
     }
 
     public void simulateRound(Season season) {
         Objects.requireNonNull(season, "season must not be null");
+        simulateWaitingCupTurn(season);
         int round = season.nextRound();
         List<Fixture> fixtures = fixturesOfRound(season.league(), round);
         List<SimulatedFixture> played = new ArrayList<>();
@@ -113,6 +138,7 @@ public final class LeagueSimulator {
             played.add(simulated);
         }
         closeRound(season, round, played);
+        simulateWaitingCupTurn(season);
     }
 
     public void simulateSeason(Season season) {
@@ -141,6 +167,96 @@ public final class LeagueSimulator {
         List<TeamIncident> incidents = incidentsOf(played);
         Absences updatedAbsences = recordAbsences(season, round, incidents);
         closeRoundWith(season, results, updatedAbsences);
+    }
+
+    private void simulateWaitingCupTurn(Season season) {
+        waitingCupDraw(season)
+                .ifPresent(draw -> closeCupTurn(season, draw, NO_PLAYED_TIES));
+    }
+
+    private void simulateWaitingCupTurnWithoutTheUser(Season season) {
+        waitingCupDraw(season)
+                .filter(draw -> userTieIndexOf(season, draw).isEmpty())
+                .ifPresent(draw -> closeCupTurn(season, draw, NO_PLAYED_TIES));
+    }
+
+    private Optional<CupDraw> waitingCupDraw(Season season) {
+        OptionalInt waitingTurn = season.pendingCupTurn();
+        if (waitingTurn.isEmpty()) {
+            return Optional.empty();
+        }
+        League league = season.league();
+        List<String> survivors = season.cupSurvivors();
+        CupDraw draw = cupDrawer.draw(league.seed(), waitingTurn.getAsInt(), survivors);
+        return Optional.of(draw);
+    }
+
+    private CupDraw requireWaitingCupDraw(Season season) {
+        return waitingCupDraw(season)
+                .orElseThrow(() -> new IllegalStateException("no cup turn is waiting to be played"));
+    }
+
+    private Fixture requireUserFixtureOf(Season season, CupDraw draw) {
+        OptionalInt userTieIndex = userTieIndexOf(season, draw);
+        if (userTieIndex.isEmpty()) {
+            throw new IllegalStateException("the user team does not play the waiting cup turn");
+        }
+        return draw.ties().get(userTieIndex.getAsInt());
+    }
+
+    private OptionalInt userTieIndexOf(Season season, CupDraw draw) {
+        Optional<String> userTeam = season.league().userTeam();
+        if (userTeam.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        return draw.tieIndexOf(userTeam.get());
+    }
+
+    private void closeCupTurn(Season season, CupDraw draw, List<CupTie> playedTies) {
+        List<CupTie> ties = new ArrayList<>();
+        for (int tieIndex = 0; tieIndex < draw.ties().size(); tieIndex++) {
+            CupTie tie = tieOf(season, draw, tieIndex, playedTies);
+            ties.add(tie);
+        }
+        CupTurnResult result = new CupTurnResult(draw.turn(), ties, draw.byes());
+        season.closeCupTurn(result);
+    }
+
+    private CupTie tieOf(Season season, CupDraw draw, int tieIndex, List<CupTie> playedTies) {
+        Fixture fixture = draw.ties().get(tieIndex);
+        Optional<CupTie> played = playedTieOf(fixture, playedTies);
+        if (played.isPresent()) {
+            return played.get();
+        }
+        return simulateCupTie(season, draw.turn(), tieIndex, fixture);
+    }
+
+    private Optional<CupTie> playedTieOf(Fixture fixture, List<CupTie> playedTies) {
+        return playedTies.stream()
+                .filter(tie -> tie.home().equals(fixture.home()) && tie.away().equals(fixture.away()))
+                .findFirst();
+    }
+
+    private CupTie simulateCupTie(Season season, int turn, int tieIndex, Fixture fixture) {
+        int round = season.nextRound();
+        long seed = seedDeriver.cupSeedOf(season.league().seed(), turn, tieIndex);
+        FixtureSides sides = assembleSides(season, round, seed, fixture);
+        PreparedMatch prepared = prepare(sides);
+        List<MatchEvent> events = playKnockout(prepared, seed);
+        return cupTieReader.read(fixture.home(), fixture.away(), events);
+    }
+
+    private List<MatchEvent> playKnockout(PreparedMatch prepared, long seed) {
+        MatchObserver observer = new SilentObserver();
+        return liveMatch.playKnockout(prepared, seed, observer);
+    }
+
+    private void requireUserTie(Fixture userFixture, CupTie userTie) {
+        boolean isUserTie = userTie.home().equals(userFixture.home()) && userTie.away().equals(userFixture.away());
+        if (!isUserTie) {
+            throw new IllegalArgumentException("the cup tie " + userTie.home() + " - " + userTie.away()
+                    + " is not the user tie " + userFixture);
+        }
     }
 
     private long deriveSeed(League league, int round, Fixture fixture) {

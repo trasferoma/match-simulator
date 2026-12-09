@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 class MatchClockTest {
 
     private static final int REGULATION = 45 * 60;
+    private static final int EXTRA_TIME_HALF = 15 * 60;
 
     private final MatchClock firstHalf = MatchClock.beforeKickOff().inPeriod(MatchPeriod.FIRST_HALF);
 
@@ -56,6 +57,31 @@ class MatchClockTest {
         MatchClock late = firstHalf.advancedBy(REGULATION * 2);
 
         assertThat(late.hasExpired()).isFalse();
+    }
+
+    @Test
+    void anExtraTimeHalfIsReachedAtFifteenMinutesAndExpiresAfterItsStoppage() {
+        MatchClock extraTime = MatchClock.beforeKickOff().inPeriod(MatchPeriod.EXTRA_TIME_FIRST_HALF);
+        MatchClock announced = extraTime.advancedBy(EXTRA_TIME_HALF).withAnnouncedStoppage(1);
+
+        assertThat(extraTime.advancedBy(EXTRA_TIME_HALF - 1).reachedRegulationTime()).isFalse();
+        assertThat(extraTime.advancedBy(EXTRA_TIME_HALF).reachedRegulationTime()).isTrue();
+        assertThat(announced.advancedBy(60).hasExpired()).isFalse();
+        assertThat(announced.advancedBy(61).hasExpired()).isTrue();
+    }
+
+    @Test
+    void theBreaksAndTheShootoutAreNotPlayedAndHaveNoLength() {
+        assertThat(MatchPeriod.EXTRA_TIME_SECOND_HALF.isPlayed()).isTrue();
+        assertThat(MatchPeriod.EXTRA_TIME_SECOND_HALF.isExtraTime()).isTrue();
+        assertThat(MatchPeriod.REGULATION_BREAK.isBreak()).isTrue();
+        assertThat(MatchPeriod.EXTRA_TIME_BREAK.isBreak()).isTrue();
+        assertThat(MatchPeriod.SHOOTOUT.isPlayed()).isFalse();
+        assertThat(MatchPeriod.SHOOTOUT.isBreak()).isFalse();
+        assertThat(MatchPeriod.SHOOTOUT.isInProgress()).isFalse();
+        assertThatThrownBy(MatchPeriod.SHOOTOUT::lengthSeconds).isInstanceOf(IllegalStateException.class);
+        assertThat(MatchPeriod.REGULATION_BREAK.halfAfterBreak()).isEqualTo(MatchPeriod.EXTRA_TIME_FIRST_HALF);
+        assertThat(MatchPeriod.EXTRA_TIME_BREAK.halfAfterBreak()).isEqualTo(MatchPeriod.EXTRA_TIME_SECOND_HALF);
     }
 
     @Test

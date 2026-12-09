@@ -69,6 +69,60 @@ class MatchSeedDeriverTest {
     }
 
     @Test
+    void theCupSeedOfTheSameInputIsTheSame() {
+        long first = deriver.cupSeedOf(LEAGUE_SEED, 2, 5);
+        long second = new MatchSeedDeriver().cupSeedOf(LEAGUE_SEED, 2, 5);
+
+        assertThat(first).isEqualTo(second);
+    }
+
+    @Test
+    void theCupSeedDiffersFromTheLeagueSeedOfTheSameNumbers() {
+        Fixture fixture = new Fixture("Alpha", "Beta");
+
+        for (int number = 0; number < 6; number++) {
+            long leagueSeed = deriver.seedOf(LEAGUE_SEED, 3, fixture);
+            long cupSeed = deriver.cupSeedOf(LEAGUE_SEED, 3, number);
+
+            assertThat(cupSeed).isNotEqualTo(leagueSeed);
+        }
+    }
+
+    @Test
+    void theLeagueSeedTheTurnAndTheMatchEachChangeTheCupSeed() {
+        long base = deriver.cupSeedOf(LEAGUE_SEED, 2, 5);
+
+        assertThat(deriver.cupSeedOf(LEAGUE_SEED + 1, 2, 5)).isNotEqualTo(base);
+        assertThat(deriver.cupSeedOf(LEAGUE_SEED, 3, 5)).isNotEqualTo(base);
+        assertThat(deriver.cupSeedOf(LEAGUE_SEED, 2, 6)).isNotEqualTo(base);
+    }
+
+    @Test
+    void theCupDrawSeedOfTheSameInputIsTheSame() {
+        long first = deriver.cupDrawSeedOf(LEAGUE_SEED, 2);
+        long second = new MatchSeedDeriver().cupDrawSeedOf(LEAGUE_SEED, 2);
+
+        assertThat(first).isEqualTo(second);
+    }
+
+    @Test
+    void theLeagueSeedAndTheTurnEachChangeTheCupDrawSeed() {
+        long base = deriver.cupDrawSeedOf(LEAGUE_SEED, 2);
+
+        assertThat(deriver.cupDrawSeedOf(LEAGUE_SEED + 1, 2)).isNotEqualTo(base);
+        assertThat(deriver.cupDrawSeedOf(LEAGUE_SEED, 3)).isNotEqualTo(base);
+    }
+
+    @Test
+    void theCupDrawSeedDiffersFromTheSeedOfEveryMatchOfTheSameTurn() {
+        long drawSeed = deriver.cupDrawSeedOf(LEAGUE_SEED, 2);
+
+        for (int match = 0; match < 6; match++) {
+            assertThat(deriver.cupSeedOf(LEAGUE_SEED, 2, match)).isNotEqualTo(drawSeed);
+        }
+    }
+
+    @Test
     void theYouthSeedOfTheSameMatchAndTeamIsTheSame() {
         long first = deriver.youthSeedOf(MATCH_SEED, "Alpha");
         long second = new MatchSeedDeriver().youthSeedOf(MATCH_SEED, "Alpha");

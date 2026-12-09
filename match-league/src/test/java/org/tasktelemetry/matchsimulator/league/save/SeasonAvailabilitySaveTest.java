@@ -91,12 +91,12 @@ class SeasonAvailabilitySaveTest {
     }
 
     @Test
-    void theSavedFileIsVersionTwoAndWritesTheLineupFormationAsItsLabel() {
+    void theSavedFileIsTheCurrentVersionAndWritesTheLineupFormationAsItsLabel() {
         Season season = seasonWithAvailability();
 
         JsonNode saved = json.readTree(SeasonSaveRoundTripTest.save(season));
 
-        assertThat(saved.get("formatVersion").intValue()).isEqualTo(2);
+        assertThat(saved.get("formatVersion").intValue()).isEqualTo(3);
         assertThat(saved.get("absences").size()).isEqualTo(2);
         assertThat(saved.get("userLineup").get("formation").asString()).isEqualTo("4-4-2");
         int rememberedLetters = season.userLineup().orElseThrow().letters().size();
@@ -118,7 +118,7 @@ class SeasonAvailabilitySaveTest {
     }
 
     @Test
-    void aVersionOneFileIsRewrittenAsVersionTwo() {
+    void aVersionOneFileIsRewrittenAsTheCurrentVersion() {
         ObjectNode save = validSave();
         save.put("formatVersion", 1);
         save.remove("absences");
@@ -127,7 +127,7 @@ class SeasonAvailabilitySaveTest {
 
         JsonNode rewritten = json.readTree(SeasonSaveRoundTripTest.save(resumed));
 
-        assertThat(rewritten.get("formatVersion").intValue()).isEqualTo(2);
+        assertThat(rewritten.get("formatVersion").intValue()).isEqualTo(3);
         assertThat(rewritten.get("absences").size()).isZero();
         assertThat(rewritten.has("userLineup")).isFalse();
     }

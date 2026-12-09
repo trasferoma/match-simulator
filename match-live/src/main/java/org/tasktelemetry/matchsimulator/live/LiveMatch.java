@@ -1,14 +1,17 @@
 package org.tasktelemetry.matchsimulator.live;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.tasktelemetry.matchsimulator.coach.MatchCoaches;
 import org.tasktelemetry.matchsimulator.coach.MatchMoment;
 import org.tasktelemetry.matchsimulator.coach.TieBreakDraw;
 import org.tasktelemetry.matchsimulator.engine.Match;
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
+import org.tasktelemetry.matchsimulator.engine.MatchFormat;
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
@@ -19,6 +22,8 @@ import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult;
 public final class LiveMatch {
 
     private static final long SIDE_SEED_STEP = 0x9E3779B97F4A7C15L;
+    private static final Set<EventType> PAUSE_STARTS = EnumSet.of(EventType.FIRST_HALF_END,
+            EventType.REGULATION_TIME_END, EventType.EXTRA_TIME_FIRST_HALF_END);
 
     private final MatchEngine engine;
 
@@ -27,12 +32,21 @@ public final class LiveMatch {
     }
 
     public List<MatchEvent> play(PreparedMatch prepared, long seed, MatchObserver observer) {
+        return playInFormat(prepared, seed, observer, MatchFormat.REGULAR);
+    }
+
+    public List<MatchEvent> playKnockout(PreparedMatch prepared, long seed, MatchObserver observer) {
+        return playInFormat(prepared, seed, observer, MatchFormat.KNOCKOUT);
+    }
+
+    private List<MatchEvent> playInFormat(PreparedMatch prepared, long seed, MatchObserver observer,
+            MatchFormat format) {
         Objects.requireNonNull(prepared, "prepared match must not be null");
         Objects.requireNonNull(observer, "observer must not be null");
         MatchCoaches coaches = prepared.coaches();
         try {
             openTheCoaches(prepared, seed);
-            return playToTheEnd(prepared, seed, observer);
+            return playToTheEnd(prepared, seed, observer, format);
         } finally {
             coaches.close();
         }
@@ -50,8 +64,16 @@ public final class LiveMatch {
         return random::nextDouble;
     }
 
-    private List<MatchEvent> playToTheEnd(PreparedMatch prepared, long seed, MatchObserver observer) {
-        Match match = engine.start(prepared.home(), prepared.away(), seed);
+    private Match startMatch(PreparedMatch prepared, long seed, MatchFormat format) {
+        return switch (format) {
+            case REGULAR -> engine.start(prepared.home(), prepared.away(), seed);
+            case KNOCKOUT -> engine.startKnockout(prepared.home(), prepared.away(), seed);
+        };
+    }
+
+    private List<MatchEvent> playToTheEnd(PreparedMatch prepared, long seed, MatchObserver observer,
+            MatchFormat format) {
+        Match match = startMatch(prepared, seed, format);
         MatchCoaches coaches = prepared.coaches();
         int deliveredCount = 0;
         while (!match.isFinished()) {
@@ -79,7 +101,8 @@ public final class LiveMatch {
             return true;
         }
         List<MatchEvent> executedEvents = takeNewEvents(match, deliveredCount);
-        return executedEvents.stream().anyMatch(event -> event.type() == EventType.FIRST_HALF_END);
+        return executedEvents.stream()
+                .anyMatch(event -> PAUSE_STARTS.contains(event.type()));
     }
 
     private List<MatchEvent> takeNewEvents(Match match, int deliveredCount) {

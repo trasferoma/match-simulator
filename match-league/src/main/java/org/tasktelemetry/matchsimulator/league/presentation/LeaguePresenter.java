@@ -3,6 +3,7 @@ package org.tasktelemetry.matchsimulator.league.presentation;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.dugout.RoleSkills;
@@ -12,6 +13,7 @@ import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
+import org.tasktelemetry.matchsimulator.league.cup.UserCupMatch;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
@@ -24,6 +26,7 @@ import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.standings.Standings;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
+import org.tasktelemetry.matchsimulator.league.transition.SeasonReview;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 public final class LeaguePresenter {
@@ -37,6 +40,7 @@ public final class LeaguePresenter {
     private final StarRater starRater;
     private final RoleSkills roleSkills;
     private final LineupPresenter lineupPresenter;
+    private final SeasonProgressPresenter seasonProgress;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
@@ -44,13 +48,15 @@ public final class LeaguePresenter {
             StandingsCalculator standings,
             StarRater stars,
             RoleSkills skills,
-            LineupPresenter lineup) {
+            LineupPresenter lineup,
+            SeasonProgressPresenter progress) {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
         this.roleWording = Objects.requireNonNull(roleWording, "role wording must not be null");
         this.standingsCalculator = Objects.requireNonNull(standings, "standings calculator must not be null");
         this.starRater = Objects.requireNonNull(stars, "star rater must not be null");
         this.roleSkills = Objects.requireNonNull(skills, "role skills must not be null");
         this.lineupPresenter = Objects.requireNonNull(lineup, "lineup presenter must not be null");
+        this.seasonProgress = Objects.requireNonNull(progress, "season progress presenter must not be null");
     }
 
     public static LeaguePresenter italian() {
@@ -64,7 +70,8 @@ public final class LeaguePresenter {
         StarRater stars = new StarRater(skills, leagueScale);
         LineupPresenter lineup = LineupPresenter.standard(leagueMessages, liveMessages, roleWording, stars,
                 leagueScale);
-        return new LeaguePresenter(leagueMessages, roleWording, standings, stars, skills, lineup);
+        SeasonProgressPresenter progress = SeasonProgressPresenter.standard(leagueMessages);
+        return new LeaguePresenter(leagueMessages, roleWording, standings, stars, skills, lineup, progress);
     }
 
     public StarRater starRater() {
@@ -89,12 +96,28 @@ public final class LeaguePresenter {
 
     public LeagueHomeView home(Season season) {
         String userTeamName = userTeamNameOf(season);
-        String roundHeading = describeRound(season);
-        String nextMatchLine = describeNextMatch(season, userTeamName);
+        Optional<UserCupMatch> cupMatch = seasonProgress.waitingCupMatchOf(season);
+        String roundHeading = cupMatch
+                .map(seasonProgress::cupRoundHeadingOf)
+                .orElseGet(() -> describeRound(season));
+        String nextMatchLine = cupMatch
+                .map(match -> seasonProgress.cupMatchLineOf(match, userTeamName))
+                .orElseGet(() -> describeNextMatch(season, userTeamName));
         String lineupLine = lineupPresenter.lineupLine(season);
         boolean lineupReady = lineupPresenter.isLineupReady(season);
+        String cupLine = seasonProgress.cupStatusLineOf(season, userTeamName);
         return new LeagueHomeView(userTeamName, roundHeading, nextMatchLine, season.isOver(), lineupLine,
-                lineupReady);
+                lineupReady, cupLine);
+    }
+
+    public SeasonReviewView seasonReview(Season finished) {
+        SeasonReview review = seasonProgress.reviewOf(finished);
+        String title = messages.text(LeagueText.SEASON_OVER_HEADING);
+        String positionLine = describeFinalPosition(finished, review.userTeamName());
+        String movementLine = seasonProgress.userMovementLineOf(review);
+        String cupLine = seasonProgress.cupResultLineOf(review);
+        List<String> movementLines = seasonProgress.movementLinesOf(review);
+        return new SeasonReviewView(title, positionLine, movementLine, cupLine, movementLines);
     }
 
     public StandingsBoardView standings(Season season) {

@@ -19,7 +19,20 @@ public record EngineConfig(
         LineupConfig lineup,
         ZonePresenceConfig zonePresence,
         FatigueConfig fatigue,
-        double homeAdvantage) {
+        double homeAdvantage,
+        KnockoutConfig knockout) {
+
+    private static final KnockoutConfig DEFAULT_KNOCKOUT = KnockoutConfig.defaults();
+
+    public EngineConfig(DurationRange buildUpAndMidfieldDuration, DurationRange attackingThirdDuration,
+            double dribbleProbability, double noTeammateDribbleThreshold, StoppageConfig stoppage, ShotConfig shot,
+            SetPieceConfig setPiece, CrossConfig cross, CounterAttackConfig counterAttack,
+            PlayStyleModifiers playStyles, FoulConfig foul, OffsideConfig offside, InjuryConfig injury,
+            LineupConfig lineup, ZonePresenceConfig zonePresence, FatigueConfig fatigue, double homeAdvantage) {
+        this(buildUpAndMidfieldDuration, attackingThirdDuration, dribbleProbability, noTeammateDribbleThreshold,
+                stoppage, shot, setPiece, cross, counterAttack, playStyles, foul, offside, injury, lineup,
+                zonePresence, fatigue, homeAdvantage, DEFAULT_KNOCKOUT);
+    }
 
     public EngineConfig {
         Objects.requireNonNull(buildUpAndMidfieldDuration, "build-up and midfield duration must not be null");
@@ -36,6 +49,7 @@ public record EngineConfig(
         Objects.requireNonNull(lineup, "lineup configuration must not be null");
         Objects.requireNonNull(zonePresence, "zone presence configuration must not be null");
         Objects.requireNonNull(fatigue, "fatigue configuration must not be null");
+        Objects.requireNonNull(knockout, "knockout configuration must not be null");
         requireProbability("dribble probability", dribbleProbability);
         requireProbability("no-teammate dribble threshold", noTeammateDribbleThreshold);
         requirePositiveAndFinite("home advantage", homeAdvantage);
@@ -61,9 +75,10 @@ public record EngineConfig(
         ZonePresenceConfig zonePresence = ZonePresenceConfig.defaults();
         FatigueConfig fatigue = FatigueConfig.defaults();
         double homeAdvantage = 1.075;
+        KnockoutConfig knockout = KnockoutConfig.defaults();
         return new EngineConfig(buildUpAndMidfieldDuration, attackingThirdDuration, dribbleProbability,
                 noTeammateDribbleThreshold, stoppage, shot, setPiece, cross, counterAttack, playStyles, foul,
-                offside, injury, lineup, zonePresence, fatigue, homeAdvantage);
+                offside, injury, lineup, zonePresence, fatigue, homeAdvantage, knockout);
     }
 
     private static void requireProbability(String name, double value) {

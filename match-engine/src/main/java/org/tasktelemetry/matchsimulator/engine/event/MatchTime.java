@@ -26,12 +26,13 @@ public record MatchTime(MatchPeriod period, int seconds) {
 
     public String display() {
         int intoHalf = minutesIntoThisHalf();
-        if (intoHalf <= MatchPeriod.MINUTES_PER_HALF) {
+        int halfMinutes = period.lengthSeconds() / MatchPeriod.SECONDS_PER_MINUTE;
+        if (intoHalf <= halfMinutes) {
             return minute() + "'";
         }
-        int regulationEnd = minutesBeforeThisHalf() + MatchPeriod.MINUTES_PER_HALF;
-        int stoppageMinute = intoHalf - MatchPeriod.MINUTES_PER_HALF;
-        return regulationEnd + "+" + stoppageMinute + "'";
+        int periodEnd = minutesBeforeThisHalf() + halfMinutes;
+        int stoppageMinute = intoHalf - halfMinutes;
+        return periodEnd + "+" + stoppageMinute + "'";
     }
 
     private int minutesIntoThisHalf() {
@@ -39,9 +40,14 @@ public record MatchTime(MatchPeriod period, int seconds) {
     }
 
     private int minutesBeforeThisHalf() {
-        if (period == MatchPeriod.SECOND_HALF) {
-            return MatchPeriod.MINUTES_PER_HALF;
-        }
-        return 0;
+        int regulationMinutes = 2 * MatchPeriod.MINUTES_PER_HALF;
+        return switch (period) {
+            case FIRST_HALF -> 0;
+            case SECOND_HALF -> MatchPeriod.MINUTES_PER_HALF;
+            case EXTRA_TIME_FIRST_HALF -> regulationMinutes;
+            case EXTRA_TIME_SECOND_HALF -> regulationMinutes + MatchPeriod.EXTRA_TIME_MINUTES_PER_HALF;
+            default -> throw new IllegalStateException("a match time belongs to a half, but the period is "
+                    + period);
+        };
     }
 }

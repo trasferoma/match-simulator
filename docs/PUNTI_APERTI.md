@@ -423,3 +423,100 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** le fasce di forza della prima serie sono forti 71-80, medie 62-70, deboli 55-61 e le serie inferiori applicano solo uno spostamento di livello; le stelle (D65) hanno una scala assoluta per tutto il campionato, quindi pochi punti di forza fanno spesso meno di una stella di differenza. La causa non è misurata.
 - **Alternative:** allargare le fasce (tocca la taratura); rendere le stelle più sensibili con una scala più fine (D65); lasciare.
 - **Dal:** 2026-12-08.
+
+## Struttura del campionato: coppa e passaggio di stagione
+
+### Che valori hanno turno e superstiti nel riepilogo della coppa quando la squadra non ha partecipato o ha vinto
+- **Oggi:** `CupSummary` accetta qualunque valore non negativo per `NOT_IN_CUP` e `WINNER`; solo `ELIMINATED` richiede turno almeno 1 e superstiti almeno 2. Le fasi che lo compongono (riepilogo) scelgono 0 e 0 per `NOT_IN_CUP`.
+- **Alternative:** per `WINNER` il turno della finale e 2 superstiti; vincolare i valori nel costruttore.
+- **Dal:** 2026-12-09.
+
+### Una serie sconosciuta in NewGroupsPlan.groupOf è un'eccezione, non un Optional
+- **Oggi:** `groupOf(divisione)` lancia `IllegalArgumentException` se la serie non esiste nel piano: il chiamante chiede sempre una serie della lega.
+- **Alternative:** restituire un `Optional`.
+- **Dal:** 2026-12-09.
+
+### Quanto vale la probabilità di segnare un rigore nella serie e come si dividono gli errori
+- **Oggi:** `KnockoutConfig.defaults()` ha una probabilità base, un minimo, un massimo e una quota di errori fuori dallo specchio, valori di orientamento non tarati su dati reali; tiratore e portiere la spostano entro i limiti.
+- **Alternative:** tarare sui rigori reali (il banco di misura della partita a eliminazione dà le quote); lasciare.
+- **Dal:** 2026-12-09.
+
+### I rigori della serie non entrano nelle statistiche di tiro e i supplementari non recuperano energie
+- **Oggi:** la serie produce eventi propri e non conta come possesso, tiri né xG; nei supplementari la fatica non recupera nelle pause e il recupero è fisso (un minuto per tempo).
+- **Alternative:** contare i rigori nelle statistiche di tiro; recupero parziale nelle pause dei supplementari; recupero variabile come nei tempi regolari.
+- **Dal:** 2026-12-09.
+
+### Chi tira per primo nei rigori a parità di valore nel tiro
+- **Oggi:** a parità di valore resta l'ordine dei giocatori in campo a fine supplementari, non l'ordine della rosa.
+- **Alternative:** ordine della rosa.
+- **Dal:** 2026-12-09.
+
+### Chi sale dalla serie C alla B resta «debole» come prima
+- **Oggi:** la fascia di chi sale è «debole»: una squadra che sale dalla C alla B, già «debole», non cambia fascia; il passaggio non distingue chi sale da chi c'era.
+- **Alternative:** fascia dipendente dalla serie di arrivo o di partenza; lasciare.
+- **Dal:** 2026-12-09.
+
+### La stagione non controlla che il sorteggio di un turno segua la regola dei turni preliminari
+- **Oggi:** `Season` verifica solo che i partecipanti di un turno siano esattamente i superstiti; il numero di partite e di squadre che passano lo garantisce `CupDrawer`.
+- **Alternative:** ripetere il controllo in `Season`.
+- **Dal:** 2026-12-09.
+
+### Il tempo giocato dall'allenatore non conta il recupero del secondo tempo
+- **Oggi:** `PlayedTime` dà 45 minuti più i secondi del secondo tempo, senza tetto, e 90 minuti più i secondi dei supplementari: con recupero la lettura dell'allenatore riparte indietro di pochi secondi al primo supplementare (per esempio una pausa dopo una sostituzione nel recupero dura qualche secondo di più).
+- **Alternative:** far entrare il recupero reale (dall'evento di recupero annunciato) nel tempo giocato; lasciare, l'effetto è di pochi secondi.
+- **Dal:** 2026-12-09.
+
+### Il seme del sorteggio di coppa non dipende dalle squadre
+- **Oggi:** `cupSeedOf` dipende da seme di lega, turno e indice della partita nel sorteggio; se cambia l'ordine del sorteggio cambia il seme di una partita. Il testo del piano parlava di squadre, il contratto dice indice.
+- **Alternative:** derivare il seme dalle due squadre (come `seedOf` per il campionato).
+- **Dal:** 2026-12-09.
+
+### LeagueSimulator e UserMatchPlanner costruiscono da sé sorteggio e lettura della coppa
+- **Oggi:** `CupDrawer` e `CupTieReader` si creano dentro `LeagueSimulator` e `UserMatchPlanner` (non sostituibili nei test) e la logica «sorteggio del turno in attesa e indice della partita dell'utente» sta in entrambi; `LeagueSimulator` è cresciuto a circa 360 righe.
+- **Alternative:** iniettare i due componenti nei costruttori ed estrarre la logica comune in una classe (per esempio un simulatore dei turni di coppa); lasciare.
+- **Dal:** 2026-12-09.
+
+### Un test a livello di simulatore su assenti e partita sospesa in coppa
+- **Oggi:** che un assente alla prossima giornata non sia schierato in coppa è provato solo nel pianificatore; la partita sospesa in coppa è provata nel lettore, non nel simulatore.
+- **Alternative:** aggiungere i due test (servono un modo indiretto di verificare lo schieramento e un modo di forzare la sospensione).
+- **Dal:** 2026-12-09.
+
+### Il prefisso dei calendari e il seme dei flussi sono scritti due volte
+- **Oggi:** `LeagueFactory` e `NextSeasonStarter` hanno ciascuno la stringa «calendar» e lo stesso calcolo del seme di flusso: se divergono, i calendari della stagione nuova non seguono più lo schema della generazione.
+- **Alternative:** un punto unico accanto a `SeedMixer` quando nasce un terzo consumatore; lasciare.
+- **Dal:** 2026-12-09.
+
+### Il riepilogo dice «vincitrice» anche con una coppa incompleta
+- **Oggi:** `SeasonReviewer` dà `WINNER` a chi non è stato eliminato; con le sole vie normali una stagione finita ha sempre la coppa completa, quindi non succede.
+- **Alternative:** confrontare con il vincitore della coppa (`cup.winner()`); lasciare.
+- **Dal:** 2026-12-09.
+
+### Home e formazione di coppa non passano da UserMatchPlanner.nextUserMatch
+- **Oggi:** `nextUserMatch` è vuoto finché la formazione dell'utente non è confermata (filtro preesistente), quindi la home e la schermata della formazione usano `UserCupMatchFinder`, che ripete sorteggio e seme senza il filtro; `UserMatchPlanner.cupMatchOfTheUser` ne ha una copia. `LeaguePresenter` ha 7 parametri e riceve `SeasonProgressPresenter`.
+- **Alternative:** far delegare il pianificatore al `UserCupMatchFinder` (e togliere `CupDrawer` dal pianificatore); aggregare i parametri di `LeaguePresenter` che servono al dettaglio giocatore; centralizzare il calcolo dell'esito della coppa fra home e riepilogo e la costante dei 2 superstiti minimi.
+- **Dal:** 2026-12-09.
+
+### Il nome del turno da 64 superstiti in su è «Turno 64»
+- **Oggi:** con meno di 64 superstiti i nomi sono quelli noti; da 64 in su resta «Turno N» con N i superstiti, ambiguo. Non scatta con le 60 squadre previste.
+- **Alternative:** «Turno dei 64»; un altro nome.
+- **Dal:** 2026-12-09.
+
+### Il salvataggio scrive sempre il campo coppa, anche senza coppa
+- **Oggi:** la v3 scrive `cup` con calendario vuoto per una stagione senza coppa; «senza coppa» resta il caso dei salvataggi vecchi e dei test.
+- **Alternative:** non scrivere il campo senza coppa.
+- **Dal:** 2026-12-09.
+
+### Il passaggio alla stagione nuova che fallisce lascia solo l'uscita verso l'avvio
+- **Oggi:** se `NextSeasonStarter` lancia, la stagione finita resta in memoria, il salvataggio non cambia e l'unica uscita è «indietro» verso l'avvio. Un riepilogo illeggibile in chiusura giornata ora dà «giornata non chiusa» (si può ritentare) e non più il fallimento della lega.
+- **Alternative:** offrire «riprova» anche al passaggio di stagione.
+- **Dal:** 2026-12-09.
+
+### La partita di coppa sospesa non è provata dal ViewModel
+- **Oggi:** il motore la gestisce e il riepilogo porta l'esito a eliminazione, ma nell'app la copre solo il test del motore.
+- **Alternative:** un test di ViewModel con una partita sospesa in coppa; lasciare.
+- **Dal:** 2026-12-09.
+
+### Misure dei banchi di coppa e di struttura da valutare
+- **Oggi:** con squadre equilibrate il 26,9% delle partite a eliminazione arriva ai supplementari e il 13,0% ai rigori; i tiri segnati nella serie sono il 74,8% (serie da 10,98 tiri). Il tempo di una stagione con coppa supera la base del 11,6% (15448 ms contro 17233 ms): una partita di coppa costa circa 30 ms contro 13,5 ms. In 30 stagioni la serie A si rafforza (15 delle 20 rose più forti alla prima stagione, 16-19 poi) e la coppa la vince sempre una squadra di serie A. Il banco delle stagioni dura circa 13 minuti con i default.
+- **Alternative:** ritoccare `KnockoutConfig` (probabilità dei rigori); accettare il tempo; più imprevedibilità nei movimenti; meno stagioni o semi di default.
+- **Dal:** 2026-12-09.

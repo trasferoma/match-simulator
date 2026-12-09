@@ -155,9 +155,22 @@ class FileSeasonRepositoryTest {
     }
 
     @Test
+    fun aSeasonWithTheCupInProgressReadsBackEqual() {
+        val repository = FileSeasonRepository(saveDirectory)
+        val season = seasonWithTheFirstCupTurnClosed()
+
+        repository.save(season)
+        val loaded = repository.load()
+
+        assertThat(loaded.cupSurvivors()).isEqualTo(season.cupSurvivors())
+        assertThat(loaded.cupSurvivors().size).isLessThan(teamCountOf(season))
+        assertThat(bytesOf(loaded)).isEqualTo(bytesOf(season))
+    }
+
+    @Test
     fun anUnknownFormatVersionIsRefusedAndLeftIdentical() {
         val saved = savedText()
-        val content = saved.replace("\"formatVersion\":2", "\"formatVersion\":3").toByteArray()
+        val content = saved.replace("\"formatVersion\":3", "\"formatVersion\":4").toByteArray()
 
         val problem = problemOfLoadingTheFileWith(content)
 
@@ -230,6 +243,21 @@ class FileSeasonRepositoryTest {
         val draft = NaturalLineups.draftFor(squad)
         return Season(league, closed.closedResults(), absences, draft)
     }
+
+    private fun seasonWithTheFirstCupTurnClosed(): Season {
+        val league = LeagueFactory.standard().bundled()
+        val userTeam = league.groups().first().teamNames().first()
+        val leagueWithUser = league.withUserTeam(userTeam)
+        val season = Season.started(leagueWithUser)
+        val simulator = LeagueSimulator.standard()
+        while (season.cupSurvivors().size == teamCountOf(season)) {
+            simulator.simulateRound(season)
+        }
+        return season
+    }
+
+    private fun teamCountOf(season: Season): Int =
+        season.league().groups().sumOf { group -> group.teamNames().size }
 
     private fun seasonWithOneClosedRound(): Season {
         val league = LeagueFactory.standard().bundled()

@@ -5,6 +5,13 @@ public enum EventType {
     STOPPAGE_ANNOUNCED,
     FIRST_HALF_END,
     SECOND_HALF_START,
+    REGULATION_TIME_END,
+    EXTRA_TIME_START,
+    EXTRA_TIME_FIRST_HALF_END,
+    EXTRA_TIME_SECOND_HALF_START,
+    EXTRA_TIME_END,
+    SHOOTOUT_START,
+    SHOOTOUT_KICK,
     MATCH_END,
     MATCH_SUSPENDED,
     PASS_COMPLETED,
@@ -58,8 +65,12 @@ public enum EventType {
         return this == PLAYER_TIRED || this == PLAYER_RECOVERED;
     }
 
+    public boolean isShootout() {
+        return this == SHOOTOUT_START || this == SHOOTOUT_KICK;
+    }
+
     public boolean countsForPossession() {
         return this != INJURY && this != SUBSTITUTION && this != STYLE_CHANGED && this != PLAYER_MOVED
-                && !describesPlayerState();
+                && !describesPlayerState() && !isShootout();
     }
 }

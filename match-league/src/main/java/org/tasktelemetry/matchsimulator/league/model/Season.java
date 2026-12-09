@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
@@ -16,10 +17,12 @@ public final class Season {
     private static final List<List<MatchResult>> NO_CLOSED_ROUNDS = List.of();
     private static final Absences NO_ABSENCES = Absences.none();
     private static final List<Player> NO_YOUTH = List.of();
+    private static final Cup NO_CUP = Cup.none();
 
     private final League league;
     private final List<List<MatchResult>> closedRounds = new ArrayList<>();
     private Absences absences;
+    private Cup cup;
     private LineupDraft userLineup;
 
     public Season(League league) {
@@ -31,23 +34,44 @@ public final class Season {
     }
 
     public Season(League league, List<List<MatchResult>> closedRoundResults, Absences absences) {
+        this(league, closedRoundResults, absences, NO_CUP);
+    }
+
+    public Season(League league, List<List<MatchResult>> closedRoundResults, Absences absences, Cup cup) {
         this.league = Objects.requireNonNull(league, "season league must not be null");
         Objects.requireNonNull(closedRoundResults, "season closed rounds must not be null");
         Objects.requireNonNull(absences, "season absences must not be null");
+        Objects.requireNonNull(cup, "season cup must not be null");
         for (List<MatchResult> results : closedRoundResults) {
             appendRound(results);
         }
         requireAbsencesOfTheLeague(absences, closedRounds.size());
         this.absences = absences;
+        this.cup = cup;
+        requireCupCoherentWithTheRounds();
     }
 
     public Season(League league, List<List<MatchResult>> closedRoundResults, Absences absences,
             LineupDraft userLineup) {
-        this(league, closedRoundResults, absences);
+        this(league, closedRoundResults, absences, userLineup, NO_CUP);
+    }
+
+    public Season(League league, List<List<MatchResult>> closedRoundResults, Absences absences,
+            LineupDraft userLineup, Cup cup) {
+        this(league, closedRoundResults, absences, cup);
         Objects.requireNonNull(userLineup, "season user lineup must not be null");
         requireUserTeam();
         requireLineupOfTheUserRoster(userLineup, NO_YOUTH);
         this.userLineup = userLineup;
+    }
+
+    public static Season started(League league) {
+        Objects.requireNonNull(league, "season league must not be null");
+        int teamCount = teamNamesInLeagueOrder(league).size();
+        int roundCount = league.roundCount();
+        CupSchedule schedule = CupSchedule.spreadOver(teamCount, roundCount);
+        Cup scheduledCup = Cup.scheduled(schedule);
+        return new Season(league, NO_CLOSED_ROUNDS, NO_ABSENCES, scheduledCup);
     }
 
     public League league() {
@@ -60,6 +84,24 @@ public final class Season {
 
     public Optional<LineupDraft> userLineup() {
         return Optional.ofNullable(userLineup);
+    }
+
+    public Cup cup() {
+        return cup;
+    }
+
+    public OptionalInt pendingCupTurn() {
+        OptionalInt nextTurn = cup.nextTurn();
+        if (nextTurn.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        boolean isDue = isCupTurnDue(nextTurn.getAsInt());
+        return isDue ? nextTurn : OptionalInt.empty();
+    }
+
+    public List<String> cupSurvivors() {
+        List<String> teams = teamNamesInLeagueOrder(league);
+        return cup.survivors(teams);
     }
 
     public int closedRoundCount() {
@@ -113,12 +155,22 @@ public final class Season {
     public void closeRound(List<MatchResult> results, Absences newAbsences) {
         Objects.requireNonNull(results, "round results must not be null");
         Objects.requireNonNull(newAbsences, "season absences must not be null");
+        requireNoPendingCupTurn();
         int round = nextRound();
         List<MatchResult> inCalendarOrder = arrangeInCalendarOrder(round, results);
         requireAbsencesOfTheLeague(newAbsences, round);
         closedRounds.add(inCalendarOrder);
         this.absences = newAbsences;
         forgetLettersOfPlayersOutsideTheRoster();
+    }
+
+    public void closeCupTurn(CupTurnResult result) {
+        Objects.requireNonNull(result, "cup turn result must not be null");
+        int pendingTurn = requirePendingCupTurn();
+        requireResultOfTurn(pendingTurn, result);
+        List<String> survivors = cupSurvivors();
+        requireParticipantsAre(result, survivors);
+        this.cup = cup.withClosedTurn(result);
     }
 
     private void appendRound(List<MatchResult> results) {
@@ -270,6 +322,112 @@ public final class Season {
     private void requireGroupOfTheSeason(LeagueGroup group) {
         if (!league.groups().contains(group)) {
             throw new IllegalArgumentException("group is not part of the season league: " + group.groupId());
+        }
+    }
+
+    private boolean isCupTurnDue(int turn) {
+        int afterRound = cup.schedule().afterRoundOfTurn(turn);
+        return closedRounds.size() >= afterRound;
+    }
+
+    private static List<String> teamNamesInLeagueOrder(League league) {
+        return league.groups().stream()
+                .flatMap(group -> group.teamNames().stream())
+                .toList();
+    }
+
+    private void requireNoPendingCupTurn() {
+        OptionalInt pendingTurn = pendingCupTurn();
+        if (pendingTurn.isPresent()) {
+            int turn = pendingTurn.getAsInt();
+            int afterRound = cup.schedule().afterRoundOfTurn(turn);
+            int roundToClose = closedRounds.size() + 1;
+            throw new IllegalStateException("cup turn " + turn + " follows round " + afterRound
+                    + " and must be closed before closing round " + roundToClose);
+        }
+    }
+
+    private int requirePendingCupTurn() {
+        OptionalInt pendingTurn = pendingCupTurn();
+        if (pendingTurn.isEmpty()) {
+            throw new IllegalStateException("no cup turn is pending after " + closedRounds.size()
+                    + " closed rounds");
+        }
+        return pendingTurn.getAsInt();
+    }
+
+    private void requireResultOfTurn(int pendingTurn, CupTurnResult result) {
+        if (result.turn() != pendingTurn) {
+            throw new IllegalArgumentException("only cup turn " + pendingTurn + " can be closed, found turn "
+                    + result.turn());
+        }
+    }
+
+    private void requireParticipantsAre(CupTurnResult turn, List<String> survivors) {
+        List<String> participants = turn.participants();
+        for (String team : participants) {
+            if (!survivors.contains(team)) {
+                throw new IllegalArgumentException("cup turn " + turn.turn()
+                        + " names a team that is not among the survivors: " + team);
+            }
+        }
+        for (String team : survivors) {
+            if (!participants.contains(team)) {
+                throw new IllegalArgumentException("cup turn " + turn.turn()
+                        + " is missing the surviving team " + team);
+            }
+        }
+    }
+
+    private void requireCupCoherentWithTheRounds() {
+        requireClosedTurnsPlayedBySurvivors();
+        requireClosedTurnsAreDue();
+        requireNoRoundBeyondTheNextTurn();
+        requireCompleteCupWhenOver();
+    }
+
+    private void requireClosedTurnsPlayedBySurvivors() {
+        List<String> survivors = teamNamesInLeagueOrder(league);
+        for (CupTurnResult turn : cup.closedTurns()) {
+            requireParticipantsAre(turn, survivors);
+            survivors = survivorsAfter(turn, survivors);
+        }
+    }
+
+    private List<String> survivorsAfter(CupTurnResult turn, List<String> survivors) {
+        List<String> teamsThrough = turn.teamsThrough();
+        return survivors.stream()
+                .filter(teamsThrough::contains)
+                .toList();
+    }
+
+    private void requireClosedTurnsAreDue() {
+        for (CupTurnResult turn : cup.closedTurns()) {
+            if (!isCupTurnDue(turn.turn())) {
+                int afterRound = cup.schedule().afterRoundOfTurn(turn.turn());
+                throw new IllegalArgumentException("cup turn " + turn.turn() + " follows round " + afterRound
+                        + " but only " + closedRounds.size() + " rounds are closed");
+            }
+        }
+    }
+
+    private void requireNoRoundBeyondTheNextTurn() {
+        OptionalInt nextTurn = cup.nextTurn();
+        if (nextTurn.isEmpty()) {
+            return;
+        }
+        int turn = nextTurn.getAsInt();
+        int afterRound = cup.schedule().afterRoundOfTurn(turn);
+        if (closedRounds.size() > afterRound) {
+            throw new IllegalArgumentException(closedRounds.size() + " rounds are closed but cup turn " + turn
+                    + " follows round " + afterRound + " and is not closed");
+        }
+    }
+
+    private void requireCompleteCupWhenOver() {
+        if (isOver() && cup.isScheduled() && !cup.isComplete()) {
+            throw new IllegalArgumentException("the season is over but the cup is not complete: "
+                    + cup.closedTurns().size() + " of " + cup.turnCount() + " turns are closed");
         }
     }
 

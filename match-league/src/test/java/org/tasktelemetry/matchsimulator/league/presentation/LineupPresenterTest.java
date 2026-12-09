@@ -19,6 +19,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.engine.team.Team;
+import org.tasktelemetry.matchsimulator.league.CupSeasons;
 import org.tasktelemetry.matchsimulator.league.RosterSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
@@ -29,6 +30,8 @@ import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition;
+import org.tasktelemetry.matchsimulator.league.simulation.UserMatch;
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner;
 
 class LineupPresenterTest {
@@ -574,6 +577,66 @@ class LineupPresenterTest {
         assertThat(complete.completeDraft()).isPresent();
         assertThat(complete.draft().assignedOf(LineupLetter.RESERVE)).isEqualTo(config.maximumBenchSize());
         assertThat(presenter.view(complete).confirmEnabled()).isTrue();
+    }
+
+    @Test
+    void withAWaitingCupTurnTheLineupLineAndTheReadinessFollowTheCupMatchOfTheUser() {
+        Season season = CupSeasons.firstTurnWaiting(league(), Absences.none());
+        UserMatchPlanner planner = UserMatchPlanner.standard();
+
+        LeagueHomeView incomplete = leaguePresenter.home(season);
+        season.confirmUserLineup(completeDraft(roster(USER_TEAM)), List.of());
+        LeagueHomeView ready = leaguePresenter.home(season);
+
+        assertThat(incomplete.lineupLine()).isEqualTo("Formazione da completare");
+        assertThat(incomplete.lineupReady()).isFalse();
+        assertThat(ready.lineupLine()).isEqualTo("Formazione: 4-4-2");
+        assertThat(ready.lineupReady()).isTrue();
+        assertThat(presenter.isLineupReady(season)).isTrue();
+        assertThat(planner.userLineupReady(season)).isTrue();
+        assertThat(planner.nextUserMatch(season).orElseThrow().competition()).isEqualTo(MatchCompetition.CUP);
+    }
+
+    @Test
+    void aPrimaveraPlayerConfirmedInTheCupLineupStaysAndTheLineupIsReadyForTheCupMatchWithTheSameYouth() {
+        Season season = CupSeasons.firstTurnWaiting(league(), nineAbsentStarters());
+        season.confirmUserLineup(completeDraft(roster(USER_TEAM)), List.of());
+        LineupDesk desk = presenter.open(season);
+        List<Player> youth = desk.matchSquad().youth();
+
+        LineupDesk complete = giveNextFreeLetters(desk, freePlayersOf(desk));
+        LineupDraft confirmed = complete.completeDraft().orElseThrow();
+        season.confirmUserLineup(confirmed, youth);
+        UserMatch match = UserMatchPlanner.standard().nextUserMatch(season).orElseThrow();
+
+        assertThat(youth).isNotEmpty();
+        assertThat(youth).anySatisfy(player -> assertThat(confirmed.letterOf(player)).isPresent());
+        assertThat(season.userLineup()).contains(confirmed);
+        assertThat(presenter.isLineupReady(season)).isTrue();
+        assertThat(leaguePresenter.home(season).lineupLine()).isEqualTo("Formazione: 4-4-2");
+        assertThat(match.competition()).isEqualTo(MatchCompetition.CUP);
+        assertThat(match.youth()).isEqualTo(youth);
+        assertThat(match.userSelection().humanLineup().orElseThrow().letters()).isEqualTo(confirmed.letters());
+    }
+
+    private static Absences nineAbsentStarters() {
+        Absences absences = Absences.none();
+        for (int number = 1; number <= 6; number++) {
+            Player defender = RosterSquads.player(roster(USER_TEAM), Role.DEFENDER, number);
+            absences = absences.with(USER_TEAM, defender.name(), new Absence(AbsenceCause.INJURED, 99));
+        }
+        for (int number = 1; number <= 3; number++) {
+            Player midfielder = RosterSquads.player(roster(USER_TEAM), Role.MIDFIELDER, number);
+            absences = absences.with(USER_TEAM, midfielder.name(), new Absence(AbsenceCause.SUSPENDED, 99));
+        }
+        return absences;
+    }
+
+    private static List<Player> freePlayersOf(LineupDesk desk) {
+        return desk.matchSquad().squad().players().stream()
+                .filter(player -> !desk.isUnavailable(player))
+                .filter(player -> desk.draft().letterOf(player).isEmpty())
+                .toList();
     }
 
     private LineupDesk giveNextFreeLetters(LineupDesk desk, List<Player> players) {

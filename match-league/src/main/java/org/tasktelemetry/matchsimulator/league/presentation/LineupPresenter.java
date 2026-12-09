@@ -20,6 +20,7 @@ import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.AvailabilityRules;
 import org.tasktelemetry.matchsimulator.league.availability.MatchSquadAssembler;
 import org.tasktelemetry.matchsimulator.league.availability.UserLineupReadiness;
+import org.tasktelemetry.matchsimulator.league.cup.UserCupMatchFinder;
 import org.tasktelemetry.matchsimulator.league.generation.PrimaveraGenerator;
 import org.tasktelemetry.matchsimulator.league.generation.PrimaveraProfile;
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk;
@@ -61,7 +62,8 @@ public final class LineupPresenter {
         CoachConfig config = CoachConfig.defaults();
         MatchSquadAssembler assembler = new MatchSquadAssembler(rules, generator, seeds, config);
         UserLineupReadiness readiness = new UserLineupReadiness();
-        return new NextMatchLineupOpener(assembler, seeds, readiness, config);
+        UserCupMatchFinder cupMatches = UserCupMatchFinder.standard();
+        return new NextMatchLineupOpener(assembler, seeds, readiness, config, cupMatches);
     }
 
     public LineupView view(LineupDesk desk) {

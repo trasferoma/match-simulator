@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.MatchFormat;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
@@ -13,7 +14,8 @@ import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
 
 public record UserMatch(int round, Squad home, Squad away, long seed, MatchSide userSide,
-        SideSelection homeSelection, SideSelection awaySelection, List<Player> youth) {
+        SideSelection homeSelection, SideSelection awaySelection, List<Player> youth,
+        MatchCompetition competition) {
 
     private static final SideSelection FREE_SELECTION = SideSelection.free();
     private static final List<Player> NO_YOUTH = List.of();
@@ -26,12 +28,22 @@ public record UserMatch(int round, Squad home, Squad away, long seed, MatchSide 
         Objects.requireNonNull(homeSelection, "user match home selection must not be null");
         Objects.requireNonNull(awaySelection, "user match away selection must not be null");
         Objects.requireNonNull(youth, "user match youth must not be null");
+        Objects.requireNonNull(competition, "user match competition must not be null");
         requireRoundFromOne(round);
         youth = List.copyOf(youth);
     }
 
     public UserMatch(int round, Squad home, Squad away, long seed, MatchSide userSide) {
         this(round, home, away, seed, userSide, FREE_SELECTION, FREE_SELECTION, NO_YOUTH);
+    }
+
+    public UserMatch(int round, Squad home, Squad away, long seed, MatchSide userSide,
+            SideSelection homeSelection, SideSelection awaySelection, List<Player> youth) {
+        this(round, home, away, seed, userSide, homeSelection, awaySelection, youth, MatchCompetition.LEAGUE);
+    }
+
+    public MatchFormat format() {
+        return competition.format();
     }
 
     public SideSelection userSelection() {

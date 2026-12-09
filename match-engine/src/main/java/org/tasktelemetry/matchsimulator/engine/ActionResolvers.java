@@ -1,5 +1,6 @@
 package org.tasktelemetry.matchsimulator.engine;
 
+import org.tasktelemetry.matchsimulator.engine.knockout.ShootoutResolver;
 import org.tasktelemetry.matchsimulator.engine.resolution.CounterAttackResolver;
 import org.tasktelemetry.matchsimulator.engine.resolution.PossessionActionResolver;
 import org.tasktelemetry.matchsimulator.engine.resolution.fatigue.EnergyDrain;
@@ -33,5 +34,6 @@ record ActionResolvers(
         FormationChangeRule formationChange,
         StoppageTime stoppage,
         EnergyDrain energyDrain,
-        HalfTimeRecovery halfTimeRecovery) {
+        HalfTimeRecovery halfTimeRecovery,
+        ShootoutResolver shootout) {
 }

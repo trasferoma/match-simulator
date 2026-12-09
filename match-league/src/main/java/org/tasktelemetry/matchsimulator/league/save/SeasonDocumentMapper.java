@@ -15,6 +15,11 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.model.Cup;
+import org.tasktelemetry.matchsimulator.league.model.CupDecision;
+import org.tasktelemetry.matchsimulator.league.model.CupSchedule;
+import org.tasktelemetry.matchsimulator.league.model.CupTie;
+import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -25,6 +30,9 @@ import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.AbsenceEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ClosedRoundEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupTieEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupTurnEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.FixtureEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GroupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.LetterEntry;
@@ -45,6 +53,8 @@ class SeasonDocumentMapper {
     private static final String CLOSED_ROUNDS_FIELD = "closedRounds";
     private static final String ABSENCES_FIELD = "absences";
     private static final String USER_LINEUP_FIELD = "userLineup";
+    private static final String CUP_FIELD = "cup";
+    private static final String CUP_TURNS_FIELD = CUP_FIELD + ".closedTurns";
     private static final String LEAGUE_LOCATION = "league";
 
     private final TeamFileWriter squadWriter;
@@ -74,8 +84,9 @@ class SeasonDocumentMapper {
         List<AbsenceEntry> absences = toAbsenceEntries(season.absences());
         Optional<LineupEntry> userLineup = toLineupEntry(season);
         LineupEntry rememberedLineup = userLineup.orElse(null);
+        CupEntry cup = toCupEntry(season.cup());
         return new SeasonDocument(SeasonDocument.FORMAT_VERSION, league.seed(), league.userTeamName(), groups,
-                closedRounds, absences, rememberedLineup);
+                closedRounds, absences, rememberedLineup, cup);
     }
 
     Season toSeason(SeasonDocument document) {
@@ -88,13 +99,35 @@ class SeasonDocumentMapper {
         Season closedSeason = createSeason(league, closedRounds);
         Absences absences = toAbsences(document);
         Optional<LineupDraft> userLineup = toUserLineup(document, league);
+        Cup cup = toCup(document, league, closedRounds);
         if (userLineup.isPresent()) {
-            return createSeasonWithLineup(league, closedRounds, absences, userLineup.get());
+            return createSeasonWithLineup(league, closedRounds, absences, userLineup.get(), cup);
         }
-        if (absences.entries().isEmpty()) {
+        if (carriesOnlyClosedRounds(absences, cup)) {
             return closedSeason;
         }
-        return createSeasonWithAbsences(league, closedRounds, absences);
+        return createSeasonWithAbsences(league, closedRounds, absences, cup);
+    }
+
+    CupEntry toCupEntry(Cup cup) {
+        List<Integer> turnsAfterRound = cup.schedule().turnsAfterRound();
+        List<CupTurnEntry> closedTurns = cup.closedTurns().stream()
+                .map(this::toCupTurnEntry)
+                .toList();
+        return new CupEntry(turnsAfterRound, closedTurns);
+    }
+
+    private CupTurnEntry toCupTurnEntry(CupTurnResult turn) {
+        List<CupTieEntry> ties = turn.ties().stream()
+                .map(this::toCupTieEntry)
+                .toList();
+        return new CupTurnEntry(turn.turn(), ties, turn.byes());
+    }
+
+    private CupTieEntry toCupTieEntry(CupTie tie) {
+        String decision = tie.decision().name();
+        return new CupTieEntry(tie.home(), tie.away(), tie.homeGoals(), tie.awayGoals(), tie.homeShootoutGoals(),
+                tie.awayShootoutGoals(), tie.winner(), decision);
     }
 
     private List<GroupEntry> toGroupEntries(List<LeagueGroup> groups) {
@@ -304,6 +337,103 @@ class SeasonDocumentMapper {
         return construct(field, () -> new MatchResult(round, home, away, homeGoals, awayGoals));
     }
 
+    private Cup toCup(SeasonDocument document, League league, List<List<MatchResult>> closedRounds) {
+        if (!carriesCup(document)) {
+            return Cup.none();
+        }
+        CupEntry entry = requirePresent(document.cup(), CUP_FIELD);
+        String scheduleField = CUP_FIELD + ".turnsAfterRound";
+        List<Integer> roundEntries = requirePresent(entry.turnsAfterRound(), scheduleField);
+        List<Integer> rounds = translateEach(roundEntries, scheduleField, (round, roundField) -> round);
+        CupSchedule schedule = construct(scheduleField, () -> new CupSchedule(rounds));
+        List<CupTurnEntry> turnEntries = requirePresent(entry.closedTurns(), CUP_TURNS_FIELD);
+        List<CupTurnResult> turns = toClosedTurns(turnEntries, league);
+        Cup cup = construct(CUP_FIELD, () -> new Cup(schedule, turns));
+        requireCoherentWithTheClosedRounds(league, closedRounds, cup);
+        return cup;
+    }
+
+    private List<CupTurnResult> toClosedTurns(List<CupTurnEntry> entries, League league) {
+        List<CupTurnResult> turns = new ArrayList<>();
+        for (int index = 0; index < entries.size(); index++) {
+            String field = CUP_TURNS_FIELD + "[" + index + "]";
+            CupTurnEntry listed = entries.get(index);
+            CupTurnEntry entry = requirePresent(listed, field);
+            CupTurnResult turn = toClosedTurn(entry, index + 1, field, league);
+            turns.add(turn);
+        }
+        return turns;
+    }
+
+    private CupTurnResult toClosedTurn(CupTurnEntry entry, int expectedTurn, String field, League league) {
+        String turnField = field + ".turn";
+        Integer turn = requirePresent(entry.turn(), turnField);
+        requireExpectedTurn(turn, expectedTurn, turnField);
+        String tiesField = field + ".ties";
+        List<CupTieEntry> tieEntries = requirePresent(entry.ties(), tiesField);
+        List<CupTie> ties = translateEach(tieEntries, tiesField,
+                (tieEntry, tieField) -> toCupTie(tieEntry, tieField, league));
+        String byesField = field + ".byes";
+        List<String> byeEntries = requirePresent(entry.byes(), byesField);
+        List<String> byes = translateEach(byeEntries, byesField,
+                (bye, byeField) -> requireTeamOfTheLeague(bye, byeField, league));
+        return construct(field, () -> new CupTurnResult(turn, ties, byes));
+    }
+
+    private void requireExpectedTurn(int turn, int expectedTurn, String field) {
+        if (turn != expectedTurn) {
+            String detail = "turn " + turn + " found where turn " + expectedTurn
+                    + " was expected, closed cup turns must be consecutive from 1";
+            throw errors.inconsistent(field, detail);
+        }
+    }
+
+    private CupTie toCupTie(CupTieEntry entry, String field, League league) {
+        String homeField = field + ".home";
+        String listedHome = requirePresent(entry.home(), homeField);
+        String home = requireTeamOfTheLeague(listedHome, homeField, league);
+        String awayField = field + ".away";
+        String listedAway = requirePresent(entry.away(), awayField);
+        String away = requireTeamOfTheLeague(listedAway, awayField, league);
+        String homeGoalsField = field + ".homeGoals";
+        Integer homeGoals = requirePresent(entry.homeGoals(), homeGoalsField);
+        String awayGoalsField = field + ".awayGoals";
+        Integer awayGoals = requirePresent(entry.awayGoals(), awayGoalsField);
+        String homeShootoutField = field + ".homeShootoutGoals";
+        Integer homeShootoutGoals = requirePresent(entry.homeShootoutGoals(), homeShootoutField);
+        String awayShootoutField = field + ".awayShootoutGoals";
+        Integer awayShootoutGoals = requirePresent(entry.awayShootoutGoals(), awayShootoutField);
+        String winnerField = field + ".winner";
+        String winner = requirePresent(entry.winner(), winnerField);
+        requireWinnerAmongTheTeams(winner, home, away, winnerField);
+        String decisionField = field + ".decision";
+        String decisionText = requirePresent(entry.decision(), decisionField);
+        CupDecision decision = toEnum(CupDecision.class, decisionText, decisionField);
+        return construct(field, () -> new CupTie(home, away, homeGoals, awayGoals, homeShootoutGoals,
+                awayShootoutGoals, winner, decision));
+    }
+
+    private void requireWinnerAmongTheTeams(String winner, String home, String away, String field) {
+        if (!winner.equals(home) && !winner.equals(away)) {
+            String detail = "the winner must be " + home + " or " + away + ", found " + winner;
+            throw errors.inconsistent(field, detail);
+        }
+    }
+
+    private String requireTeamOfTheLeague(String team, String field, League league) {
+        LeagueTeam known = construct(field, () -> league.teamNamed(team));
+        return known.name();
+    }
+
+    private void requireCoherentWithTheClosedRounds(League league, List<List<MatchResult>> closedRounds, Cup cup) {
+        Absences noAbsences = Absences.none();
+        construct(CUP_FIELD, () -> new Season(league, closedRounds, noAbsences, cup));
+    }
+
+    private boolean carriesOnlyClosedRounds(Absences absences, Cup cup) {
+        return absences.entries().isEmpty() && !cup.isScheduled();
+    }
+
     private Absences toAbsences(SeasonDocument document) {
         if (!carriesAvailability(document)) {
             return Absences.none();
@@ -417,6 +547,10 @@ class SeasonDocumentMapper {
         return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_AVAILABILITY;
     }
 
+    private boolean carriesCup(SeasonDocument document) {
+        return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_CUP;
+    }
+
     private <E extends Enum<E>> E toEnum(Class<E> type, String text, String field) {
         return construct(field, () -> Enum.valueOf(type, text));
     }
@@ -429,13 +563,14 @@ class SeasonDocumentMapper {
         return construct(CLOSED_ROUNDS_FIELD, () -> new Season(league, closedRounds));
     }
 
-    private Season createSeasonWithAbsences(League league, List<List<MatchResult>> closedRounds, Absences absences) {
-        return construct(ABSENCES_FIELD, () -> new Season(league, closedRounds, absences));
+    private Season createSeasonWithAbsences(League league, List<List<MatchResult>> closedRounds, Absences absences,
+            Cup cup) {
+        return construct(ABSENCES_FIELD, () -> new Season(league, closedRounds, absences, cup));
     }
 
     private Season createSeasonWithLineup(League league, List<List<MatchResult>> closedRounds, Absences absences,
-            LineupDraft userLineup) {
-        return construct(ABSENCES_FIELD, () -> new Season(league, closedRounds, absences, userLineup));
+            LineupDraft userLineup, Cup cup) {
+        return construct(ABSENCES_FIELD, () -> new Season(league, closedRounds, absences, userLineup, cup));
     }
 
     private <E, T> List<T> translateEach(List<E> entries, String listField, BiFunction<E, String, T> translation) {

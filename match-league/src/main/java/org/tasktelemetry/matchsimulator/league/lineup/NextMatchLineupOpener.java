@@ -10,6 +10,8 @@ import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.availability.MatchSquad;
 import org.tasktelemetry.matchsimulator.league.availability.MatchSquadAssembler;
 import org.tasktelemetry.matchsimulator.league.availability.UserLineupReadiness;
+import org.tasktelemetry.matchsimulator.league.cup.UserCupMatch;
+import org.tasktelemetry.matchsimulator.league.cup.UserCupMatchFinder;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
@@ -22,21 +24,23 @@ public final class NextMatchLineupOpener {
     private final MatchSeedDeriver seeds;
     private final UserLineupReadiness readiness;
     private final CoachConfig config;
+    private final UserCupMatchFinder cupMatches;
 
     public NextMatchLineupOpener(
             MatchSquadAssembler assembler, MatchSeedDeriver seeds, UserLineupReadiness readiness,
-            CoachConfig config) {
+            CoachConfig config, UserCupMatchFinder cupMatches) {
         this.assembler = Objects.requireNonNull(assembler, "match squad assembler must not be null");
         this.seeds = Objects.requireNonNull(seeds, "match seed deriver must not be null");
         this.readiness = Objects.requireNonNull(readiness, "lineup readiness must not be null");
         this.config = Objects.requireNonNull(config, "coach configuration must not be null");
+        this.cupMatches = Objects.requireNonNull(cupMatches, "cup match finder must not be null");
     }
 
     public MatchSquad matchSquadOf(Season season) {
         Objects.requireNonNull(season, "season must not be null");
         Squad roster = userRosterOf(season);
-        return season.userFixtureOfNextRound()
-                .map(fixture -> assembleMatchSquad(season, roster, fixture))
+        return seedOfTheNextUserMatch(season)
+                .map(matchSeed -> assembleMatchSquad(season, roster, matchSeed))
                 .orElseGet(() -> MatchSquad.of(roster));
     }
 
@@ -56,10 +60,25 @@ public final class NextMatchLineupOpener {
         return readiness.readyLineupOf(season, matchSquad);
     }
 
-    private MatchSquad assembleMatchSquad(Season season, Squad roster, Fixture fixture) {
+    private Optional<Long> seedOfTheNextUserMatch(Season season) {
+        return cupMatches.waitingMatchOf(season)
+                .map(UserCupMatch::seed)
+                .or(() -> seedOfTheNextLeagueMatch(season));
+    }
+
+    private Optional<Long> seedOfTheNextLeagueMatch(Season season) {
+        return season.userFixtureOfNextRound()
+                .map(fixture -> leagueSeedOf(season, fixture));
+    }
+
+    private long leagueSeedOf(Season season, Fixture fixture) {
         League league = season.league();
         int round = season.nextRound();
-        long matchSeed = seeds.seedOf(league.seed(), round, fixture);
+        return seeds.seedOf(league.seed(), round, fixture);
+    }
+
+    private MatchSquad assembleMatchSquad(Season season, Squad roster, long matchSeed) {
+        int round = season.nextRound();
         Absences absences = season.absences();
         return assembler.assemble(roster, absences, round, matchSeed);
     }

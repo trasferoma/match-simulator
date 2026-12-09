@@ -18,11 +18,13 @@ record SeasonDocument(
         @JsonProperty("groups") List<GroupEntry> groups,
         @JsonProperty("closedRounds") List<ClosedRoundEntry> closedRounds,
         @JsonProperty("absences") List<AbsenceEntry> absences,
-        @JsonProperty("userLineup") LineupEntry userLineup) {
+        @JsonProperty("userLineup") LineupEntry userLineup,
+        @JsonProperty("cup") CupEntry cup) {
 
-    static final int FORMAT_VERSION = 2;
+    static final int FORMAT_VERSION = 3;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
+    static final int FIRST_VERSION_WITH_CUP = 3;
 
     @JsonCreator
     SeasonDocument {
@@ -103,6 +105,40 @@ record SeasonDocument(
 
         @JsonCreator
         LetterEntry {
+        }
+    }
+
+    record CupEntry(
+            @JsonProperty("turnsAfterRound") List<Integer> turnsAfterRound,
+            @JsonProperty("closedTurns") List<CupTurnEntry> closedTurns) {
+
+        @JsonCreator
+        CupEntry {
+        }
+    }
+
+    record CupTurnEntry(
+            @JsonProperty("turn") Integer turn,
+            @JsonProperty("ties") List<CupTieEntry> ties,
+            @JsonProperty("byes") List<String> byes) {
+
+        @JsonCreator
+        CupTurnEntry {
+        }
+    }
+
+    record CupTieEntry(
+            @JsonProperty("home") String home,
+            @JsonProperty("away") String away,
+            @JsonProperty("homeGoals") Integer homeGoals,
+            @JsonProperty("awayGoals") Integer awayGoals,
+            @JsonProperty("homeShootoutGoals") Integer homeShootoutGoals,
+            @JsonProperty("awayShootoutGoals") Integer awayShootoutGoals,
+            @JsonProperty("winner") String winner,
+            @JsonProperty("decision") String decision) {
+
+        @JsonCreator
+        CupTieEntry {
         }
     }
 }

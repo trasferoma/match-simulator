@@ -26,8 +26,11 @@ public final class PhraseFiller {
     private static final String PREVIOUS_STYLE = "previousStyle";
     private static final String DEPLOYMENT = "deployment";
     private static final String PREVIOUS_DEPLOYMENT = "previousDeployment";
+    private static final String SHOOTOUT_SCORE = "shootoutScore";
+    private static final String KICK_NUMBER = "kickNumber";
     private static final String TEAM_PLACEHOLDER = "{team}";
     private static final String PLAYER_WITH_TEAM_FORMAT = "%s (%s)";
+    private static final String SHOOTOUT_SCORE_FORMAT = "%d-%d";
 
     private final UserMessages messages;
 
@@ -63,6 +66,8 @@ public final class PhraseFiller {
             case PREVIOUS_STYLE -> findPreviousStyleOf(event);
             case DEPLOYMENT -> findDeploymentAfterTheChangeOf(event);
             case PREVIOUS_DEPLOYMENT -> findDeploymentBeforeTheChangeOf(event);
+            case SHOOTOUT_SCORE -> findShootoutScoreOf(event);
+            case KICK_NUMBER -> findKickNumberOf(event);
             default -> Optional.empty();
         };
     }
@@ -162,6 +167,22 @@ public final class PhraseFiller {
         if (event.detail() instanceof EventDetail.LineupChange change) {
             String label = change.before().label();
             return Optional.of(label);
+        }
+        return Optional.empty();
+    }
+
+    private Optional<String> findShootoutScoreOf(MatchEvent event) {
+        if (event.detail() instanceof EventDetail.ShootoutKick kick) {
+            String score = String.format(SHOOTOUT_SCORE_FORMAT, kick.homeScore(), kick.awayScore());
+            return Optional.of(score);
+        }
+        return Optional.empty();
+    }
+
+    private Optional<String> findKickNumberOf(MatchEvent event) {
+        if (event.detail() instanceof EventDetail.ShootoutKick kick) {
+            String number = Integer.toString(kick.kickNumber());
+            return Optional.of(number);
         }
         return Optional.empty();
     }

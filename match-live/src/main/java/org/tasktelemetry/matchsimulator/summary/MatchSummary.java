@@ -2,15 +2,19 @@ package org.tasktelemetry.matchsimulator.summary;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
+import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResult;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 
 public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away,
-        Suspension suspension, List<MatchIncident> incidents, List<TimedOccurrence> occurrences) {
+        Suspension suspension, List<MatchIncident> incidents, List<TimedOccurrence> occurrences,
+        KnockoutResult knockoutOutcome) {
 
     private static final List<MatchIncident> NO_INCIDENTS = List.of();
     private static final List<TimedOccurrence> NO_OCCURRENCES = List.of();
+    private static final KnockoutResult NOT_A_KNOCKOUT = null;
 
     public MatchSummary {
         Objects.requireNonNull(goals, "goals must not be null");
@@ -21,6 +25,11 @@ public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStat
         goals = List.copyOf(goals);
         incidents = List.copyOf(incidents);
         occurrences = List.copyOf(occurrences);
+    }
+
+    public MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away, Suspension suspension,
+            List<MatchIncident> incidents, List<TimedOccurrence> occurrences) {
+        this(goals, home, away, suspension, incidents, occurrences, NOT_A_KNOCKOUT);
     }
 
     public MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away, Suspension suspension,
@@ -36,8 +45,23 @@ public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStat
         this(goals, home, away, null);
     }
 
+    public MatchSummary withKnockoutResult(KnockoutResult result) {
+        Objects.requireNonNull(result, "knockout result must not be null");
+        return new MatchSummary(goals, home, away, suspension, incidents, occurrences, result);
+    }
+
     public boolean isSuspended() {
         return suspension != null;
+    }
+
+    public Optional<KnockoutResult> knockoutResult() {
+        return Optional.ofNullable(knockoutOutcome);
+    }
+
+    public Optional<Score> shootoutScore() {
+        return knockoutResult()
+                .filter(KnockoutResult::hasShootout)
+                .map(this::shootoutScoreOf);
     }
 
     public Score fieldScore() {
@@ -67,6 +91,10 @@ public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStat
         }
         int sideSeconds = statisticsOf(side).possessionSeconds();
         return (double) sideSeconds / totalSeconds;
+    }
+
+    private Score shootoutScoreOf(KnockoutResult result) {
+        return new Score(result.homeShootoutGoals(), result.awayShootoutGoals());
     }
 
     private int countGoalsBy(MatchSide side) {

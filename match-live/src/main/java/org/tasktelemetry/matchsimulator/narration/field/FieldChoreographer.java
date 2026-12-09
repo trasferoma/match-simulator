@@ -52,7 +52,8 @@ public final class FieldChoreographer {
 
     private PitchScene sceneAfter(MatchEvent event, FieldLineups before, FieldLineups after, PitchScene previous) {
         return switch (event.type()) {
-            case KICK_OFF, SECOND_HALF_START, KICK_OFF_AFTER_GOAL -> kickOffScene(after);
+            case KICK_OFF, SECOND_HALF_START, EXTRA_TIME_START, EXTRA_TIME_SECOND_HALF_START,
+                    KICK_OFF_AFTER_GOAL -> kickOffScene(after);
             case PASS_COMPLETED -> passScene(event, after);
             case DRIBBLE_COMPLETED, BALL_CIRCULATED, INTERCEPTION, TACKLE, GOAL_KICK, FREE_KICK,
                     OFFSIDE_FREE_KICK -> carriedByPrimaryScene(event, after);
@@ -65,9 +66,10 @@ public final class FieldChoreographer {
             case SHOT_BLOCKED -> blockedShotScene(event, previous);
             case SHOT_OFF_TARGET -> shotWideScene(event, previous);
             case GOAL -> goalScene(event, previous);
-            case STOPPAGE_ANNOUNCED, FIRST_HALF_END, MATCH_END, MATCH_SUSPENDED, YELLOW_CARD, SECOND_YELLOW_CARD,
-                    RED_CARD, INJURY, SUBSTITUTION, PLAYER_MOVED, STYLE_CHANGED, PLAYER_TIRED,
-                    PLAYER_RECOVERED -> samePlacesScene(event, before, after, previous);
+            case STOPPAGE_ANNOUNCED, FIRST_HALF_END, REGULATION_TIME_END, EXTRA_TIME_FIRST_HALF_END,
+                    EXTRA_TIME_END, SHOOTOUT_START, SHOOTOUT_KICK, MATCH_END, MATCH_SUSPENDED, YELLOW_CARD,
+                    SECOND_YELLOW_CARD, RED_CARD, INJURY, SUBSTITUTION, PLAYER_MOVED, STYLE_CHANGED,
+                    PLAYER_TIRED, PLAYER_RECOVERED -> samePlacesScene(event, before, after, previous);
         };
     }
 

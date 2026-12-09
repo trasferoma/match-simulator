@@ -12,7 +12,8 @@ class EventTypeQuestionsTest {
     private static final Set<EventType> SHOTS = EnumSet.of(EventType.GOAL, EventType.SHOT_SAVED,
             EventType.SHOT_OFF_TARGET, EventType.SHOT_BLOCKED);
     private static final Set<EventType> WITHOUT_POSSESSION = EnumSet.of(EventType.INJURY, EventType.SUBSTITUTION,
-            EventType.STYLE_CHANGED, EventType.PLAYER_MOVED, EventType.PLAYER_TIRED, EventType.PLAYER_RECOVERED);
+            EventType.STYLE_CHANGED, EventType.PLAYER_MOVED, EventType.PLAYER_TIRED, EventType.PLAYER_RECOVERED,
+            EventType.SHOOTOUT_START, EventType.SHOOTOUT_KICK);
 
     @Test
     void onlyTheFourOutcomesOfAShotAreShots() {

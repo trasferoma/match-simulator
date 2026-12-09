@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
+import org.tasktelemetry.matchsimulator.engine.knockout.ShootoutKickOutcome;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
@@ -61,6 +62,10 @@ public sealed interface EventDetail {
 
     static EventDetail pass(Player receiver, MatchSide receiverSide) {
         return new Pass(receiver, receiverSide);
+    }
+
+    static EventDetail shootoutKick(ShootoutKickOutcome outcome, int homeScore, int awayScore, int kickNumber) {
+        return new ShootoutKick(outcome, homeScore, awayScore, kickNumber);
     }
 
     record NoDetail() implements EventDetail {
@@ -170,6 +175,21 @@ public sealed interface EventDetail {
 
         public Fatigue {
             Objects.requireNonNull(band, "fatigue band must not be null");
+        }
+    }
+
+    record ShootoutKick(ShootoutKickOutcome outcome, int homeScore, int awayScore, int kickNumber)
+            implements EventDetail {
+
+        public ShootoutKick {
+            Objects.requireNonNull(outcome, "shootout kick outcome must not be null");
+            if (homeScore < 0 || awayScore < 0) {
+                throw new IllegalArgumentException("shootout scores must not be negative, were " + homeScore
+                        + " and " + awayScore);
+            }
+            if (kickNumber < 1) {
+                throw new IllegalArgumentException("shootout kick number starts from 1, was " + kickNumber);
+            }
         }
     }
 }

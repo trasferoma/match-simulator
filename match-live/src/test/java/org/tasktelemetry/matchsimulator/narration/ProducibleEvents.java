@@ -26,6 +26,7 @@ import org.tasktelemetry.matchsimulator.engine.event.ShotKind;
 import org.tasktelemetry.matchsimulator.engine.event.ShotProfile;
 import org.tasktelemetry.matchsimulator.engine.event.ShotQuality;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
+import org.tasktelemetry.matchsimulator.engine.knockout.ShootoutKickOutcome;
 import org.tasktelemetry.matchsimulator.engine.pitch.ZoneRole;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
@@ -36,13 +37,16 @@ final class ProducibleEvents {
     private static final Deployment DEPLOYMENT_AFTER = new Deployment(4, 3, 3);
 
     private static final Set<EventType> WITHOUT_PLAYERS = EnumSet.of(EventType.KICK_OFF, EventType.SECOND_HALF_START,
-            EventType.FIRST_HALF_END, EventType.MATCH_END, EventType.KICK_OFF_AFTER_GOAL);
+            EventType.FIRST_HALF_END, EventType.MATCH_END, EventType.KICK_OFF_AFTER_GOAL,
+            EventType.REGULATION_TIME_END, EventType.EXTRA_TIME_START, EventType.EXTRA_TIME_FIRST_HALF_END,
+            EventType.EXTRA_TIME_SECOND_HALF_START, EventType.EXTRA_TIME_END, EventType.SHOOTOUT_START);
     private static final Set<EventType> WITH_BOTH_PLAYERS = EnumSet.of(EventType.CLEARANCE, EventType.OFFSIDE,
             EventType.CROSS_DEFLECTED_TO_CORNER);
     private static final Set<EventType> WITH_SPECIFIC_DETAIL = EnumSet.of(EventType.STOPPAGE_ANNOUNCED,
             EventType.MATCH_SUSPENDED, EventType.FOUL, EventType.GOAL, EventType.SHOT_SAVED,
             EventType.SHOT_OFF_TARGET, EventType.SHOT_BLOCKED, EventType.STYLE_CHANGED, EventType.SUBSTITUTION,
-            EventType.PLAYER_MOVED, EventType.PLAYER_TIRED, EventType.PLAYER_RECOVERED, EventType.PASS_COMPLETED);
+            EventType.PLAYER_MOVED, EventType.PLAYER_TIRED, EventType.PLAYER_RECOVERED, EventType.PASS_COMPLETED,
+            EventType.SHOOTOUT_KICK);
 
     private final NarrationEvents fixture = new NarrationEvents();
 
@@ -135,7 +139,7 @@ final class ProducibleEvents {
         Stream<MatchEvent> passes = Stream.of(completedPass());
         Stream<MatchEvent> firstGroup = Stream.concat(fouls, goals);
         Stream<MatchEvent> secondGroup = Stream.concat(saves, Stream.concat(misses, blocks));
-        Stream<MatchEvent> thirdGroup = Stream.concat(penaltyMiss, passes);
+        Stream<MatchEvent> thirdGroup = Stream.concat(Stream.concat(penaltyMiss, passes), shootoutKicks());
         return Stream.concat(Stream.concat(firstGroup, secondGroup), thirdGroup);
     }
 
@@ -192,6 +196,14 @@ final class ProducibleEvents {
                     ShotProfile profile = ShotProfile.ofShot(0.1, ShotKind.FOOT, quality);
                     return eventWithDetail(type, participants, EventDetail.shot(profile));
                 }));
+    }
+
+    private Stream<MatchEvent> shootoutKicks() {
+        Participants participants = NarrationEvents.participantsOf(HOME_FORWARD, AWAY_GOALKEEPER);
+        return Stream.of(ShootoutKickOutcome.values()).map(outcome -> {
+            EventDetail detail = EventDetail.shootoutKick(outcome, 1, 0, 1);
+            return eventWithDetail(EventType.SHOOTOUT_KICK, participants, detail);
+        });
     }
 
     private MatchEvent penaltyMiss() {

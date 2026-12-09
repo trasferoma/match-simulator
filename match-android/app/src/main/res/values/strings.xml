@@ -67,6 +67,8 @@
     <string name="league_guide_team_confirm">Conferma</string>
 
     <string name="league_next_match">Prossima partita</string>
+    <string name="league_season_end">Fine stagione</string>
+    <string name="league_new_season">Nuova stagione</string>
     <string name="league_standings">Classifica</string>
     <string name="league_squad">La squadra</string>
     <string name="league_save_failed">Ultimo salvataggio non riuscito: %1$s</string>
@@ -98,6 +100,7 @@
     <string name="league_preparing_generating">Preparazione del campionato…</string>
     <string name="league_preparing_loading">Caricamento del campionato…</string>
     <string name="league_preparing_saving">Salvataggio del campionato…</string>
+    <string name="league_preparing_new_season">Preparazione della nuova stagione…</string>
 
     <string name="league_load_failed_title">Il campionato salvato non si può caricare</string>
     <string name="league_load_no_user_team">Il campionato salvato non ha una squadra dell\'utente</string>

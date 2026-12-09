@@ -26,6 +26,9 @@ class HighlightsConfigReaderTest {
     private static final Set<EventType> CHANCES = EnumSet.of(EventType.GOAL, EventType.SHOT_SAVED,
             EventType.SHOT_OFF_TARGET, EventType.SHOT_BLOCKED);
     private static final Set<EventType> ONE_LINE = EnumSet.of(EventType.KICK_OFF, EventType.SECOND_HALF_START,
+            EventType.REGULATION_TIME_END, EventType.EXTRA_TIME_START, EventType.EXTRA_TIME_FIRST_HALF_END,
+            EventType.EXTRA_TIME_SECOND_HALF_START, EventType.EXTRA_TIME_END, EventType.SHOOTOUT_START,
+            EventType.SHOOTOUT_KICK,
             EventType.KICK_OFF_AFTER_GOAL, EventType.STOPPAGE_ANNOUNCED, EventType.FIRST_HALF_END,
             EventType.MATCH_END, EventType.MATCH_SUSPENDED, EventType.YELLOW_CARD, EventType.SECOND_YELLOW_CARD,
             EventType.RED_CARD, EventType.INJURY, EventType.SUBSTITUTION,

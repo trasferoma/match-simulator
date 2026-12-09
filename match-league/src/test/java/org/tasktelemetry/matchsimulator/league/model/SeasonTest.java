@@ -39,6 +39,21 @@ class SeasonTest {
     }
 
     @Test
+    void aSeasonWithoutTheCupNeverHasAPendingTurnAndEndsWithTheLastRound() {
+        Season season = new Season(league());
+
+        for (int round = 1; round <= ROUND_COUNT; round++) {
+            assertThat(season.pendingCupTurn()).isEmpty();
+            assertThat(season.isOver()).isFalse();
+            season.closeRound(resultsOfRound(round));
+        }
+
+        assertThat(season.pendingCupTurn()).isEmpty();
+        assertThat(season.isOver()).isTrue();
+        assertThat(season.cup()).isEqualTo(Cup.none());
+    }
+
+    @Test
     void closingARoundAdvancesTheSeason() {
         Season season = new Season(league());
 
@@ -466,7 +481,7 @@ class SeasonTest {
 
         assertThatNullPointerException().isThrownBy(() -> new Season(league, List.of(), null))
                 .withMessage("season absences must not be null");
-        assertThatNullPointerException().isThrownBy(() -> new Season(league, List.of(), Absences.none(), null))
+        assertThatNullPointerException().isThrownBy(() -> new Season(league, List.of(), Absences.none(), (LineupDraft) null))
                 .withMessage("season user lineup must not be null");
         assertThatNullPointerException().isThrownBy(() -> new Season(league).closeRound(List.of(), null))
                 .withMessage("season absences must not be null");

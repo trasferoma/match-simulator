@@ -1,7 +1,9 @@
 package org.tasktelemetry.matchsimulator.coach.decision;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.tasktelemetry.matchsimulator.coach.config.TimingConfig;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
@@ -12,6 +14,9 @@ import org.tasktelemetry.matchsimulator.engine.state.MatchPeriod;
 
 public final class DecisionMoments {
 
+    private static final Set<EventType> PAUSE_STARTS = EnumSet.of(EventType.FIRST_HALF_END,
+            EventType.REGULATION_TIME_END, EventType.EXTRA_TIME_FIRST_HALF_END);
+
     private final TimingConfig timing;
 
     public DecisionMoments(TimingConfig timing) {
@@ -19,10 +24,10 @@ public final class DecisionMoments {
     }
 
     public Optional<DecisionMoment> momentOf(MatchTime previousTime, List<MatchEvent> newEvents, MatchSide own) {
-        if (newEvents.isEmpty() || endsTheMatch(newEvents)) {
+        if (newEvents.isEmpty() || endsTheMatch(newEvents) || touchesTheShootout(newEvents)) {
             return Optional.empty();
         }
-        if (reachesHalfTime(newEvents)) {
+        if (reachesAPause(newEvents)) {
             return Optional.of(DecisionMoment.HALF_TIME);
         }
         MatchTime latestTime = timeOfLast(newEvents);
@@ -72,8 +77,18 @@ public final class DecisionMoments {
                 || event.type() == EventType.MATCH_SUSPENDED);
     }
 
-    private boolean reachesHalfTime(List<MatchEvent> events) {
-        return events.stream().anyMatch(event -> event.type() == EventType.FIRST_HALF_END);
+    private boolean touchesTheShootout(List<MatchEvent> events) {
+        return events.stream()
+                .anyMatch(this::leadsToOrBelongsToTheShootout);
+    }
+
+    private boolean leadsToOrBelongsToTheShootout(MatchEvent event) {
+        return event.type() == EventType.EXTRA_TIME_END || event.type().isShootout();
+    }
+
+    private boolean reachesAPause(List<MatchEvent> events) {
+        return events.stream()
+                .anyMatch(event -> PAUSE_STARTS.contains(event.type()));
     }
 
     private MatchTime timeOfLast(List<MatchEvent> events) {

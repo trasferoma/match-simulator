@@ -18,7 +18,11 @@ import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.CupSeasons;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.cup.CupDraw;
+import org.tasktelemetry.matchsimulator.league.cup.CupDrawer;
 import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
@@ -178,6 +182,66 @@ class LeaguePresenterTest {
         int position = positionOf(season, league.groups().get(1), userTeamName);
         assertThat(view.nextMatchLine()).isEqualTo("Stagione finita: " + position + "° posto in Serie A - girone 2");
         assertThat(view.roundHeading()).isEqualTo("Fine stagione");
+    }
+
+    @Test
+    void homeWithoutACupHasAnEmptyCupLine() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.cupLine()).isEmpty();
+    }
+
+    @Test
+    void homeWithAWaitingCupTurnNamesTheTurnAndTheOpponentOfTheDrawWhenTheUserPlaysAtHome() {
+        Fixture drawnTie = firstTieOfTheFirstCupTurn();
+        Season season = CupSeasons.firstTurnWaiting(singleGroupLeague(drawnTie.home()), Absences.none());
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.roundHeading()).isEqualTo("Coppa: Semifinali");
+        assertThat(view.nextMatchLine()).isEqualTo("Prossima partita (coppa): in casa contro " + drawnTie.away());
+        assertThat(view.cupLine()).isEqualTo("Coppa: ancora in gara");
+        assertThat(view.seasonOver()).isFalse();
+    }
+
+    @Test
+    void homeWithAWaitingCupTurnNamesTheOpponentOfTheDrawWhenTheUserPlaysAway() {
+        Fixture drawnTie = firstTieOfTheFirstCupTurn();
+        Season season = CupSeasons.firstTurnWaiting(singleGroupLeague(drawnTie.away()), Absences.none());
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.roundHeading()).isEqualTo("Coppa: Semifinali");
+        assertThat(view.nextMatchLine()).isEqualTo("Prossima partita (coppa): in trasferta contro " + drawnTie.home());
+    }
+
+    @Test
+    void homeWithAWaitingCupTurnAndTheUserOutOfItShowsTheNextLeagueRoundAndTheEliminationInTheCupLine() {
+        Season season = CupSeasons.finalWaitingWithTheUserEliminated(singleGroupLeague("Rossi"), "Rossi");
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(season.pendingCupTurn()).isPresent();
+        assertThat(view.roundHeading()).isEqualTo("Giornata 6");
+        assertThat(view.nextMatchLine()).startsWith("Prossima partita: in ").doesNotContain("coppa");
+        assertThat(view.cupLine()).isEqualTo("Coppa: eliminata in semifinale");
+    }
+
+    @Test
+    void homeOfAFinishedSeasonKeepsTheEndAndThePositionAndAddsTheCupLine() {
+        Season winner = CupSeasons.finishedWithCup(CupSeasons.twoSeriesLeague("a2"), "a2", CupSeasons.NEVER);
+        Season beaten = CupSeasons.finishedWithCup(CupSeasons.twoSeriesLeague("a2"), "a2", 1);
+
+        LeagueHomeView winnerView = presenter.home(winner);
+        LeagueHomeView beatenView = presenter.home(beaten);
+
+        assertThat(winnerView.roundHeading()).isEqualTo("Fine stagione");
+        assertThat(winnerView.nextMatchLine()).isEqualTo("Stagione finita: 2° posto in Serie A");
+        assertThat(winnerView.seasonOver()).isTrue();
+        assertThat(winnerView.cupLine()).isEqualTo("Coppa: vincitrice");
+        assertThat(beatenView.cupLine()).isEqualTo("Coppa: eliminata ai quarti di finale");
     }
 
     @Test
@@ -623,6 +687,12 @@ class LeaguePresenterTest {
         SeasonCalendar calendar = TestSquads.doubleRoundRobinOfFour("Rossi", "Verdi", "Blu", "Gialli");
         LeagueGroup group = new LeagueGroup(division, 1, teams, calendar);
         return new League(LEAGUE_SEED, List.of(group), "Rossi");
+    }
+
+    private static Fixture firstTieOfTheFirstCupTurn() {
+        Season season = CupSeasons.firstTurnWaiting(singleGroupLeague("Rossi"), Absences.none());
+        CupDraw draw = CupDrawer.standard().draw(LEAGUE_SEED, 1, season.cupSurvivors());
+        return draw.ties().get(0);
     }
 
     private static League singleGroupLeague(String userTeamName) {

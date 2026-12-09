@@ -29,7 +29,7 @@ class PhraseCatalogTest {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{[A-Za-z]+\\}");
     private static final Set<String> KNOWN_PLACEHOLDERS = Set.of("{player}", "{secondary}", "{minutes}",
-            "{team}", "{coach}", "{sector}", "{style}", "{previousStyle}", "{deployment}", "{previousDeployment}");
+            "{team}", "{coach}", "{sector}", "{style}", "{previousStyle}", "{deployment}", "{previousDeployment}", "{winner}", "{shootoutScore}", "{kickNumber}");
     private static final Set<EventType> NAMING_THE_TEAM = EnumSet.of(EventType.GOAL, EventType.MATCH_SUSPENDED,
             EventType.STYLE_CHANGED, EventType.SUBSTITUTION, EventType.PLAYER_MOVED);
 
@@ -72,7 +72,9 @@ class PhraseCatalogTest {
     void everyKeyOfTheCatalogIsUsedByTheNarration() {
         Stream<String> eventKeys = ProducibleEvents.all().stream().map(keys::keyOf);
         Stream<String> highlightKeys = Arrays.stream(GoalHighlight.values()).map(keys::keyOf);
-        Set<String> usedKeys = Stream.concat(Stream.concat(eventKeys, highlightKeys), deploymentChangeKeys().stream())
+        Stream<String> shootoutEndKey = Stream.of(keys.shootoutEndKey());
+        Stream<String> otherKeys = Stream.concat(highlightKeys, shootoutEndKey);
+        Set<String> usedKeys = Stream.concat(Stream.concat(eventKeys, otherKeys), deploymentChangeKeys().stream())
                 .collect(Collectors.toSet());
 
         assertThat(catalog.keys()).containsExactlyInAnyOrderElementsOf(usedKeys);

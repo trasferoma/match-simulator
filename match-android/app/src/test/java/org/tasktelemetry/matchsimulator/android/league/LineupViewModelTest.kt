@@ -491,7 +491,8 @@ class LineupViewModelTest {
         val simulator = LeagueSimulator.standard()
         val presenter = LeaguePresenter.italian()
         val planner = UserMatchPlanner.standard()
-        model = LeagueViewModel(repository, newLeagues, simulator::playRound, presenter, planner, worker)
+        val progression = progressionClosingRoundsWith(simulator::playRound)
+        model = LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)
     }
 
     private fun openLineup(): Lineup {

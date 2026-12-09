@@ -52,6 +52,22 @@ public final class NarrationContext {
         return Optional.ofNullable(previous);
     }
 
+    public Optional<MatchSide> shootoutWinnerOf(MatchEvent event) {
+        if (event.type() != EventType.MATCH_END) {
+            return Optional.empty();
+        }
+        Optional<MatchEvent> previous = previousOf(event);
+        return previous.flatMap(this::sideAheadInTheShootoutAfter);
+    }
+
+    private Optional<MatchSide> sideAheadInTheShootoutAfter(MatchEvent kick) {
+        if (kick.detail() instanceof EventDetail.ShootoutKick detail && detail.homeScore() != detail.awayScore()) {
+            MatchSide leading = detail.homeScore() > detail.awayScore() ? MatchSide.HOME : MatchSide.AWAY;
+            return Optional.of(leading);
+        }
+        return Optional.empty();
+    }
+
     public Optional<GoalHighlight> highlightOf(MatchEvent event) {
         if (event.type() != EventType.GOAL) {
             return Optional.empty();

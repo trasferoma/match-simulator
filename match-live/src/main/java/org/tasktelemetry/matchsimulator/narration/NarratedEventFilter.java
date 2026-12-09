@@ -18,7 +18,9 @@ public final class NarratedEventFilter {
 
     private static final Set<EventType> MATCH_FLOW_TYPES = EnumSet.of(EventType.KICK_OFF,
             EventType.STOPPAGE_ANNOUNCED, EventType.FIRST_HALF_END, EventType.SECOND_HALF_START,
-            EventType.MATCH_END, EventType.MATCH_SUSPENDED);
+            EventType.REGULATION_TIME_END, EventType.EXTRA_TIME_START, EventType.EXTRA_TIME_FIRST_HALF_END,
+            EventType.EXTRA_TIME_SECOND_HALF_START, EventType.EXTRA_TIME_END, EventType.SHOOTOUT_START,
+            EventType.SHOOTOUT_KICK, EventType.MATCH_END, EventType.MATCH_SUSPENDED);
     private static final Set<EventType> SHOT_TYPES = EnumSet.of(EventType.GOAL, EventType.SHOT_SAVED,
             EventType.SHOT_OFF_TARGET, EventType.SHOT_BLOCKED);
     private static final Set<EventType> INCIDENT_TYPES = EnumSet.of(EventType.OFFSIDE, EventType.INJURY,

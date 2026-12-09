@@ -22,6 +22,7 @@ class TuningConstantsTest {
         MINIMUM_PLAYERS(7, "players a team needs on the pitch to continue"),
         STARTERS_PER_TEAM(11, "starters of a team"),
         MINUTES_PER_HALF(45, "minutes of a half"),
+        EXTRA_TIME_MINUTES_PER_HALF(15, "minutes of an extra-time half"),
         SECONDS_PER_MINUTE(60, "seconds in a minute"),
         SCALE_MAXIMUM(100, "maximum of the attribute scale"),
         MINIMUM_PLAYER_AGE(15, "youngest age a player can have"),

@@ -32,8 +32,10 @@ import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
 import org.tasktelemetry.matchsimulator.dugout.StarRater
+import org.tasktelemetry.matchsimulator.engine.MatchFormat
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity
+import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResult
 import org.tasktelemetry.matchsimulator.engine.state.Score
 import org.tasktelemetry.matchsimulator.league.availability.Absence
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause
@@ -47,6 +49,7 @@ import org.tasktelemetry.matchsimulator.league.model.MatchResult
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
+import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
 import org.tasktelemetry.matchsimulator.summary.MatchIncident
@@ -130,6 +133,30 @@ private fun seasonWithUser(closedRounds: Int = 0): Season {
     season.confirmUserLineup(rememberedLineup, emptyList())
     repeat(closedRounds) { closeRoundWithoutGoals(season) }
     return season
+}
+
+private fun seasonWaitingForTheCupTurnOf(userTeam: String): Season {
+    val leagueWithUser = bundledLeague.withUserTeam(userTeam)
+    val season = Season.started(leagueWithUser)
+    val userSquad = bundledLeague.teamNamed(userTeam).squad()
+    val rememberedLineup = NaturalLineups.draftFor(userSquad)
+    season.confirmUserLineup(rememberedLineup, emptyList())
+    while (season.pendingCupTurn().isEmpty) {
+        closeRoundWithoutGoals(season)
+    }
+    return season
+}
+
+private fun userPlaysTheWaitingCupTurn(season: Season): Boolean {
+    val planned = UserMatchPlanner.standard().nextUserMatch(season)
+    return planned.map { match -> match.competition() == MatchCompetition.CUP }.orElse(false)
+}
+
+private fun seasonWithTheUserInTheWaitingCupTurn(): Season {
+    val teamNames = bundledLeague.groups().flatMap { group -> group.teamNames() }
+    return teamNames.asSequence()
+        .map { teamName -> seasonWaitingForTheCupTurnOf(teamName) }
+        .first { season -> userPlaysTheWaitingCupTurn(season) }
 }
 
 private fun finishedSeason(): Season {
@@ -1653,6 +1680,133 @@ class LeagueViewModelTest {
         }
     }
 
+    @Nested
+    @Timeout(120)
+    inner class PlayingTheCupMatch {
+
+        private val cupClosings = CopyOnWriteArrayList<Pair<UserMatch, KnockoutResult>>()
+
+        @Test
+        fun theHomeOffersTheCupMatchOfTheWaitingTurn() {
+            val home = openHomeOnWaitingCupTurn()
+
+            assertThat(home.home.nextMatchLine()).startsWith("Prossima partita (coppa)")
+        }
+
+        @Test
+        fun theCupMatchIsPlayedInTheKnockoutFormat() {
+            val playing = openCupPlaying()
+
+            assertThat(playing.match.competition()).isEqualTo(MatchCompetition.CUP)
+            assertThat(playing.match.format()).isEqualTo(MatchFormat.KNOCKOUT)
+        }
+
+        @Test
+        fun theKnockoutResultOfTheSummaryClosesTheTurnOnceAndSavesTheSeason() {
+            val playing = openCupPlaying()
+            val userTeamName = userSquadOf(playing.match).name()
+            val summary = knockoutSummaryWonBy(playing.match.userSide())
+
+            model.finishMatch(playing.matchKey, summary)
+            model.finishMatch(playing.matchKey, summary)
+            settle()
+
+            val saved = repository.savedSeason()
+            val expectedState = playing.copy(roundClosing = RoundClosing.DONE)
+            assertThat(state()).isEqualTo(expectedState)
+            assertThat(cupClosings).hasSize(1)
+            assertThat(repository.savedCount).isEqualTo(1)
+            assertThat(saved.pendingCupTurn()).isEmpty()
+            assertThat(saved.cup().closedTurns()).hasSize(1)
+            assertThat(saved.cupSurvivors()).contains(userTeamName)
+        }
+
+        @Test
+        fun theTurnIsClosedWithTheResultAndNotWithAnotherRoundOfTheLeague() {
+            val playing = openCupPlaying()
+            val summary = knockoutSummaryWonBy(playing.match.userSide())
+
+            model.finishMatch(playing.matchKey, summary)
+            settle()
+
+            val closing = cupClosings.single()
+            val deliveredResult = summary.knockoutResult().orElseThrow()
+            assertThat(closing.first.round()).isEqualTo(playing.match.round())
+            assertThat(closing.second).isEqualTo(deliveredResult)
+            assertThat(closer.calls).isEmpty()
+        }
+
+        @Test
+        fun afterTheCupMatchTheHomeOffersTheNextRoundOfTheLeague() {
+            val playing = openCupPlaying()
+            val summary = knockoutSummaryWonBy(playing.match.userSide())
+            model.finishMatch(playing.matchKey, summary)
+
+            model.leaveResult()
+            settle()
+
+            val home = stateAs<Home>()
+            assertThat(home.home.nextMatchLine()).doesNotContain("(coppa)")
+        }
+
+        @Test
+        fun aUserEliminatedInTheCupNeverSeesACupMatchAgain() {
+            val playing = openCupPlaying()
+            val opponent = playing.match.userSide().opposite()
+            val userTeamName = userSquadOf(playing.match).name()
+
+            model.finishMatch(playing.matchKey, knockoutSummaryWonBy(opponent))
+            model.leaveResult()
+            model.openNextMatch()
+            settle()
+
+            val saved = repository.savedSeason()
+            assertThat(saved.cupSurvivors()).doesNotContain(userTeamName)
+            assertThat(stateAs<NextMatch>().home.nextMatchLine()).doesNotContain("(coppa)")
+        }
+
+        @Test
+        fun aCupMatchWithoutAKnockoutResultFailsTheRoundAndSavesNothing() {
+            val playing = openCupPlaying()
+
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
+            settle()
+
+            val expectedState = playing.copy(roundClosing = RoundClosing.FAILED)
+            assertThat(state()).isEqualTo(expectedState)
+            assertThat(repository.savedCount).isZero()
+        }
+
+        private fun openHomeOnWaitingCupTurn(): Home {
+            newModelRecordingCupClosings(seasonWithTheUserInTheWaitingCupTurn())
+            model.continueSaved()
+            settle()
+            return stateAs()
+        }
+
+        private fun openCupPlaying(): Playing {
+            openHomeOnWaitingCupTurn()
+            model.openNextMatch()
+            model.play()
+            settle()
+            return stateAs()
+        }
+
+        private fun newModelRecordingCupClosings(saved: Season) {
+            repository = InMemorySeasonRepository(saved)
+            val newLeagues = NewLeagueFactory(sharedLeagueFactory) { seeds.next() }
+            val presenter = LeaguePresenter.italian()
+            val planner = UserMatchPlanner.standard()
+            val standard = SeasonProgression.standard()
+            val recording = { season: Season, match: UserMatch, result: KnockoutResult ->
+                cupClosings.add(match to result)
+                standard.closeCupTurn(season, match, result)
+            }
+            val progression = SeasonProgression(closer::close, recording, standard.startNextSeason)
+            model = LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)
+        }
+    }
+
     private fun userSquadOf(match: UserMatch): Squad =
         if (match.userSide() == MatchSide.HOME) match.home() else match.away()
 
@@ -1665,7 +1819,8 @@ class LeagueViewModelTest {
         repository = InMemorySeasonRepository(saved) { statesAtSaving.add(model.state.value) }
         val newLeagues = NewLeagueFactory(sharedLeagueFactory) { seeds.next() }
         val planner = UserMatchPlanner.standard()
-        model = LeagueViewModel(repository, newLeagues, closer::close, presenter, planner, worker)
+        val progression = progressionClosingRoundsWith(closer::close)
+        model = LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)
     }
 
     private fun newModelWithRealSimulator(saved: Season, simulator: LeagueSimulator) {
@@ -1673,7 +1828,8 @@ class LeagueViewModelTest {
         val newLeagues = NewLeagueFactory(sharedLeagueFactory) { seeds.next() }
         val presenter = LeaguePresenter.italian()
         val planner = UserMatchPlanner.standard()
-        model = LeagueViewModel(repository, newLeagues, simulator::playRound, presenter, planner, worker)
+        val progression = progressionClosingRoundsWith(simulator::playRound)
+        model = LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)
     }
 
     private fun state(): LeagueScreenState = model.state.value

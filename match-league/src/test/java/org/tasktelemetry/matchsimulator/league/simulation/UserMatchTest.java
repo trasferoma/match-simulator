@@ -10,6 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.MatchFormat;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
@@ -122,6 +123,36 @@ class UserMatchTest {
                 .isThrownBy(() -> new UserMatch(1, home, away, 7L, MatchSide.HOME, SideSelection.free(),
                         SideSelection.free(), null))
                 .withMessageContaining("youth");
+    }
+
+    @Test
+    void theConstructorsWithoutTheCompetitionGiveALeagueMatchPlayedInTheRegularFormat() {
+        UserMatch short5 = new UserMatch(1, home, away, 7L, MatchSide.HOME);
+        UserMatch eight = new UserMatch(1, home, away, 7L, MatchSide.HOME, SideSelection.free(),
+                SideSelection.free(), List.of());
+
+        assertThat(short5.competition()).isEqualTo(MatchCompetition.LEAGUE);
+        assertThat(eight.competition()).isEqualTo(MatchCompetition.LEAGUE);
+        assertThat(short5.format()).isEqualTo(MatchFormat.REGULAR);
+        assertThat(eight.format()).isEqualTo(MatchFormat.REGULAR);
+    }
+
+    @Test
+    void aCupMatchIsPlayedInTheKnockoutFormat() {
+        UserMatch match = new UserMatch(2, home, away, 7L, MatchSide.HOME, SideSelection.free(),
+                SideSelection.free(), List.of(), MatchCompetition.CUP);
+
+        assertThat(match.competition()).isEqualTo(MatchCompetition.CUP);
+        assertThat(match.format()).isEqualTo(MatchFormat.KNOCKOUT);
+        assertThat(match.round()).isEqualTo(2);
+    }
+
+    @Test
+    void theCompetitionMustNotBeNull() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new UserMatch(1, home, away, 7L, MatchSide.HOME, SideSelection.free(),
+                        SideSelection.free(), List.of(), null))
+                .withMessageContaining("competition");
     }
 
     @Test

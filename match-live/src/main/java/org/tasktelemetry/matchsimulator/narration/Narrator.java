@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
@@ -15,6 +16,7 @@ public final class Narrator {
 
     private static final String WORD_SEPARATOR = " ";
     private static final String GOAL_MARKER = "*** ";
+    private static final String WINNER_PLACEHOLDER = "{winner}";
 
     private final PhraseCatalog catalog;
     private final PhraseVariantPicker picker;
@@ -139,7 +141,7 @@ public final class Narrator {
     }
 
     private String chooseEventVariant(MatchEvent event, NarrationContext context) {
-        String key = findPhraseKey(event);
+        String key = findPhraseKey(event, context);
         List<String> variants = catalog.variantsOf(key);
         RepeatedRun run = findRepeatedRun(event, key, context);
         int index = picker.variantIndexAfterRepetitions(run.first(), run.repetitions(), variants.size());
@@ -196,6 +198,13 @@ public final class Narrator {
         return context.highlightOf(event);
     }
 
+    private String findPhraseKey(MatchEvent event, NarrationContext context) {
+        if (context.shootoutWinnerOf(event).isPresent()) {
+            return keys.shootoutEndKey();
+        }
+        return findPhraseKey(event);
+    }
+
     private String findPhraseKey(MatchEvent event) {
         return keys.keyOf(event);
     }
@@ -206,12 +215,25 @@ public final class Narrator {
 
     private String fillPlaceholders(String phrase, MatchEvent event, NarrationContext context) {
         TeamNames teamNames = context.teamNames();
-        return filler.fill(phrase, event, teamNames);
+        String withTheWinner = nameTheShootoutWinner(phrase, event, context);
+        return filler.fill(withTheWinner, event, teamNames);
     }
 
     private String fillPart(String part, String wholePhrase, MatchEvent event, NarrationContext context) {
         TeamNames teamNames = context.teamNames();
-        return filler.fillPart(part, wholePhrase, event, teamNames);
+        String withTheWinner = nameTheShootoutWinner(part, event, context);
+        return filler.fillPart(withTheWinner, wholePhrase, event, teamNames);
+    }
+
+    private String nameTheShootoutWinner(String text, MatchEvent event, NarrationContext context) {
+        Optional<MatchSide> winner = context.shootoutWinnerOf(event);
+        if (winner.isEmpty()) {
+            return text;
+        }
+        MatchSide winningSide = winner.get();
+        TeamNames teamNames = context.teamNames();
+        String winnerName = teamNames.nameOf(winningSide);
+        return text.replace(WINNER_PLACEHOLDER, winnerName);
     }
 
     private String chooseVariant(String key, MatchEvent event) {

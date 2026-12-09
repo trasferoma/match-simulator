@@ -9,6 +9,8 @@ import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
+import org.tasktelemetry.matchsimulator.league.transition.CupResultKind;
+import org.tasktelemetry.matchsimulator.league.transition.MovementKind;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 class LeagueTextMessagesTest {
@@ -53,6 +55,34 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everyMovementKindHasItsItalianMessage() {
+        for (MovementKind kind : MovementKind.values()) {
+            assertThat(italian.has(kind)).as(kind.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyCupResultKindHasItsItalianMessage() {
+        for (CupResultKind kind : CupResultKind.values()) {
+            assertThat(italian.has(kind)).as(kind.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyCupRoundNameHasItsItalianMessage() {
+        for (CupRoundName name : CupRoundName.values()) {
+            assertThat(italian.has(name)).as(name.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyCupEliminationPlaceHasItsItalianMessage() {
+        for (CupEliminationPlace place : CupEliminationPlace.values()) {
+            assertThat(italian.has(place)).as(place.name()).isTrue();
+        }
+    }
+
+    @Test
     void everyMessageIsFilledWithoutLeavingPlaceholders() {
         for (LeagueText text : LeagueText.values()) {
             assertThat(italian.text(text, FOUR_ARGUMENTS)).as(text.name()).doesNotContain("{");
@@ -60,9 +90,11 @@ class LeagueTextMessagesTest {
     }
 
     @Test
-    void theMessageFileHasNoKeyBeyondTheFiveEnums() {
+    void theMessageFileHasNoKeyBeyondTheNineEnums() {
         int expected = LeagueText.values().length + Skill.values().length + TeamTier.values().length
-                + Ambition.values().length + LineupNotice.values().length;
+                + Ambition.values().length + LineupNotice.values().length + MovementKind.values().length
+                + CupResultKind.values().length + CupRoundName.values().length
+                + CupEliminationPlace.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
     }
@@ -80,6 +112,24 @@ class LeagueTextMessagesTest {
         assertThat(italian.text(LeagueText.FINAL_POSITION, 3, "Serie B"))
                 .isEqualTo("Stagione finita: 3° posto in Serie B");
         assertThat(italian.text(LeagueText.COACH_LINE, "Bianchi")).isEqualTo("Allenatore: Bianchi");
+    }
+
+    @Test
+    void theCupAndMovementTextsAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(LeagueText.CUP_ROUND_HEADING, "Ottavi di finale"))
+                .isEqualTo("Coppa: Ottavi di finale");
+        assertThat(italian.text(LeagueText.NEXT_CUP_MATCH_HOME, "Verdi"))
+                .isEqualTo("Prossima partita (coppa): in casa contro Verdi");
+        assertThat(italian.text(LeagueText.NEXT_CUP_MATCH_AWAY, "Verdi"))
+                .isEqualTo("Prossima partita (coppa): in trasferta contro Verdi");
+        assertThat(italian.text(LeagueText.CUP_IN_PROGRESS)).isEqualTo("Coppa: ancora in gara");
+        assertThat(italian.text(CupResultKind.NOT_IN_CUP)).isEmpty();
+        assertThat(italian.text(CupResultKind.ELIMINATED, "ai quarti di finale"))
+                .isEqualTo("Coppa: eliminata ai quarti di finale");
+        assertThat(italian.text(CupResultKind.WINNER)).isEqualTo("Coppa: vincitrice");
+        assertThat(italian.text(MovementKind.PROMOTED, "Rossi", "Serie A")).isEqualTo("Rossi sale in Serie A");
+        assertThat(italian.text(MovementKind.RELEGATED, "Rossi", "Serie B")).isEqualTo("Rossi scende in Serie B");
+        assertThat(italian.text(MovementKind.STAYED, "Rossi", "Serie A")).isEqualTo("Rossi resta in Serie A");
     }
 
     @Test

@@ -83,6 +83,11 @@ public final class LiveHighlightsMatch {
         return summaryCalculator.summarize(events);
     }
 
+    public MatchSummary playKnockout(PreparedMatch match, long seed, LiveHighlights liveHighlights) {
+        List<MatchEvent> events = liveMatch.playKnockout(match, seed, liveHighlights);
+        return summaryCalculator.summarizeKnockout(events);
+    }
+
     private List<PitchScene> findScenesOf(PreparedMatch match, List<MatchEvent> events) {
         Team home = match.home();
         Team away = match.away();

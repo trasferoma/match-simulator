@@ -9,6 +9,8 @@ import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
+import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResult;
+import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResultReader;
 import org.tasktelemetry.matchsimulator.engine.state.PlayPhase;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 
@@ -28,6 +30,14 @@ public final class MatchSummaryCalculator {
     private static final Set<EventType> SUBSTITUTION_TYPES = EnumSet.of(EventType.SUBSTITUTION);
     private static final Set<EventType> OFFSIDE_TYPES = EnumSet.of(EventType.OFFSIDE);
     private static final Set<EventType> INJURY_TYPES = EnumSet.of(EventType.INJURY);
+
+    private final KnockoutResultReader knockoutResultReader = new KnockoutResultReader();
+
+    public MatchSummary summarizeKnockout(List<MatchEvent> events) {
+        MatchSummary summary = summarize(events);
+        KnockoutResult result = knockoutResultReader.read(events);
+        return summary.withKnockoutResult(result);
+    }
 
     public MatchSummary summarize(List<MatchEvent> events) {
         Objects.requireNonNull(events, "events must not be null");
