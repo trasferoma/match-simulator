@@ -11,6 +11,10 @@ import java.util.OptionalInt;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
+import org.tasktelemetry.matchsimulator.summary.MatchRatings;
+import org.tasktelemetry.matchsimulator.summary.PlayerRating;
 
 public final class Season {
 
@@ -18,12 +22,16 @@ public final class Season {
     private static final Absences NO_ABSENCES = Absences.none();
     private static final List<Player> NO_YOUTH = List.of();
     private static final Cup NO_CUP = Cup.none();
+    private static final List<MatchRatings> NO_RATINGS = List.of();
+    private static final int FIRST_SEASON_NUMBER = 1;
 
     private final League league;
     private final List<List<MatchResult>> closedRounds = new ArrayList<>();
+    private final int seasonNumber;
     private Absences absences;
     private Cup cup;
     private LineupDraft userLineup;
+    private RatingLedger ratings;
 
     public Season(League league) {
         this(league, NO_CLOSED_ROUNDS);
@@ -38,16 +46,26 @@ public final class Season {
     }
 
     public Season(League league, List<List<MatchResult>> closedRoundResults, Absences absences, Cup cup) {
+        this(league, closedRoundResults, absences, cup, FIRST_SEASON_NUMBER, RatingLedger.EMPTY);
+    }
+
+    public Season(League league, List<List<MatchResult>> closedRoundResults, Absences absences, Cup cup,
+            int seasonNumber, RatingLedger ratings) {
         this.league = Objects.requireNonNull(league, "season league must not be null");
         Objects.requireNonNull(closedRoundResults, "season closed rounds must not be null");
         Objects.requireNonNull(absences, "season absences must not be null");
         Objects.requireNonNull(cup, "season cup must not be null");
+        Objects.requireNonNull(ratings, "season ratings must not be null");
+        requireSeasonNumberFromOne(seasonNumber);
         for (List<MatchResult> results : closedRoundResults) {
             appendRound(results);
         }
         requireAbsencesOfTheLeague(absences, closedRounds.size());
+        requireLedgerOfTheLeague(ratings);
         this.absences = absences;
         this.cup = cup;
+        this.seasonNumber = seasonNumber;
+        this.ratings = ratings;
         requireCupCoherentWithTheRounds();
     }
 
@@ -65,13 +83,26 @@ public final class Season {
         this.userLineup = userLineup;
     }
 
+    public Season(League league, List<List<MatchResult>> closedRoundResults, Absences absences, Cup cup,
+            LineupDraft userLineup, int seasonNumber, RatingLedger ratings) {
+        this(league, closedRoundResults, absences, cup, seasonNumber, ratings);
+        Objects.requireNonNull(userLineup, "season user lineup must not be null");
+        requireUserTeam();
+        requireLineupOfTheUserRoster(userLineup, NO_YOUTH);
+        this.userLineup = userLineup;
+    }
+
     public static Season started(League league) {
+        return started(league, FIRST_SEASON_NUMBER);
+    }
+
+    public static Season started(League league, int seasonNumber) {
         Objects.requireNonNull(league, "season league must not be null");
         int teamCount = teamNamesInLeagueOrder(league).size();
         int roundCount = league.roundCount();
         CupSchedule schedule = CupSchedule.spreadOver(teamCount, roundCount);
         Cup scheduledCup = Cup.scheduled(schedule);
-        return new Season(league, NO_CLOSED_ROUNDS, NO_ABSENCES, scheduledCup);
+        return new Season(league, NO_CLOSED_ROUNDS, NO_ABSENCES, scheduledCup, seasonNumber, RatingLedger.EMPTY);
     }
 
     public League league() {
@@ -88,6 +119,14 @@ public final class Season {
 
     public Cup cup() {
         return cup;
+    }
+
+    public int seasonNumber() {
+        return seasonNumber;
+    }
+
+    public RatingLedger ratings() {
+        return ratings;
     }
 
     public OptionalInt pendingCupTurn() {
@@ -153,14 +192,21 @@ public final class Season {
     }
 
     public void closeRound(List<MatchResult> results, Absences newAbsences) {
+        closeRound(results, newAbsences, NO_RATINGS);
+    }
+
+    public void closeRound(List<MatchResult> results, Absences newAbsences, List<MatchRatings> roundRatings) {
         Objects.requireNonNull(results, "round results must not be null");
         Objects.requireNonNull(newAbsences, "season absences must not be null");
+        Objects.requireNonNull(roundRatings, "round ratings must not be null");
         requireNoPendingCupTurn();
         int round = nextRound();
         List<MatchResult> inCalendarOrder = arrangeInCalendarOrder(round, results);
         requireAbsencesOfTheLeague(newAbsences, round);
+        RatingLedger updatedRatings = addToTheLedger(roundRatings);
         closedRounds.add(inCalendarOrder);
         this.absences = newAbsences;
+        this.ratings = updatedRatings;
         forgetLettersOfPlayersOutsideTheRoster();
     }
 
@@ -171,6 +217,61 @@ public final class Season {
         List<String> survivors = cupSurvivors();
         requireParticipantsAre(result, survivors);
         this.cup = cup.withClosedTurn(result);
+    }
+
+    private RatingLedger addToTheLedger(List<MatchRatings> roundRatings) {
+        RatingLedger updated = ratings;
+        for (MatchRatings matchRatings : roundRatings) {
+            Objects.requireNonNull(matchRatings, "round ratings must not contain null");
+            MatchRatings ofTheRoster = keepRatingsOfTheRoster(matchRatings);
+            updated = updated.withMatch(ofTheRoster);
+        }
+        return updated;
+    }
+
+    private MatchRatings keepRatingsOfTheRoster(MatchRatings match) {
+        List<PlayerRating> home = keepPlayersOfTheRoster(match.home());
+        List<PlayerRating> away = keepPlayersOfTheRoster(match.away());
+        return new MatchRatings(home, away);
+    }
+
+    private List<PlayerRating> keepPlayersOfTheRoster(List<PlayerRating> sideRatings) {
+        List<PlayerRating> ofTheRoster = new ArrayList<>();
+        for (PlayerRating rating : sideRatings) {
+            Optional<LeagueTeam> team = findTeam(rating.teamName());
+            if (team.isEmpty()) {
+                throw new IllegalArgumentException("rating names an unknown team: " + rating.teamName());
+            }
+            if (isInTheRoster(team.get(), rating.playerName())) {
+                ofTheRoster.add(rating);
+            }
+        }
+        return ofTheRoster;
+    }
+
+    private void requireLedgerOfTheLeague(RatingLedger ledger) {
+        for (PlayerKey key : ledger.entries().keySet()) {
+            Optional<LeagueTeam> team = findTeam(key.teamName());
+            if (team.isEmpty()) {
+                throw new IllegalArgumentException("ledger names an unknown team: " + key.teamName());
+            }
+            if (!isInTheRoster(team.get(), key.playerName())) {
+                throw new IllegalArgumentException("ledger names a player who is not in the roster of "
+                        + key.teamName() + ": " + key.playerName());
+            }
+        }
+    }
+
+    private static boolean isInTheRoster(LeagueTeam team, String playerName) {
+        return team.squad().players().stream()
+                .anyMatch(player -> player.name().equals(playerName));
+    }
+
+    private static void requireSeasonNumberFromOne(int seasonNumber) {
+        if (seasonNumber < FIRST_SEASON_NUMBER) {
+            throw new IllegalArgumentException("season number starts from " + FIRST_SEASON_NUMBER + ", was "
+                    + seasonNumber);
+        }
     }
 
     private void appendRound(List<MatchResult> results) {
@@ -282,9 +383,7 @@ public final class Season {
         if (team.isEmpty()) {
             throw new IllegalArgumentException("absence names an unknown team: " + entry.teamName());
         }
-        boolean isInTheRoster = team.get().squad().players().stream()
-                .anyMatch(player -> player.name().equals(entry.playerName()));
-        if (!isInTheRoster) {
+        if (!isInTheRoster(team.get(), entry.playerName())) {
             throw new IllegalArgumentException("absence names an unknown player of " + entry.teamName() + ": "
                     + entry.playerName());
         }

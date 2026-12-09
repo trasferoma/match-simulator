@@ -1,0 +1,179 @@
+package org.tasktelemetry.matchsimulator.league.generation;
+
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.IntStream;
+
+import org.tasktelemetry.matchsimulator.engine.MatchRandom;
+import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.generation.names.NameCatalog;
+import org.tasktelemetry.matchsimulator.league.generation.names.NameCatalogReader;
+import org.tasktelemetry.matchsimulator.league.generation.names.NameSelector;
+import org.tasktelemetry.matchsimulator.league.seed.SeedMixer;
+
+public final class ReplacementPlayerGenerator {
+
+    private static final String REPLACEMENT_STREAM = "replacement";
+    private static final long UNUSED_SELECTOR_SEED = 0L;
+    private static final int ATTRIBUTES_PER_PLAYER = 9;
+
+    private final ReplacementProfile profile;
+    private final RoleProfiles profiles;
+    private final DevelopmentTraitsGenerator traitsGenerator;
+    private final NameSelector names;
+
+    public ReplacementPlayerGenerator(
+            ReplacementProfile profile,
+            RoleProfiles profiles,
+            DevelopmentTraitsGenerator traitsGenerator,
+            NameSelector names) {
+        this.profile = Objects.requireNonNull(profile, "replacement profile must not be null");
+        this.profiles = Objects.requireNonNull(profiles, "role profiles must not be null");
+        this.traitsGenerator = Objects.requireNonNull(traitsGenerator, "traits generator must not be null");
+        this.names = Objects.requireNonNull(names, "name selector must not be null");
+    }
+
+    public static ReplacementPlayerGenerator standard() {
+        ReplacementProfile profile = ReplacementProfile.defaults();
+        RoleProfiles roleProfiles = RoleProfiles.defaults();
+        DevelopmentTraitsGenerator traitsGenerator = DevelopmentTraitsGenerator.standard();
+        NameCatalog catalog = NameCatalogReader.standard().read();
+        MatchRandom unusedRandom = new MatchRandom(UNUSED_SELECTOR_SEED);
+        NameSelector selector = new NameSelector(catalog, unusedRandom);
+        return new ReplacementPlayerGenerator(profile, roleProfiles, traitsGenerator, selector);
+    }
+
+    public Player replace(
+            Player retired, List<Player> remaining, Collection<String> replacementNames, ReplacementRequest request) {
+        Objects.requireNonNull(retired, "retired player must not be null");
+        Objects.requireNonNull(remaining, "remaining players must not be null");
+        Objects.requireNonNull(replacementNames, "replacement names must not be null");
+        Objects.requireNonNull(request, "request must not be null");
+        MatchRandom random = createRandom(request.seed());
+        Set<String> takenNames = collectTakenNames(retired, remaining, replacementNames);
+        String name = drawFreeName(random, takenNames);
+        int age = drawAge(random);
+        int strength = estimateStrength(remaining);
+        int ageShift = calculateAgeShift(remaining, age);
+        PlayerAttributes attributes = generateAttributes(retired.role(), strength, ageShift, random);
+        DevelopmentTraits traits = generateTraits(request, name);
+        return new Player(name, retired.role(), age, attributes, traits);
+    }
+
+    private String drawFreeName(MatchRandom random, Set<String> takenNames) {
+        return names.freeNameFor(random, takenNames);
+    }
+
+    private int drawAge(MatchRandom random) {
+        return random.nextIntInclusive(profile.minimumAge(), profile.maximumAge());
+    }
+
+    private DevelopmentTraits generateTraits(ReplacementRequest request, String name) {
+        return traitsGenerator.traitsFor(request.seed(), request.teamName(), name);
+    }
+
+    private MatchRandom createRandom(long seed) {
+        long streamId = SeedMixer.ofText(REPLACEMENT_STREAM);
+        long streamSeed = SeedMixer.mix(seed, streamId);
+        return new MatchRandom(streamSeed);
+    }
+
+    private Set<String> collectTakenNames(
+            Player retired, List<Player> remaining, Collection<String> replacementNames) {
+        Set<String> takenNames = new LinkedHashSet<>(replacementNames);
+        takenNames.add(retired.name());
+        remaining.forEach(player -> takenNames.add(player.name()));
+        return takenNames;
+    }
+
+    private int estimateStrength(List<Player> remaining) {
+        if (remaining.isEmpty()) {
+            return profile.fallbackStrength();
+        }
+        long residualSum = remaining.stream()
+                .mapToLong(this::residualSumOf)
+                .sum();
+        long valueCount = (long) remaining.size() * ATTRIBUTES_PER_PLAYER;
+        double meanStrength = (double) residualSum / valueCount;
+        return (int) Math.round(meanStrength);
+    }
+
+    private int residualSumOf(Player player) {
+        Role role = player.role();
+        AttributeOffsets offsets = profiles.offsetsOf(role);
+        int staminaOffset = profiles.staminaOffsetOf(role);
+        PlayerAttributes attributes = player.attributes();
+        return IntStream.of(
+                attributes.passing() - offsets.passing(),
+                attributes.dribbling() - offsets.dribbling(),
+                attributes.shooting() - offsets.shooting(),
+                attributes.tackling() - offsets.tackling(),
+                attributes.positioning() - offsets.positioning(),
+                attributes.pace() - offsets.pace(),
+                attributes.aerial() - offsets.aerial(),
+                attributes.goalkeeping() - offsets.goalkeeping(),
+                attributes.stamina() - staminaOffset)
+                .sum();
+    }
+
+    private int calculateAgeShift(List<Player> remaining, int age) {
+        AgeProfile ageProfile = profile.ageProfile();
+        double meanPenalty = meanPenaltyOf(remaining);
+        int penalty = ageProfile.penaltyOf(age);
+        return (int) Math.round(meanPenalty - penalty);
+    }
+
+    private double meanPenaltyOf(List<Player> remaining) {
+        AgeProfile ageProfile = profile.ageProfile();
+        IntStream ages = agesForMeanPenalty(remaining, ageProfile);
+        return ages
+                .map(ageProfile::penaltyOf)
+                .average()
+                .orElseThrow();
+    }
+
+    private IntStream agesForMeanPenalty(List<Player> remaining, AgeProfile ageProfile) {
+        if (remaining.isEmpty()) {
+            return IntStream.rangeClosed(ageProfile.minimumAge(), ageProfile.maximumAge());
+        }
+        return remaining.stream()
+                .mapToInt(Player::age);
+    }
+
+    private PlayerAttributes generateAttributes(Role role, int strength, int ageShift, MatchRandom random) {
+        AttributeOffsets offsets = profiles.offsetsOf(role);
+        int passing = rate(strength, offsets.passing(), ageShift, random);
+        int dribbling = rate(strength, offsets.dribbling(), ageShift, random);
+        int shooting = rate(strength, offsets.shooting(), ageShift, random);
+        int tackling = rate(strength, offsets.tackling(), ageShift, random);
+        int positioning = rate(strength, offsets.positioning(), ageShift, random);
+        int pace = rate(strength, offsets.pace(), ageShift, random);
+        int aerial = rate(strength, offsets.aerial(), ageShift, random);
+        int goalkeeping = rate(strength, offsets.goalkeeping(), ageShift, random);
+        int staminaOffset = profiles.staminaOffsetOf(role);
+        int stamina = clipToScale(strength + staminaOffset + ageShift);
+        return new PlayerAttributes(passing, dribbling, shooting, tackling, positioning, pace, aerial, goalkeeping,
+                stamina);
+    }
+
+    private int rate(int strength, int offset, int ageShift, MatchRandom random) {
+        int variation = drawVariation(random);
+        return clipToScale(strength + offset + variation + ageShift);
+    }
+
+    private int drawVariation(MatchRandom random) {
+        int bound = profile.individualVariation();
+        return random.nextIntInclusive(-bound, bound);
+    }
+
+    private int clipToScale(int value) {
+        int atLeastMinimum = Math.max(value, PlayerAttributes.MIN_VALUE);
+        return Math.min(atLeastMinimum, PlayerAttributes.MAX_VALUE);
+    }
+}

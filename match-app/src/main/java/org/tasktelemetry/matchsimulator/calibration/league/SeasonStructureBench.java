@@ -48,7 +48,8 @@ public final class SeasonStructureBench {
         NextSeasonStarter starter = NextSeasonStarter.standard();
         MovementPlanner movementPlanner = new MovementPlanner();
         SquadStrengthMeter strengthMeter = new SquadStrengthMeter();
-        SeasonSummarizer summarizer = new SeasonSummarizer(movementPlanner, strengthMeter);
+        EvolutionMeasurer evolutionMeasurer = EvolutionMeasurer.forProfile(profile);
+        SeasonSummarizer summarizer = new SeasonSummarizer(movementPlanner, strengthMeter, evolutionMeasurer);
         CupCostMeter costMeter = CupCostMeter.standard();
         return new SeasonStructureBench(config, factory, profile, simulator, starter, summarizer, costMeter);
     }
@@ -78,13 +79,17 @@ public final class SeasonStructureBench {
         League league = factory.create(profile, seed);
         Season season = Season.started(league);
         List<SeasonSummary> summaries = new ArrayList<>();
+        List<EvolutionMeasure> evolutions = new ArrayList<>();
         for (int seasonNumber = 1; seasonNumber <= config.seasonsPerChain(); seasonNumber++) {
             simulator.simulateSeason(season);
             SeasonSummary summary = summarizer.summarize(seasonNumber, season);
             summaries.add(summary);
-            season = starter.startNextSeason(season);
+            Season next = starter.startNextSeason(season);
+            EvolutionMeasure evolution = summarizer.measureEvolution(seasonNumber, season, next);
+            evolutions.add(evolution);
+            season = next;
         }
-        return new SeasonChain(seed, summaries);
+        return new SeasonChain(seed, summaries, evolutions);
     }
 
     private static SeasonStructureConfig readConfig(String[] arguments) {

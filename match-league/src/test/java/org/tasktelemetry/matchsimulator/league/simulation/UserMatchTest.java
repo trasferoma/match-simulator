@@ -17,12 +17,15 @@ import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.state.MatchPeriod;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.availability.TeamIncident;
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
 import org.tasktelemetry.matchsimulator.summary.ContourCounters;
 import org.tasktelemetry.matchsimulator.summary.MatchIncident;
+import org.tasktelemetry.matchsimulator.summary.MatchRatings;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
+import org.tasktelemetry.matchsimulator.summary.PlayerRating;
 import org.tasktelemetry.matchsimulator.summary.ScoredGoal;
 import org.tasktelemetry.matchsimulator.summary.TeamStatistics;
 
@@ -189,6 +192,20 @@ class UserMatchTest {
         ExternalMatchResult result = match.resultWith(summary);
 
         assertThat(result.incidents()).containsExactly(new TeamIncident("Rossi", rosterIncident));
+    }
+
+    @Test
+    void resultWithASummaryCarriesItsRatingsAndTheOtherFormsHaveNone() {
+        PlayerRating rating = new PlayerRating("Rossi", home.players().get(0).name(), Role.GOALKEEPER, 90, 65);
+        MatchRatings ratings = new MatchRatings(List.of(rating), List.of());
+        MatchSummary summary = summaryWith(List.of(), List.of()).withRatings(ratings);
+        UserMatch match = new UserMatch(1, home, away, 7L, MatchSide.HOME);
+
+        ExternalMatchResult fromSummary = match.resultWith(summary);
+        ExternalMatchResult fromScore = match.resultWith(new Score(0, 0));
+
+        assertThat(fromSummary.ratings()).isEqualTo(ratings);
+        assertThat(fromScore.ratings()).isEqualTo(new MatchRatings(List.of(), List.of()));
     }
 
     @Test

@@ -11,28 +11,44 @@ import org.tasktelemetry.matchsimulator.dugout.RoleWording;
 import org.tasktelemetry.matchsimulator.dugout.Skill;
 import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
+import org.tasktelemetry.matchsimulator.engine.MatchSide;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
+import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.league.cup.UserCupMatch;
+import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
+import org.tasktelemetry.matchsimulator.league.model.CupDecision;
+import org.tasktelemetry.matchsimulator.league.model.CupTie;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
+import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
+import org.tasktelemetry.matchsimulator.league.simulation.InstantCupTurn;
+import org.tasktelemetry.matchsimulator.league.simulation.InstantRound;
+import org.tasktelemetry.matchsimulator.league.simulation.UserMatch;
 import org.tasktelemetry.matchsimulator.league.standings.Standings;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
 import org.tasktelemetry.matchsimulator.league.transition.SeasonReview;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
+import org.tasktelemetry.matchsimulator.summary.MatchIncident;
+import org.tasktelemetry.matchsimulator.summary.MatchSummary;
+import org.tasktelemetry.matchsimulator.summary.ScoredGoal;
 
 public final class LeaguePresenter {
 
     private static final String PRESENTATION_RESOURCE = "/league/message/presentation_it.properties";
     private static final String NO_TEXT = "";
+    private static final int TENTHS_PER_POINT = 10;
+    private static final TraitLevelProfile DEFAULT_TRAIT_LEVELS = TraitLevelProfile.defaults();
 
     private final UserMessages messages;
     private final RoleWording roleWording;
@@ -41,6 +57,8 @@ public final class LeaguePresenter {
     private final RoleSkills roleSkills;
     private final LineupPresenter lineupPresenter;
     private final SeasonProgressPresenter seasonProgress;
+    private final TraitWording traitWording;
+    private final SeasonEvolutionPresenter evolutionPresenter;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
@@ -50,6 +68,18 @@ public final class LeaguePresenter {
             RoleSkills skills,
             LineupPresenter lineup,
             SeasonProgressPresenter progress) {
+        this(leagueMessages, roleWording, standings, stars, skills, lineup, progress, DEFAULT_TRAIT_LEVELS);
+    }
+
+    public LeaguePresenter(
+            UserMessages leagueMessages,
+            RoleWording roleWording,
+            StandingsCalculator standings,
+            StarRater stars,
+            RoleSkills skills,
+            LineupPresenter lineup,
+            SeasonProgressPresenter progress,
+            TraitLevelProfile traitLevels) {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
         this.roleWording = Objects.requireNonNull(roleWording, "role wording must not be null");
         this.standingsCalculator = Objects.requireNonNull(standings, "standings calculator must not be null");
@@ -57,6 +87,9 @@ public final class LeaguePresenter {
         this.roleSkills = Objects.requireNonNull(skills, "role skills must not be null");
         this.lineupPresenter = Objects.requireNonNull(lineup, "lineup presenter must not be null");
         this.seasonProgress = Objects.requireNonNull(progress, "season progress presenter must not be null");
+        Objects.requireNonNull(traitLevels, "trait levels must not be null");
+        this.traitWording = new TraitWording(leagueMessages, traitLevels);
+        this.evolutionPresenter = new SeasonEvolutionPresenter(leagueMessages, roleWording, stars, traitLevels);
     }
 
     public static LeaguePresenter italian() {
@@ -71,7 +104,9 @@ public final class LeaguePresenter {
         LineupPresenter lineup = LineupPresenter.standard(leagueMessages, liveMessages, roleWording, stars,
                 leagueScale);
         SeasonProgressPresenter progress = SeasonProgressPresenter.standard(leagueMessages);
-        return new LeaguePresenter(leagueMessages, roleWording, standings, stars, skills, lineup, progress);
+        TraitLevelProfile traitLevels = TraitLevelProfile.defaults();
+        return new LeaguePresenter(leagueMessages, roleWording, standings, stars, skills, lineup, progress,
+                traitLevels);
     }
 
     public StarRater starRater() {
@@ -149,13 +184,122 @@ public final class LeaguePresenter {
         LeagueTeam team = season.league().teamNamed(userTeamName);
         Player player = playerAt(team, playerIndex);
         String absenceLine = lineupPresenter.absenceLine(season, userTeamName, player);
-        return describePlayer(player, absenceLine);
+        String ratingLine = describeSeasonRating(season, userTeamName, player);
+        return describePlayer(player, absenceLine, ratingLine);
     }
 
     public PlayerDetailView playerDetailOf(League league, String teamName, int playerIndex) {
         LeagueTeam team = teamOf(league, teamName);
         Player player = playerAt(team, playerIndex);
-        return describePlayer(player, NO_TEXT);
+        return describePlayer(player, NO_TEXT, NO_TEXT);
+    }
+
+    public SeasonEvolutionView seasonEvolution(RosterEvolution evolution) {
+        return evolutionPresenter.viewOf(evolution);
+    }
+
+    public InstantResultView instantRoundResult(UserMatch match, InstantRound round) {
+        Objects.requireNonNull(match, "user match must not be null");
+        Objects.requireNonNull(round, "instant round must not be null");
+        MatchSummary summary = round.userSummary();
+        String title = messages.text(LeagueText.ROUND_HEADING, match.round());
+        String scoreText = describeOfficialScore(summary);
+        String fieldScoreLine = describeFieldScoreLine(summary);
+        InstantOutcome outcome = new InstantOutcome(title, scoreText, fieldScoreLine, NO_TEXT, NO_TEXT);
+        return describeInstantResult(match, summary, outcome);
+    }
+
+    public InstantResultView instantCupResult(UserMatch match, InstantCupTurn turn) {
+        Objects.requireNonNull(match, "user match must not be null");
+        Objects.requireNonNull(turn, "instant cup turn must not be null");
+        MatchSummary summary = turn.userSummary();
+        CupTie tie = turn.userTie();
+        String title = messages.text(LeagueText.INSTANT_CUP_TITLE);
+        String scoreText = describeOfficialScore(summary);
+        String fieldScoreLine = describeFieldScoreLine(summary);
+        String shootoutLine = describeShootoutLine(tie);
+        String qualificationLine = messages.text(LeagueText.INSTANT_QUALIFICATION_LINE, tie.winner());
+        InstantOutcome outcome = new InstantOutcome(title, scoreText, fieldScoreLine, shootoutLine,
+                qualificationLine);
+        return describeInstantResult(match, summary, outcome);
+    }
+
+    private InstantResultView describeInstantResult(UserMatch match, MatchSummary summary, InstantOutcome outcome) {
+        String homeName = match.home().name();
+        String awayName = match.away().name();
+        String goalsTitle = messages.text(LeagueText.INSTANT_GOALS_TITLE);
+        List<String> goals = describeInstantGoals(match, summary);
+        String incidentsTitle = messages.text(LeagueText.INSTANT_INCIDENTS_TITLE);
+        List<String> incidents = describeUserIncidents(match, summary);
+        return new InstantResultView(outcome.title(), homeName, awayName, outcome.scoreText(),
+                outcome.fieldScoreLine(), outcome.shootoutLine(), outcome.qualificationLine(), goalsTitle, goals,
+                incidentsTitle, incidents);
+    }
+
+    private String describeOfficialScore(MatchSummary summary) {
+        Score score = summary.officialScore();
+        return messages.text(LeagueText.INSTANT_SCORE_LINE, score.home(), score.away());
+    }
+
+    private String describeFieldScoreLine(MatchSummary summary) {
+        if (!summary.isSuspended()) {
+            return NO_TEXT;
+        }
+        Score score = summary.fieldScore();
+        return messages.text(LeagueText.INSTANT_FIELD_SCORE_LINE, score.home(), score.away());
+    }
+
+    private String describeShootoutLine(CupTie tie) {
+        if (tie.decision() != CupDecision.PENALTIES) {
+            return NO_TEXT;
+        }
+        return messages.text(LeagueText.INSTANT_SHOOTOUT_LINE, tie.homeShootoutGoals(), tie.awayShootoutGoals());
+    }
+
+    private List<String> describeInstantGoals(UserMatch match, MatchSummary summary) {
+        return summary.goals().stream()
+                .map(goal -> describeInstantGoal(match, goal))
+                .toList();
+    }
+
+    private String describeInstantGoal(UserMatch match, ScoredGoal goal) {
+        String minute = goal.time().display();
+        String scorer = goal.scorer().name();
+        String teamName = teamNameOf(match, goal.side());
+        LeagueText line = goal.penalty() ? LeagueText.INSTANT_PENALTY_GOAL_LINE : LeagueText.INSTANT_GOAL_LINE;
+        return messages.text(line, minute, scorer, teamName);
+    }
+
+    private String teamNameOf(UserMatch match, MatchSide side) {
+        return switch (side) {
+            case HOME -> match.home().name();
+            case AWAY -> match.away().name();
+        };
+    }
+
+    private List<String> describeUserIncidents(UserMatch match, MatchSummary summary) {
+        MatchSide userSide = match.userSide();
+        return summary.incidents().stream()
+                .filter(incident -> incident.side() == userSide)
+                .map(this::describeIncident)
+                .toList();
+    }
+
+    private String describeIncident(MatchIncident incident) {
+        String playerName = incident.player().name();
+        LeagueText line = switch (incident) {
+            case MatchIncident.Injured injured -> injuryLineOf(injured.severity());
+            case MatchIncident.SentOff sentOff -> LeagueText.INSTANT_SENT_OFF_LINE;
+        };
+        return messages.text(line, playerName);
+    }
+
+    private LeagueText injuryLineOf(InjurySeverity severity) {
+        return switch (severity) {
+            case LIGHT -> LeagueText.INSTANT_LIGHT_INJURY_LINE;
+            case MEDIUM -> LeagueText.INSTANT_MEDIUM_INJURY_LINE;
+            case SERIOUS -> LeagueText.INSTANT_SERIOUS_INJURY_LINE;
+        };
     }
 
     private SquadView describeSquad(LeagueTeam team, List<SquadGroupView> groups) {
@@ -166,7 +310,24 @@ public final class LeaguePresenter {
         return new SquadView(squad.name(), coachLine, ambitionLabel, StarRater.MAX_STARS, groups);
     }
 
-    private PlayerDetailView describePlayer(Player player, String statusLine) {
+    private String describeSeasonRating(Season season, String teamName, Player player) {
+        PlayerKey key = new PlayerKey(teamName, player.name());
+        Optional<SeasonPerformance> performance = season.ratings().performanceOf(key);
+        return performance
+                .map(this::describePerformance)
+                .orElseGet(() -> messages.text(LeagueText.NO_RATING_LINE));
+    }
+
+    private String describePerformance(SeasonPerformance performance) {
+        int averageTenths = performance.averageTenths();
+        int wholePoints = averageTenths / TENTHS_PER_POINT;
+        int tenths = averageTenths % TENTHS_PER_POINT;
+        int matches = performance.matches();
+        LeagueText line = matches == 1 ? LeagueText.RATING_LINE_ONE_MATCH : LeagueText.RATING_LINE_MANY_MATCHES;
+        return messages.text(line, wholePoints, tenths, matches);
+    }
+
+    private PlayerDetailView describePlayer(Player player, String statusLine, String ratingLine) {
         String roleLabel = roleWording.describe(player.role());
         String ageLine = messages.text(LeagueText.AGE_LINE, player.age());
         int stars = starRater.starsOf(player);
@@ -174,8 +335,11 @@ public final class LeaguePresenter {
         List<PlayerSkillView> keySkills = describeKeySkills(player);
         String otherSkillsTitle = messages.text(LeagueText.OTHER_SKILLS_TITLE);
         List<PlayerSkillView> otherSkills = describeOtherSkills(player);
+        String growthLine = traitWording.growthLineOf(player);
+        String resilienceLine = traitWording.resilienceLineOf(player);
         return new PlayerDetailView(player.name(), roleLabel, ageLine, stars, StarRater.MAX_STARS,
-                keySkillsTitle, keySkills, otherSkillsTitle, otherSkills, statusLine);
+                keySkillsTitle, keySkills, otherSkillsTitle, otherSkills, statusLine, ratingLine, growthLine,
+                resilienceLine);
     }
 
     private LeagueTeam teamOf(League league, String teamName) {
@@ -323,5 +487,9 @@ public final class LeaguePresenter {
                 .filter(row -> row.teamName().equals(teamName))
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("the standings have no row for " + teamName));
+    }
+
+    private record InstantOutcome(
+            String title, String scoreText, String fieldScoreLine, String shootoutLine, String qualificationLine) {
     }
 }

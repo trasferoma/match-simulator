@@ -129,6 +129,54 @@ class NameSelectorTest {
         assertThatIllegalArgumentException().isThrownBy(() -> selector.nextPlayerNames(-1));
     }
 
+    @Test
+    void aFreeNameIsNeverOneOfTheTakenNames() {
+        NameCatalog small = new NameCatalog(
+                List.of("Valdoria"), List.of("Dragons"), List.of("Marco"), List.of("Abbadessa", "Bellini", "Conti"));
+        NameSelector selector = new NameSelector(small, new MatchRandom(1L));
+        List<String> taken = List.of("Marco Abbadessa", "Marco Bellini");
+
+        for (long seed = 0; seed < 50; seed++) {
+            String name = selector.freeNameFor(new MatchRandom(seed), taken);
+
+            assertThat(name).isEqualTo("Marco Conti");
+        }
+    }
+
+    @Test
+    void aFreeNameDependsOnlyOnTheGivenRandomAndTheTakenNames() {
+        NameSelector first = selectorWithSeed(1L);
+        NameSelector second = selectorWithSeed(2L);
+        List<String> taken = List.of("Marco Abbadessa");
+
+        String fromFirst = first.freeNameFor(new MatchRandom(9L), taken);
+        String fromSecond = second.freeNameFor(new MatchRandom(9L), taken);
+
+        assertThat(fromSecond).isEqualTo(fromFirst);
+    }
+
+    @Test
+    void drawingAFreeNameDoesNotConsumeTheInternalRandom() {
+        NameSelector used = selectorWithSeed(5L);
+        NameSelector untouched = selectorWithSeed(5L);
+
+        used.freeNameFor(new MatchRandom(9L), List.of());
+
+        assertThat(used.nextCoachName()).isEqualTo(untouched.nextCoachName());
+    }
+
+    @Test
+    void whenEveryNameIsTakenAFreeNameFailsClearly() {
+        NameCatalog small = new NameCatalog(
+                List.of("Valdoria"), List.of("Dragons"), List.of("Marco"), List.of("Abbadessa", "Bellini"));
+        NameSelector selector = new NameSelector(small, new MatchRandom(1L));
+        List<String> taken = List.of("Marco Abbadessa", "Marco Bellini");
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> selector.freeNameFor(new MatchRandom(1L), taken))
+                .withMessageContaining("player name");
+    }
+
     private NameSelector selectorWithSeed(long seed) {
         MatchRandom random = new MatchRandom(seed);
         return new NameSelector(standardCatalog, random);

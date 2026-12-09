@@ -110,4 +110,15 @@
 
     <string name="league_back_to_league">Torna al campionato</string>
     <string name="league_round_closing">Si giocano le altre partite della giornata…</string>
+
+    <string name="result_ratings">Pagelle</string>
+    <string name="ratings_title">Pagelle</string>
+    <string name="ratings_back">Indietro</string>
+
+    <string name="view_mode_instant">Simula subito</string>
+    <string name="league_preparing_instant_match">Si gioca la partita…</string>
+
+    <string name="league_evolution_evolved">%1$s: %2$s, %3$s, %4$s</string>
+    <string name="league_evolution_arrived">%1$s (%2$s, %3$s, %4$s)</string>
+    <string name="league_evolution_traits">%1$s · %2$s</string>
 </resources>

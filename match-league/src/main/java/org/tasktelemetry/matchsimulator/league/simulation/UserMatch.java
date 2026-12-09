@@ -11,6 +11,7 @@ import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.TeamIncident;
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
+import org.tasktelemetry.matchsimulator.summary.MatchRatings;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
 
 public record UserMatch(int round, Squad home, Squad away, long seed, MatchSide userSide,
@@ -62,8 +63,9 @@ public record UserMatch(int round, Squad home, Squad away, long seed, MatchSide 
         Objects.requireNonNull(summary, "match summary must not be null");
         Score officialScore = summary.officialScore();
         List<TeamIncident> incidents = INCIDENT_ATTRIBUTOR.attribute(summary, home.name(), away.name(), youth);
+        MatchRatings ratings = summary.ratings();
         return new ExternalMatchResult(home.name(), away.name(), officialScore.home(), officialScore.away(),
-                incidents);
+                incidents, ratings);
     }
 
     private static void requireRoundFromOne(int round) {

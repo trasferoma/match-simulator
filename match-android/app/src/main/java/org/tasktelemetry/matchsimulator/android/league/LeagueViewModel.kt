@@ -15,10 +15,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.InstantResult
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LineupPlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchRatingsSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
@@ -34,9 +36,11 @@ import org.tasktelemetry.matchsimulator.dugout.StarRater
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
 import org.tasktelemetry.matchsimulator.league.model.League
+import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
+import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadGroupView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
@@ -63,6 +67,8 @@ class LeagueViewModel(
     private var closingFailure: String? = null
     private var matchesStarted = 0
     private var parkedLineup: Lineup? = null
+    private var nextSeason: Season? = null
+    private var finishedSummary: MatchSummary? = null
 
     val state: StateFlow<LeagueScreenState> = screen.asStateFlow()
 
@@ -110,6 +116,10 @@ class LeagueViewModel(
         enqueue { closeRoundAndSave(matchKey, summary) }
 
     override fun leaveResult() = enqueue(::leaveMatch)
+
+    override fun showRatings() = enqueue(::showRatingsSheet)
+
+    override fun leaveInstantResult() = enqueue(::leaveInstantMatch)
 
     override fun abandonMatch() = enqueue(::leaveMatch)
 
@@ -371,8 +381,76 @@ class LeagueViewModel(
             screen.value = nextMatchScreen(current.viewMode)
             return
         }
+        if (current.viewMode == MatchViewMode.INSTANT) {
+            playInstantly(match)
+            return
+        }
         val matchKey = issueMatchKey(match.round())
+        finishedSummary = null
         screen.value = Playing(match, current.viewMode, matchKey)
+    }
+
+    private fun playInstantly(match: UserMatch) {
+        screen.value = Preparing(Preparation.INSTANT_MATCH)
+        val currentSeason = requireSeason()
+        val played = runCatching { instantResultOf(currentSeason, match) }
+        val failure = played.exceptionOrNull()
+        if (failure != null) {
+            screen.value = RoundFailed(reasonOf(failure))
+            return
+        }
+        saveSeason()
+        screen.value = played.getOrThrow()
+    }
+
+    private fun instantResultOf(currentSeason: Season, match: UserMatch): InstantResult =
+        when (match.competition()) {
+            MatchCompetition.LEAGUE -> instantLeagueResult(currentSeason, match)
+            MatchCompetition.CUP -> instantCupResult(currentSeason, match)
+        }
+
+    private fun instantLeagueResult(currentSeason: Season, match: UserMatch): InstantResult {
+        val round = progression.playRoundInstantly(currentSeason)
+        val view = presenter.instantRoundResult(match, round)
+        val ratings = round.userSummary().ratings()
+        return InstantResult(view, ratings)
+    }
+
+    private fun instantCupResult(currentSeason: Season, match: UserMatch): InstantResult {
+        val turn = progression.playCupTurnInstantly(currentSeason)
+        val view = presenter.instantCupResult(match, turn)
+        val ratings = turn.userSummary().ratings()
+        return InstantResult(view, ratings)
+    }
+
+    private fun leaveInstantMatch() {
+        if (screen.value !is InstantResult) {
+            return
+        }
+        showHome()
+    }
+
+    private fun showRatingsSheet() {
+        when (val current = screen.value) {
+            is InstantResult -> showRatingsOfInstantResult(current)
+            is Playing -> showRatingsOfPlayedMatch(current)
+            else -> Unit
+        }
+    }
+
+    private fun showRatingsOfInstantResult(current: InstantResult) {
+        val view = current.result
+        val homeName = view.homeName()
+        val awayName = view.awayName()
+        screen.value = MatchRatingsSheet(current.ratings, homeName, awayName, current)
+    }
+
+    private fun showRatingsOfPlayedMatch(current: Playing) {
+        val summary = finishedSummary ?: return
+        val homeName = current.match.home().name()
+        val awayName = current.match.away().name()
+        val ratings = summary.ratings()
+        screen.value = MatchRatingsSheet(ratings, homeName, awayName, current)
     }
 
     private fun plannedUserMatch(): UserMatch? {
@@ -391,6 +469,7 @@ class LeagueViewModel(
         if (!isAwaitingResultOf(playing, matchKey)) {
             return
         }
+        finishedSummary = summary
         screen.value = playing.copy(roundClosing = RoundClosing.IN_PROGRESS)
         val closing = closeUserRound(playing.match, summary)
         screen.value = playing.copy(roundClosing = closing)
@@ -451,9 +530,18 @@ class LeagueViewModel(
         if (!current.home.seasonOver()) {
             return
         }
+        screen.value = Preparing(Preparation.NEW_SEASON)
         val finished = requireSeason()
         val review = presenter.seasonReview(finished)
-        screen.value = SeasonSummary(review)
+        val evolved = progression.evolveNextSeason(finished)
+        nextSeason = evolved.season()
+        val evolution = evolutionViewOf(evolved)
+        screen.value = SeasonSummary(review, evolution)
+    }
+
+    private fun evolutionViewOf(evolved: SeasonEvolution): SeasonEvolutionView? {
+        val userRoster = evolved.userRoster().orElse(null) ?: return null
+        return presenter.seasonEvolution(userRoster)
     }
 
     private fun startFollowingSeason() {
@@ -461,8 +549,8 @@ class LeagueViewModel(
             return
         }
         screen.value = Preparing(Preparation.NEW_SEASON)
-        val finished = requireSeason()
-        season = progression.startNextSeason(finished)
+        season = requireNextSeason()
+        nextSeason = null
         saveSeason()
         showHome()
     }
@@ -540,6 +628,8 @@ class LeagueViewModel(
     private fun goBack() {
         when (val current = screen.value) {
             is Start, is Preparing, is Playing -> Unit
+            is InstantResult -> showHome()
+            is MatchRatingsSheet -> screen.value = current.returnTo
             is LoadFailed, is LeagueFailed -> returnToStart()
             is ChoosingTeam -> goBackFromTeamChoice(current)
             is Home -> goBackFromHome(current)
@@ -589,6 +679,8 @@ class LeagueViewModel(
     private fun discardSession() {
         parkedLineup = null
         pendingLeague = null
+        nextSeason = null
+        finishedSummary = null
         season = null
         saveFailure = null
         closingFailure = null
@@ -628,6 +720,8 @@ class LeagueViewModel(
     private fun homeScreenAskingToExit(): Home = homeScreen().copy(exitWithoutSaveRequested = true)
 
     private fun requireSeason(): Season = checkNotNull(season) { "the league has no season in progress" }
+
+    private fun requireNextSeason(): Season = checkNotNull(nextSeason) { "the next season was not prepared" }
 
     private fun requirePendingLeague(): League = checkNotNull(pendingLeague) { "no league is waiting for a team" }
 

@@ -272,6 +272,17 @@ class MatchViewModelTest {
             .isEqualTo(ErrorSummary(IllegalArgumentException::class.java.name, "no goalkeeper"))
     }
 
+    @Test
+    fun theInstantModeIsNeverShownAndEndsInTheFailedState() = runTest(main) {
+        val viewModel = MatchViewModel(config, scriptedGame(ReferenceMatch.played.summary), noFullMatch, main)
+
+        viewModel.start(home, away, 7L, null, MatchViewMode.INSTANT)
+        advanceUntilIdle()
+
+        val failed = viewModel.state.value as MatchScreenState.Failed
+        assertThat(failed.failure.error.type).isEqualTo(IllegalArgumentException::class.java.name)
+    }
+
     private fun recordFieldsOf(viewModel: MatchViewModel, scope: CoroutineScope): FieldRecording {
         val fields = CopyOnWriteArrayList<FieldFrame?>()
         val job = scope.launch(UnconfinedTestDispatcher(main.scheduler)) {

@@ -1,20 +1,25 @@
 package org.tasktelemetry.matchsimulator.league.save;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
 import org.tasktelemetry.matchsimulator.coach.config.Formation;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.generation.DevelopmentTraitsGenerator;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.CupDecision;
 import org.tasktelemetry.matchsimulator.league.model.CupSchedule;
@@ -28,6 +33,9 @@ import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
+import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
+import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.AbsenceEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ClosedRoundEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupEntry;
@@ -37,6 +45,7 @@ import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.FixtureEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GroupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.LetterEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.LineupEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.RatingEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ResultEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TeamEntry;
 import org.tasktelemetry.matchsimulator.teamfile.InvalidTeamFileException;
@@ -55,6 +64,8 @@ class SeasonDocumentMapper {
     private static final String USER_LINEUP_FIELD = "userLineup";
     private static final String CUP_FIELD = "cup";
     private static final String CUP_TURNS_FIELD = CUP_FIELD + ".closedTurns";
+    private static final String SEASON_NUMBER_FIELD = "seasonNumber";
+    private static final String RATINGS_FIELD = "ratings";
     private static final String LEAGUE_LOCATION = "league";
 
     private final TeamFileWriter squadWriter;
@@ -62,6 +73,7 @@ class SeasonDocumentMapper {
     private final SaveFileErrors errors;
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final CoachConfig coachConfig = CoachConfig.defaults();
+    private final DevelopmentTraitsGenerator traitsGenerator = DevelopmentTraitsGenerator.standard();
 
     SeasonDocumentMapper(TeamFileWriter squadWriter, TeamFileReader squadReader, SaveFileErrors errors) {
         this.squadWriter = squadWriter;
@@ -85,14 +97,18 @@ class SeasonDocumentMapper {
         Optional<LineupEntry> userLineup = toLineupEntry(season);
         LineupEntry rememberedLineup = userLineup.orElse(null);
         CupEntry cup = toCupEntry(season.cup());
+        int seasonNumber = season.seasonNumber();
+        List<RatingEntry> ratings = toRatingEntries(season.ratings());
         return new SeasonDocument(SeasonDocument.FORMAT_VERSION, league.seed(), league.userTeamName(), groups,
-                closedRounds, absences, rememberedLineup, cup);
+                closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings);
     }
 
     Season toSeason(SeasonDocument document) {
         Long seed = requirePresent(document.seed(), SEED_FIELD);
+        UnaryOperator<Squad> traitsRule = traitsRuleOf(document, seed);
         List<GroupEntry> groupEntries = requirePresent(document.groups(), GROUPS_FIELD);
-        List<LeagueGroup> groups = translateEach(groupEntries, GROUPS_FIELD, this::toGroup);
+        List<LeagueGroup> groups = translateEach(groupEntries, GROUPS_FIELD,
+                (entry, field) -> toGroup(entry, field, traitsRule));
         League league = createLeague(seed, groups, document.userTeam());
         List<ClosedRoundEntry> roundEntries = requirePresent(document.closedRounds(), CLOSED_ROUNDS_FIELD);
         List<List<MatchResult>> closedRounds = toClosedRounds(roundEntries);
@@ -100,6 +116,12 @@ class SeasonDocumentMapper {
         Absences absences = toAbsences(document);
         Optional<LineupDraft> userLineup = toUserLineup(document, league);
         Cup cup = toCup(document, league, closedRounds);
+        if (carriesRatings(document) && userLineup.isPresent()) {
+            return toSeasonWithRatingsAndLineup(document, league, closedRounds, absences, cup, userLineup.get());
+        }
+        if (carriesRatings(document)) {
+            return toSeasonWithRatings(document, league, closedRounds, absences, cup);
+        }
         if (userLineup.isPresent()) {
             return createSeasonWithLineup(league, closedRounds, absences, userLineup.get(), cup);
         }
@@ -107,6 +129,120 @@ class SeasonDocumentMapper {
             return closedSeason;
         }
         return createSeasonWithAbsences(league, closedRounds, absences, cup);
+    }
+
+    private Season toSeasonWithRatings(SeasonDocument document, League league, List<List<MatchResult>> closedRounds,
+            Absences absences, Cup cup) {
+        int seasonNumber = toSeasonNumber(document);
+        RatingLedger ratings = toRatingLedger(document, league);
+        return construct(ABSENCES_FIELD, () -> new Season(league, closedRounds, absences, cup, seasonNumber, ratings));
+    }
+
+    private Season toSeasonWithRatingsAndLineup(SeasonDocument document, League league,
+            List<List<MatchResult>> closedRounds, Absences absences, Cup cup, LineupDraft userLineup) {
+        int seasonNumber = toSeasonNumber(document);
+        RatingLedger ratings = toRatingLedger(document, league);
+        return construct(ABSENCES_FIELD,
+                () -> new Season(league, closedRounds, absences, cup, userLineup, seasonNumber, ratings));
+    }
+
+    private int toSeasonNumber(SeasonDocument document) {
+        Integer seasonNumber = requirePresent(document.seasonNumber(), SEASON_NUMBER_FIELD);
+        if (seasonNumber < SeasonDocument.FIRST_SEASON_NUMBER) {
+            String detail = "the season number starts from " + SeasonDocument.FIRST_SEASON_NUMBER + ", found "
+                    + seasonNumber;
+            throw errors.inconsistent(SEASON_NUMBER_FIELD, detail);
+        }
+        return seasonNumber;
+    }
+
+    private List<RatingEntry> toRatingEntries(RatingLedger ledger) {
+        return ledger.entries().entrySet().stream()
+                .map(this::toRatingEntry)
+                .toList();
+    }
+
+    private RatingEntry toRatingEntry(Map.Entry<PlayerKey, SeasonPerformance> rating) {
+        PlayerKey key = rating.getKey();
+        SeasonPerformance performance = rating.getValue();
+        return new RatingEntry(key.teamName(), key.playerName(), performance.matches(), performance.minutes(),
+                performance.ratingMinutesSum());
+    }
+
+    private RatingLedger toRatingLedger(SeasonDocument document, League league) {
+        List<RatingEntry> ratingEntries = requirePresent(document.ratings(), RATINGS_FIELD);
+        List<Map.Entry<PlayerKey, SeasonPerformance>> ratings = translateEach(ratingEntries, RATINGS_FIELD,
+                (entry, field) -> toRating(entry, field, league));
+        return ledgerOf(ratings);
+    }
+
+    private Map.Entry<PlayerKey, SeasonPerformance> toRating(RatingEntry entry, String field, League league) {
+        PlayerKey key = toPlayerKey(entry, field, league);
+        SeasonPerformance performance = toSeasonPerformance(entry, field);
+        return Map.entry(key, performance);
+    }
+
+    private PlayerKey toPlayerKey(RatingEntry entry, String field, League league) {
+        String teamField = field + ".team";
+        String teamName = requirePresent(entry.team(), teamField);
+        LeagueTeam team = construct(teamField, () -> league.teamNamed(teamName));
+        String playerField = field + ".player";
+        String playerName = requirePresent(entry.player(), playerField);
+        requirePlayerInTheRoster(team, playerName, playerField);
+        return construct(field, () -> new PlayerKey(team.name(), playerName));
+    }
+
+    private SeasonPerformance toSeasonPerformance(RatingEntry entry, String field) {
+        String matchesField = field + ".matches";
+        Integer matches = requirePresent(entry.matches(), matchesField);
+        String minutesField = field + ".minutes";
+        Integer minutes = requirePresent(entry.minutes(), minutesField);
+        String sumField = field + ".ratingMinutesSum";
+        Long ratingMinutesSum = requirePresent(entry.ratingMinutesSum(), sumField);
+        return construct(field, () -> new SeasonPerformance(matches, minutes, ratingMinutesSum));
+    }
+
+    private void requirePlayerInTheRoster(LeagueTeam team, String playerName, String field) {
+        boolean inTheRoster = team.squad().players().stream()
+                .anyMatch(player -> player.name().equals(playerName));
+        if (!inTheRoster) {
+            throw errors.inconsistent(field, "unknown player of " + team.name() + ": " + playerName);
+        }
+    }
+
+    private RatingLedger ledgerOf(List<Map.Entry<PlayerKey, SeasonPerformance>> ratings) {
+        Map<PlayerKey, SeasonPerformance> performances = new LinkedHashMap<>();
+        for (Map.Entry<PlayerKey, SeasonPerformance> rating : ratings) {
+            requireNotRatedYet(performances, rating.getKey());
+            performances.put(rating.getKey(), rating.getValue());
+        }
+        return RatingLedger.of(performances);
+    }
+
+    private void requireNotRatedYet(Map<PlayerKey, SeasonPerformance> performances, PlayerKey key) {
+        if (performances.containsKey(key)) {
+            String detail = "more than one rating for " + key.playerName() + " of " + key.teamName();
+            throw errors.inconsistent(RATINGS_FIELD, detail);
+        }
+    }
+
+    private UnaryOperator<Squad> traitsRuleOf(SeasonDocument document, long seed) {
+        if (carriesTraits(document)) {
+            return UnaryOperator.identity();
+        }
+        return squad -> withGeneratedTraits(squad, seed);
+    }
+
+    private Squad withGeneratedTraits(Squad squad, long seed) {
+        List<Player> players = squad.players().stream()
+                .map(player -> withGeneratedTraits(player, squad.name(), seed))
+                .toList();
+        return new Squad(squad.name(), squad.coach(), players);
+    }
+
+    private Player withGeneratedTraits(Player player, String teamName, long seed) {
+        DevelopmentTraits traits = traitsGenerator.traitsFor(seed, teamName, player.name());
+        return player.withTraits(traits);
     }
 
     CupEntry toCupEntry(Cup cup) {
@@ -244,25 +380,27 @@ class SeasonDocumentMapper {
         return userTeam.squad().players();
     }
 
-    private LeagueGroup toGroup(GroupEntry entry, String field) {
+    private LeagueGroup toGroup(GroupEntry entry, String field, UnaryOperator<Squad> traitsRule) {
         String divisionField = field + ".division";
         String division = requirePresent(entry.division(), divisionField);
         String indexField = field + ".index";
         Integer index = requirePresent(entry.index(), indexField);
         String teamsField = field + ".teams";
         List<TeamEntry> teamEntries = requirePresent(entry.teams(), teamsField);
-        List<LeagueTeam> teams = translateEach(teamEntries, teamsField, this::toTeam);
+        List<LeagueTeam> teams = translateEach(teamEntries, teamsField,
+                (teamEntry, teamField) -> toTeam(teamEntry, teamField, traitsRule));
         String calendarField = field + ".calendar";
         List<List<FixtureEntry>> roundEntries = requirePresent(entry.calendar(), calendarField);
         SeasonCalendar calendar = toCalendar(roundEntries, calendarField);
         return construct(field, () -> new LeagueGroup(division, index, teams, calendar));
     }
 
-    private LeagueTeam toTeam(TeamEntry entry, String field) {
+    private LeagueTeam toTeam(TeamEntry entry, String field, UnaryOperator<Squad> traitsRule) {
         String tierField = field + ".tier";
         TeamTier tier = requirePresent(entry.tier(), tierField);
         String squadField = field + ".squad";
-        Squad squad = toSquad(entry.squad(), squadField);
+        Squad readSquad = toSquad(entry.squad(), squadField);
+        Squad squad = traitsRule.apply(readSquad);
         return new LeagueTeam(squad, tier);
     }
 
@@ -549,6 +687,14 @@ class SeasonDocumentMapper {
 
     private boolean carriesCup(SeasonDocument document) {
         return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_CUP;
+    }
+
+    private boolean carriesRatings(SeasonDocument document) {
+        return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_RATINGS;
+    }
+
+    private boolean carriesTraits(SeasonDocument document) {
+        return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_RATINGS;
     }
 
     private <E extends Enum<E>> E toEnum(Class<E> type, String text, String field) {

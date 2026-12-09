@@ -65,12 +65,12 @@ public final class LiveFullMatch {
 
     public MatchSummary play(PreparedMatch match, long seed, FullMatchView view) {
         List<MatchEvent> events = liveMatch.play(match, seed, view);
-        return summaryCalculator.summarize(events);
+        return summaryCalculator.summarize(events, match.home(), match.away());
     }
 
     public MatchSummary playKnockout(PreparedMatch match, long seed, FullMatchView view) {
         List<MatchEvent> events = liveMatch.playKnockout(match, seed, view);
-        return summaryCalculator.summarizeKnockout(events);
+        return summaryCalculator.summarizeKnockout(events, match.home(), match.away());
     }
 
     private List<PitchScene> findScenesOf(PreparedMatch match, List<MatchEvent> events) {

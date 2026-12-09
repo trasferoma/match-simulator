@@ -49,7 +49,9 @@ class LiveFullMatchTest {
         assertThat(listener.deliveries()).noneMatch(List::isEmpty);
         assertThat(listener.finishedCount).isEqualTo(1);
         assertThat(listener.pausedCount).isZero();
-        assertThat(summary).isEqualTo(new MatchSummaryCalculator().summarize(events));
+        assertThat(summary).isEqualTo(new MatchSummaryCalculator().summarize(events, match.home(), match.away()));
+        assertThat(summary.ratings().home()).isNotEmpty();
+        assertThat(summary.ratings().away()).isNotEmpty();
     }
 
     @Test

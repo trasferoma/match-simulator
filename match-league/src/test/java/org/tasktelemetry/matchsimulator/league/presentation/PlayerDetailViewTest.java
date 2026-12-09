@@ -68,11 +68,47 @@ class PlayerDetailViewTest {
     }
 
     @Test
+    void theOldConstructorsGiveEmptyRatingGrowthAndResilienceLines() {
+        PlayerDetailView withoutAge = detail(3, List.of(KEY), List.of());
+        PlayerDetailView withStatus = new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                List.of(KEY), "Altre", List.of(), "indisponibile");
+
+        assertThat(withoutAge.ratingLine()).isEmpty();
+        assertThat(withoutAge.growthLine()).isEmpty();
+        assertThat(withoutAge.resilienceLine()).isEmpty();
+        assertThat(withStatus.statusLine()).isEqualTo("indisponibile");
+        assertThat(withStatus.ratingLine()).isEmpty();
+        assertThat(withStatus.growthLine()).isEmpty();
+        assertThat(withStatus.resilienceLine()).isEmpty();
+    }
+
+    @Test
+    void aNullRatingGrowthOrResilienceLineIsRejected() {
+        assertThatNullPointerException().isThrownBy(() -> fullDetail(null, "Talento: alto", "Resilienza: medio"));
+        assertThatNullPointerException().isThrownBy(() -> fullDetail("Nessuna pagella", null, "Resilienza: medio"));
+        assertThatNullPointerException().isThrownBy(() -> fullDetail("Nessuna pagella", "Talento: alto", null));
+    }
+
+    @Test
+    void theNewLinesAreKept() {
+        PlayerDetailView view = fullDetail("Pagella media 6,4 in 12 partite", "Talento: alto", "Resilienza: medio");
+
+        assertThat(view.ratingLine()).isEqualTo("Pagella media 6,4 in 12 partite");
+        assertThat(view.growthLine()).isEqualTo("Talento: alto");
+        assertThat(view.resilienceLine()).isEqualTo("Resilienza: medio");
+    }
+
+    @Test
     void aSkillValueMustNotExceedTheMaximum() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new PlayerSkillView("Tiro", 101, 100))
                 .withMessageContaining("value of Tiro must not exceed 100, was 101");
         assertThatNullPointerException().isThrownBy(() -> new PlayerSkillView(null, 1, 100));
+    }
+
+    private static PlayerDetailView fullDetail(String ratingLine, String growthLine, String resilienceLine) {
+        return new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave", List.of(KEY), "Altre",
+                List.of(), "", ratingLine, growthLine, resilienceLine);
     }
 
     private static PlayerDetailView detail(int stars, List<PlayerSkillView> keySkills,

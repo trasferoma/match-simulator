@@ -175,6 +175,7 @@ class MatchViewModel(
         when (viewMode) {
             MatchViewMode.HIGHLIGHTS -> playHighlightsWithReplays(home, away, seed, selections, control)
             MatchViewMode.FULL_MATCH -> playFullMatch(home, away, seed, selections, control)
+            MatchViewMode.INSTANT -> throw IllegalArgumentException(INSTANT_MODE_IS_NOT_SHOWN)
         }
 
     private fun playHighlightsWithReplays(
@@ -227,6 +228,7 @@ class MatchViewModel(
     companion object {
 
         private const val STEP_BUFFER_SIZE = 16
+        private const val INSTANT_MODE_IS_NOT_SHOWN = "the instant mode is played by the league, never shown"
 
         fun standard(format: MatchFormat = MatchFormat.REGULAR): MatchViewModel {
             val config = HighlightsConfigReader().readDefault()

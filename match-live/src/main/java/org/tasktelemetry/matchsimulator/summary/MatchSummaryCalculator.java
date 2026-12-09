@@ -13,6 +13,7 @@ import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResult;
 import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResultReader;
 import org.tasktelemetry.matchsimulator.engine.state.PlayPhase;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.Team;
 
 public final class MatchSummaryCalculator {
 
@@ -32,6 +33,27 @@ public final class MatchSummaryCalculator {
     private static final Set<EventType> INJURY_TYPES = EnumSet.of(EventType.INJURY);
 
     private final KnockoutResultReader knockoutResultReader = new KnockoutResultReader();
+    private final MatchRatingCalculator ratingCalculator;
+
+    public MatchSummaryCalculator() {
+        this(MatchRatingCalculator.standard());
+    }
+
+    public MatchSummaryCalculator(MatchRatingCalculator ratingCalculator) {
+        this.ratingCalculator = Objects.requireNonNull(ratingCalculator, "rating calculator must not be null");
+    }
+
+    public MatchSummary summarizeKnockout(List<MatchEvent> events, Team home, Team away) {
+        MatchSummary summary = summarizeKnockout(events);
+        MatchRatings ratings = ratingCalculator.calculate(events, home, away);
+        return summary.withRatings(ratings);
+    }
+
+    public MatchSummary summarize(List<MatchEvent> events, Team home, Team away) {
+        MatchSummary summary = summarize(events);
+        MatchRatings ratings = ratingCalculator.calculate(events, home, away);
+        return summary.withRatings(ratings);
+    }
 
     public MatchSummary summarizeKnockout(List<MatchEvent> events) {
         MatchSummary summary = summarize(events);

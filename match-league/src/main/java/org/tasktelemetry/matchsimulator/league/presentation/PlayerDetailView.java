@@ -13,7 +13,10 @@ public record PlayerDetailView(
         List<PlayerSkillView> keySkills,
         String otherSkillsTitle,
         List<PlayerSkillView> otherSkills,
-        String statusLine) {
+        String statusLine,
+        String ratingLine,
+        String growthLine,
+        String resilienceLine) {
 
     private static final String NO_TEXT = "";
 
@@ -30,6 +33,21 @@ public record PlayerDetailView(
                 NO_TEXT);
     }
 
+    public PlayerDetailView(
+            String name,
+            String roleLabel,
+            String ageLine,
+            int stars,
+            int maxStars,
+            String keySkillsTitle,
+            List<PlayerSkillView> keySkills,
+            String otherSkillsTitle,
+            List<PlayerSkillView> otherSkills,
+            String statusLine) {
+        this(name, roleLabel, ageLine, stars, maxStars, keySkillsTitle, keySkills, otherSkillsTitle, otherSkills,
+                statusLine, NO_TEXT, NO_TEXT, NO_TEXT);
+    }
+
     public PlayerDetailView {
         Objects.requireNonNull(name, "player detail name must not be null");
         Objects.requireNonNull(roleLabel, "player detail role label must not be null");
@@ -39,6 +57,9 @@ public record PlayerDetailView(
         Objects.requireNonNull(otherSkillsTitle, "player detail other skills title must not be null");
         Objects.requireNonNull(otherSkills, "player detail other skills must not be null");
         Objects.requireNonNull(statusLine, "player detail status line must not be null");
+        Objects.requireNonNull(ratingLine, "player detail rating line must not be null");
+        Objects.requireNonNull(growthLine, "player detail growth line must not be null");
+        Objects.requireNonNull(resilienceLine, "player detail resilience line must not be null");
         keySkills = List.copyOf(keySkills);
         otherSkills = List.copyOf(otherSkills);
         requireStarsWithinMaxStars(name, stars, maxStars);

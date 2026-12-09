@@ -1,8 +1,11 @@
 package org.tasktelemetry.matchsimulator.league.generation.names;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
@@ -44,6 +47,21 @@ public final class NameSelector {
             names.add(name);
         }
         return names;
+    }
+
+    public String freeNameFor(MatchRandom random, Collection<String> taken) {
+        Objects.requireNonNull(random, "random must not be null");
+        Objects.requireNonNull(taken, "taken names must not be null");
+        Set<String> takenNames = new LinkedHashSet<>(taken);
+        List<String> freeNames = playerNamePool.stream()
+                .filter(name -> !takenNames.contains(name))
+                .toList();
+        if (freeNames.isEmpty()) {
+            throw new IllegalStateException("Catalog of player names exhausted: no free combinations left");
+        }
+        int lastIndex = freeNames.size() - 1;
+        int index = random.nextIntInclusive(0, lastIndex);
+        return freeNames.get(index);
     }
 
     private String takeRandom(List<String> pool, String catalogName) {

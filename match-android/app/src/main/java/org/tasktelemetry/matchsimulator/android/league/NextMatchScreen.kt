@@ -30,7 +30,9 @@ private val highlightsOption = ViewModeOption(MatchViewMode.HIGHLIGHTS, R.string
 
 private val fullMatchOption = ViewModeOption(MatchViewMode.FULL_MATCH, R.string.view_mode_full_match)
 
-private val viewModeOptions = listOf(highlightsOption, fullMatchOption)
+private val instantOption = ViewModeOption(MatchViewMode.INSTANT, R.string.view_mode_instant)
+
+private val viewModeOptions = listOf(highlightsOption, fullMatchOption, instantOption)
 
 @Composable
 fun NextMatchScreen(state: LeagueScreenState.NextMatch, controls: LeagueControls) {

@@ -1,0 +1,263 @@
+package org.tasktelemetry.matchsimulator.league.evolution;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.coach.squad.CoachProfile;
+import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.league.generation.ReplacementPlayerGenerator;
+import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
+import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
+
+class RosterEvolverTest {
+
+    private static final String TEAM = "Reds";
+    private static final int STABLE_AGE = 27;
+    private static final int CERTAIN_RETIREMENT_AGE = 36;
+    private static final int ROSTER_SIZE = 18;
+    private static final int SEEDS = 100;
+    private static final long SEASON_SEED = 4242L;
+    private static final PlayerAttributes BALANCED = new PlayerAttributes(50, 50, 50, 50, 50, 50, 50, 50, 50);
+    private static final List<Role> OUTFIELD_ROLES = List.of(Role.DEFENDER, Role.MIDFIELDER, Role.FORWARD);
+
+    private final EvolutionProfile profile = EvolutionProfile.defaults();
+    private final RosterEvolver evolver = new RosterEvolver(
+            new PlayerEvolver(profile),
+            new RetirementRule(profile),
+            ReplacementPlayerGenerator.standard(),
+            profile);
+
+    @Test
+    void aRosterWithoutRetirementsKeepsNamesRolesAndOrderAndEveryoneGrowsOlderByOneYear() {
+        Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
+
+        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+
+        assertThat(evolution.retired()).isEmpty();
+        assertThat(evolution.arrived()).isEmpty();
+        assertThat(evolution.evolved()).hasSize(ROSTER_SIZE);
+        assertThat(namesOf(evolution.squad().players())).isEqualTo(namesOf(squad.players()));
+        assertThat(rolesOf(evolution.squad().players())).isEqualTo(rolesOf(squad.players()));
+        assertThat(evolution.squad().players())
+                .allSatisfy(player -> assertThat(player.age()).isEqualTo(STABLE_AGE + 1));
+    }
+
+    @Test
+    void theNewSquadKeepsTheNameAndTheCoach() {
+        Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
+
+        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+
+        assertThat(evolution.teamName()).isEqualTo(TEAM);
+        assertThat(evolution.squad().name()).isEqualTo(TEAM);
+        CoachProfile coach = squad.coach();
+        assertThat(evolution.squad().coach()).isEqualTo(coach);
+    }
+
+    @Test
+    void aPlayerOfCertainAgeIsReplacedInTheSamePositionByAYoungPlayerOfTheSameRole() {
+        int retiringPosition = 7;
+        Squad squad = squadWithOneVeteranAt(retiringPosition);
+
+        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+
+        Player veteran = squad.players().get(retiringPosition);
+        Player newcomer = evolution.squad().players().get(retiringPosition);
+        assertThat(evolution.retired()).containsExactly(veteran);
+        assertThat(evolution.arrived()).containsExactly(newcomer);
+        assertThat(newcomer.role()).isEqualTo(veteran.role());
+        assertThat(newcomer.age()).isBetween(16, 19);
+        assertThat(newcomer.name()).isNotEqualTo(veteran.name());
+        assertThat(evolution.evolved()).hasSize(ROSTER_SIZE - 1);
+    }
+
+    @Test
+    void theSurvivorsKeepTheirPositionsAroundTheNewcomer() {
+        int retiringPosition = 3;
+        Squad squad = squadWithOneVeteranAt(retiringPosition);
+
+        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+
+        List<Player> before = squad.players();
+        List<Player> after = evolution.squad().players();
+        for (int position = 0; position < ROSTER_SIZE; position++) {
+            if (position != retiringPosition) {
+                assertThat(after.get(position).name()).isEqualTo(before.get(position).name());
+            }
+        }
+    }
+
+    @Test
+    void aRosterWhereEveryoneRetiresIsRebuiltWithSameSizeRolesAndDistinctNamesOnManySeeds() {
+        Squad squad = squadOfAges(ROSTER_SIZE, CERTAIN_RETIREMENT_AGE);
+
+        for (long seed = 0; seed < SEEDS; seed++) {
+            RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, seed);
+
+            List<Player> players = evolution.squad().players();
+            assertThat(players).hasSize(ROSTER_SIZE);
+            assertThat(rolesOf(players)).isEqualTo(rolesOf(squad.players()));
+            assertThat(namesOf(players)).doesNotHaveDuplicates();
+            assertThat(evolution.retired()).hasSize(ROSTER_SIZE);
+            assertThat(evolution.arrived()).isEqualTo(players);
+            assertThat(evolution.evolved()).isEmpty();
+        }
+    }
+
+    @Test
+    void aRosterWithManyRetiredNeverRepeatsANameAmongSurvivorsAndNewcomers() {
+        List<Integer> ages = IntStream.range(0, ROSTER_SIZE)
+                .mapToObj(position -> position % 2 == 0 ? CERTAIN_RETIREMENT_AGE : STABLE_AGE)
+                .toList();
+        Squad squad = squadOfAges(ages);
+
+        for (long seed = 0; seed < SEEDS; seed++) {
+            RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, seed);
+
+            assertThat(namesOf(evolution.squad().players())).doesNotHaveDuplicates();
+            assertThat(evolution.arrived()).hasSize(ROSTER_SIZE / 2);
+        }
+    }
+
+    @Test
+    void theSameInputsGiveTheSameEvolution() {
+        Squad squad = squadWithOneVeteranAt(5);
+
+        RosterEvolution first = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+        RosterEvolution second = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+
+        assertThat(second).isEqualTo(first);
+    }
+
+    @Test
+    void aDifferentSeasonSeedGivesADifferentEvolution() {
+        Squad squad = squadWithOneVeteranAt(5);
+
+        RosterEvolution first = evolver.evolve(squad, RatingLedger.EMPTY, 1L);
+        RosterEvolution second = evolver.evolve(squad, RatingLedger.EMPTY, 2L);
+
+        assertThat(second).isNotEqualTo(first);
+    }
+
+    @Test
+    void theSquadGivenIsNotModified() {
+        Squad squad = squadWithOneVeteranAt(5);
+        List<Player> playersBefore = squad.players();
+
+        evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+
+        assertThat(squad.players()).isEqualTo(playersBefore);
+    }
+
+    @Test
+    void aPlayerAboveTheTeamAverageGainsAndOneBelowLoses() {
+        Squad squad = squadOfAges(4, STABLE_AGE);
+        RatingLedger ledger = ledgerWithRatings(squad, 80, 50);
+
+        RosterEvolution evolution = evolver.evolve(squad, ledger, SEASON_SEED);
+
+        PlayerEvolution high = evolution.evolved().get(0);
+        PlayerEvolution low = evolution.evolved().get(1);
+        assertThat(high.resultsStep()).isEqualTo(2);
+        assertThat(low.resultsStep()).isEqualTo(-2);
+        assertThat(high.after().attributes().passing()).isEqualTo(52);
+        assertThat(low.after().attributes().passing()).isEqualTo(48);
+    }
+
+    @Test
+    void aPlayerWithoutVotesGetsNoResultsStep() {
+        Squad squad = squadOfAges(4, STABLE_AGE);
+
+        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+
+        assertThat(evolution.evolved()).allSatisfy(player -> assertThat(player.resultsStep()).isZero());
+    }
+
+    @Test
+    void aPlayerBelowTheMinimumMinutesGetsNoResultsStepEvenWithAnExtremeAverage() {
+        Squad squad = squadOfAges(4, STABLE_AGE);
+        int minutesBelowTheMinimum = profile.results().minimumSeasonMinutes() - 1;
+        Map<PlayerKey, SeasonPerformance> entries = new LinkedHashMap<>();
+        entries.put(new PlayerKey(TEAM, "P0"), performanceOf(1000, 90));
+        entries.put(new PlayerKey(TEAM, "P1"), performanceOf(minutesBelowTheMinimum, 100));
+        RatingLedger ledger = RatingLedger.of(entries);
+
+        RosterEvolution evolution = evolver.evolve(squad, ledger, SEASON_SEED);
+
+        assertThat(evolution.evolved().get(1).resultsStep()).isZero();
+    }
+
+    @Test
+    void aNullSquadOrLedgerIsRejected() {
+        Squad squad = squadOfAges(4, STABLE_AGE);
+
+        assertThatNullPointerException().isThrownBy(() -> evolver.evolve(null, RatingLedger.EMPTY, 1L))
+                .withMessageContaining("squad");
+        assertThatNullPointerException().isThrownBy(() -> evolver.evolve(squad, null, 1L))
+                .withMessageContaining("ledger");
+    }
+
+    private RatingLedger ledgerWithRatings(Squad squad, int firstTenths, int secondTenths) {
+        int fullSeasonMinutes = profile.results().minimumSeasonMinutes() + 100;
+        Map<PlayerKey, SeasonPerformance> entries = new LinkedHashMap<>();
+        entries.put(new PlayerKey(TEAM, squad.players().get(0).name()), performanceOf(fullSeasonMinutes, firstTenths));
+        entries.put(new PlayerKey(TEAM, squad.players().get(1).name()), performanceOf(fullSeasonMinutes, secondTenths));
+        return RatingLedger.of(entries);
+    }
+
+    private static SeasonPerformance performanceOf(int minutes, int averageTenths) {
+        long ratingMinutes = (long) minutes * averageTenths;
+        return new SeasonPerformance(10, minutes, ratingMinutes);
+    }
+
+    private static Squad squadWithOneVeteranAt(int position) {
+        List<Integer> ages = IntStream.range(0, ROSTER_SIZE)
+                .mapToObj(index -> index == position ? CERTAIN_RETIREMENT_AGE : STABLE_AGE)
+                .toList();
+        return squadOfAges(ages);
+    }
+
+    private static Squad squadOfAges(int size, int age) {
+        List<Integer> ages = IntStream.range(0, size)
+                .mapToObj(index -> age)
+                .toList();
+        return squadOfAges(ages);
+    }
+
+    private static Squad squadOfAges(List<Integer> ages) {
+        List<Player> players = IntStream.range(0, ages.size())
+                .mapToObj(index -> playerAt(index, ages.get(index)))
+                .toList();
+        CoachProfile coach = TestSquads.squad(TEAM).coach();
+        return new Squad(TEAM, coach, players);
+    }
+
+    private static Player playerAt(int index, int age) {
+        Role role = index == 0 ? Role.GOALKEEPER : OUTFIELD_ROLES.get((index - 1) % OUTFIELD_ROLES.size());
+        return new Player("P" + index, role, age, BALANCED, DevelopmentTraits.NEUTRAL);
+    }
+
+    private static List<String> namesOf(List<Player> players) {
+        return players.stream()
+                .map(Player::name)
+                .toList();
+    }
+
+    private static List<Role> rolesOf(List<Player> players) {
+        return players.stream()
+                .map(Player::role)
+                .toList();
+    }
+}

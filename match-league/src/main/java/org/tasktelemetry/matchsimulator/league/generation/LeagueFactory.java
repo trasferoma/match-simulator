@@ -6,6 +6,8 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
+import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.calendar.CalendarBuilder;
 import org.tasktelemetry.matchsimulator.league.generation.TalentProfile.TalentRule;
 import org.tasktelemetry.matchsimulator.league.generation.names.NameCatalog;
@@ -28,11 +30,24 @@ public final class LeagueFactory {
     private final NameCatalog catalog;
     private final RoleProfiles roleProfiles;
     private final CalendarBuilder calendarBuilder;
+    private final DevelopmentTraitsGenerator traitsGenerator;
 
     public LeagueFactory(NameCatalog catalog, RoleProfiles roleProfiles, CalendarBuilder calendarBuilder) {
         this.catalog = Objects.requireNonNull(catalog, "name catalog must not be null");
         this.roleProfiles = Objects.requireNonNull(roleProfiles, "role profiles must not be null");
         this.calendarBuilder = Objects.requireNonNull(calendarBuilder, "calendar builder must not be null");
+        this.traitsGenerator = DevelopmentTraitsGenerator.standard();
+    }
+
+    public LeagueFactory(
+            NameCatalog catalog,
+            RoleProfiles roleProfiles,
+            CalendarBuilder calendarBuilder,
+            DevelopmentTraitsGenerator traitsGenerator) {
+        this.catalog = Objects.requireNonNull(catalog, "name catalog must not be null");
+        this.roleProfiles = Objects.requireNonNull(roleProfiles, "role profiles must not be null");
+        this.calendarBuilder = Objects.requireNonNull(calendarBuilder, "calendar builder must not be null");
+        this.traitsGenerator = Objects.requireNonNull(traitsGenerator, "traits generator must not be null");
     }
 
     public static LeagueFactory standard() {
@@ -139,8 +154,21 @@ public final class LeagueFactory {
             TalentRule talentRule = profile.talents().ruleOf(band.tier());
             SquadSpecification specification = new SquadSpecification(
                     teamName, coachName, coachReading, playerNames, strength, talentRule);
-            Squad squad = squadGenerator.generate(specification, squadsRandom);
+            Squad generatedSquad = squadGenerator.generate(specification, squadsRandom);
+            Squad squad = withDevelopmentTraits(generatedSquad);
             return new LeagueTeam(squad, band.tier());
+        }
+
+        private Squad withDevelopmentTraits(Squad squad) {
+            List<Player> players = squad.players().stream()
+                    .map(player -> withDevelopmentTraits(squad.name(), player))
+                    .toList();
+            return new Squad(squad.name(), squad.coach(), players);
+        }
+
+        private Player withDevelopmentTraits(String teamName, Player player) {
+            DevelopmentTraits traits = traitsGenerator.traitsFor(seed, teamName, player.name());
+            return player.withTraits(traits);
         }
 
         private SeasonCalendar buildCalendar(DivisionProfile division, int index, List<LeagueTeam> teams) {

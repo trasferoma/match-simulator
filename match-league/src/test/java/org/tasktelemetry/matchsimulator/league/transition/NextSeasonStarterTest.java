@@ -7,7 +7,12 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
+import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
@@ -40,7 +45,7 @@ class NextSeasonStarterTest {
     }
 
     @Test
-    void theTeamsAndTheirRostersAreTheSameInstances() {
+    void theTeamsKeepTheSameNamesRolesAndCoachWithEvolvedRosters() {
         Season finished = FinishedSeasons.withoutCup(FinishedSeasons.twoSeriesLeague("a4"));
 
         Season next = starter.startNextSeason(finished);
@@ -48,9 +53,110 @@ class NextSeasonStarterTest {
         for (LeagueGroup group : finished.league().groups()) {
             for (LeagueTeam team : group.teams()) {
                 LeagueTeam nextTeam = next.league().teamNamed(team.name());
-                assertThat(nextTeam.squad()).isSameAs(team.squad());
+                assertThat(nextTeam.squad().coach()).isEqualTo(team.squad().coach());
+                assertThat(namesOf(nextTeam.squad())).isEqualTo(namesOf(team.squad()));
+                assertThat(rolesOf(nextTeam.squad())).isEqualTo(rolesOf(team.squad()));
+                assertThat(nextTeam.squad()).isNotEqualTo(team.squad());
             }
         }
+    }
+
+    @Test
+    void everyPlayerWhoStaysIsOneYearOlder() {
+        Season finished = FinishedSeasons.withoutCup(FinishedSeasons.twoSeriesLeague("a4"));
+        LeagueTeam before = finished.league().teamNamed("a1");
+
+        Season next = starter.startNextSeason(finished);
+
+        LeagueTeam after = next.league().teamNamed("a1");
+        assertThat(after.squad().players())
+                .extracting(Player::age)
+                .containsOnly(Player.DEFAULT_AGE + 1);
+        assertThat(before.squad().players())
+                .extracting(Player::age)
+                .containsOnly(Player.DEFAULT_AGE);
+    }
+
+    @Test
+    void theNewSeasonHasTheNextNumberAndAnEmptyRatingLedger() {
+        Season finished = FinishedSeasons.withoutCup(FinishedSeasons.twoSeriesLeague("a4"));
+
+        Season next = starter.startNextSeason(finished);
+
+        assertThat(finished.seasonNumber()).isEqualTo(1);
+        assertThat(next.seasonNumber()).isEqualTo(2);
+        assertThat(next.ratings().entries()).isEmpty();
+    }
+
+    @Test
+    void theEvolutionOfTheUserTeamIsTheOneOfTheNewSeason() {
+        Season finished = FinishedSeasons.withoutCup(FinishedSeasons.twoSeriesLeague("a4"));
+
+        SeasonEvolution evolution = starter.startNextSeasonWithEvolution(finished);
+
+        RosterEvolution userRoster = evolution.userRoster().orElseThrow();
+        assertThat(userRoster.teamName()).isEqualTo("a4");
+        assertThat(userRoster.squad()).isEqualTo(evolution.season().league().teamNamed("a4").squad());
+    }
+
+    @Test
+    void aLeagueWithoutUserTeamHasNoUserEvolution() {
+        Season finished = FinishedSeasons.withoutCup(FinishedSeasons.twoSeriesLeague(null));
+
+        SeasonEvolution evolution = starter.startNextSeasonWithEvolution(finished);
+
+        assertThat(evolution.userRoster()).isEmpty();
+    }
+
+    @Test
+    void thePreviewOfTheEvolutionIsTheSameAsTheEffectiveNewSeason() {
+        Season finished = FinishedSeasons.withoutCup(FinishedSeasons.twoSeriesLeague("a4"));
+
+        SeasonEvolution preview = starter.startNextSeasonWithEvolution(finished);
+        SeasonEvolution again = starter.startNextSeasonWithEvolution(finished);
+        Season effective = starter.startNextSeason(finished);
+
+        assertThat(again.userRoster()).isEqualTo(preview.userRoster());
+        assertThat(again.season().league()).isEqualTo(preview.season().league());
+        assertThat(effective.league()).isEqualTo(preview.season().league());
+        assertThat(effective.cup()).isEqualTo(preview.season().cup());
+    }
+
+    @Test
+    void startingWithEvolutionRejectsAnUnfinishedSeasonLikeStartNextSeason() {
+        Season season = new Season(FinishedSeasons.twoSeriesLeague("a1"));
+
+        assertThatThrownBy(() -> starter.startNextSeasonWithEvolution(season))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("finished season");
+    }
+
+    @Test
+    void aTeamOfVeteransIsRebuiltWithTheSameSizeAndRolesAndDistinctNames() {
+        League league = FinishedSeasons.twoSeriesLeagueWithVeterans("a4", "a4");
+        Season finished = FinishedSeasons.withoutCup(league);
+        Squad before = league.teamNamed("a4").squad();
+
+        SeasonEvolution evolution = starter.startNextSeasonWithEvolution(finished);
+
+        RosterEvolution userRoster = evolution.userRoster().orElseThrow();
+        assertThat(userRoster.retired()).isEqualTo(before.players());
+        assertThat(userRoster.arrived()).hasSize(before.players().size());
+        assertThat(rolesOf(userRoster.squad())).isEqualTo(rolesOf(before));
+        assertThat(namesOf(userRoster.squad())).doesNotHaveDuplicates();
+        assertThat(userRoster.squad().players()).extracting(Player::age).allMatch(age -> age >= 16 && age <= 19);
+    }
+
+    @Test
+    void theMovementsDoNotDependOnTheEvolutionOfTheRosters() {
+        League league = FinishedSeasons.twoSeriesLeagueWithVeterans("a4", "b3");
+        Season finished = FinishedSeasons.withoutCup(league);
+
+        Season next = starter.startNextSeason(finished);
+
+        List<LeagueGroup> groups = next.league().groups();
+        assertThat(groups.get(0).teamNames()).containsExactly("a1", "a2", "b1", "b2");
+        assertThat(groups.get(1).teamNames()).containsExactly("b3", "b4", "a3", "a4");
     }
 
     @Test
@@ -207,6 +313,18 @@ class NextSeasonStarterTest {
         assertThatThrownBy(() -> starter.startNextSeason(finished))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("series A");
+    }
+
+    private static List<String> namesOf(Squad squad) {
+        return squad.players().stream()
+                .map(Player::name)
+                .toList();
+    }
+
+    private static List<Role> rolesOf(Squad squad) {
+        return squad.players().stream()
+                .map(Player::role)
+                .toList();
     }
 
     private LeagueGroup previousGroupOf(Season finished, LeagueGroup group) {

@@ -18,6 +18,7 @@ import org.tasktelemetry.matchsimulator.coach.squad.CoachAttributes;
 import org.tasktelemetry.matchsimulator.coach.squad.CoachProfile;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.coach.squad.SquadRuleViolation;
+import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
@@ -43,6 +44,9 @@ public final class TeamFileReader {
     private static final String NAME_FIELD = "name";
     private static final String ROLE_FIELD = "role";
     private static final String AGE_FIELD = "age";
+    private static final String GROWTH_FIELD = "growth";
+    private static final String RESILIENCE_FIELD = "resilience";
+    private static final List<String> OPTIONAL_PLAYER_FIELDS = List.of(AGE_FIELD, GROWTH_FIELD, RESILIENCE_FIELD);
     private static final String ATTRIBUTES_FIELD = "attributes";
     private static final String COACH_FIELD = "coach";
     private static final String COACH_ATTRIBUTES_FIELD = COACH_FIELD + "." + ATTRIBUTES_FIELD;
@@ -115,7 +119,7 @@ public final class TeamFileReader {
 
     private Squad translate(String content, Origin origin) {
         TeamFileDocument document = parse(content, origin);
-        requireNoExplicitNullAges(content, origin);
+        requireNoExplicitNullOptionalFields(content, origin);
         String name = requireText(document.name(), SquadRuleFields.SQUAD_NAME_FIELD, origin);
         CoachProfile coach = translateCoach(document.coach(), origin);
         List<Player> players = translatePlayers(document.players(), SquadRuleFields.PLAYERS_FIELD, origin);
@@ -134,13 +138,21 @@ public final class TeamFileReader {
         }
     }
 
-    private void requireNoExplicitNullAges(String content, Origin origin) {
+    private void requireNoExplicitNullOptionalFields(String content, Origin origin) {
         JsonNode players = mapper.readTree(content).path(SquadRuleFields.PLAYERS_FIELD);
         for (int index = 0; index < players.size(); index++) {
-            JsonNode age = players.get(index).path(AGE_FIELD);
-            if (age.isNull()) {
-                String ageField = playerFieldAt(SquadRuleFields.PLAYERS_FIELD, index) + "." + AGE_FIELD;
-                throw errors.inField(origin, ageField, TeamFileProblem.WRONG_VALUE_TYPE);
+            JsonNode player = players.get(index);
+            String playerField = playerFieldAt(SquadRuleFields.PLAYERS_FIELD, index);
+            requireNoExplicitNullOptionalFields(player, playerField, origin);
+        }
+    }
+
+    private void requireNoExplicitNullOptionalFields(JsonNode player, String playerField, Origin origin) {
+        for (String optionalField : OPTIONAL_PLAYER_FIELDS) {
+            JsonNode value = player.path(optionalField);
+            if (value.isNull()) {
+                String field = playerField + "." + optionalField;
+                throw errors.inField(origin, field, TeamFileProblem.WRONG_VALUE_TYPE);
             }
         }
     }
@@ -255,8 +267,10 @@ public final class TeamFileReader {
         String name = requireText(entry.name(), nameField, origin);
         Role role = translateRole(entry.role(), roleField, origin);
         int age = ageOrDefault(entry.age());
+        DevelopmentTraits traits = translateTraits(entry, playerField, origin);
         PlayerAttributes attributes = translateAttributes(entry.attributes(), attributesField, origin);
-        return createPlayer(name, role, age, attributes, ageField, origin);
+        Player player = createPlayer(name, role, age, attributes, ageField, origin);
+        return player.withTraits(traits);
     }
 
     private int ageOrDefault(Integer age) {
@@ -264,6 +278,29 @@ public final class TeamFileReader {
             return Player.DEFAULT_AGE;
         }
         return age;
+    }
+
+    private DevelopmentTraits translateTraits(PlayerEntry entry, String playerField, Origin origin) {
+        int growth = traitOrNeutral(entry.growth());
+        int resilience = traitOrNeutral(entry.resilience());
+        try {
+            return new DevelopmentTraits(growth, resilience);
+        } catch (TeamRuleViolation violation) {
+            String trait = violatedTrait(violation);
+            throw errors.inField(origin, playerField + "." + trait, violation);
+        }
+    }
+
+    private int traitOrNeutral(Integer trait) {
+        if (trait == null) {
+            return DevelopmentTraits.NEUTRAL_VALUE;
+        }
+        return trait;
+    }
+
+    private String violatedTrait(TeamRuleViolation violation) {
+        Object trait = violation.arguments().get(0);
+        return String.valueOf(trait);
     }
 
     private Player createPlayer(String name, Role role, int age, PlayerAttributes attributes, String ageField,

@@ -33,16 +33,19 @@ fun MatchRoute(
             viewModel::requestDugout,
         )
         is MatchScreenState.InDugout -> DugoutScreen(current.dugout, viewModel)
-        is MatchScreenState.Finished -> ResultScreen(
-            request,
-            current.result,
-            exit.finishedActionLabel,
-            exit.resultPendingNotice,
-        ) { leaveResult(viewModel, exit) }
+        is MatchScreenState.Finished -> FinishedMatch(request, current.result, exit, viewModel)
         is MatchScreenState.Failed -> FailureScreen(
             current.failure,
             exit.failureActionLabel,
         ) { leaveAfterFailure(viewModel, exit) }
+    }
+}
+
+@Composable
+private fun FinishedMatch(request: MatchRequest, result: MatchResult, exit: MatchExit, viewModel: MatchViewModel) {
+    val ratingsAction = ratingsActionOf(exit, result)
+    ResultScreen(request, result, exit.finishedActionLabel, exit.resultPendingNotice, ratingsAction) {
+        leaveResult(viewModel, exit)
     }
 }
 
@@ -52,6 +55,11 @@ private fun goBack(viewModel: MatchViewModel, exit: MatchExit, state: MatchScree
     }
     viewModel.leaveMatch()
     exit.onBack(state)
+}
+
+private fun ratingsActionOf(exit: MatchExit, result: MatchResult): (() -> Unit)? {
+    val showRatings = exit.onShowRatings ?: return null
+    return { showRatings(result) }
 }
 
 private fun leaveResult(viewModel: MatchViewModel, exit: MatchExit) {

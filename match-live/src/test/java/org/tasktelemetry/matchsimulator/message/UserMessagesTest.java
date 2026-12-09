@@ -9,6 +9,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
+import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.narration.StyleAbbreviation;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
@@ -69,6 +70,14 @@ class UserMessagesTest {
         String text = italian.text(TeamRule.PLAYER_AGE_OUT_OF_RANGE, Player.MIN_AGE, Player.MAX_AGE, 14);
 
         assertThat(text).isEqualTo("l'età di un giocatore deve essere compresa tra 15 e 45, ma vale 14");
+    }
+
+    @Test
+    void theTraitOutOfScaleMessageNamesTheTraitTheBoundsAndTheValue() {
+        String text = italian.text(TeamRule.TRAIT_OUT_OF_SCALE, "growth", DevelopmentTraits.MIN_VALUE,
+                DevelopmentTraits.MAX_VALUE, 101);
+
+        assertThat(text).isEqualTo("il tratto growth deve essere compreso tra 1 e 100, ma vale 101");
     }
 
     @Test

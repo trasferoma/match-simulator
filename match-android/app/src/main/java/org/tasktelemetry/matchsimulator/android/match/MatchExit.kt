@@ -10,6 +10,7 @@ data class MatchExit(
     val onLeaveResult: () -> Unit,
     val onAbandoned: () -> Unit,
     @StringRes val resultPendingNotice: Int? = null,
+    val onShowRatings: ((MatchResult) -> Unit)? = null,
 ) {
 
     fun acceptsBack(state: MatchScreenState): Boolean = !isResultWaiting(state)

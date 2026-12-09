@@ -12,6 +12,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 
 import tools.jackson.databind.JsonNode;
@@ -92,8 +93,56 @@ class TeamFileWriterTest {
     }
 
     @Test
+    void everyPlayerIsWrittenWithItsTraits() {
+        Squad squad = squadWithDifferentTraits();
+
+        JsonNode written = JsonMapper.builder().build().readTree(writer.toText(squad));
+
+        for (int index = 0; index < squad.players().size(); index++) {
+            JsonNode player = written.get("players").get(index);
+            DevelopmentTraits traits = squad.players().get(index).traits();
+            assertThat(player.get("growth").intValue()).isEqualTo(traits.growth());
+            assertThat(player.get("resilience").intValue()).isEqualTo(traits.resilience());
+        }
+    }
+
+    @Test
+    void aSquadWithDifferentTraitsIsReadBackEqualWithTheSameTraits() {
+        Squad squad = squadWithDifferentTraits();
+
+        Squad readBack = reader.readText(writer.toText(squad), "round trip");
+
+        assertThat(readBack).isEqualTo(squad);
+        assertThat(readBack.players().stream().map(Player::traits).distinct().count()).isGreaterThan(1);
+    }
+
+    @Test
+    void aSquadReadFromAFileWithoutTraitsIsWrittenWithNeutralTraits() {
+        Squad squad = reader.read(TeamFileFixture.homeExample());
+
+        JsonNode written = JsonMapper.builder().build().readTree(writer.toText(squad));
+
+        for (int index = 0; index < squad.players().size(); index++) {
+            JsonNode player = written.get("players").get(index);
+            assertThat(player.get("growth").intValue()).isEqualTo(DevelopmentTraits.NEUTRAL_VALUE);
+            assertThat(player.get("resilience").intValue()).isEqualTo(DevelopmentTraits.NEUTRAL_VALUE);
+        }
+    }
+
+    @Test
     void aNullSquadIsRefused() {
         assertThatNullPointerException().isThrownBy(() -> writer.toText(null));
+    }
+
+    private Squad squadWithDifferentTraits() {
+        Squad squad = reader.read(TeamFileFixture.homeExample());
+        List<Player> players = new ArrayList<>();
+        for (int index = 0; index < squad.players().size(); index++) {
+            Player player = squad.players().get(index);
+            DevelopmentTraits traits = new DevelopmentTraits(index + 1, DevelopmentTraits.MAX_VALUE - index);
+            players.add(player.withTraits(traits));
+        }
+        return new Squad(squad.name(), squad.coach(), players);
     }
 
     private Squad squadWithDifferentAges() {

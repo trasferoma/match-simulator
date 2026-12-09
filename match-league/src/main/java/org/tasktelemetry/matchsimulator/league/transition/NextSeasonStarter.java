@@ -1,15 +1,26 @@
 package org.tasktelemetry.matchsimulator.league.transition;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.league.calendar.CalendarBuilder;
+import org.tasktelemetry.matchsimulator.league.evolution.EvolutionProfile;
+import org.tasktelemetry.matchsimulator.league.evolution.PlayerEvolver;
+import org.tasktelemetry.matchsimulator.league.evolution.RetirementRule;
+import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
+import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolver;
+import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution;
+import org.tasktelemetry.matchsimulator.league.generation.ReplacementPlayerGenerator;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
+import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.seed.SeedMixer;
 
 public final class NextSeasonStarter {
@@ -19,44 +30,87 @@ public final class NextSeasonStarter {
 
     private final MovementPlanner movementPlanner;
     private final CalendarBuilder calendarBuilder;
+    private final RosterEvolver rosterEvolver;
 
-    public NextSeasonStarter(MovementPlanner movementPlanner, CalendarBuilder calendarBuilder) {
+    public NextSeasonStarter(
+            MovementPlanner movementPlanner, CalendarBuilder calendarBuilder, RosterEvolver rosterEvolver) {
         this.movementPlanner = Objects.requireNonNull(movementPlanner, "movement planner must not be null");
         this.calendarBuilder = Objects.requireNonNull(calendarBuilder, "calendar builder must not be null");
+        this.rosterEvolver = Objects.requireNonNull(rosterEvolver, "roster evolver must not be null");
     }
 
     public static NextSeasonStarter standard() {
         MovementPlanner movementPlanner = new MovementPlanner();
         CalendarBuilder calendarBuilder = new CalendarBuilder();
-        return new NextSeasonStarter(movementPlanner, calendarBuilder);
+        RosterEvolver rosterEvolver = standardRosterEvolver();
+        return new NextSeasonStarter(movementPlanner, calendarBuilder, rosterEvolver);
+    }
+
+    private static RosterEvolver standardRosterEvolver() {
+        EvolutionProfile profile = EvolutionProfile.defaults();
+        PlayerEvolver playerEvolver = new PlayerEvolver(profile);
+        RetirementRule retirementRule = new RetirementRule(profile);
+        ReplacementPlayerGenerator replacementGenerator = ReplacementPlayerGenerator.standard();
+        return new RosterEvolver(playerEvolver, retirementRule, replacementGenerator, profile);
     }
 
     public Season startNextSeason(Season finished) {
+        SeasonEvolution evolution = startNextSeasonWithEvolution(finished);
+        return evolution.season();
+    }
+
+    public SeasonEvolution startNextSeasonWithEvolution(Season finished) {
         Objects.requireNonNull(finished, "finished season must not be null");
         League previous = finished.league();
         NewGroupsPlan plan = movementPlanner.planGroups(finished);
         long seed = deriveSeed(previous.seed());
-        List<LeagueGroup> groups = composeGroups(previous, plan, seed);
+        Map<String, RosterEvolution> rosters = evolveRosters(previous, finished.ratings(), seed);
+        List<LeagueGroup> groups = composeGroups(previous, plan, rosters, seed);
         League next = new League(seed, groups, previous.userTeamName());
-        return Season.started(next);
+        int nextSeasonNumber = finished.seasonNumber() + 1;
+        Season season = Season.started(next, nextSeasonNumber);
+        return evolutionOf(season, previous, rosters);
+    }
+
+    private Map<String, RosterEvolution> evolveRosters(League previous, RatingLedger ledger, long seed) {
+        Map<String, RosterEvolution> rosters = new LinkedHashMap<>();
+        for (LeagueGroup group : previous.groups()) {
+            for (LeagueTeam team : group.teams()) {
+                RosterEvolution roster = rosterEvolver.evolve(team.squad(), ledger, seed);
+                rosters.put(team.name(), roster);
+            }
+        }
+        return rosters;
+    }
+
+    private SeasonEvolution evolutionOf(Season season, League previous, Map<String, RosterEvolution> rosters) {
+        Optional<String> userTeamName = previous.userTeam();
+        if (userTeamName.isEmpty()) {
+            return new SeasonEvolution(season);
+        }
+        String userTeam = userTeamName.get();
+        RosterEvolution userRoster = rosters.get(userTeam);
+        return new SeasonEvolution(season, userRoster);
     }
 
     private long deriveSeed(long previousSeed) {
         return streamSeed(previousSeed, NEXT_SEASON_STREAM);
     }
 
-    private List<LeagueGroup> composeGroups(League previous, NewGroupsPlan plan, long seed) {
+    private List<LeagueGroup> composeGroups(
+            League previous, NewGroupsPlan plan, Map<String, RosterEvolution> rosters, long seed) {
         List<LeagueGroup> groups = new ArrayList<>();
         for (LeagueGroup previousGroup : previous.groups()) {
             PlannedGroup planned = plan.groupOf(previousGroup.division());
-            LeagueGroup group = composeGroup(previous, previousGroup, planned, seed);
+            LeagueGroup group = composeGroup(previousGroup, planned, rosters, seed);
             groups.add(group);
         }
         return groups;
     }
 
-    private LeagueGroup composeGroup(League previous, LeagueGroup previousGroup, PlannedGroup planned, long seed) {
-        List<LeagueTeam> teams = composeTeams(previous, planned);
+    private LeagueGroup composeGroup(
+            LeagueGroup previousGroup, PlannedGroup planned, Map<String, RosterEvolution> rosters, long seed) {
+        List<LeagueTeam> teams = composeTeams(planned, rosters);
         List<String> teamNames = planned.teams().stream()
                 .map(PlannedTeam::teamName)
                 .toList();
@@ -64,11 +118,12 @@ public final class NextSeasonStarter {
         return new LeagueGroup(previousGroup.division(), previousGroup.index(), teams, calendar);
     }
 
-    private List<LeagueTeam> composeTeams(League previous, PlannedGroup planned) {
+    private List<LeagueTeam> composeTeams(PlannedGroup planned, Map<String, RosterEvolution> rosters) {
         List<LeagueTeam> teams = new ArrayList<>();
         for (PlannedTeam plannedTeam : planned.teams()) {
-            LeagueTeam previousTeam = previous.teamNamed(plannedTeam.teamName());
-            LeagueTeam team = new LeagueTeam(previousTeam.squad(), plannedTeam.tier());
+            String teamName = plannedTeam.teamName();
+            RosterEvolution roster = rosters.get(teamName);
+            LeagueTeam team = new LeagueTeam(roster.squad(), plannedTeam.tier());
             teams.add(team);
         }
         return teams;

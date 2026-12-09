@@ -23,6 +23,7 @@ import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
@@ -42,6 +43,14 @@ final class FinishedSeasons {
         LeagueGroup upper = TestSquads.groupOfFour("A", 1, "a1", "a2", "a3", "a4");
         LeagueGroup lower = TestSquads.groupOfFour("B", 1, "b1", "b2", "b3", "b4");
         return new League(SEED, List.of(upper, lower), userTeam);
+    }
+
+    static League twoSeriesLeagueWithVeterans(String userTeam, String veteranTeam) {
+        League league = twoSeriesLeague(userTeam);
+        List<LeagueGroup> groups = league.groups().stream()
+                .map(group -> withVeteransNamed(group, veteranTeam))
+                .toList();
+        return new League(SEED, groups, userTeam);
     }
 
     static League generatedTwoSeriesLeague() {
@@ -78,6 +87,13 @@ final class FinishedSeasons {
         Absences absences = Absences.none().with(team, player, absence);
         Cup cup = Cup.none();
         return new Season(league, rounds, absences, cup);
+    }
+
+    private static LeagueGroup withVeteransNamed(LeagueGroup group, String veteranTeam) {
+        List<LeagueTeam> teams = group.teams().stream()
+                .map(team -> team.name().equals(veteranTeam) ? TestSquads.veteranTeam(team.name(), team.tier()) : team)
+                .toList();
+        return new LeagueGroup(group.division(), group.index(), teams, group.calendar());
     }
 
     private static List<List<MatchResult>> closedRoundsWhereTheSmallerNameWins(League league) {

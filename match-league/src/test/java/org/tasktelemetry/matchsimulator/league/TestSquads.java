@@ -18,6 +18,7 @@ public final class TestSquads {
 
     private static final PlayerAttributes ATTRIBUTES = new PlayerAttributes(50, 50, 50, 50, 50, 50, 50, 50, 50);
     private static final int TACTICAL_READING = 50;
+    private static final int VETERAN_AGE = 36;
 
     private TestSquads() {
     }
@@ -30,6 +31,21 @@ public final class TestSquads {
                 new Player(name + " midfielder", Role.MIDFIELDER, Player.DEFAULT_AGE, ATTRIBUTES),
                 new Player(name + " forward", Role.FORWARD, Player.DEFAULT_AGE, ATTRIBUTES));
         return new Squad(name, coach, players);
+    }
+
+    public static Squad veteranSquad(String name) {
+        CoachProfile coach = new CoachProfile(name + " coach", new CoachAttributes(TACTICAL_READING));
+        List<Player> players = List.of(
+                new Player(name + " goalkeeper", Role.GOALKEEPER, VETERAN_AGE, ATTRIBUTES),
+                new Player(name + " defender", Role.DEFENDER, VETERAN_AGE, ATTRIBUTES),
+                new Player(name + " midfielder", Role.MIDFIELDER, VETERAN_AGE, ATTRIBUTES),
+                new Player(name + " forward", Role.FORWARD, VETERAN_AGE, ATTRIBUTES));
+        return new Squad(name, coach, players);
+    }
+
+    public static LeagueTeam veteranTeam(String name, TeamTier tier) {
+        Squad squad = veteranSquad(name);
+        return new LeagueTeam(squad, tier);
     }
 
     public static LeagueTeam team(String name, TeamTier tier) {

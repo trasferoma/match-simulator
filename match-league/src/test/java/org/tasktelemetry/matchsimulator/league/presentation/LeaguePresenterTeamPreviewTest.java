@@ -89,7 +89,9 @@ class LeaguePresenterTeamPreviewTest {
         PlayerDetailView preview = presenter.playerDetailOf(league, "Blu", 1);
         PlayerDetailView ofSeason = presenter.playerDetail(season, 1);
 
-        assertThat(preview).isEqualTo(ofSeason);
+        assertThat(preview).usingRecursiveComparison().ignoringFields("ratingLine").isEqualTo(ofSeason);
+        assertThat(preview.ratingLine()).isEmpty();
+        assertThat(ofSeason.ratingLine()).isEqualTo("Nessuna pagella");
     }
 
     @Test

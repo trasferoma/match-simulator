@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.coach.squad.CoachProfile;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.teamfile.TeamFileDocument.AttributesEntry;
@@ -59,7 +60,8 @@ public final class TeamFileWriter {
     private PlayerEntry toPlayerEntry(Player player) {
         String role = terms.termOf(player.role());
         AttributesEntry attributes = toAttributesEntry(player.attributes());
-        return new PlayerEntry(player.name(), role, player.age(), attributes);
+        DevelopmentTraits traits = player.traits();
+        return new PlayerEntry(player.name(), role, player.age(), traits.growth(), traits.resilience(), attributes);
     }
 
     private AttributesEntry toAttributesEntry(PlayerAttributes attributes) {

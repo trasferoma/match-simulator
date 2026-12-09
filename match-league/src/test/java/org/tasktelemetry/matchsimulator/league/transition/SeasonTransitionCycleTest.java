@@ -4,10 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
@@ -38,6 +44,24 @@ class SeasonTransitionCycleTest {
     }
 
     @Test
+    void everyRosterKeepsItsSizeAndRolesAndTheSeasonNumberGrowsAtEachPassage() {
+        League league = FinishedSeasons.generatedTwoSeriesLeagueWithUser();
+        Season season = Season.started(league);
+
+        for (int played = 1; played <= SEASONS; played++) {
+            simulator.simulateSeason(season);
+            Map<String, List<Role>> rolesBefore = rolesByTeam(season.league());
+
+            Season next = starter.startNextSeason(season);
+
+            assertThat(rolesByTeam(next.league())).isEqualTo(rolesBefore);
+            assertThat(next.seasonNumber()).isEqualTo(played + 1);
+            assertThat(next.ratings().entries()).isEmpty();
+            season = next;
+        }
+    }
+
+    @Test
     void everySeasonHasItsOwnSeed() {
         List<Long> seeds = playSeasons().stream()
                 .map(PlayedSeason::seed)
@@ -52,6 +76,22 @@ class SeasonTransitionCycleTest {
         List<PlayedSeason> second = playSeasons();
 
         assertThat(second).isEqualTo(first);
+    }
+
+    private Map<String, List<Role>> rolesByTeam(League league) {
+        Map<String, List<Role>> roles = new TreeMap<>();
+        for (LeagueGroup group : league.groups()) {
+            for (LeagueTeam team : group.teams()) {
+                roles.put(team.name(), rolesOf(team.squad()));
+            }
+        }
+        return roles;
+    }
+
+    private List<Role> rolesOf(Squad squad) {
+        return squad.players().stream()
+                .map(Player::role)
+                .toList();
     }
 
     private void assertTheLeagueKeepsItsShape(League next, League start) {

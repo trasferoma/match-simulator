@@ -2,20 +2,24 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
+import org.tasktelemetry.matchsimulator.league.presentation.InstantResultView
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
 import org.tasktelemetry.matchsimulator.league.presentation.LineupView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
+import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonReviewView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.StandingsBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
+import org.tasktelemetry.matchsimulator.summary.MatchRatings
 
 enum class Preparation {
     GENERATING,
     LOADING,
     SAVING,
     NEW_SEASON,
+    INSTANT_MATCH,
 }
 
 enum class LoadProblem {
@@ -51,7 +55,10 @@ sealed interface LeagueScreenState {
         val exitWithoutSaveRequested: Boolean = false,
     ) : LeagueScreenState
 
-    data class SeasonSummary(val review: SeasonReviewView) : LeagueScreenState
+    data class SeasonSummary(
+        val review: SeasonReviewView,
+        val evolution: SeasonEvolutionView? = null,
+    ) : LeagueScreenState
 
     data class Standings(val board: StandingsBoardView, val selectedTable: Int) : LeagueScreenState
 
@@ -74,6 +81,15 @@ sealed interface LeagueScreenState {
         val viewMode: MatchViewMode,
         val matchKey: String,
         val roundClosing: RoundClosing = RoundClosing.NOT_STARTED,
+    ) : LeagueScreenState
+
+    data class InstantResult(val result: InstantResultView, val ratings: MatchRatings) : LeagueScreenState
+
+    data class MatchRatingsSheet(
+        val ratings: MatchRatings,
+        val homeName: String,
+        val awayName: String,
+        val returnTo: LeagueScreenState,
     ) : LeagueScreenState
 
     data class RoundFailed(val reason: String) : LeagueScreenState

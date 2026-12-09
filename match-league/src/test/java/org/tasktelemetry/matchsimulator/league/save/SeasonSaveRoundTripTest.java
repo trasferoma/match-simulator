@@ -92,7 +92,7 @@ class SeasonSaveRoundTripTest {
 
         JsonNode saved = JsonMapper.builder().build().readTree(save(season));
 
-        assertThat(saved.get("formatVersion").intValue()).isEqualTo(3);
+        assertThat(saved.get("formatVersion").intValue()).isEqualTo(4);
         JsonNode firstTeam = saved.get("groups").get(0).get("teams").get(0);
         assertThat(firstTeam.has("tier")).isTrue();
         JsonNode squad = firstTeam.get("squad");

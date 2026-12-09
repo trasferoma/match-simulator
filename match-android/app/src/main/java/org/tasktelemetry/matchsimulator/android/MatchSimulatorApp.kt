@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -14,7 +15,9 @@ import org.tasktelemetry.matchsimulator.android.league.LineupScreen
 import org.tasktelemetry.matchsimulator.android.league.SeasonRepository
 import org.tasktelemetry.matchsimulator.android.match.MatchExit
 import org.tasktelemetry.matchsimulator.android.match.MatchNavigationViewModel
+import org.tasktelemetry.matchsimulator.android.match.MatchResult
 import org.tasktelemetry.matchsimulator.android.match.MatchRoute
+import org.tasktelemetry.matchsimulator.android.match.RatingsScreen
 import org.tasktelemetry.matchsimulator.android.selection.BundledTeam
 import org.tasktelemetry.matchsimulator.android.selection.FriendlyLineupViewModel
 import org.tasktelemetry.matchsimulator.android.selection.SeedChoice
@@ -47,6 +50,7 @@ private fun FriendlyApp(
 ) {
     var choice by rememberSaveable(stateSaver = TeamChoice.Saver) { mutableStateOf(TeamChoice.initial(teams)) }
     var seedRejected by rememberSaveable { mutableStateOf(false) }
+    var ratingsShown by remember { mutableStateOf<MatchResult?>(null) }
     val navigation = viewModel<MatchNavigationViewModel>()
     val lineupModel = viewModel<FriendlyLineupViewModel> { FriendlyLineupViewModel.standard() }
     val playing = navigation.match.collectAsState().value
@@ -82,6 +86,16 @@ private fun FriendlyApp(
         )
         return
     }
-    val exit = MatchExit.friendly(navigation::backToSelection)
+    val shownRatings = ratingsShown
+    if (shownRatings != null) {
+        val ratings = shownRatings.summary.ratings()
+        val homeName = request.home.name()
+        val awayName = request.away.name()
+        BackHandler { ratingsShown = null }
+        RatingsScreen(ratings, homeName, awayName) { ratingsShown = null }
+        return
+    }
+    val friendlyExit = MatchExit.friendly(navigation::backToSelection)
+    val exit = friendlyExit.copy(onShowRatings = { result -> ratingsShown = result })
     MatchRoute(request, playing.key, setupDescription, exit)
 }

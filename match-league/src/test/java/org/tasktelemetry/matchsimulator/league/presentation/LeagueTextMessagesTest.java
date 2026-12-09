@@ -83,6 +83,13 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everyTraitLevelHasItsItalianMessage() {
+        for (TraitLevel level : TraitLevel.values()) {
+            assertThat(italian.has(level)).as(level.name()).isTrue();
+        }
+    }
+
+    @Test
     void everyMessageIsFilledWithoutLeavingPlaceholders() {
         for (LeagueText text : LeagueText.values()) {
             assertThat(italian.text(text, FOUR_ARGUMENTS)).as(text.name()).doesNotContain("{");
@@ -90,11 +97,11 @@ class LeagueTextMessagesTest {
     }
 
     @Test
-    void theMessageFileHasNoKeyBeyondTheNineEnums() {
+    void theMessageFileHasNoKeyBeyondTheTenEnums() {
         int expected = LeagueText.values().length + Skill.values().length + TeamTier.values().length
                 + Ambition.values().length + LineupNotice.values().length + MovementKind.values().length
                 + CupResultKind.values().length + CupRoundName.values().length
-                + CupEliminationPlace.values().length;
+                + CupEliminationPlace.values().length + TraitLevel.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
     }
@@ -169,6 +176,54 @@ class LeagueTextMessagesTest {
         assertThat(italian.text(Skill.AERIAL)).isEqualTo("Gioco aereo");
         assertThat(italian.text(Skill.GOALKEEPING)).isEqualTo("Parate");
         assertThat(italian.text(Skill.STAMINA)).isEqualTo("Resistenza");
+    }
+
+    @Test
+    void theRatingTraitAndEvolutionTextsAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(LeagueText.RATING_LINE_ONE_MATCH, 6, 4, 1)).isEqualTo("Pagella media 6,4 in 1 partita");
+        assertThat(italian.text(LeagueText.RATING_LINE_MANY_MATCHES, 6, 4, 12))
+                .isEqualTo("Pagella media 6,4 in 12 partite");
+        assertThat(italian.text(LeagueText.NO_RATING_LINE)).isEqualTo("Nessuna pagella");
+        assertThat(italian.text(LeagueText.GROWTH_LINE, "alto")).isEqualTo("Talento: alto");
+        assertThat(italian.text(LeagueText.RESILIENCE_LINE, "medio")).isEqualTo("Resilienza: medio");
+        assertThat(italian.text(TraitLevel.LOW)).isEqualTo("basso");
+        assertThat(italian.text(TraitLevel.MEDIUM)).isEqualTo("medio");
+        assertThat(italian.text(TraitLevel.HIGH)).isEqualTo("alto");
+        assertThat(italian.text(LeagueText.EVOLUTION_TITLE)).isEqualTo("Evoluzione della rosa");
+        assertThat(italian.text(LeagueText.EVOLUTION_STAYING_TITLE)).isEqualTo("Chi resta");
+        assertThat(italian.text(LeagueText.EVOLUTION_RETIRED_TITLE)).isEqualTo("Ritirati");
+        assertThat(italian.text(LeagueText.EVOLUTION_ARRIVED_TITLE)).isEqualTo("Nuovi arrivati");
+        assertThat(italian.text(LeagueText.AGE_CHANGE, 31, 32)).isEqualTo("età 31 → 32");
+        assertThat(italian.text(LeagueText.AVERAGE_CHANGE, 62, 63, "+1")).isEqualTo("media 62 → 63 (+1)");
+        assertThat(italian.text(LeagueText.STARS_CHANGE, 3, 4)).isEqualTo("stelle 3 → 4");
+        assertThat(italian.text(LeagueText.CAUSE_LINE, "-1", "0", "0", "+1"))
+                .isEqualTo("età: fisico -1, tecnico 0, esperienza 0; pagelle +1");
+        assertThat(italian.text(LeagueText.RETIRED_LINE, "Rossi", "difensore", 35))
+                .isEqualTo("Rossi, difensore, 35 anni");
+        assertThat(italian.text(LeagueText.ARRIVED_STARS, 2)).isEqualTo("Stelle: 2");
+        assertThat(italian.text(LeagueText.VARIATION_INCREASE, 2)).isEqualTo("+2");
+    }
+
+    @Test
+    void theInstantResultTextsAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(LeagueText.INSTANT_CUP_TITLE)).isEqualTo("Coppa");
+        assertThat(italian.text(LeagueText.INSTANT_SCORE_LINE, 2, 1)).isEqualTo("2 - 1");
+        assertThat(italian.text(LeagueText.INSTANT_FIELD_SCORE_LINE, 0, 1)).isEqualTo("Punteggio sul campo: 0 - 1");
+        assertThat(italian.text(LeagueText.INSTANT_SHOOTOUT_LINE, 4, 3)).isEqualTo("Rigori: 4 - 3");
+        assertThat(italian.text(LeagueText.INSTANT_QUALIFICATION_LINE, "Rossi")).isEqualTo("Passa il turno: Rossi");
+        assertThat(italian.text(LeagueText.INSTANT_GOALS_TITLE)).isEqualTo("Marcatori");
+        assertThat(italian.text(LeagueText.INSTANT_GOAL_LINE, "12'", "Bianchi", "Rossi"))
+                .isEqualTo("12' Bianchi (Rossi)");
+        assertThat(italian.text(LeagueText.INSTANT_PENALTY_GOAL_LINE, "30'", "Bianchi", "Rossi"))
+                .isEqualTo("30' Bianchi (Rossi, rigore)");
+        assertThat(italian.text(LeagueText.INSTANT_INCIDENTS_TITLE)).isEqualTo("Incidenti della tua squadra");
+        assertThat(italian.text(LeagueText.INSTANT_LIGHT_INJURY_LINE, "Bianchi"))
+                .isEqualTo("Bianchi: infortunio lieve");
+        assertThat(italian.text(LeagueText.INSTANT_MEDIUM_INJURY_LINE, "Bianchi"))
+                .isEqualTo("Bianchi: infortunio medio");
+        assertThat(italian.text(LeagueText.INSTANT_SERIOUS_INJURY_LINE, "Bianchi"))
+                .isEqualTo("Bianchi: infortunio grave");
+        assertThat(italian.text(LeagueText.INSTANT_SENT_OFF_LINE, "Bianchi")).isEqualTo("Bianchi: espulso");
     }
 
     @Test

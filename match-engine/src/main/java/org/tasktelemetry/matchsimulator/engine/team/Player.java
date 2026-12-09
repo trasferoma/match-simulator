@@ -2,7 +2,7 @@ package org.tasktelemetry.matchsimulator.engine.team;
 
 import java.util.Objects;
 
-public record Player(String name, Role role, int age, PlayerAttributes attributes) {
+public record Player(String name, Role role, int age, PlayerAttributes attributes, DevelopmentTraits traits) {
 
     public static final int MIN_AGE = 15;
     public static final int MAX_AGE = 45;
@@ -12,10 +12,19 @@ public record Player(String name, Role role, int age, PlayerAttributes attribute
         Objects.requireNonNull(name, "player name must not be null");
         Objects.requireNonNull(role, "player role must not be null");
         Objects.requireNonNull(attributes, "player attributes must not be null");
+        Objects.requireNonNull(traits, "player traits must not be null");
         if (name.isBlank()) {
             throw new TeamRuleViolation(TeamRule.PLAYER_NAME_BLANK, "player name must not be blank");
         }
         requireAgeInRange(age);
+    }
+
+    public Player(String name, Role role, int age, PlayerAttributes attributes) {
+        this(name, role, age, attributes, DevelopmentTraits.NEUTRAL);
+    }
+
+    public Player withTraits(DevelopmentTraits newTraits) {
+        return new Player(name, role, age, attributes, newTraits);
     }
 
     private static void requireAgeInRange(int age) {

@@ -40,6 +40,7 @@ fun ResultScreen(
     result: MatchResult,
     @StringRes actionLabel: Int,
     @StringRes pendingNotice: Int?,
+    onShowRatings: (() -> Unit)?,
     onAction: () -> Unit,
 ) {
     val summary = result.summary
@@ -63,9 +64,18 @@ fun ResultScreen(
             Text(seedNotEnough, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
         }
         pendingNotice?.let { PendingNotice(it) }
+        onShowRatings?.let { RatingsButton(it) }
         Button(onClick = onAction, enabled = pendingNotice == null, modifier = Modifier.fillMaxWidth()) {
             Text(actionText)
         }
+    }
+}
+
+@Composable
+private fun RatingsButton(onShowRatings: () -> Unit) {
+    val ratingsLabel = stringResource(R.string.result_ratings)
+    Button(onClick = onShowRatings, modifier = Modifier.fillMaxWidth()) {
+        Text(ratingsLabel)
     }
 }
 

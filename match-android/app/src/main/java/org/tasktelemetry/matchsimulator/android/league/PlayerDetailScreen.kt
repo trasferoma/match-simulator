@@ -54,6 +54,9 @@ fun PlayerDetailScreen(player: PlayerDetailView, controls: LeagueControls) {
             color = MaterialTheme.colorScheme.primary,
             modifier = starsModifier,
         )
+        DetailLine(player.ratingLine())
+        DetailLine(player.growthLine())
+        DetailLine(player.resilienceLine())
         RetroBoard(modifier = boardModifier) {
             val scrollModifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
             Column(modifier = scrollModifier) {
@@ -63,6 +66,14 @@ fun PlayerDetailScreen(player: PlayerDetailView, controls: LeagueControls) {
         }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
     }
+}
+
+@Composable
+private fun DetailLine(line: String) {
+    if (line.isBlank()) {
+        return
+    }
+    Text(line, style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable

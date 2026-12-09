@@ -14,8 +14,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 
@@ -544,6 +546,101 @@ class TeamFileReaderTest {
         boolean attributeAccepted = isAccepted(attributeAsText);
 
         assertThat(ageAccepted).isEqualTo(attributeAccepted);
+    }
+
+    @Test
+    void growthAndResilienceAreReadAsTheTraitsOfThePlayer() {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 5).put("growth", 80).put("resilience", 20);
+
+        Squad squad = reader.read(TeamFileFixture.write(directory, team));
+
+        assertThat(squad.players().get(5).traits()).isEqualTo(new DevelopmentTraits(80, 20));
+        assertThat(squad.players().get(4).traits()).isEqualTo(DevelopmentTraits.NEUTRAL);
+    }
+
+    @Test
+    void aMissingTraitIsReadAsNeutralWhileTheOtherIsKept() {
+        ObjectNode onlyGrowth = TeamFileFixture.validTeam();
+        playerOf(onlyGrowth, 0).put("growth", 90);
+        ObjectNode onlyResilience = TeamFileFixture.validTeam();
+        playerOf(onlyResilience, 0).put("resilience", 10);
+
+        Squad growthSquad = reader.read(TeamFileFixture.write(directory, onlyGrowth));
+        Squad resilienceSquad = reader.read(TeamFileFixture.write(directory, onlyResilience));
+
+        assertThat(growthSquad.players().get(0).traits())
+                .isEqualTo(new DevelopmentTraits(90, DevelopmentTraits.NEUTRAL_VALUE));
+        assertThat(resilienceSquad.players().get(0).traits())
+                .isEqualTo(new DevelopmentTraits(DevelopmentTraits.NEUTRAL_VALUE, 10));
+    }
+
+    @Test
+    void aFileWithoutAnyTraitGivesEveryPlayerNeutralTraits() {
+        Squad squad = reader.read(TeamFileFixture.homeExample());
+
+        assertThat(squad.players()).allMatch(player -> player.traits().equals(DevelopmentTraits.NEUTRAL));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {DevelopmentTraits.MIN_VALUE, DevelopmentTraits.MAX_VALUE})
+    void aTraitOnTheEdgesOfTheScaleIsAccepted(int value) {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 0).put("growth", value).put("resilience", value);
+
+        Squad squad = reader.read(TeamFileFixture.write(directory, team));
+
+        assertThat(squad.players().get(0).traits()).isEqualTo(new DevelopmentTraits(value, value));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"growth,0", "growth,101", "growth,-5", "resilience,0", "resilience,101", "resilience,-5"})
+    void aTraitOutOfScaleIsRefusedNamingThePlayerAndTheTrait(String trait, int value) {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 7).put(trait, value);
+
+        assertRefused(team, "players[7]." + trait, "il tratto " + trait + " deve essere compreso tra 1 e 100",
+                "vale " + value);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"growth", "resilience"})
+    void aTraitWithADecimalPartIsRefusedAsOfTheWrongType(String trait) {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 2).put(trait, 50.5);
+
+        assertRefused(team, "players[2]." + trait, "il tipo atteso");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"growth", "resilience"})
+    void aTraitWrittenAsNonNumericTextIsRefusedAsOfTheWrongType(String trait) {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 2).put(trait, "alto");
+
+        assertRefused(team, "players[2]." + trait, "il tipo atteso");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"growth", "resilience"})
+    void anExplicitNullTraitIsRefusedAsOfTheWrongTypeNotReadAsAbsent(String trait) {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 9).putNull(trait);
+
+        assertRefused(team, "players[9]." + trait, "il tipo atteso");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"growth", "resilience"})
+    void aTraitTooBigForAnIntegerIsRefusedAsOfTheWrongTypeNotAsOutOfScale(String trait) {
+        ObjectNode team = TeamFileFixture.validTeam();
+        playerOf(team, 0).put(trait, 3_000_000_000L);
+
+        assertThatThrownBy(() -> reader.read(TeamFileFixture.write(directory, team)))
+                .isInstanceOfSatisfying(InvalidTeamFileException.class,
+                        exception -> assertThat(exception.field()).contains("players[0]." + trait))
+                .hasMessageContaining("il tipo atteso")
+                .message().doesNotContain("deve essere compreso");
     }
 
     @Test

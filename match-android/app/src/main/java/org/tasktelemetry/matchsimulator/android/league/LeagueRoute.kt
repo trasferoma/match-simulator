@@ -9,6 +9,7 @@ import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.match.MatchExit
 import org.tasktelemetry.matchsimulator.android.match.MatchResult
 import org.tasktelemetry.matchsimulator.android.match.MatchRoute
+import org.tasktelemetry.matchsimulator.android.match.RatingsScreen
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
 import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.dugout.StarRater
@@ -45,6 +46,8 @@ private fun LeagueScreen(
         is LeagueScreenState.Lineup -> LineupScreen(state, controls)
         is LeagueScreenState.SeasonSummary -> SeasonSummaryScreen(state, controls)
         is LeagueScreenState.Playing -> LeagueMatch(state, controls, dugoutStars, setupDescription)
+        is LeagueScreenState.InstantResult -> InstantResultScreen(state, controls)
+        is LeagueScreenState.MatchRatingsSheet -> LeagueRatings(state, controls)
         is LeagueScreenState.RoundFailed -> LeagueErrorScreen(state)
         is LeagueScreenState.LeagueFailed -> LeagueErrorScreen(state)
     }
@@ -60,6 +63,11 @@ private fun LeagueMatch(
     val request = requestOf(state, dugoutStars)
     val exit = matchExitOf(state, controls)
     MatchRoute(request, state.matchKey, setupDescription, exit)
+}
+
+@Composable
+private fun LeagueRatings(state: LeagueScreenState.MatchRatingsSheet, controls: LeagueControls) {
+    RatingsScreen(state.ratings, state.homeName, state.awayName, controls::back)
 }
 
 private fun requestOf(state: LeagueScreenState.Playing, dugoutStars: StarRater): MatchRequest {
@@ -87,6 +95,7 @@ private fun matchExitOf(state: LeagueScreenState.Playing, controls: LeagueContro
         onLeaveResult = controls::leaveResult,
         onAbandoned = controls::abandonMatch,
         resultPendingNotice = pendingNotice,
+        onShowRatings = { controls.showRatings() },
     )
 }
 

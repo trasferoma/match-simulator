@@ -6,12 +6,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 
+import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.Team;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceRecorder;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.availability.AvailabilityProfile;
@@ -34,6 +36,7 @@ import org.tasktelemetry.matchsimulator.live.MatchObserver;
 import org.tasktelemetry.matchsimulator.live.MatchPreparation;
 import org.tasktelemetry.matchsimulator.live.PreparedMatch;
 import org.tasktelemetry.matchsimulator.live.SilentObserver;
+import org.tasktelemetry.matchsimulator.summary.MatchRatings;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
 import org.tasktelemetry.matchsimulator.summary.MatchSummaryCalculator;
 
@@ -68,11 +71,15 @@ public final class LeagueSimulator {
     }
 
     public static LeagueSimulator standard() {
+        MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
+        return standard(summaryCalculator);
+    }
+
+    public static LeagueSimulator standard(MatchSummaryCalculator summaryCalculator) {
         MatchPreparation preparation = MatchPreparation.standard();
         EngineConfig engineConfig = EngineConfig.defaults();
         MatchEngine engine = new MatchEngine(engineConfig);
         LiveMatch liveMatch = new LiveMatch(engine);
-        MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
         MatchSeedDeriver seedDeriver = new MatchSeedDeriver();
         FixtureSidesAssembler sidesAssembler = FixtureSidesAssembler.standard();
         AvailabilityProfile availabilityProfile = AvailabilityProfile.defaults();
@@ -97,11 +104,8 @@ public final class LeagueSimulator {
         Objects.requireNonNull(fixture, "fixture must not be null");
         long seed = deriveSeed(season.league(), round, fixture);
         FixtureSides sides = assembleSides(season, round, seed, fixture);
-        PreparedMatch prepared = prepare(sides);
-        MatchSummary summary = summarize(prepared, seed);
-        MatchResult result = resultOf(round, fixture, summary);
-        List<TeamIncident> incidents = attributeIncidents(fixture, summary, sides);
-        return new SimulatedFixture(result, incidents);
+        PlayedFixture played = playAssembled(round, fixture, seed, sides);
+        return played.fixture();
     }
 
     public void playRound(Season season, ExternalMatchResult userResult) {
@@ -125,6 +129,33 @@ public final class LeagueSimulator {
         requireUserTie(userFixture, userTie);
         List<CupTie> playedByTheUser = List.of(userTie);
         closeCupTurn(season, draw, playedByTheUser);
+    }
+
+    public InstantRound playRoundInstantly(Season season) {
+        Objects.requireNonNull(season, "season must not be null");
+        requireSeasonNotOver(season);
+        requireUserTeam(season);
+        requireUserCupTurnNotWaiting(season);
+        int round = season.nextRound();
+        Fixture userFixture = userFixtureOf(season);
+        PlayedFixture userMatch = playUserFixture(season, round, userFixture);
+        simulateWaitingCupTurnWithoutTheUser(season);
+        SimulatedFixture userSimulated = userMatch.fixture();
+        List<SimulatedFixture> played = playRoundExcept(season, round, userFixture, userSimulated);
+        closeRound(season, round, played);
+        simulateWaitingCupTurnWithoutTheUser(season);
+        return new InstantRound(userSimulated.result(), userMatch.summary());
+    }
+
+    public InstantCupTurn playCupTurnInstantly(Season season) {
+        Objects.requireNonNull(season, "season must not be null");
+        requireUserTeam(season);
+        CupDraw draw = requireWaitingCupDraw(season);
+        int userTieIndex = requireUserTieIndexOf(season, draw);
+        InstantCupTurn userTurn = playUserCupTie(season, draw, userTieIndex);
+        List<CupTie> playedByTheUser = List.of(userTurn.userTie());
+        closeCupTurn(season, draw, playedByTheUser);
+        return userTurn;
     }
 
     public void simulateRound(Season season) {
@@ -165,8 +196,9 @@ public final class LeagueSimulator {
     private void closeRound(Season season, int round, List<SimulatedFixture> played) {
         List<MatchResult> results = resultsOf(played);
         List<TeamIncident> incidents = incidentsOf(played);
+        List<MatchRatings> ratings = ratingsOf(played);
         Absences updatedAbsences = recordAbsences(season, round, incidents);
-        closeRoundWith(season, results, updatedAbsences);
+        closeRoundWith(season, results, updatedAbsences, ratings);
     }
 
     private void simulateWaitingCupTurn(Season season) {
@@ -197,11 +229,25 @@ public final class LeagueSimulator {
     }
 
     private Fixture requireUserFixtureOf(Season season, CupDraw draw) {
+        int userTieIndex = requireUserTieIndexOf(season, draw);
+        return draw.ties().get(userTieIndex);
+    }
+
+    private int requireUserTieIndexOf(Season season, CupDraw draw) {
         OptionalInt userTieIndex = userTieIndexOf(season, draw);
         if (userTieIndex.isEmpty()) {
             throw new IllegalStateException("the user team does not play the waiting cup turn");
         }
-        return draw.ties().get(userTieIndex.getAsInt());
+        return userTieIndex.getAsInt();
+    }
+
+    private void requireUserCupTurnNotWaiting(Season season) {
+        boolean userTurnWaiting = waitingCupDraw(season)
+                .filter(draw -> userTieIndexOf(season, draw).isPresent())
+                .isPresent();
+        if (userTurnWaiting) {
+            throw new IllegalStateException("the cup turn of the user is waiting: play it before the round");
+        }
     }
 
     private OptionalInt userTieIndexOf(Season season, CupDraw draw) {
@@ -246,6 +292,47 @@ public final class LeagueSimulator {
         return cupTieReader.read(fixture.home(), fixture.away(), events);
     }
 
+    private InstantCupTurn playUserCupTie(Season season, CupDraw draw, int tieIndex) {
+        Fixture fixture = draw.ties().get(tieIndex);
+        int round = season.nextRound();
+        League league = season.league();
+        long seed = seedDeriver.cupSeedOf(league.seed(), draw.turn(), tieIndex);
+        FixtureSides sides = assembleSides(season, round, seed, fixture);
+        requireUserLineupReady(season, fixture, sides);
+        PreparedMatch prepared = prepare(sides);
+        List<MatchEvent> events = playKnockout(prepared, seed);
+        CupTie tie = cupTieReader.read(fixture.home(), fixture.away(), events);
+        MatchSummary summary = summarizeKnockout(prepared, events);
+        return new InstantCupTurn(tie, summary);
+    }
+
+    private PlayedFixture playUserFixture(Season season, int round, Fixture fixture) {
+        long seed = deriveSeed(season.league(), round, fixture);
+        FixtureSides sides = assembleSides(season, round, seed, fixture);
+        requireUserLineupReady(season, fixture, sides);
+        return playAssembled(round, fixture, seed, sides);
+    }
+
+    private PlayedFixture playAssembled(int round, Fixture fixture, long seed, FixtureSides sides) {
+        PreparedMatch prepared = prepare(sides);
+        MatchSummary summary = summarize(prepared, seed);
+        MatchResult result = resultOf(round, fixture, summary);
+        List<TeamIncident> incidents = attributeIncidents(fixture, summary, sides);
+        MatchRatings ratings = summary.ratings();
+        SimulatedFixture simulated = new SimulatedFixture(result, incidents, ratings);
+        return new PlayedFixture(simulated, summary);
+    }
+
+    private void requireUserLineupReady(Season season, Fixture fixture, FixtureSides sides) {
+        boolean userAtHome = fixture.home().equals(season.league().userTeamName());
+        FixtureSide userSide = userAtHome ? sides.home() : sides.away();
+        Optional<LineupDraft> rememberedLineup = userSide.selection().humanLineup();
+        if (rememberedLineup.isEmpty()) {
+            throw new IllegalStateException(
+                    "the user lineup is not ready: confirm a lineup with every starter available before playing");
+        }
+    }
+
     private List<MatchEvent> playKnockout(PreparedMatch prepared, long seed) {
         MatchObserver observer = new SilentObserver();
         return liveMatch.playKnockout(prepared, seed, observer);
@@ -272,8 +359,15 @@ public final class LeagueSimulator {
         return absenceRecorder.record(current, round, incidents);
     }
 
-    private void closeRoundWith(Season season, List<MatchResult> results, Absences absences) {
-        season.closeRound(results, absences);
+    private void closeRoundWith(Season season, List<MatchResult> results, Absences absences,
+            List<MatchRatings> ratings) {
+        season.closeRound(results, absences, ratings);
+    }
+
+    private List<MatchRatings> ratingsOf(List<SimulatedFixture> played) {
+        return played.stream()
+                .map(SimulatedFixture::ratings)
+                .toList();
     }
 
     private List<MatchResult> resultsOf(List<SimulatedFixture> played) {
@@ -308,7 +402,15 @@ public final class LeagueSimulator {
     private MatchSummary summarize(PreparedMatch prepared, long seed) {
         MatchObserver observer = new SilentObserver();
         List<MatchEvent> events = liveMatch.play(prepared, seed, observer);
-        return summaryCalculator.summarize(events);
+        Team home = prepared.home();
+        Team away = prepared.away();
+        return summaryCalculator.summarize(events, home, away);
+    }
+
+    private MatchSummary summarizeKnockout(PreparedMatch prepared, List<MatchEvent> events) {
+        Team home = prepared.home();
+        Team away = prepared.away();
+        return summaryCalculator.summarizeKnockout(events, home, away);
     }
 
     private MatchResult resultOf(int round, Fixture fixture, MatchSummary summary) {
@@ -334,7 +436,7 @@ public final class LeagueSimulator {
     private SimulatedFixture registeredUserMatch(int round, ExternalMatchResult userResult) {
         MatchResult result = new MatchResult(round, userResult.home(), userResult.away(),
                 userResult.homeGoals(), userResult.awayGoals());
-        return new SimulatedFixture(result, userResult.incidents());
+        return new SimulatedFixture(result, userResult.incidents(), userResult.ratings());
     }
 
     private Fixture userFixtureOf(Season season) {

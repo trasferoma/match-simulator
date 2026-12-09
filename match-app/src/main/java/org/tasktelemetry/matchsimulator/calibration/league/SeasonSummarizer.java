@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.calibration.SquadStrengthMeter;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.CupDecision;
 import org.tasktelemetry.matchsimulator.league.model.CupTie;
@@ -22,10 +23,26 @@ public final class SeasonSummarizer {
 
     private final MovementPlanner movementPlanner;
     private final SquadStrengthMeter strengthMeter;
+    private final EvolutionMeasurer evolutionMeasurer;
 
     public SeasonSummarizer(MovementPlanner movementPlanner, SquadStrengthMeter strengthMeter) {
+        this(movementPlanner, strengthMeter, defaultEvolutionMeasurer());
+    }
+
+    public SeasonSummarizer(MovementPlanner movementPlanner, SquadStrengthMeter strengthMeter,
+            EvolutionMeasurer evolutionMeasurer) {
         this.movementPlanner = Objects.requireNonNull(movementPlanner, "movement planner must not be null");
         this.strengthMeter = Objects.requireNonNull(strengthMeter, "strength meter must not be null");
+        this.evolutionMeasurer = Objects.requireNonNull(evolutionMeasurer, "evolution measurer must not be null");
+    }
+
+    private static EvolutionMeasurer defaultEvolutionMeasurer() {
+        LeagueProfile profile = LeagueProfile.defaults();
+        return EvolutionMeasurer.forProfile(profile);
+    }
+
+    public EvolutionMeasure measureEvolution(int seasonNumber, Season finished, Season next) {
+        return evolutionMeasurer.measure(seasonNumber, finished, next);
     }
 
     public SeasonSummary summarize(int seasonNumber, Season finished) {

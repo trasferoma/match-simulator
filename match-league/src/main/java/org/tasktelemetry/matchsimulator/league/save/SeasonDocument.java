@@ -19,12 +19,16 @@ record SeasonDocument(
         @JsonProperty("closedRounds") List<ClosedRoundEntry> closedRounds,
         @JsonProperty("absences") List<AbsenceEntry> absences,
         @JsonProperty("userLineup") LineupEntry userLineup,
-        @JsonProperty("cup") CupEntry cup) {
+        @JsonProperty("cup") CupEntry cup,
+        @JsonProperty("seasonNumber") Integer seasonNumber,
+        @JsonProperty("ratings") List<RatingEntry> ratings) {
 
-    static final int FORMAT_VERSION = 3;
+    static final int FORMAT_VERSION = 4;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
+    static final int FIRST_VERSION_WITH_RATINGS = 4;
+    static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
     SeasonDocument {
@@ -139,6 +143,18 @@ record SeasonDocument(
 
         @JsonCreator
         CupTieEntry {
+        }
+    }
+
+    record RatingEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("player") String player,
+            @JsonProperty("matches") Integer matches,
+            @JsonProperty("minutes") Integer minutes,
+            @JsonProperty("ratingMinutesSum") Long ratingMinutesSum) {
+
+        @JsonCreator
+        RatingEntry {
         }
     }
 }

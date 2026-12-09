@@ -62,6 +62,18 @@ class MatchExitTest {
     }
 
     @Test
+    fun theFriendlyExitStartsWithoutTheRatingsActionAndAcceptsOneThroughCopy() {
+        val shown = mutableListOf<MatchResult>()
+        val exit = MatchExit.friendly {}
+        val withRatings = exit.copy(onShowRatings = { result -> shown.add(result) })
+
+        withRatings.onShowRatings?.invoke(finished.result)
+
+        assertThat(exit.onShowRatings).isNull()
+        assertThat(shown).containsExactly(finished.result)
+    }
+
+    @Test
     fun backIsRefusedOnTheResultWhileTheResultIsPending() {
         val exit = recordingExit(resultPendingNotice = R.string.new_match)
 

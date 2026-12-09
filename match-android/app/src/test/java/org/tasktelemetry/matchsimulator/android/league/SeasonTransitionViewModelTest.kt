@@ -14,6 +14,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Prepari
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonSummary
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
+import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
@@ -188,10 +189,10 @@ class SeasonTransitionViewModelTest {
 
     @Test
     fun aFailureOfTheStarterShowsTheErrorAndBackReturnsToTheStartScreen() {
-        openSummaryOn(finishedSeasonOfTheBundledLeague)
+        openHomeOn(finishedSeasonOfTheBundledLeague)
         starter.failure = IllegalStateException("the series has more than one group")
 
-        model.startNewSeason()
+        model.openSeasonSummary()
         settle()
 
         assertThat(state()).isEqualTo(LeagueFailed("the series has more than one group"))
@@ -203,6 +204,48 @@ class SeasonTransitionViewModelTest {
         assertThat(state()).isEqualTo(Start(saveAvailable = true, pendingOverwrite = null))
     }
 
+    @Test
+    fun theReviewShowsTheEvolutionOfTheRosterOfThePreviewedSeason() {
+        openHomeOnWithTheRealEvolution(finishedSeasonOfTheBundledLeague)
+
+        model.openSeasonSummary()
+        settle()
+
+        val evolution = stateAs<SeasonSummary>().evolution
+        assertThat(evolution).isNotNull()
+        assertThat(evolution!!.title()).isEqualTo("Evoluzione della rosa")
+    }
+
+    @Test
+    fun theNewSeasonAdoptsTheSeasonOfThePreviewWithoutComputingItAgain() {
+        val previews = CopyOnWriteArrayList<Season>()
+        val counting = { finished: Season ->
+            val evolved = standardProgression.evolveNextSeason(finished)
+            previews.add(evolved.season())
+            evolved
+        }
+        openHomeOnWith(finishedSeasonOfTheBundledLeague, counting)
+        model.openSeasonSummary()
+        settle()
+
+        model.startNewSeason()
+        settle()
+
+        assertThat(previews).hasSize(1)
+        assertThat(repository.savedSeason().league().seed()).isEqualTo(previews.single().league().seed())
+        assertThat(state()).isInstanceOf(Home::class.java)
+    }
+
+    @Test
+    fun theReviewPublishesThePreparationWhileThePreviewIsComputed() {
+        openHomeOn(finishedSeasonOfTheBundledLeague)
+
+        model.openSeasonSummary()
+        settle()
+
+        assertThat(starter.calls.single().stateAtEntry).isEqualTo(Preparing(Preparation.NEW_SEASON))
+    }
+
     private fun openSummaryOn(finished: Season) {
         openHomeOn(finished)
         model.openSeasonSummary()
@@ -211,15 +254,32 @@ class SeasonTransitionViewModelTest {
     }
 
     private fun openHomeOn(season: Season) {
-        repository = InMemorySeasonRepository(season) { statesAtSaving.add(model.state.value) }
-        val newLeagues = NewLeagueFactory(sharedLeagueFactory) { SEED }
-        val presenter = LeaguePresenter.italian()
-        val planner = UserMatchPlanner.standard()
         val progression = SeasonProgression(
             standardProgression.closeRound,
             standardProgression.closeCupTurn,
             starter::start,
         )
+        openHomeWith(season, progression)
+    }
+
+    private fun openHomeOnWithTheRealEvolution(season: Season) =
+        openHomeOnWith(season, standardProgression.evolveNextSeason)
+
+    private fun openHomeOnWith(season: Season, evolve: (Season) -> SeasonEvolution) {
+        val progression = SeasonProgression(
+            standardProgression.closeRound,
+            standardProgression.closeCupTurn,
+            standardProgression.startNextSeason,
+            evolve,
+        )
+        openHomeWith(season, progression)
+    }
+
+    private fun openHomeWith(season: Season, progression: SeasonProgression) {
+        repository = InMemorySeasonRepository(season) { statesAtSaving.add(model.state.value) }
+        val newLeagues = NewLeagueFactory(sharedLeagueFactory) { SEED }
+        val presenter = LeaguePresenter.italian()
+        val planner = UserMatchPlanner.standard()
         model = LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)
         model.continueSaved()
         settle()

@@ -39,4 +39,5 @@ private fun messageOf(reason: Preparation): Int = when (reason) {
     Preparation.LOADING -> R.string.league_preparing_loading
     Preparation.SAVING -> R.string.league_preparing_saving
     Preparation.NEW_SEASON -> R.string.league_preparing_new_season
+    Preparation.INSTANT_MATCH -> R.string.league_preparing_instant_match
 }
