@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
 import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
+import org.tasktelemetry.matchsimulator.narration.IncidentLabel;
 import org.tasktelemetry.matchsimulator.narration.StyleAbbreviation;
 import org.tasktelemetry.matchsimulator.narration.quick.QuickStopReason;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
@@ -53,6 +54,11 @@ class UserMessagesTest {
     @Test
     void everyQuickStopReasonHasItsItalianTitle() {
         assertThat(QuickStopReason.values()).allSatisfy(reason -> assertThat(italian.text(reason)).isNotBlank());
+    }
+
+    @Test
+    void everyIncidentLabelHasItsItalianText() {
+        assertThat(IncidentLabel.values()).allSatisfy(label -> assertThat(italian.text(label)).isNotBlank());
     }
 
     @Test

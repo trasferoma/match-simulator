@@ -8,7 +8,7 @@ data class TeamChoice(
     val awayFileName: String,
     val seedText: String,
     val controlledSide: MatchSide? = null,
-    val viewMode: MatchViewMode = MatchViewMode.HIGHLIGHTS,
+    val viewMode: MatchViewMode = MatchViewMode.DEFAULT,
 ) {
 
     fun withHome(fileName: String): TeamChoice = copy(homeFileName = fileName)
@@ -77,10 +77,10 @@ data class TeamChoice(
         private fun controlledSideOf(name: String): MatchSide? =
             if (name == NO_CONTROLLED_SIDE) null else MatchSide.valueOf(name)
 
-        fun initial(teams: List<BundledTeam>): TeamChoice {
+        fun initial(teams: List<BundledTeam>, viewMode: MatchViewMode = MatchViewMode.DEFAULT): TeamChoice {
             val firstValid = teams.filterIsInstance<BundledTeam.Valid>().firstOrNull()
             val fileName = firstValid?.fileName.orEmpty()
-            return TeamChoice(fileName, fileName, NO_SEED_TEXT)
+            return TeamChoice(fileName, fileName, NO_SEED_TEXT, viewMode = viewMode)
         }
     }
 }

@@ -8,7 +8,7 @@ public record SeasonReviewView(
         String positionLine,
         String movementLine,
         String cupLine,
-        List<String> movementLines) {
+        List<MovementLineView> movementLines) {
 
     public SeasonReviewView {
         Objects.requireNonNull(title, "review view title must not be null");

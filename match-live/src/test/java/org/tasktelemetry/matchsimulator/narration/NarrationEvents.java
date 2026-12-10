@@ -11,6 +11,8 @@ import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.FatigueBand;
 import org.tasktelemetry.matchsimulator.engine.event.GoalContext;
+import org.tasktelemetry.matchsimulator.engine.event.InjuryOrigin;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
@@ -85,8 +87,19 @@ public final class NarrationEvents {
     }
 
     public MatchEvent add(EventType type, MatchSide side, Player primary) {
+        if (type == EventType.INJURY) {
+            return addInjury(side, primary, InjurySeverity.LIGHT);
+        }
         Participants participants = participantsOf(primary);
         return add(type, side, ZoneRole.MIDFIELD, participants, EventDetail.none());
+    }
+
+    public MatchEvent addInjury(MatchSide side, Player player, InjurySeverity severity) {
+        Participants participants = Participants.of(player, side);
+        TeamSetup setup = OPENING_SETUPS.of(side);
+        Deployment deployment = setup.deployment();
+        EventDetail detail = EventDetail.injury(severity, InjuryOrigin.CHANCE, deployment);
+        return add(EventType.INJURY, side, ZoneRole.MIDFIELD, participants, detail);
     }
 
     public MatchEvent add(EventType type, MatchSide side, ZoneRole zoneRole, Participants participants,

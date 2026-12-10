@@ -27,7 +27,7 @@ class SeasonReviewViewTest {
         assertThat(view.positionLine()).isEqualTo("Stagione finita: 4° posto in Serie A");
         assertThat(view.movementLine()).isEqualTo("a4 scende in Serie B");
         assertThat(view.cupLine()).isEqualTo("Coppa: eliminata ai quarti di finale");
-        assertThat(view.movementLines()).containsExactlyInAnyOrder(
+        assertThat(textsOf(view)).containsExactlyInAnyOrder(
                 "a3 scende in Serie B", "a4 scende in Serie B", "b1 sale in Serie A", "b2 sale in Serie A");
     }
 
@@ -49,7 +49,7 @@ class SeasonReviewViewTest {
         SeasonReviewView view = presenter.seasonReview(season);
 
         assertThat(view.movementLine()).isEqualTo("a2 resta in Serie A");
-        assertThat(view.movementLines()).noneMatch(line -> line.startsWith("a2 "));
+        assertThat(textsOf(view)).noneMatch(line -> line.startsWith("a2 "));
         assertThat(view.cupLine()).isEqualTo("Coppa: vincitrice");
     }
 
@@ -96,12 +96,13 @@ class SeasonReviewViewTest {
 
     @Test
     void theViewRejectsNullTextsAndCopiesItsLines() {
-        List<String> lines = new ArrayList<>(List.of("a3 scende in Serie B"));
+        MovementLineView line = new MovementLineView("a3", "a3 scende in Serie B");
+        List<MovementLineView> lines = new ArrayList<>(List.of(line));
 
         SeasonReviewView view = new SeasonReviewView("Fine stagione", "posizione", "movimento", "", lines);
         lines.clear();
 
-        assertThat(view.movementLines()).containsExactly("a3 scende in Serie B");
+        assertThat(view.movementLines()).containsExactly(line);
         assertThatNullPointerException()
                 .isThrownBy(() -> new SeasonReviewView(null, "p", "m", "", List.of()))
                 .withMessageContaining("title");
@@ -117,5 +118,11 @@ class SeasonReviewViewTest {
         assertThatNullPointerException()
                 .isThrownBy(() -> new SeasonReviewView("t", "p", "m", "", null))
                 .withMessageContaining("movement lines");
+    }
+
+    private static List<String> textsOf(SeasonReviewView view) {
+        return view.movementLines().stream()
+                .map(MovementLineView::text)
+                .toList();
     }
 }

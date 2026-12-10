@@ -21,7 +21,16 @@ public record HighlightsConfig(
         Duration chanceLinePause,
         Duration afterGoalPause,
         Duration resumePause,
-        Duration lineupsPause) {
+        Duration lineupsPause,
+        Duration userInjuryPause) {
+
+    public HighlightsConfig(Map<EventType, HighlightTreatment> treatments,
+            Map<EventType, Set<ZoneRole>> alsoStopsInZones, int maxPreparationLines, int consequenceWindow,
+            Duration framePause, Duration eventLinePause, Duration chanceLinePause, Duration afterGoalPause,
+            Duration resumePause, Duration lineupsPause) {
+        this(treatments, alsoStopsInZones, maxPreparationLines, consequenceWindow, framePause, eventLinePause,
+                chanceLinePause, afterGoalPause, resumePause, lineupsPause, resumePause);
+    }
 
     public HighlightsConfig {
         Objects.requireNonNull(treatments, "treatments must not be null");
@@ -37,6 +46,7 @@ public record HighlightsConfig(
         requireNotNegative("after goal pause millis", afterGoalPause);
         requireNotNegative("resume pause millis", resumePause);
         requireNotNegative("lineups pause millis", lineupsPause);
+        requireNotNegative(HighlightsConfigReader.USER_INJURY_PAUSE_KEY, userInjuryPause);
         treatments = immutableTreatments(treatments);
         alsoStopsInZones = immutableZones(alsoStopsInZones);
     }

@@ -9,15 +9,23 @@ import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.match.MatchExit
 import org.tasktelemetry.matchsimulator.android.match.MatchResult
 import org.tasktelemetry.matchsimulator.android.match.MatchRoute
+import org.tasktelemetry.matchsimulator.android.match.RatingsDetailLinks
 import org.tasktelemetry.matchsimulator.android.match.RatingsScreen
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
 import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
+import org.tasktelemetry.matchsimulator.android.selection.ViewModePreference
 import org.tasktelemetry.matchsimulator.dugout.StarRater
+import org.tasktelemetry.matchsimulator.league.rating.PlayerKey
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
 
 @Composable
-fun LeagueRoute(repository: SeasonRepository, setupDescription: SetupDescription, onFriendly: () -> Unit) {
-    val viewModel = viewModel<LeagueViewModel> { LeagueViewModel.standard(repository) }
+fun LeagueRoute(
+    repository: SeasonRepository,
+    viewModePreference: ViewModePreference,
+    setupDescription: SetupDescription,
+    onFriendly: () -> Unit,
+) {
+    val viewModel = viewModel<LeagueViewModel> { LeagueViewModel.standard(repository, viewModePreference) }
     val state by viewModel.state.collectAsState()
     val backIsOurs = state !is LeagueScreenState.Start
     BackHandler(enabled = backIsOurs) { viewModel.back() }
@@ -40,9 +48,9 @@ private fun LeagueScreen(
         is LeagueScreenState.ChoosingTeam -> LeagueTeamChoiceScreen(state, controls)
         is LeagueScreenState.Home -> LeagueHomeScreen(state, controls)
         is LeagueScreenState.Standings -> StandingsScreen(state, controls)
+        is LeagueScreenState.CupBoard -> CupScreen(state, controls)
         is LeagueScreenState.TeamSheet -> SquadScreen(state, controls)
         is LeagueScreenState.PlayerSheet -> PlayerDetailScreen(state.player, controls)
-        is LeagueScreenState.LineupPlayerSheet -> PlayerDetailScreen(state.player, controls)
         is LeagueScreenState.NextMatch -> NextMatchScreen(state, controls)
         is LeagueScreenState.Lineup -> LineupScreen(state, controls)
         is LeagueScreenState.SeasonSummary -> SeasonSummaryScreen(state, controls)
@@ -76,7 +84,13 @@ private fun LeagueMatch(
 
 @Composable
 private fun LeagueRatings(state: LeagueScreenState.MatchRatingsSheet, controls: LeagueControls) {
-    RatingsScreen(state.ratings, state.homeName, state.awayName, controls::back)
+    val inspectable = state.inspectable
+    val links = RatingsDetailLinks(
+        canOpenPlayer = { team, player -> PlayerKey(team, player) in inspectable },
+        onTeam = controls::openTeamDetail,
+        onPlayer = controls::openRatedPlayer,
+    )
+    RatingsScreen(state.ratings, state.homeName, state.awayName, links, controls::back)
 }
 
 private fun requestOf(state: LeagueScreenState.Playing, dugoutStars: StarRater): MatchRequest {

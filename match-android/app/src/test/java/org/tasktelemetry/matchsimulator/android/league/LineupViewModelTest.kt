@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Timeout
 import org.tasktelemetry.matchsimulator.android.NaturalLineups
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
-import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LineupPlayerSheet
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft
@@ -274,9 +274,9 @@ class LineupViewModelTest {
         model.openLineupPlayer(unavailableIndex)
         settle()
 
-        val detail = stateAs<LineupPlayerSheet>()
+        val detail = stateAs<PlayerSheet>()
         assertThat(detail.player.statusLine()).isEqualTo("infortunato: 2 giornate")
-        assertThat(detail.lineup).isEqualTo(draftBefore)
+        assertThat(detail.returnTo).isEqualTo(draftBefore)
 
         model.back()
         settle()
@@ -295,7 +295,7 @@ class LineupViewModelTest {
 
         model.openLineupPlayer(0)
         settle()
-        assertThat(stateAs<LineupPlayerSheet>().player.statusLine()).isEmpty()
+        assertThat(stateAs<PlayerSheet>().player.statusLine()).isEmpty()
     }
 
     @Test

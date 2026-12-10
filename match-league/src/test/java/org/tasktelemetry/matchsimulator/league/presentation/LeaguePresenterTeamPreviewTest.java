@@ -112,9 +112,9 @@ class LeaguePresenterTeamPreviewTest {
 
     @Test
     void aNullArgumentOfAPreviewIsRejected() {
-        assertThatNullPointerException().isThrownBy(() -> presenter.squadOf(null, "Verdi"));
+        assertThatNullPointerException().isThrownBy(() -> presenter.squadOf((League) null, "Verdi"));
         assertThatNullPointerException().isThrownBy(() -> presenter.squadOf(league, null));
-        assertThatNullPointerException().isThrownBy(() -> presenter.playerDetailOf(null, "Verdi", 0));
+        assertThatNullPointerException().isThrownBy(() -> presenter.playerDetailOf((League) null, "Verdi", 0));
         assertThatNullPointerException().isThrownBy(() -> presenter.playerDetailOf(league, null, 0));
     }
 

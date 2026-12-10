@@ -1,5 +1,6 @@
 package org.tasktelemetry.matchsimulator.android.match
 
+import java.util.Optional
 import org.tasktelemetry.matchsimulator.android.dugout.HumanControl
 import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.coach.human.DugoutSession
@@ -31,7 +32,8 @@ class LiveHighlightsGame(
         control: HumanControl?,
     ): MatchSummary {
         val prepared = prepare(home, away, selections.home, selections.away)
-        val liveHighlights = match.createLiveHighlights(prepared, listener)
+        val userSide = Optional.ofNullable(control?.side)
+        val liveHighlights = match.createLiveHighlights(prepared, listener, userSide)
         val playable = if (control == null) prepared else handControl(prepared, control, liveHighlights)
         return playInTheFormat(playable, seed, liveHighlights)
     }

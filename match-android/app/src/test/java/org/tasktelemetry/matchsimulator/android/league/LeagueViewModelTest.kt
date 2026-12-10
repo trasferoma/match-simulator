@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.tasktelemetry.matchsimulator.android.NaturalLineups
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.CupBoard
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
@@ -43,12 +44,17 @@ import org.tasktelemetry.matchsimulator.league.availability.Absence
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause
 import org.tasktelemetry.matchsimulator.league.availability.Absences
 import org.tasktelemetry.matchsimulator.league.availability.TeamIncident
+import org.tasktelemetry.matchsimulator.league.cup.CupDrawer
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
+import org.tasktelemetry.matchsimulator.league.model.CupDecision
+import org.tasktelemetry.matchsimulator.league.model.CupTie
+import org.tasktelemetry.matchsimulator.league.model.CupTurnResult
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult
 import org.tasktelemetry.matchsimulator.league.model.Fixture
 import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.model.MatchResult
 import org.tasktelemetry.matchsimulator.league.model.Season
+import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
@@ -160,6 +166,54 @@ private fun seasonWithTheUserInTheWaitingCupTurn(): Season {
         .map { teamName -> seasonWaitingForTheCupTurnOf(teamName) }
         .first { season -> userPlaysTheWaitingCupTurn(season) }
 }
+
+private const val ROUND_OF_SIXTEEN_FIELD = 16
+
+private fun seasonWithClosedCupTurns(closedTurns: Int): Season {
+    val season = seasonWaitingForTheFirstCupTurn()
+    repeat(closedTurns - 1) {
+        closePendingCupTurn(season)
+        closeRoundsUntilACupTurnIsPending(season)
+    }
+    closePendingCupTurn(season)
+    return season
+}
+
+private fun seasonInTheClosedRoundOfSixteen(): Season {
+    val season = seasonWaitingForTheFirstCupTurn()
+    closePendingCupTurn(season)
+    while (!isRoundOfSixteen(season.cup().closedTurns().last())) {
+        closeRoundsUntilACupTurnIsPending(season)
+        closePendingCupTurn(season)
+    }
+    return season
+}
+
+private fun seasonWaitingForTheFirstCupTurn(): Season {
+    val userTeam = bundledLeague.groups().first().teamNames().first()
+    return seasonWaitingForTheCupTurnOf(userTeam)
+}
+
+private fun closeRoundsUntilACupTurnIsPending(season: Season) {
+    while (season.pendingCupTurn().isEmpty) {
+        closeRoundWithoutGoals(season)
+    }
+}
+
+private fun closePendingCupTurn(season: Season) {
+    val turn = season.pendingCupTurn().asInt
+    val leagueSeed = season.league().seed()
+    val survivors = season.cupSurvivors()
+    val draw = CupDrawer.standard().draw(leagueSeed, turn, survivors)
+    val ties = draw.ties().map { fixture -> tieWonByTheHomeTeam(fixture) }
+    season.closeCupTurn(CupTurnResult(turn, ties, draw.byes()))
+}
+
+private fun tieWonByTheHomeTeam(fixture: Fixture): CupTie =
+    CupTie(fixture.home(), fixture.away(), 1, 0, 0, 0, fixture.home(), CupDecision.FULL_TIME)
+
+private fun isRoundOfSixteen(turn: CupTurnResult): Boolean =
+    turn.survivorsAtStart() == ROUND_OF_SIXTEEN_FIELD && turn.byes().isEmpty()
 
 private fun finishedSeason(): Season {
     val season = seasonWithUser()
@@ -457,7 +511,7 @@ class LeagueViewModelTest {
 
             val sheet = stateAs<TeamSheet>()
             assertThat(sheet.squad.teamName()).isEqualTo(other)
-            assertThat(sheet.choosing?.selectedTeam).isEqualTo(selected)
+            assertThat((sheet.returnTo as ChoosingTeam).selectedTeam).isEqualTo(selected)
         }
 
         @Test
@@ -575,7 +629,7 @@ class LeagueViewModelTest {
             model.chooseSheetTeam()
             settle()
 
-            assertThat(stateAs<TeamSheet>().choosing).isNull()
+            assertThat(stateAs<TeamSheet>().canChooseTeam).isFalse()
         }
     }
 
@@ -752,7 +806,7 @@ class LeagueViewModelTest {
                 assertThat(detail.player.name()).isEqualTo(listed.name())
                 assertThat(detail.player.roleLabel()).isEqualTo(listed.roleLabel())
                 assertThat(detail.player.stars()).isEqualTo(listed.stars())
-                assertThat(detail.squad).isEqualTo(sheet.squad)
+                assertThat(detail.returnTo).isEqualTo(sheet)
                 model.back()
                 settle()
             }
@@ -796,6 +850,17 @@ class LeagueViewModelTest {
             model.openPlayer(0)
             settle()
 
+            assertThat(state()).isEqualTo(home)
+        }
+
+        @Test
+        fun aSeasonWithoutACupOffersNoCupAndOpensNone() {
+            val home = openHomeOnSavedSeason()
+
+            model.openCup()
+            settle()
+
+            assertThat(home.home.hasCup()).isFalse()
             assertThat(state()).isEqualTo(home)
         }
 
@@ -1871,6 +1936,139 @@ class LeagueViewModelTest {
             val expectedState = playing.copy(roundClosing = RoundClosing.FAILED)
             assertThat(state()).isEqualTo(expectedState)
             assertThat(repository.savedCount).isZero()
+        }
+
+        @Test
+        fun aSeasonWithACupOffersItAndOpensTheTableBeforeAnyTurnIsClosed() {
+            val home = openHomeOnWaitingCupTurn()
+
+            model.openCup()
+            settle()
+
+            val cup = stateAs<CupBoard>()
+            assertThat(home.home.hasCup()).isTrue()
+            assertThat(cup.board.mode()).isEqualTo(CupViewMode.TABLE)
+            assertThat(cup.selectedView).isEqualTo(CupViewMode.TABLE)
+            assertThat(cup.board.turns()).isEmpty()
+            assertThat(cup.selectedTurn).isZero()
+        }
+
+        @Test
+        fun theCupOpensOnTheLatestClosedTurn() {
+            val cup = openCupBoardOf(seasonWithClosedCupTurns(2))
+
+            assertThat(cup.board.turns()).hasSize(2)
+            assertThat(cup.selectedTurn).isEqualTo(1)
+        }
+
+        @Test
+        fun aClosedTurnOtherThanTheLatestCanBeSelected() {
+            val cup = openCupBoardOf(seasonWithClosedCupTurns(2))
+
+            model.selectCupTurn(0)
+            settle()
+
+            assertThat(state()).isEqualTo(cup.copy(selectedTurn = 0))
+        }
+
+        @Test
+        fun aTurnOutOfRangeIsIgnored() {
+            val cup = openCupBoardOf(seasonWithClosedCupTurns(2))
+
+            model.selectCupTurn(2)
+            model.selectCupTurn(-1)
+            settle()
+
+            assertThat(state()).isEqualTo(cup)
+        }
+
+        @Test
+        fun aCupInTheClosedRoundOfSixteenOpensAsTheBracketOnItsLatestTurn() {
+            val cup = openCupBoardOf(seasonInTheClosedRoundOfSixteen())
+
+            assertThat(cup.board.mode()).isEqualTo(CupViewMode.BRACKET)
+            assertThat(cup.selectedView).isEqualTo(CupViewMode.BRACKET)
+            assertThat(cup.board.bracketColumns()).isNotEmpty()
+            assertThat(cup.board.turns()).hasSize(3)
+            assertThat(cup.selectedTurn).isEqualTo(2)
+        }
+
+        @Test
+        fun theBracketCanBeLeftForTheTableAndReachedAgain() {
+            val bracket = openCupBoardOf(seasonInTheClosedRoundOfSixteen())
+
+            model.selectCupView(CupViewMode.TABLE)
+            settle()
+            val table = stateAs<CupBoard>()
+            model.selectCupView(CupViewMode.BRACKET)
+            settle()
+
+            assertThat(table).isEqualTo(bracket.copy(selectedView = CupViewMode.TABLE))
+            assertThat(state()).isEqualTo(bracket)
+        }
+
+        @Test
+        fun aTurnCanBeSelectedInTheTableOfABracket() {
+            val bracket = openCupBoardOf(seasonInTheClosedRoundOfSixteen())
+
+            model.selectCupView(CupViewMode.TABLE)
+            model.selectCupTurn(0)
+            settle()
+
+            val expected = bracket.copy(selectedView = CupViewMode.TABLE, selectedTurn = 0)
+            assertThat(state()).isEqualTo(expected)
+        }
+
+        @Test
+        fun theBracketCannotBeSelectedWhileTheCupIsShownAsATable() {
+            val closedTurnCup = openCupBoardAfterTheUserWinsTheTurn()
+
+            model.selectCupView(CupViewMode.BRACKET)
+            settle()
+
+            assertThat(state()).isEqualTo(closedTurnCup)
+            assertThat(closedTurnCup.board.bracketColumns()).isEmpty()
+        }
+
+        @Test
+        fun backFromTheCupReturnsToTheHome() {
+            val home = openHomeOnWaitingCupTurn()
+            model.openCup()
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(home)
+        }
+
+        @Test
+        fun theCupCannotBeOpenedFromAnotherScreen() {
+            openHomeOnWaitingCupTurn()
+            model.openNextMatch()
+            settle()
+            val nextMatch = state()
+
+            model.openCup()
+            settle()
+
+            assertThat(state()).isEqualTo(nextMatch)
+        }
+
+        private fun openCupBoardAfterTheUserWinsTheTurn(): CupBoard {
+            val playing = openCupPlaying()
+            model.finishMatch(playing.matchKey, knockoutSummaryWonBy(playing.match.userSide()))
+            model.leaveResult()
+            model.openCup()
+            settle()
+            return stateAs()
+        }
+
+        private fun openCupBoardOf(season: Season): CupBoard {
+            newModelRecordingCupClosings(season)
+            model.continueSaved()
+            model.openCup()
+            settle()
+            return stateAs()
         }
 
         private fun openHomeOnWaitingCupTurn(): Home {

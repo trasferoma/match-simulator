@@ -89,7 +89,7 @@ public final class SeasonProgressPresenter {
         return messages.text(review.userMovement(), review.userTeamName(), destination);
     }
 
-    public List<String> movementLinesOf(SeasonReview review) {
+    public List<MovementLineView> movementLinesOf(SeasonReview review) {
         List<TeamMovement> movements = review.movements().movements();
         return movements.stream()
                 .filter(movement -> movement.kind() != MovementKind.STAYED)
@@ -97,9 +97,10 @@ public final class SeasonProgressPresenter {
                 .toList();
     }
 
-    private String describeMovement(TeamMovement movement) {
+    private MovementLineView describeMovement(TeamMovement movement) {
         String destination = describeDivision(movement.toDivision());
-        return messages.text(movement.kind(), movement.teamName(), destination);
+        String text = messages.text(movement.kind(), movement.teamName(), destination);
+        return new MovementLineView(movement.teamName(), text);
     }
 
     private String describeDivision(String division) {

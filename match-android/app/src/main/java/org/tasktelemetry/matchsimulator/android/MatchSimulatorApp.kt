@@ -24,6 +24,7 @@ import org.tasktelemetry.matchsimulator.android.selection.SeedChoice
 import org.tasktelemetry.matchsimulator.android.selection.SeedInput
 import org.tasktelemetry.matchsimulator.android.selection.TeamChoice
 import org.tasktelemetry.matchsimulator.android.selection.TeamSelectionScreen
+import org.tasktelemetry.matchsimulator.android.selection.ViewModePreference
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
 
 @Composable
@@ -32,13 +33,14 @@ fun MatchSimulatorApp(
     seedInput: SeedInput,
     setupDescription: SetupDescription,
     repository: SeasonRepository,
+    viewModePreference: ViewModePreference,
 ) {
     var inFriendly by rememberSaveable { mutableStateOf(false) }
     if (inFriendly) {
-        FriendlyApp(teams, seedInput, setupDescription, onBackToStart = { inFriendly = false })
+        FriendlyApp(teams, seedInput, setupDescription, viewModePreference, onBackToStart = { inFriendly = false })
         return
     }
-    LeagueRoute(repository, setupDescription, onFriendly = { inFriendly = true })
+    LeagueRoute(repository, viewModePreference, setupDescription, onFriendly = { inFriendly = true })
 }
 
 @Composable
@@ -46,9 +48,12 @@ private fun FriendlyApp(
     teams: List<BundledTeam>,
     seedInput: SeedInput,
     setupDescription: SetupDescription,
+    viewModePreference: ViewModePreference,
     onBackToStart: () -> Unit,
 ) {
-    var choice by rememberSaveable(stateSaver = TeamChoice.Saver) { mutableStateOf(TeamChoice.initial(teams)) }
+    var choice by rememberSaveable(stateSaver = TeamChoice.Saver) {
+        mutableStateOf(initialChoice(teams, viewModePreference))
+    }
     var seedRejected by rememberSaveable { mutableStateOf(false) }
     var ratingsShown by remember { mutableStateOf<MatchResult?>(null) }
     val navigation = viewModel<MatchNavigationViewModel>()
@@ -73,6 +78,7 @@ private fun FriendlyApp(
             seedRejected = seedRejected,
             lineup = lineup,
             onChoice = {
+                rememberViewMode(choice, it, viewModePreference)
                 choice = it
                 seedRejected = false
             },
@@ -98,4 +104,15 @@ private fun FriendlyApp(
     val friendlyExit = MatchExit.friendly(navigation::backToSelection)
     val exit = friendlyExit.copy(onShowRatings = { result -> ratingsShown = result })
     MatchRoute(request, playing.key, setupDescription, exit)
+}
+
+private fun initialChoice(teams: List<BundledTeam>, viewModePreference: ViewModePreference): TeamChoice {
+    val rememberedViewMode = viewModePreference.read()
+    return TeamChoice.initial(teams, rememberedViewMode)
+}
+
+private fun rememberViewMode(previous: TeamChoice, next: TeamChoice, viewModePreference: ViewModePreference) {
+    if (next.viewMode != previous.viewMode) {
+        viewModePreference.write(next.viewMode)
+    }
 }

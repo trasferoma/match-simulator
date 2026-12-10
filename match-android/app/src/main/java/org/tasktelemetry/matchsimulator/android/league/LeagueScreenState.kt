@@ -2,6 +2,8 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
+import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
+import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
 import org.tasktelemetry.matchsimulator.league.presentation.LineupView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
@@ -10,6 +12,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.SeasonReviewView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.StandingsBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
+import org.tasktelemetry.matchsimulator.league.rating.PlayerKey
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.summary.MatchRatings
 
@@ -62,15 +65,18 @@ sealed interface LeagueScreenState {
 
     data class Standings(val board: StandingsBoardView, val selectedTable: Int) : LeagueScreenState
 
-    data class TeamSheet(val squad: SquadView, val choosing: ChoosingTeam? = null) : LeagueScreenState
-
-    data class PlayerSheet(
-        val player: PlayerDetailView,
-        val squad: SquadView,
-        val choosing: ChoosingTeam? = null,
+    data class CupBoard(
+        val board: CupBoardView,
+        val selectedView: CupViewMode,
+        val selectedTurn: Int,
     ) : LeagueScreenState
 
-    data class LineupPlayerSheet(val player: PlayerDetailView, val lineup: Lineup) : LeagueScreenState
+    data class TeamSheet(val squad: SquadView, val returnTo: LeagueScreenState) : LeagueScreenState {
+
+        val canChooseTeam: Boolean get() = returnTo is ChoosingTeam
+    }
+
+    data class PlayerSheet(val player: PlayerDetailView, val returnTo: LeagueScreenState) : LeagueScreenState
 
     data class NextMatch(val home: LeagueHomeView, val viewMode: MatchViewMode) : LeagueScreenState
 
@@ -88,6 +94,7 @@ sealed interface LeagueScreenState {
         val homeName: String,
         val awayName: String,
         val returnTo: Playing,
+        val inspectable: Set<PlayerKey>,
     ) : LeagueScreenState
 
     data class RoundFailed(val reason: String) : LeagueScreenState

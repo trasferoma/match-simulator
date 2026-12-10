@@ -125,7 +125,7 @@ class TeamChoiceViewModelTest {
             val inspected = teamOfGroup(SECOND_GROUP)
             model.openTeamDetail(inspected)
             settle()
-            assertThat(stateAs<TeamSheet>().choosing?.selectedGroup).isEqualTo(SECOND_GROUP)
+            assertThat((stateAs<TeamSheet>().returnTo as ChoosingTeam).selectedGroup).isEqualTo(SECOND_GROUP)
 
             model.back()
             settle()
@@ -141,7 +141,7 @@ class TeamChoiceViewModelTest {
             val firstPlayer = stateAs<TeamSheet>().squad.groups().first().players().first()
             model.openPlayer(firstPlayer.index())
             settle()
-            assertThat(stateAs<PlayerSheet>().choosing?.selectedGroup).isEqualTo(SECOND_GROUP)
+            assertThat(((stateAs<PlayerSheet>().returnTo as TeamSheet).returnTo as ChoosingTeam).selectedGroup).isEqualTo(SECOND_GROUP)
 
             model.back()
             model.back()

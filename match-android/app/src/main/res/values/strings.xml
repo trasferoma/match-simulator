@@ -72,6 +72,8 @@
     <string name="league_season_end">Fine stagione</string>
     <string name="league_new_season">Nuova stagione</string>
     <string name="league_standings">Classifica</string>
+    <string name="league_cup">Coppa</string>
+    <string name="league_cup_empty_slot">?</string>
     <string name="league_squad">La squadra</string>
     <string name="league_save_failed">Ultimo salvataggio non riuscito: %1$s</string>
     <string name="league_exit_without_save_message">Il salvataggio non è riuscito: uscendo perdi quello che hai giocato dopo l\'ultimo salvataggio.\n%1$s</string>
@@ -95,6 +97,7 @@
     <string name="league_choose_this_team">Scegli questa squadra</string>
     <string name="league_team_open_detail">Dettaglio</string>
     <string name="league_lineup">Formazione</string>
+    <string name="league_opponent">L\'avversario</string>
     <string name="league_lineup_confirm">Conferma</string>
     <string name="league_lineup_back">Indietro</string>
     <string name="league_lineup_style">Stile iniziale</string>

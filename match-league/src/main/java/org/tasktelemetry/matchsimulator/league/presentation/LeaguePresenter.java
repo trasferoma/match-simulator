@@ -1,9 +1,16 @@
 package org.tasktelemetry.matchsimulator.league.presentation;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.dugout.RoleSkills;
@@ -18,6 +25,7 @@ import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
+import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -31,6 +39,8 @@ import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
 import org.tasktelemetry.matchsimulator.league.transition.SeasonReview;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
+import org.tasktelemetry.matchsimulator.summary.MatchRatings;
+import org.tasktelemetry.matchsimulator.summary.PlayerRating;
 
 public final class LeaguePresenter {
 
@@ -48,6 +58,7 @@ public final class LeaguePresenter {
     private final SeasonProgressPresenter seasonProgress;
     private final TraitWording traitWording;
     private final SeasonEvolutionPresenter evolutionPresenter;
+    private final CupBoardPresenter cupBoardPresenter;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
@@ -79,6 +90,7 @@ public final class LeaguePresenter {
         Objects.requireNonNull(traitLevels, "trait levels must not be null");
         this.traitWording = new TraitWording(leagueMessages, traitLevels);
         this.evolutionPresenter = new SeasonEvolutionPresenter(leagueMessages, roleWording, stars, traitLevels);
+        this.cupBoardPresenter = CupBoardPresenter.standard(leagueMessages);
     }
 
     public static LeaguePresenter italian() {
@@ -133,8 +145,18 @@ public final class LeaguePresenter {
         String standingsLine = cupMatch
                 .map(match -> describeCupStandingsLine(season, userTeamName, match))
                 .orElseGet(() -> describeLeagueStandingsLine(season, userTeamName));
+        boolean hasCup = season.cup().isScheduled();
+        String opponentName = cupMatch
+                .map(match -> opponentOf(match.tie(), userTeamName))
+                .orElseGet(() -> describeLeagueOpponent(season, userTeamName));
         return new LeagueHomeView(userTeamName, roundHeading, nextMatchLine, season.isOver(), lineupLine,
-                lineupReady, cupLine, standingsLine);
+                lineupReady, cupLine, standingsLine, hasCup, opponentName);
+    }
+
+    public Optional<CupBoardView> cup(Season season) {
+        String userTeamName = userTeamNameOf(season);
+        Cup cup = season.cup();
+        return cupBoardPresenter.boardOf(cup, userTeamName);
     }
 
     public SeasonReviewView seasonReview(Season finished) {
@@ -143,7 +165,7 @@ public final class LeaguePresenter {
         String positionLine = describeFinalPosition(finished, review.userTeamName());
         String movementLine = seasonProgress.userMovementLineOf(review);
         String cupLine = seasonProgress.cupResultLineOf(review);
-        List<String> movementLines = seasonProgress.movementLinesOf(review);
+        List<MovementLineView> movementLines = seasonProgress.movementLinesOf(review);
         return new SeasonReviewView(title, positionLine, movementLine, cupLine, movementLines);
     }
 
@@ -171,6 +193,14 @@ public final class LeaguePresenter {
         return describeSquad(team, groups);
     }
 
+    public SquadView squadOf(Season season, String teamName) {
+        String userTeamName = userTeamNameOf(season);
+        if (userTeamName.equals(teamName)) {
+            return squad(season);
+        }
+        return squadOf(season.league(), teamName);
+    }
+
     public PlayerDetailView playerDetail(Season season, int playerIndex) {
         String userTeamName = userTeamNameOf(season);
         LeagueTeam team = season.league().teamNamed(userTeamName);
@@ -184,6 +214,40 @@ public final class LeaguePresenter {
         LeagueTeam team = teamOf(league, teamName);
         Player player = playerAt(team, playerIndex);
         return describePlayer(player, NO_TEXT, NO_TEXT);
+    }
+
+    public PlayerDetailView playerDetailOf(Season season, String teamName, int playerIndex) {
+        String userTeamName = userTeamNameOf(season);
+        if (userTeamName.equals(teamName)) {
+            return playerDetail(season, playerIndex);
+        }
+        LeagueTeam team = teamOf(season.league(), teamName);
+        Player player = playerAt(team, playerIndex);
+        String ratingLine = describeRatingIfAny(season, teamName, player);
+        return describePlayer(player, NO_TEXT, ratingLine);
+    }
+
+    public OptionalInt rosterIndexOf(League league, String teamName, String playerName) {
+        Objects.requireNonNull(league, "league must not be null");
+        Objects.requireNonNull(teamName, "team name must not be null");
+        Objects.requireNonNull(playerName, "player name must not be null");
+        Optional<LeagueTeam> team = findTeam(league, teamName);
+        return team
+                .map(found -> indexOfPlayer(found, playerName))
+                .orElseGet(OptionalInt::empty);
+    }
+
+    public Set<PlayerKey> inspectablePlayers(League league, MatchRatings ratings) {
+        Objects.requireNonNull(league, "league must not be null");
+        Objects.requireNonNull(ratings, "ratings must not be null");
+        Stream<PlayerRating> homeRatings = ratings.home().stream();
+        Stream<PlayerRating> awayRatings = ratings.away().stream();
+        Stream<PlayerRating> bothSides = Stream.concat(homeRatings, awayRatings);
+        Set<PlayerKey> inspectable = bothSides
+                .map(this::keyOf)
+                .filter(key -> isInRoster(league, key))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        return Collections.unmodifiableSet(inspectable);
     }
 
     public SeasonEvolutionView seasonEvolution(RosterEvolution evolution) {
@@ -204,6 +268,37 @@ public final class LeaguePresenter {
         return performance
                 .map(this::describePerformance)
                 .orElseGet(() -> messages.text(LeagueText.NO_RATING_LINE));
+    }
+
+    private String describeRatingIfAny(Season season, String teamName, Player player) {
+        PlayerKey key = new PlayerKey(teamName, player.name());
+        Optional<SeasonPerformance> performance = season.ratings().performanceOf(key);
+        return performance
+                .map(this::describePerformance)
+                .orElse(NO_TEXT);
+    }
+
+    private PlayerKey keyOf(PlayerRating rating) {
+        return new PlayerKey(rating.teamName(), rating.playerName());
+    }
+
+    private boolean isInRoster(League league, PlayerKey key) {
+        OptionalInt index = rosterIndexOf(league, key.teamName(), key.playerName());
+        return index.isPresent();
+    }
+
+    private Optional<LeagueTeam> findTeam(League league, String teamName) {
+        return league.groups().stream()
+                .flatMap(group -> group.teams().stream())
+                .filter(team -> team.name().equals(teamName))
+                .findFirst();
+    }
+
+    private OptionalInt indexOfPlayer(LeagueTeam team, String playerName) {
+        List<Player> players = team.squad().players();
+        return IntStream.range(0, players.size())
+                .filter(index -> players.get(index).name().equals(playerName))
+                .findFirst();
     }
 
     private String describePerformance(SeasonPerformance performance) {
@@ -332,6 +427,14 @@ public final class LeaguePresenter {
             return messages.text(LeagueText.NEXT_MATCH_HOME, fixture.away());
         }
         return messages.text(LeagueText.NEXT_MATCH_AWAY, fixture.home());
+    }
+
+    private String describeLeagueOpponent(Season season, String userTeamName) {
+        if (season.isOver()) {
+            return NO_TEXT;
+        }
+        Fixture fixture = userFixtureOf(season);
+        return opponentOf(fixture, userTeamName);
     }
 
     private String describeFinalPosition(Season season, String userTeamName) {

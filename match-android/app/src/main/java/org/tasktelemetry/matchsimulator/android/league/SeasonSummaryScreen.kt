@@ -1,5 +1,6 @@
 package org.tasktelemetry.matchsimulator.android.league
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import org.tasktelemetry.matchsimulator.android.R
@@ -18,6 +20,7 @@ import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
+import org.tasktelemetry.matchsimulator.league.presentation.MovementLineView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
 
 @Composable
@@ -31,11 +34,17 @@ fun SeasonSummaryScreen(state: LeagueScreenState.SeasonSummary, controls: League
         InfoBar(review.movementLine())
         CupLine(review.cupLine())
         Column(modifier = scrollModifier) {
-            review.movementLines().forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium) }
+            review.movementLines().forEach { line -> MovementLine(line, controls) }
             EvolutionSection(state.evolution)
         }
         RetroTile(newSeasonLabel, controls::startNewSeason, fullWidth)
     }
+}
+
+@Composable
+private fun MovementLine(line: MovementLineView, controls: LeagueControls) {
+    val rowModifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { controls.openTeamDetail(line.teamName()) }
+    Text(line.text(), modifier = rowModifier, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable

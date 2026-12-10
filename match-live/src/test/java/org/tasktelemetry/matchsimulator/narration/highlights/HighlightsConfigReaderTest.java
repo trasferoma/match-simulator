@@ -63,6 +63,7 @@ class HighlightsConfigReaderTest {
         assertThat(config.afterGoalPause()).isEqualTo(Duration.ofMillis(3500));
         assertThat(config.resumePause()).isEqualTo(Duration.ofMillis(2000));
         assertThat(config.lineupsPause()).isEqualTo(Duration.ofMillis(4000));
+        assertThat(config.userInjuryPause()).isEqualTo(Duration.ofMillis(3000));
     }
 
     @Test
@@ -152,6 +153,13 @@ class HighlightsConfigReaderTest {
     @Test
     void aNegativeLineupsPauseIsRejectedWithKeyAndValue() {
         assertRejected(Map.of("pause.lineupsMillis", "-1"), Set.of(), "pause.lineupsMillis", "-1");
+    }
+
+    @Test
+    void theUserInjuryPauseIsRequiredAndCannotBeNegative() {
+        String key = "pause.userInjuryLineMillis";
+        assertRejected(Map.of(), Set.of(key), key, "missing");
+        assertRejected(Map.of(key, "-1"), Set.of(), key, "-1");
     }
 
     @Test

@@ -19,6 +19,7 @@ import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.FatigueBand;
 import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
 import org.tasktelemetry.matchsimulator.engine.event.GoalContext;
+import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
 import org.tasktelemetry.matchsimulator.engine.event.SaveQuality;
@@ -46,7 +47,7 @@ final class ProducibleEvents {
             EventType.MATCH_SUSPENDED, EventType.FOUL, EventType.GOAL, EventType.SHOT_SAVED,
             EventType.SHOT_OFF_TARGET, EventType.SHOT_BLOCKED, EventType.STYLE_CHANGED, EventType.SUBSTITUTION,
             EventType.PLAYER_MOVED, EventType.PLAYER_TIRED, EventType.PLAYER_RECOVERED, EventType.PASS_COMPLETED,
-            EventType.SHOOTOUT_KICK);
+            EventType.SHOOTOUT_KICK, EventType.INJURY);
 
     private final NarrationEvents fixture = new NarrationEvents();
 
@@ -58,7 +59,16 @@ final class ProducibleEvents {
         Stream<MatchEvent> flow = Stream.concat(withoutPlayers(), withPrimaryOnly());
         Stream<MatchEvent> pairs = Stream.concat(withBothPlayers(), specificDetails());
         Stream<MatchEvent> interventions = Stream.concat(interventions(), fatigueEvents());
-        return Stream.concat(Stream.concat(flow, pairs), interventions).toList();
+        Stream<MatchEvent> commonEvents = Stream.concat(flow, pairs);
+        Stream<MatchEvent> injuryEvents = injuries();
+        Stream<MatchEvent> changesAndInjuries = Stream.concat(interventions, injuryEvents);
+        return Stream.concat(commonEvents, changesAndInjuries).toList();
+    }
+
+    private Stream<MatchEvent> injuries() {
+        InjurySeverity[] severities = InjurySeverity.values();
+        return Stream.of(severities)
+                .map(severity -> fixture.addInjury(MatchSide.HOME, HOME_MIDFIELDER, severity));
     }
 
     private Stream<MatchEvent> withoutPlayers() {

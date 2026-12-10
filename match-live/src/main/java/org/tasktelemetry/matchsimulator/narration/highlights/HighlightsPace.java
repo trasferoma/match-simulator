@@ -67,16 +67,9 @@ public final class HighlightsPace {
     }
 
     private List<HighlightBeat> beatsOfStop(NarratedSegment.Stop stop) {
-        List<HighlightBeat> beats = new ArrayList<>();
+        LineSequence lines = new LineSequence(stop.lines());
         HighlightBeat fieldShow = HighlightBeat.Show.field(stop.fieldLine(), stop.view());
-        beats.add(fieldShow);
-        for (NarratedLine line : stop.lines()) {
-            Duration pauseBeforeLine = pauseBefore(line, stop.containsChance());
-            List<HighlightBeat> lineBeats = beatsOfLine(line, pauseBeforeLine);
-            beats.addAll(lineBeats);
-        }
-        pendingPause = config.resumePause();
-        return beats;
+        return beatsOfUnplayedStop(fieldShow, lines, stop.containsChance());
     }
 
     private List<HighlightBeat> beatsOfReplayStop(NarratedSegment.ReplayStop stop) {
@@ -87,43 +80,58 @@ public final class HighlightsPace {
     }
 
     private List<HighlightBeat> beatsOfStopWithoutReplay(NarratedSegment.ReplayStop stop) {
-        List<HighlightBeat> beats = new ArrayList<>();
         HighlightBeat fieldShow = HighlightBeat.Show.field(stop.fieldLine(), stop.view());
+        LineSequence lines = LineSequence.ofReplay(stop);
+        return beatsOfUnplayedStop(fieldShow, lines, IN_A_CHANCE_STOP);
+    }
+
+    private List<HighlightBeat> beatsOfUnplayedStop(HighlightBeat fieldShow, LineSequence lines,
+            boolean containsChance) {
+        List<HighlightBeat> beats = new ArrayList<>();
         beats.add(fieldShow);
-        List<NarratedLine> lines = stop.lines();
-        List<HighlightBeat> lineBeats = beatsOfChanceLines(lines);
+        int lineCount = lines.remaining();
+        List<HighlightBeat> lineBeats = beatsOfLines(lines, lineCount, containsChance);
         beats.addAll(lineBeats);
-        pendingPause = config.resumePause();
+        rememberResumePause(lines);
         return beats;
     }
 
     private List<HighlightBeat> beatsOfStopWithReplay(NarratedSegment.ReplayStop stop) {
+        LineSequence lines = LineSequence.ofReplay(stop);
         List<HighlightBeat> beats = new ArrayList<>();
-        List<HighlightBeat> beatsBefore = beatsOfLinesBeforeReplay(stop);
-        List<HighlightBeat> replayBeats = beatsOfReplay(stop);
-        List<HighlightBeat> beatsAfter = beatsOfChanceLines(stop.linesAfter());
+        List<HighlightBeat> beatsBefore = beatsOfLinesBeforeReplay(stop, lines);
+        List<HighlightBeat> replayBeats = beatsOfReplay(stop, lines);
+        int linesAfterReplay = stop.linesAfter().size();
+        List<HighlightBeat> beatsAfter = beatsOfLines(lines, linesAfterReplay, IN_A_CHANCE_STOP);
         beats.addAll(beatsBefore);
         beats.addAll(replayBeats);
         beats.addAll(beatsAfter);
-        pendingPause = config.resumePause();
+        rememberResumePause(lines);
         return beats;
     }
 
-    private List<HighlightBeat> beatsOfLinesBeforeReplay(NarratedSegment.ReplayStop stop) {
+    private void rememberResumePause(LineSequence lines) {
+        if (!lines.previousEndedInjuryGroup()) {
+            pendingPause = config.resumePause();
+        }
+    }
+
+    private List<HighlightBeat> beatsOfLinesBeforeReplay(NarratedSegment.ReplayStop stop, LineSequence lines) {
         if (stop.linesBefore().isEmpty()) {
             return List.of();
         }
         List<HighlightBeat> beats = new ArrayList<>();
         HighlightBeat fieldShow = HighlightBeat.Show.field(stop.fieldLine(), stop.view());
         beats.add(fieldShow);
-        List<HighlightBeat> lineBeats = beatsOfChanceLines(stop.linesBefore());
+        int linesBeforeReplay = stop.linesBefore().size();
+        List<HighlightBeat> lineBeats = beatsOfLines(lines, linesBeforeReplay, IN_A_CHANCE_STOP);
         beats.addAll(lineBeats);
         return beats;
     }
 
-    private List<HighlightBeat> beatsOfReplay(NarratedSegment.ReplayStop stop) {
+    private List<HighlightBeat> beatsOfReplay(NarratedSegment.ReplayStop stop, LineSequence lines) {
         List<HighlightBeat> openingBeats = beatsOfReplayOpening(stop);
-        List<HighlightBeat> stepBeats = beatsOfReplaySteps(stop.steps());
+        List<HighlightBeat> stepBeats = beatsOfReplaySteps(stop.steps(), lines);
         HighlightBeat fieldHidden = new HighlightBeat.FieldHidden();
         List<HighlightBeat> beats = new ArrayList<>(openingBeats);
         beats.addAll(stepBeats);
@@ -137,44 +145,49 @@ public final class HighlightsPace {
         return List.of(fieldShown, openingWait);
     }
 
-    private List<HighlightBeat> beatsOfReplaySteps(List<NarratedSegment.ReplayStep> steps) {
+    private List<HighlightBeat> beatsOfReplaySteps(List<NarratedSegment.ReplayStep> steps, LineSequence lines) {
         List<HighlightBeat> beats = new ArrayList<>();
         int closingIndex = steps.size() - 1;
         for (NarratedSegment.ReplayStep step : steps.subList(0, closingIndex)) {
-            List<HighlightBeat> stepBeats = beatsOfStep(step, fieldPace.replayStepPause());
+            List<HighlightBeat> stepBeats = beatsOfStep(step, fieldPace.replayStepPause(), lines);
             beats.addAll(stepBeats);
         }
         NarratedSegment.ReplayStep closingStep = steps.get(closingIndex);
-        List<HighlightBeat> closingBeats = beatsOfStep(closingStep, fieldPace.afterChancePause());
+        List<HighlightBeat> closingBeats = beatsOfStep(closingStep, fieldPace.afterChancePause(), lines);
         beats.addAll(closingBeats);
         return beats;
     }
 
-    private List<HighlightBeat> beatsOfStep(NarratedSegment.ReplayStep step, Duration pauseAfterEvent) {
+    private List<HighlightBeat> beatsOfStep(NarratedSegment.ReplayStep step, Duration pauseAfterEvent,
+            LineSequence sequence) {
         List<HighlightBeat> beats = new ArrayList<>();
         List<NarratedLine> lines = step.lines();
         if (step.isNarrated()) {
-            NarratedLine eventLine = lines.get(0);
-            HighlightBeat eventShow = showOf(eventLine);
+            TimedLine eventLine = sequence.next();
+            HighlightBeat eventShow = showOf(eventLine.line());
             beats.add(eventShow);
         }
         Duration moveDuration = durationOf(step.movement());
         HighlightBeat move = new HighlightBeat.FieldMove(step.scene(), moveDuration);
         beats.add(move);
-        if (step.isNarrated()) {
-            List<HighlightBeat> afterTheMove = beatsAfterTheMove(lines, pauseAfterEvent);
-            beats.addAll(afterTheMove);
+        if (!step.isNarrated()) {
+            sequence.next();
+            return beats;
         }
+        List<HighlightBeat> afterTheMove = beatsAfterTheMove(lines, pauseAfterEvent, sequence);
+        beats.addAll(afterTheMove);
         return beats;
     }
 
-    private List<HighlightBeat> beatsAfterTheMove(List<NarratedLine> stepLines, Duration pauseAfterEvent) {
+    private List<HighlightBeat> beatsAfterTheMove(List<NarratedLine> stepLines, Duration pauseAfterEvent,
+            LineSequence sequence) {
         List<HighlightBeat> beats = new ArrayList<>();
-        for (NarratedLine contextLine : stepLines.subList(1, stepLines.size())) {
-            HighlightBeat contextShow = showOf(contextLine);
+        for (int index = 1; index < stepLines.size(); index++) {
+            TimedLine contextLine = sequence.next();
+            HighlightBeat contextShow = showOf(contextLine.line());
             beats.add(contextShow);
         }
-        Duration pauseAfterStep = pauseAfter(stepLines, pauseAfterEvent);
+        Duration pauseAfterStep = pauseAfter(stepLines, pauseAfterEvent, sequence.previousEndedInjuryGroup());
         HighlightBeat waitAfterStep = new HighlightBeat.Wait(pauseAfterStep);
         beats.add(waitAfterStep);
         return beats;
@@ -191,29 +204,46 @@ public final class HighlightsPace {
         };
     }
 
-    private Duration pauseAfter(List<NarratedLine> stepLines, Duration pauseAfterEvent) {
+    private Duration pauseAfter(List<NarratedLine> stepLines, Duration pauseAfterEvent,
+            boolean endsInjuryGroup) {
         boolean isGoal = stepLines.stream().anyMatch(line -> line.pause() == LinePause.GOAL_LINE);
-        return isGoal ? config.afterGoalPause() : pauseAfterEvent;
+        if (isGoal) {
+            return config.afterGoalPause();
+        }
+        return endsInjuryGroup ? config.userInjuryPause() : pauseAfterEvent;
     }
 
-    private List<HighlightBeat> beatsOfChanceLines(List<NarratedLine> lines) {
+    private List<HighlightBeat> beatsOfLines(LineSequence lines, int count, boolean containsChance) {
         List<HighlightBeat> beats = new ArrayList<>();
-        for (NarratedLine line : lines) {
-            Duration pauseBeforeLine = pauseBefore(line, IN_A_CHANCE_STOP);
+        for (int index = 0; index < count; index++) {
+            TimedLine line = lines.next();
+            if (line.line() == null) {
+                continue;
+            }
+            Duration pauseBeforeLine = pauseBefore(line.line(), containsChance);
             List<HighlightBeat> lineBeats = beatsOfLine(line, pauseBeforeLine);
             beats.addAll(lineBeats);
         }
         return beats;
     }
 
-    private List<HighlightBeat> beatsOfLine(NarratedLine line, Duration pauseBeforeLine) {
-        HighlightBeat waitBefore = new HighlightBeat.Wait(pauseBeforeLine);
-        HighlightBeat show = showOf(line);
-        if (line.pause() == LinePause.GOAL_LINE) {
-            HighlightBeat waitAfterGoal = new HighlightBeat.Wait(config.afterGoalPause());
-            return List.of(waitBefore, show, waitAfterGoal);
+    private List<HighlightBeat> beatsOfLine(TimedLine line, Duration pauseBeforeLine) {
+        List<HighlightBeat> beats = new ArrayList<>();
+        if (!line.followsInjuryGroup()) {
+            HighlightBeat waitBefore = new HighlightBeat.Wait(pauseBeforeLine);
+            beats.add(waitBefore);
         }
-        return List.of(waitBefore, show);
+        HighlightBeat show = showOf(line.line());
+        beats.add(show);
+        if (line.line().pause() == LinePause.GOAL_LINE) {
+            HighlightBeat afterGoal = new HighlightBeat.Wait(config.afterGoalPause());
+            beats.add(afterGoal);
+        }
+        if (line.endsInjuryGroup()) {
+            HighlightBeat afterInjury = new HighlightBeat.Wait(config.userInjuryPause());
+            beats.add(afterInjury);
+        }
+        return beats;
     }
 
     private Duration pauseBefore(NarratedLine line, boolean stopContainsChance) {
@@ -228,5 +258,60 @@ public final class HighlightsPace {
     private enum ReplayMode {
         SKIPPED,
         PLAYED
+    }
+
+    private record TimedLine(NarratedLine line, boolean followsInjuryGroup, boolean endsInjuryGroup) {
+    }
+
+    private static final class LineSequence {
+
+        private final List<NarratedLine> lines;
+        private int position;
+        private boolean previousEndedInjuryGroup;
+
+        private LineSequence(List<NarratedLine> lines) {
+            this.lines = lines;
+        }
+
+        static LineSequence ofReplay(NarratedSegment.ReplayStop stop) {
+            List<NarratedLine> lines = new ArrayList<>(stop.linesBefore());
+            for (NarratedSegment.ReplayStep step : stop.steps()) {
+                if (step.isNarrated()) {
+                    lines.addAll(step.lines());
+                } else {
+                    lines.add(null);
+                }
+            }
+            lines.addAll(stop.linesAfter());
+            return new LineSequence(lines);
+        }
+
+        TimedLine next() {
+            NarratedLine line = lines.get(position);
+            position++;
+            if (line == null) {
+                return new TimedLine(null, false, false);
+            }
+            boolean endsInjuryGroup = line.userInjuryGroup() && !nextIsInInjuryGroup();
+            TimedLine timedLine = new TimedLine(line, previousEndedInjuryGroup, endsInjuryGroup);
+            previousEndedInjuryGroup = endsInjuryGroup;
+            return timedLine;
+        }
+
+        int remaining() {
+            return lines.size() - position;
+        }
+
+        boolean previousEndedInjuryGroup() {
+            return previousEndedInjuryGroup;
+        }
+
+        private boolean nextIsInInjuryGroup() {
+            if (position == lines.size()) {
+                return false;
+            }
+            NarratedLine next = lines.get(position);
+            return next != null && next.userInjuryGroup();
+        }
     }
 }

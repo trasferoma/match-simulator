@@ -2,17 +2,21 @@ package org.tasktelemetry.matchsimulator.narration.highlights;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
+import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.team.Team;
 import org.tasktelemetry.matchsimulator.live.LiveMatch;
 import org.tasktelemetry.matchsimulator.live.PreparedMatch;
+import org.tasktelemetry.matchsimulator.message.UserMessages;
 import org.tasktelemetry.matchsimulator.narration.MatchSetups;
 import org.tasktelemetry.matchsimulator.narration.NarratedEventFilter;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
+import org.tasktelemetry.matchsimulator.narration.UserInjuryMarker;
 import org.tasktelemetry.matchsimulator.narration.field.ChoreographyConfig;
 import org.tasktelemetry.matchsimulator.narration.field.FieldChoreographer;
 import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
@@ -72,10 +76,26 @@ public final class LiveHighlightsMatch {
     }
 
     public LiveHighlights createLiveHighlights(PreparedMatch match, HighlightsListener listener) {
+        Optional<MatchSide> noUserSide = Optional.empty();
+        return createLiveHighlights(match, listener, noUserSide);
+    }
+
+    public LiveHighlights createLiveHighlights(PreparedMatch match, HighlightsListener listener,
+            Optional<MatchSide> userSide) {
+        UserInjuryMarker injuryMarker = injuryMarkerFor(userSide);
         TeamNames teamNames = match.names();
         MatchSetups openingSetups = match.openingSetups();
         Function<List<MatchEvent>, List<PitchScene>> scenesOf = events -> findScenesOf(match, events);
-        return new LiveHighlights(selector, narrator, teamNames, openingSetups, listener, scenesOf);
+        return new LiveHighlights(selector, narrator, teamNames, openingSetups, listener, scenesOf, injuryMarker);
+    }
+
+    private UserInjuryMarker injuryMarkerFor(Optional<MatchSide> userSide) {
+        Objects.requireNonNull(userSide, "user side must not be null");
+        if (userSide.isEmpty()) {
+            return HighlightsNarrator.NO_USER_INJURY;
+        }
+        UserMessages messages = UserMessages.italian();
+        return new UserInjuryMarker(userSide, messages);
     }
 
     public MatchSummary play(PreparedMatch match, long seed, LiveHighlights liveHighlights) {

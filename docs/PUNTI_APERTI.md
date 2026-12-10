@@ -547,3 +547,30 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** `TeamSelectionScreen` mette «Solo azioni importanti», «Partita intera» e «Partita rapida» in una riga con spaziatura uniforme; su uno schermo stretto potrebbero andare a capo. Il rendering non è stato provato.
 - **Alternative:** disporle in colonna come nella schermata della prossima partita.
 - **Dal:** 2026-12-09.
+
+## Coppa: tabellone
+
+### Tabellone solo a ottavi chiusi, e coppe piccole sempre in tabella
+- **Oggi:** la modalità tabellone scatta quando è chiuso un turno con esattamente 16 partecipanti e nessun riposo; prima, e per le coppe che non arrivano mai a 16 squadre, resta la tabella dei turni. Gli ottavi non ancora giocati non mostrano lo scheletro vuoto.
+- **Alternative:** mostrare l'albero già a sorteggio fatto, con gli ottavi vuoti; oppure dai quarti per le coppe con meno di 16 squadre.
+- **Dal:** 2026-12-10.
+
+### L'ordine degli incontri nel tabellone cambia quando si chiude un turno
+- **Oggi:** il sorteggio è rifatto a ogni turno, quindi l'albero si ricostruisce a ritroso dal turno più avanzato; gli ottavi possono risultare riordinati dopo il sorteggio dei quarti.
+- **Alternative:** un tabellone fisso deciso all'inizio (cambia `CupDrawer` e i salvataggi esistenti); lasciare.
+- **Dal:** 2026-12-10.
+
+### Supplementari senza riga dedicata, vincitore della coppa non evidenziato
+- **Oggi:** un incontro deciso ai supplementari mostra solo il risultato, senza «dopo i supplementari»; la finale non evidenzia il vincitore della coppa. Non verificato se il motore produce `CupDecision.EXTRA_TIME`.
+- **Alternative:** aggiungere l'etichetta ed evidenziare il vincitore.
+- **Dal:** 2026-12-10.
+
+### Bottone Coppa su una riga propria, misure dell'albero a occhio
+- **Oggi:** «Coppa» sta a tutta larghezza sopra «Esci» perché tre celle in riga stringerebbero le etichette; le caselle dell'albero (150x88 dp) e il rendering col font a pixel non sono stati provati sul telefono.
+- **Da decidere:** vedere la schermata sul telefono; poi misure, posizione del bottone e se gli slot devono mostrare anche il turno.
+- **Dal:** 2026-12-10.
+
+### Etichetta «Turni» e collocazione dei file «Cup»
+- **Oggi:** `CUP_TURNS_TITLE` serve solo al selettore Tabellone/Turni; le otto classi `Cup*` della vista stanno in `league.presentation` piatto, come Squad e Standings, senza sottopackage.
+- **Alternative:** sottopackage `presentation.cup` (circa 10 file e import da spostare, `CupRoundName` compreso).
+- **Dal:** 2026-12-10.

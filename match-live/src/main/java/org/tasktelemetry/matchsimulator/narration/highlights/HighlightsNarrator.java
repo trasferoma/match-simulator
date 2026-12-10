@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
+import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
@@ -16,9 +18,12 @@ import org.tasktelemetry.matchsimulator.narration.Narrator;
 import org.tasktelemetry.matchsimulator.narration.PitchDrawing;
 import org.tasktelemetry.matchsimulator.narration.PitchView;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
+import org.tasktelemetry.matchsimulator.narration.UserInjuryMarker;
 import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
 
 public final class HighlightsNarrator {
+
+    static final UserInjuryMarker NO_USER_INJURY = unmarkedInjuries();
 
     private static final String WORD_SEPARATOR = " ";
     private static final List<PitchScene> NO_SCENES = List.of();
@@ -39,6 +44,13 @@ public final class HighlightsNarrator {
         return new HighlightsNarrator(narrator, pitchDrawing);
     }
 
+    private static UserInjuryMarker unmarkedInjuries() {
+        Optional<MatchSide> noUserSide = Optional.empty();
+        Map<String, String> noTexts = Map.of();
+        UserMessages messages = new UserMessages(noTexts);
+        return new UserInjuryMarker(noUserSide, messages);
+    }
+
     public List<NarratedSegment> narrate(List<HighlightSegment> segments, List<MatchEvent> events,
             TeamNames teamNames, MatchSetups openingSetups) {
         return narrate(segments, events, teamNames, openingSetups, NO_SCENES);
@@ -46,24 +58,32 @@ public final class HighlightsNarrator {
 
     public List<NarratedSegment> narrate(List<HighlightSegment> segments, List<MatchEvent> events,
             TeamNames teamNames, MatchSetups openingSetups, List<PitchScene> scenes) {
+        return narrate(segments, events, teamNames, openingSetups, scenes, NO_USER_INJURY);
+    }
+
+    public List<NarratedSegment> narrate(List<HighlightSegment> segments, List<MatchEvent> events,
+            TeamNames teamNames, MatchSetups openingSetups, List<PitchScene> scenes, UserInjuryMarker injuryMarker) {
         Objects.requireNonNull(segments, "segments must not be null");
         Objects.requireNonNull(events, "events must not be null");
         Objects.requireNonNull(teamNames, "team names must not be null");
         Objects.requireNonNull(openingSetups, "opening setups must not be null");
         Objects.requireNonNull(scenes, "scenes must not be null");
+        Objects.requireNonNull(injuryMarker, "injury marker must not be null");
         NarrationContext context = new NarrationContext(events, teamNames, openingSetups);
         MatchScenes matchScenes = MatchScenes.of(events, scenes);
+        Set<Integer> injuryGroupOrders = injuryMarker.groupOrdersOf(events);
+        MatchNarration narration = new MatchNarration(context, injuryMarker, injuryGroupOrders);
         return segments.stream()
-                .map(segment -> narrateSegment(segment, context, matchScenes))
+                .map(segment -> narrateSegment(segment, narration, matchScenes))
                 .toList();
     }
 
-    private NarratedSegment narrateSegment(HighlightSegment segment, NarrationContext context,
+    private NarratedSegment narrateSegment(HighlightSegment segment, MatchNarration narration,
             MatchScenes scenes) {
         return switch (segment) {
-            case HighlightSegment.Frame frame -> showFrame(frame.event(), context);
-            case HighlightSegment.Stop stop -> tellStop(stop, context);
-            case HighlightSegment.ReplayStop stop -> tellReplayStop(stop, context, scenes);
+            case HighlightSegment.Frame frame -> showFrame(frame.event(), narration.context());
+            case HighlightSegment.Stop stop -> tellStop(stop, narration);
+            case HighlightSegment.ReplayStop stop -> tellReplayStop(stop, narration, scenes);
         };
     }
 
@@ -85,26 +105,28 @@ public final class HighlightsNarrator {
         return field + WORD_SEPARATOR + time;
     }
 
-    private NarratedSegment tellStop(HighlightSegment.Stop stop, NarrationContext context) {
+    private NarratedSegment tellStop(HighlightSegment.Stop stop, MatchNarration narration) {
+        NarrationContext context = narration.context();
         boolean containsChance = stop.containsChance();
         MatchEvent positionEvent = findPositionEventOf(stop.events());
         PitchView view = viewAt(positionEvent, positionEvent, context);
         String fieldLine = drawFieldLine(view, context);
-        List<NarratedLine> lines = tellEvents(stop.events(), positionEvent, containsChance, context);
+        List<NarratedLine> lines = tellEvents(stop.events(), positionEvent, containsChance, narration);
         return new NarratedSegment.Stop(fieldLine, view, lines, containsChance);
     }
 
-    private NarratedSegment tellReplayStop(HighlightSegment.ReplayStop stop, NarrationContext context,
+    private NarratedSegment tellReplayStop(HighlightSegment.ReplayStop stop, MatchNarration narration,
             MatchScenes scenes) {
+        NarrationContext context = narration.context();
         MatchEvent positionEvent = findPositionEventOf(stop.events());
         PitchView view = viewAt(positionEvent, positionEvent, context);
         String fieldLine = drawFieldLine(view, context);
         List<MatchEvent> eventsBefore = stop.eventsBeforeReplay();
         List<MatchEvent> eventsAfter = stop.eventsAfterReplay();
-        List<NarratedLine> linesBefore = tellEventsInTheirOriginalStops(eventsBefore, stop, context);
+        List<NarratedLine> linesBefore = tellEventsInTheirOriginalStops(eventsBefore, stop, narration);
         PitchScene openingScene = findOpeningScene(stop, scenes);
-        List<NarratedSegment.ReplayStep> steps = tellReplaySteps(stop, context, scenes);
-        List<NarratedLine> linesAfter = tellEventsInTheirOriginalStops(eventsAfter, stop, context);
+        List<NarratedSegment.ReplayStep> steps = tellReplaySteps(stop, narration, scenes);
+        List<NarratedLine> linesAfter = tellEventsInTheirOriginalStops(eventsAfter, stop, narration);
         return new NarratedSegment.ReplayStop(fieldLine, view, linesBefore, openingScene, steps, linesAfter);
     }
 
@@ -114,37 +136,37 @@ public final class HighlightsNarrator {
     }
 
     private List<NarratedSegment.ReplayStep> tellReplaySteps(HighlightSegment.ReplayStop stop,
-            NarrationContext context, MatchScenes scenes) {
+            MatchNarration narration, MatchScenes scenes) {
         return stop.replayEvents().stream()
-                .map(event -> tellReplayStep(event, stop, context, scenes))
+                .map(event -> tellReplayStep(event, stop, narration, scenes))
                 .toList();
     }
 
     private List<NarratedLine> tellEventsInTheirOriginalStops(List<MatchEvent> events,
-            HighlightSegment.ReplayStop stop, NarrationContext context) {
+            HighlightSegment.ReplayStop stop, MatchNarration narration) {
         return events.stream()
-                .flatMap(event -> tellEventInItsOriginalStop(event, stop, context).stream())
+                .flatMap(event -> tellEventInItsOriginalStop(event, stop, narration).stream())
                 .toList();
     }
 
     private List<NarratedLine> tellEventInItsOriginalStop(MatchEvent event, HighlightSegment.ReplayStop stop,
-            NarrationContext context) {
+            MatchNarration narration) {
         Optional<HighlightSegment.Stop> original = stop.originalStopOf(event);
         if (original.isEmpty()) {
             MatchEvent stopPositionEvent = findPositionEventOf(stop.events());
-            return tellEvent(event, stopPositionEvent, IN_A_CHANCE_STOP, context);
+            return tellEvent(event, stopPositionEvent, IN_A_CHANCE_STOP, narration);
         }
         HighlightSegment.Stop originalStop = original.get();
         MatchEvent positionEvent = findPositionEventOf(originalStop.events());
-        return tellEvent(event, positionEvent, originalStop.containsChance(), context);
+        return tellEvent(event, positionEvent, originalStop.containsChance(), narration);
     }
 
     private NarratedSegment.ReplayStep tellReplayStep(MatchEvent event, HighlightSegment.ReplayStop stop,
-            NarrationContext context, MatchScenes scenes) {
+            MatchNarration narration, MatchScenes scenes) {
         PitchScene sceneAfter = scenes.after(event);
         NarratedSegment.ReplayMovement movement = movementOf(event);
         List<NarratedLine> lines = stop.isSilent(event) ? List.of()
-                : tellEvent(event, event, IN_A_CHANCE_STOP, context);
+                : tellEvent(event, event, IN_A_CHANCE_STOP, narration);
         return new NarratedSegment.ReplayStep(sceneAfter, movement, lines);
     }
 
@@ -166,23 +188,38 @@ public final class HighlightsNarrator {
     }
 
     private List<NarratedLine> tellEvents(List<MatchEvent> events, MatchEvent positionEvent,
-            boolean stopContainsChance, NarrationContext context) {
+            boolean stopContainsChance, MatchNarration narration) {
         return events.stream()
-                .flatMap(event -> tellEvent(event, positionEvent, stopContainsChance, context).stream())
+                .flatMap(event -> tellEvent(event, positionEvent, stopContainsChance, narration).stream())
                 .toList();
     }
 
     private List<NarratedLine> tellEvent(MatchEvent event, MatchEvent positionEvent, boolean stopContainsChance,
-            NarrationContext context) {
+            MatchNarration narration) {
+        NarrationContext context = narration.context();
         PitchView view = viewAt(positionEvent, event, context);
         String fieldLine = drawFieldLine(view, context);
         String text = narrator.narrateEventLine(event, context);
+        String markedText = narration.markedLine(event, text);
         LinePause pause = pauseOfEventLine(event, stopContainsChance);
-        NarratedLine eventLine = new NarratedLine(text, pause, fieldLine, view);
+        boolean userInjuryGroup = narration.isInInjuryGroup(event);
+        NarratedLine eventLine = new NarratedLine(markedText, pause, fieldLine, view, userInjuryGroup);
         Optional<NarratedLine> contextLine = tellGoalContext(event, fieldLine, view, context);
         return contextLine
                 .map(goalContext -> List.of(eventLine, goalContext))
                 .orElse(List.of(eventLine));
+    }
+
+    private record MatchNarration(NarrationContext context, UserInjuryMarker injuryMarker,
+            Set<Integer> injuryGroupOrders) {
+
+        String markedLine(MatchEvent event, String text) {
+            return injuryMarker.markedLine(event, text);
+        }
+
+        boolean isInInjuryGroup(MatchEvent event) {
+            return injuryGroupOrders.contains(event.order());
+        }
     }
 
     private Optional<NarratedLine> tellGoalContext(MatchEvent event, String fieldLine, PitchView view,

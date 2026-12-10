@@ -5,18 +5,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
+import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.live.MatchObserver;
+import org.tasktelemetry.matchsimulator.message.UserMessages;
 import org.tasktelemetry.matchsimulator.narration.MatchSetups;
 import org.tasktelemetry.matchsimulator.narration.NarrationContext;
 import org.tasktelemetry.matchsimulator.narration.Narrator;
 import org.tasktelemetry.matchsimulator.narration.PitchDrawing;
 import org.tasktelemetry.matchsimulator.narration.PitchView;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
+import org.tasktelemetry.matchsimulator.narration.UserInjuryMarker;
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightBeat;
 
 public final class FullMatchView implements MatchObserver {
@@ -30,10 +34,16 @@ public final class FullMatchView implements MatchObserver {
     private final Function<List<MatchEvent>, List<PitchScene>> scenesOf;
     private final Pace pace;
     private final FullMatchListener listener;
+    private final UserInjuryMarker injuryMarker;
     private final List<MatchEvent> happenedEvents = new ArrayList<>();
 
     public FullMatchView(Wording wording, Opening opening, Function<List<MatchEvent>, List<PitchScene>> scenesOf,
             Pace pace, FullMatchListener listener) {
+        this(wording, opening, scenesOf, pace, listener, markerWithoutUserSide());
+    }
+
+    public FullMatchView(Wording wording, Opening opening, Function<List<MatchEvent>, List<PitchScene>> scenesOf,
+            Pace pace, FullMatchListener listener, UserInjuryMarker injuryMarker) {
         Objects.requireNonNull(wording, "wording must not be null");
         this.narrator = wording.narrator();
         this.pitchDrawing = wording.pitchDrawing();
@@ -42,6 +52,13 @@ public final class FullMatchView implements MatchObserver {
         this.scenesOf = Objects.requireNonNull(scenesOf, "scenes function must not be null");
         this.pace = Objects.requireNonNull(pace, "pace must not be null");
         this.listener = Objects.requireNonNull(listener, "listener must not be null");
+        this.injuryMarker = Objects.requireNonNull(injuryMarker, "injury marker must not be null");
+    }
+
+    private static UserInjuryMarker markerWithoutUserSide() {
+        Optional<MatchSide> noUserSide = Optional.empty();
+        UserMessages messages = UserMessages.italian();
+        return new UserInjuryMarker(noUserSide, messages);
     }
 
     @Override
@@ -55,7 +72,8 @@ public final class FullMatchView implements MatchObserver {
         List<PitchScene> scenes = findScenesOf(eventsSoFar);
         NarrationContext context = readContext(eventsSoFar);
         List<HighlightBeat> openingBeats = showStartingSceneOnTheFirstDelivery(firstNewIndex, scenes);
-        List<HighlightBeat> eventBeats = animateEvents(newEvents, firstNewIndex, scenes, context);
+        Set<Integer> injuryGroup = findInjuryGroup(eventsSoFar);
+        List<HighlightBeat> eventBeats = animateEvents(newEvents, firstNewIndex, scenes, context, injuryGroup);
         List<HighlightBeat> beats = joinInSequence(openingBeats, eventBeats);
         announceBeats(beats);
     }
@@ -93,6 +111,10 @@ public final class FullMatchView implements MatchObserver {
         return scenesOf.apply(eventsSoFar);
     }
 
+    private Set<Integer> findInjuryGroup(List<MatchEvent> eventsSoFar) {
+        return injuryMarker.groupOrdersOf(eventsSoFar);
+    }
+
     private NarrationContext readContext(List<MatchEvent> eventsSoFar) {
         return new NarrationContext(eventsSoFar, opening.teamNames(), opening.setups());
     }
@@ -117,26 +139,52 @@ public final class FullMatchView implements MatchObserver {
     }
 
     private List<HighlightBeat> animateEvents(List<MatchEvent> newEvents, int firstNewIndex,
-            List<PitchScene> scenes, NarrationContext context) {
+            List<PitchScene> scenes, NarrationContext context, Set<Integer> injuryGroup) {
         List<HighlightBeat> beats = new ArrayList<>();
         for (int offset = 0; offset < newEvents.size(); offset++) {
             MatchEvent event = newEvents.get(offset);
             int globalIndex = firstNewIndex + offset;
             PitchScene sceneAfter = scenes.get(globalIndex + 1);
-            List<HighlightBeat> eventBeats = animateEvent(event, sceneAfter, context);
+            boolean endsInjuryGroup = endsInjuryGroup(newEvents, offset, injuryGroup);
+            List<HighlightBeat> eventBeats = animateEvent(event, sceneAfter, context, endsInjuryGroup);
             beats.addAll(eventBeats);
         }
         return beats;
     }
 
-    private List<HighlightBeat> animateEvent(MatchEvent event, PitchScene sceneAfter, NarrationContext context) {
+    private boolean endsInjuryGroup(List<MatchEvent> newEvents, int offset, Set<Integer> injuryGroup) {
+        MatchEvent event = newEvents.get(offset);
+        boolean inGroup = injuryGroup.contains(event.order());
+        int nextOffset = offset + 1;
+        boolean hasNext = nextOffset < newEvents.size();
+        if (!inGroup || !hasNext) {
+            return inGroup;
+        }
+        MatchEvent nextEvent = newEvents.get(nextOffset);
+        int nextOrder = nextEvent.order();
+        return !injuryGroup.contains(nextOrder);
+    }
+
+    private List<HighlightBeat> animateEvent(MatchEvent event, PitchScene sceneAfter, NarrationContext context,
+            boolean endsInjuryGroup) {
         PitchView view = findViewAfter(event, context);
         String fieldLine = drawFieldLine(view);
         HighlightBeat eventShow = showEvent(event, fieldLine, view, sceneAfter, context);
         HighlightBeat move = moveTo(sceneAfter, event);
         List<HighlightBeat> afterTheMove = animateGoalAftermath(event, fieldLine, view, context);
+        List<HighlightBeat> afterTheInjuryGroup = waitAfterInjuryGroup(endsInjuryGroup);
         List<HighlightBeat> eventAndMove = List.of(eventShow, move);
-        return joinInSequence(eventAndMove, afterTheMove);
+        List<HighlightBeat> eventAndAftermath = joinInSequence(eventAndMove, afterTheMove);
+        return joinInSequence(eventAndAftermath, afterTheInjuryGroup);
+    }
+
+    private List<HighlightBeat> waitAfterInjuryGroup(boolean endsInjuryGroup) {
+        if (!endsInjuryGroup) {
+            return List.of();
+        }
+        Duration userInjuryPause = pace.userInjuryPause();
+        HighlightBeat waitAfterInjury = new HighlightBeat.Wait(userInjuryPause);
+        return List.of(waitAfterInjury);
     }
 
     private HighlightBeat showEvent(MatchEvent event, String fieldLine, PitchView view, PitchScene sceneAfter,
@@ -167,7 +215,8 @@ public final class FullMatchView implements MatchObserver {
 
     private HighlightBeat showEventLine(MatchEvent event, String fieldLine, PitchView view,
             NarrationContext context) {
-        String eventLine = narrator.narrateEventLine(event, context);
+        String narratedLine = narrator.narrateEventLine(event, context);
+        String eventLine = injuryMarker.markedLine(event, narratedLine);
         return new HighlightBeat.Show(fieldLine, view, eventLine);
     }
 
@@ -211,14 +260,23 @@ public final class FullMatchView implements MatchObserver {
         }
     }
 
-    public record Pace(FieldPace fieldPace, Duration afterGoalPause) {
+    public record Pace(FieldPace fieldPace, Duration afterGoalPause, Duration userInjuryPause) {
+
+        public Pace(FieldPace fieldPace, Duration afterGoalPause) {
+            this(fieldPace, afterGoalPause, Duration.ZERO);
+        }
 
         public Pace {
             Objects.requireNonNull(fieldPace, "field pace must not be null");
             Objects.requireNonNull(afterGoalPause, "after goal pause must not be null");
+            Objects.requireNonNull(userInjuryPause, "user injury pause must not be null");
             if (afterGoalPause.isNegative()) {
                 throw new IllegalArgumentException(
                         "after goal pause must not be negative, was " + afterGoalPause.toMillis());
+            }
+            if (userInjuryPause.isNegative()) {
+                throw new IllegalArgumentException(
+                        "user injury pause must not be negative, was " + userInjuryPause.toMillis());
             }
         }
     }

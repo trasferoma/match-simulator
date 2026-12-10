@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -57,7 +58,7 @@ fun StandingsScreen(state: LeagueScreenState.Standings, controls: LeagueControls
             val listModifier = Modifier.weight(1f)
             StandingsHeader()
             LazyColumn(modifier = listModifier) {
-                items(lines) { line -> StandingsLine(line) }
+                items(lines) { line -> StandingsLine(line, controls) }
             }
         }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
@@ -91,12 +92,13 @@ private fun StandingsHeader() {
 }
 
 @Composable
-private fun StandingsLine(line: StandingsLineView) {
+private fun StandingsLine(line: StandingsLineView, controls: LeagueControls) {
     val colors = MatchTheme.colors
     val cells = cellsOf(line)
     val rowBackground = if (line.userTeam()) colors.userRowBackground else Color.Transparent
     val textColor = if (line.userTeam()) colors.userRowText else colors.boardText
-    val rowModifier = Modifier.background(rowBackground)
+    val teamName = line.teamName()
+    val rowModifier = Modifier.background(rowBackground).clickable { controls.openTeamDetail(teamName) }
     StandingsCellsRow(cells, textColor, rowModifier)
 }
 

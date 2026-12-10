@@ -241,6 +241,37 @@ class LeaguePresenterTest {
         LeagueHomeView view = presenter.home(season);
 
         assertThat(view.cupLine()).isEmpty();
+        assertThat(view.hasCup()).isFalse();
+    }
+
+    @Test
+    void homeWithAScheduledCupHasTheCup() {
+        Fixture drawnTie = firstTieOfTheFirstCupTurn();
+        Season season = CupSeasons.firstTurnWaiting(singleGroupLeague(drawnTie.home()), Absences.none());
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.hasCup()).isTrue();
+    }
+
+    @Test
+    void cupBoardIsAbsentForASeasonWithoutACup() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        assertThat(presenter.cup(season)).isEmpty();
+    }
+
+    @Test
+    void cupBoardOfAScheduledCupWithoutClosedTurnsIsAnEmptyTable() {
+        Fixture drawnTie = firstTieOfTheFirstCupTurn();
+        Season season = CupSeasons.firstTurnWaiting(singleGroupLeague(drawnTie.home()), Absences.none());
+
+        CupBoardView board = presenter.cup(season).orElseThrow();
+
+        assertThat(board.title()).isEqualTo("Coppa");
+        assertThat(board.mode()).isEqualTo(CupViewMode.TABLE);
+        assertThat(board.turns()).isEmpty();
+        assertThat(board.bracketColumns()).isEmpty();
     }
 
     @Test

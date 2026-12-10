@@ -3,9 +3,11 @@ package org.tasktelemetry.matchsimulator.narration.field;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
+import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.team.Team;
@@ -16,6 +18,7 @@ import org.tasktelemetry.matchsimulator.narration.MatchSetups;
 import org.tasktelemetry.matchsimulator.narration.Narrator;
 import org.tasktelemetry.matchsimulator.narration.PitchDrawing;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
+import org.tasktelemetry.matchsimulator.narration.UserInjuryMarker;
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfig;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
 import org.tasktelemetry.matchsimulator.summary.MatchSummaryCalculator;
@@ -50,17 +53,25 @@ public final class LiveFullMatch {
         FieldChoreographer choreographer = new FieldChoreographer(choreographyConfig);
         FieldPace fieldPace = FieldPace.defaults();
         Duration afterGoalPause = config.afterGoalPause();
-        FullMatchView.Pace pace = new FullMatchView.Pace(fieldPace, afterGoalPause);
+        Duration userInjuryPause = config.userInjuryPause();
+        FullMatchView.Pace pace = new FullMatchView.Pace(fieldPace, afterGoalPause, userInjuryPause);
         MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
         return new LiveFullMatch(liveMatch, wording, choreographer, pace, summaryCalculator);
     }
 
     public FullMatchView createView(PreparedMatch match, FullMatchListener listener) {
+        Optional<MatchSide> noUserSide = Optional.empty();
+        return createView(match, listener, noUserSide);
+    }
+
+    public FullMatchView createView(PreparedMatch match, FullMatchListener listener, Optional<MatchSide> userSide) {
+        UserMessages messages = UserMessages.italian();
+        UserInjuryMarker injuryMarker = new UserInjuryMarker(userSide, messages);
         TeamNames teamNames = match.names();
         MatchSetups openingSetups = match.openingSetups();
         FullMatchView.Opening opening = new FullMatchView.Opening(teamNames, openingSetups);
         Function<List<MatchEvent>, List<PitchScene>> scenesOf = events -> findScenesOf(match, events);
-        return new FullMatchView(wording, opening, scenesOf, pace, listener);
+        return new FullMatchView(wording, opening, scenesOf, pace, listener, injuryMarker);
     }
 
     public MatchSummary play(PreparedMatch match, long seed, FullMatchView view) {

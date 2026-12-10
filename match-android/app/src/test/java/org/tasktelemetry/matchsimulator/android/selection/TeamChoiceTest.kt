@@ -200,4 +200,29 @@ class TeamChoiceTest {
 
         assertThat(request!!.selections).isEqualTo(chosen)
     }
+
+    @Test
+    fun theInitialChoiceStartsFromTheRememberedViewMode() {
+        val choice = TeamChoice.initial(teams, MatchViewMode.FULL_MATCH)
+
+        assertThat(choice.viewMode).isEqualTo(MatchViewMode.FULL_MATCH)
+        assertThat(choice.controlledSide).isNull()
+    }
+
+    @Test
+    fun aRememberedQuickViewModeWithoutAGuidedTeamStillCannotPlay() {
+        val choice = TeamChoice.initial(teams, MatchViewMode.QUICK)
+
+        assertThat(choice.canPlayWith(teams)).isFalse()
+    }
+
+    @Test
+    fun theFriendlyAndTheLeagueShareTheSameRememberedViewMode() {
+        val preference = InMemoryViewModePreference()
+        preference.write(MatchViewMode.QUICK)
+
+        val choice = TeamChoice.initial(teams, preference.read())
+
+        assertThat(choice.viewMode).isEqualTo(preference.read())
+    }
 }

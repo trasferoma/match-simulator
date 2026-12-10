@@ -45,7 +45,7 @@ public final class PhraseKeys {
             case EventDetail.StoppageAnnounced announced -> NO_SEGMENT;
             case EventDetail.Suspension suspension -> NO_SEGMENT;
             case EventDetail.PlayerRemoved removal -> NO_SEGMENT;
-            case EventDetail.PlayerInjured injury -> NO_SEGMENT;
+            case EventDetail.PlayerInjured injury -> injurySegmentOf(injury);
             case EventDetail.Pass pass -> NO_SEGMENT;
             case EventDetail.StyleChange styleChange -> segment(styleChange.reason().name());
             case EventDetail.LineupChange lineupChange -> segment(lineupChange.reason().name());
@@ -56,6 +56,11 @@ public final class PhraseKeys {
             case EventDetail.Fatigue fatigue -> segment(fatigue.band().name());
             case EventDetail.ShootoutKick kick -> segment(kick.outcome().name());
         };
+    }
+
+    private String injurySegmentOf(EventDetail.PlayerInjured injury) {
+        String severity = injury.severity().name();
+        return segment(severity);
     }
 
     private String shotSegmentOf(ShotProfile profile) {

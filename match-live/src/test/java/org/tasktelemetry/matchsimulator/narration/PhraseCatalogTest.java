@@ -31,7 +31,7 @@ class PhraseCatalogTest {
     private static final Set<String> KNOWN_PLACEHOLDERS = Set.of("{player}", "{secondary}", "{minutes}",
             "{team}", "{coach}", "{sector}", "{style}", "{previousStyle}", "{deployment}", "{previousDeployment}", "{winner}", "{shootoutScore}", "{kickNumber}");
     private static final Set<EventType> NAMING_THE_TEAM = EnumSet.of(EventType.GOAL, EventType.MATCH_SUSPENDED,
-            EventType.STYLE_CHANGED, EventType.SUBSTITUTION, EventType.PLAYER_MOVED);
+            EventType.STYLE_CHANGED, EventType.SUBSTITUTION, EventType.PLAYER_MOVED, EventType.INJURY);
 
     private static final Map<ShotQuality, List<String>> DANGER_LEXICON = Map.of(
             ShotQuality.ATTEMPT, List.of("tentativ", "azzard", "velleit"),
@@ -123,7 +123,7 @@ class PhraseCatalogTest {
     }
 
     @Test
-    void everyPhraseOfAGoalTheSuspensionAndTheInterventionsHasThePlaceholderOfTheTeam() {
+    void everyPhraseOfAnEventThatNamesItsTeamHasTheTeamPlaceholder() {
         Set<String> keysNamingTheTeam = keysNamingTheTeam();
 
         assertThat(keysNamingTheTeam).isNotEmpty();
@@ -134,7 +134,7 @@ class PhraseCatalogTest {
     }
 
     @Test
-    void theTeamPlaceholderAppearsOnlyInTheGoalTheSuspensionAndTheInterventions() {
+    void theTeamPlaceholderAppearsOnlyInEventsThatNameTheirTeam() {
         Set<String> keysNamingTheTeam = keysNamingTheTeam();
 
         for (String key : catalog.keys()) {
@@ -347,7 +347,11 @@ class PhraseCatalogTest {
     }
 
     private <E extends Enum<E>> void assertLexicon(Class<E> quality, Map<E, List<String>> lexicon) {
+        String injuryPrefix = EventType.INJURY.name() + ".";
         for (String key : catalog.keys()) {
+            if (FoulSeverity.class.equals(quality) && key.startsWith(injuryPrefix)) {
+                continue;
+            }
             Set<String> segments = Set.of(key.split("\\."));
             E keyValue = Arrays.stream(quality.getEnumConstants())
                     .filter(value -> segments.contains(value.name()))

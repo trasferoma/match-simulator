@@ -4,7 +4,12 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.narration.PitchView;
 
-public record NarratedLine(String text, LinePause pause, String fieldLine, PitchView view) {
+public record NarratedLine(String text, LinePause pause, String fieldLine, PitchView view,
+        boolean userInjuryGroup) {
+
+    public NarratedLine(String text, LinePause pause, String fieldLine, PitchView view) {
+        this(text, pause, fieldLine, view, false);
+    }
 
     public NarratedLine {
         Objects.requireNonNull(fieldLine, "line field line must not be null");

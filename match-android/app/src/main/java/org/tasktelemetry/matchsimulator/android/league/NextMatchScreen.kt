@@ -39,6 +39,8 @@ fun NextMatchScreen(state: LeagueScreenState.NextMatch, controls: LeagueControls
     val view = state.home
     val playLabel = stringResource(R.string.play)
     val lineupLabel = stringResource(R.string.league_lineup)
+    val opponentLabel = stringResource(R.string.league_opponent)
+    val opponentName = view.opponentName()
     val fullWidth = Modifier.fillMaxWidth()
     ScreenColumn {
         val filler = Modifier.weight(1f)
@@ -49,6 +51,12 @@ fun NextMatchScreen(state: LeagueScreenState.NextMatch, controls: LeagueControls
         }
         InfoBar(view.lineupLine())
         RetroTile(lineupLabel, controls::openLineup, fullWidth)
+        RetroTile(
+            opponentLabel,
+            { controls.openTeamDetail(opponentName) },
+            fullWidth,
+            enabled = opponentName.isNotEmpty(),
+        )
         ViewModePicker(state.viewMode, controls)
         Spacer(filler)
         RetroTile(playLabel, controls::play, fullWidth, enabled = view.lineupReady())

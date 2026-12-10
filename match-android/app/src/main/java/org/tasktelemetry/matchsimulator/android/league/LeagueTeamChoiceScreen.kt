@@ -1,7 +1,6 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -97,20 +96,6 @@ private fun TeamRow(team: TeamChoiceLineView, isSelected: Boolean, controls: Lea
             Text(name, style = MaterialTheme.typography.bodyLarge)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
         }
-        DetailAction(name, controls)
+        DetailAction({ controls.openTeamDetail(name) })
     }
-}
-
-@Composable
-private fun DetailAction(name: String, controls: LeagueControls) {
-    val label = stringResource(R.string.league_team_open_detail)
-    val actionModifier = Modifier
-        .clickable(role = Role.Button, onClick = { controls.openTeamDetail(name) })
-        .padding(MatchTheme.dimensions.spacing)
-    Text(
-        label,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = actionModifier,
-    )
 }

@@ -48,7 +48,7 @@ fun SquadScreen(state: LeagueScreenState.TeamSheet, controls: LeagueControls) {
                 }
             }
         }
-        if (state.choosing != null) {
+        if (state.canChooseTeam) {
             RetroTile(chooseLabel, controls::chooseSheetTeam, Modifier.fillMaxWidth())
         }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())

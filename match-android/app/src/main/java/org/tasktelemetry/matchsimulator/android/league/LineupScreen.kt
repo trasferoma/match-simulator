@@ -1,6 +1,6 @@
 package org.tasktelemetry.matchsimulator.android.league
 
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -150,7 +150,8 @@ private fun LineupPlayerRow(
     onPlayerDetail: ((Int) -> Unit)?,
 ) {
     val textColor = if (player.selectable()) MatchTheme.colors.boardText else MatchTheme.colors.mutedText
-    val tapModifier = tapModifierOf(player, controls, onPlayerDetail)
+    val tapModifier = tapModifierOf(player, controls)
+    val openDetail = detailOpenerOf(player, onPlayerDetail)
     val rowModifier = tapModifier.fillMaxWidth().padding(vertical = MatchTheme.dimensions.smallSpacing)
     val roleModifier = Modifier.width(MatchTheme.dimensions.squadRoleWidth)
     Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
@@ -163,20 +164,18 @@ private fun LineupPlayerRow(
             modifier = roleModifier,
         )
         PlayerStarsCell(player, maxStars)
+        if (openDetail != null) {
+            DetailAction(openDetail)
+        }
     }
 }
 
-private fun tapModifierOf(
-    player: SquadPlayerView,
-    controls: LineupControls,
-    onPlayerDetail: ((Int) -> Unit)?,
-): Modifier {
-    val openDetail = detailOpenerOf(player, onPlayerDetail)
-    val onTap = if (player.selectable()) assignmentOf(player, controls) else openDetail
-    if (onTap == null) {
+private fun tapModifierOf(player: SquadPlayerView, controls: LineupControls): Modifier {
+    if (!player.selectable()) {
         return Modifier
     }
-    return Modifier.combinedClickable(role = Role.Button, onClick = onTap, onLongClick = openDetail)
+    val assignment = assignmentOf(player, controls)
+    return Modifier.clickable(role = Role.Button, onClick = assignment)
 }
 
 private fun assignmentOf(player: SquadPlayerView, controls: LineupControls): () -> Unit =

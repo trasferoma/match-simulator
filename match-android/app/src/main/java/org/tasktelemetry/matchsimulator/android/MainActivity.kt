@@ -11,6 +11,7 @@ import org.tasktelemetry.matchsimulator.android.selection.AndroidTeamAssets
 import org.tasktelemetry.matchsimulator.android.selection.BundledTeam
 import org.tasktelemetry.matchsimulator.android.selection.BundledTeams
 import org.tasktelemetry.matchsimulator.android.selection.SeedInput
+import org.tasktelemetry.matchsimulator.android.selection.SharedPreferencesViewModePreference
 import org.tasktelemetry.matchsimulator.android.theme.MatchSimulatorTheme
 import org.tasktelemetry.matchsimulator.message.UserMessages
 import org.tasktelemetry.matchsimulator.teamfile.TeamFileReader
@@ -24,9 +25,10 @@ class MainActivity : ComponentActivity() {
         val messages = UserMessages.italian()
         val setupDescription = SetupDescription(messages)
         val repository = seasonRepository()
+        val viewModePreference = SharedPreferencesViewModePreference.inside(this)
         setContent {
             MatchSimulatorTheme {
-                MatchSimulatorApp(teams, seedInput, setupDescription, repository)
+                MatchSimulatorApp(teams, seedInput, setupDescription, repository, viewModePreference)
             }
         }
     }

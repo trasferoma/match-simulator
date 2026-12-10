@@ -16,25 +16,33 @@ class LeagueViewsTest {
     @Test
     void homeViewRejectsEveryNullText() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView(null, "Giornata 1", "Prossima partita", false, "", false, "", ""))
+                .isThrownBy(() -> new LeagueHomeView(null, "Giornata 1", "Prossima partita", false, "", false, "", "",
+                        false, "Verdi"))
                 .withMessageContaining("team name");
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView("Rossi", null, "Prossima partita", false, "", false, "", ""))
+                .isThrownBy(() -> new LeagueHomeView("Rossi", null, "Prossima partita", false, "", false, "", "",
+                        false, "Verdi"))
                 .withMessageContaining("round heading");
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", null, false, "", false, "", ""))
+                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", null, false, "", false, "", "", false,
+                        "Verdi"))
                 .withMessageContaining("next match line");
         assertThatNullPointerException()
-                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, null, false, "", ""))
+                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, null, false,
+                        "", "", false, "Verdi"))
                 .withMessageContaining("lineup line");
         assertThatNullPointerException()
                 .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, "", false, null,
-                        ""))
+                        "", false, "Verdi"))
                 .withMessageContaining("cup line");
         assertThatNullPointerException()
                 .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, "", false, "",
-                        null))
+                        null, false, "Verdi"))
                 .withMessageContaining("standings line");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, "", false, "",
+                        "", false, null))
+                .withMessageContaining("opponent name");
     }
 
     @Test
@@ -219,6 +227,51 @@ class LeagueViewsTest {
     @Test
     void aFormationOptionRejectsANegativeIndex() {
         assertThatIllegalArgumentException().isThrownBy(() -> new FormationOptionView(-1, "4-4-2", false));
+    }
+
+    @Test
+    void cupBoardCopiesItsListsAndKeepsTheirOrder() {
+        List<CupTurnView> turns = new ArrayList<>(List.of(cupTurn("Finale")));
+        List<CupBracketColumnView> columns = new ArrayList<>(List.of(new CupBracketColumnView("Finale", List.of())));
+
+        CupBoardView view = new CupBoardView("Coppa", "Turni", "Tabellone", CupViewMode.BRACKET, turns, columns);
+        turns.clear();
+        columns.clear();
+
+        assertThat(view.turns()).extracting(CupTurnView::name).containsExactly("Finale");
+        assertThat(view.bracketColumns()).extracting(CupBracketColumnView::name).containsExactly("Finale");
+        assertThatThrownBy(() -> view.turns().clear()).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void cupBoardHasBracketColumnsOnlyInBracketMode() {
+        List<CupBracketColumnView> columns = List.of(new CupBracketColumnView("Finale", List.of()));
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CupBoardView("Coppa", "Turni", "Tabellone", CupViewMode.TABLE, List.of(),
+                        columns));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CupBoardView("Coppa", "Turni", "Tabellone", CupViewMode.BRACKET, List.of(),
+                        List.of()));
+    }
+
+    @Test
+    void cupViewsRejectNulls() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new CupBoardView(null, "Turni", "Tabellone", CupViewMode.TABLE, List.of(), List.of()));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new CupBoardView("Coppa", "Turni", "Tabellone", null, List.of(), List.of()));
+        assertThatNullPointerException().isThrownBy(() -> new CupTurnView("Finale", null, "", List.of(), false));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new CupTurnView("Finale", List.of(), null, List.of(), false));
+        assertThatNullPointerException().isThrownBy(() -> new CupTurnView("Finale", List.of(), "", null, false));
+        assertThatNullPointerException().isThrownBy(() -> new CupBracketColumnView("Finale", null));
+        assertThatNullPointerException().isThrownBy(() -> new CupBracketSlotView.Played(null));
+        assertThatNullPointerException().isThrownBy(() -> new CupTieView("a", "b", 1, 0, null, "a", false));
+    }
+
+    private static CupTurnView cupTurn(String name) {
+        return new CupTurnView(name, List.of(), "", List.of(), false);
     }
 
     private static StandingsLineView line(String teamName, boolean userTeam) {

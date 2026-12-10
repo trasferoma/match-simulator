@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.summary.MatchSummary
 
 interface LeagueControls : LineupControls {
@@ -53,11 +54,19 @@ interface LeagueControls : LineupControls {
 
     fun selectTable(index: Int)
 
+    fun openCup()
+
+    fun selectCupView(mode: CupViewMode)
+
+    fun selectCupTurn(index: Int)
+
     fun openSquad()
 
     fun openPlayer(index: Int)
 
     fun openLineupPlayer(index: Int)
+
+    fun openRatedPlayer(teamName: String, playerName: String)
 
     fun confirmExitWithoutSave()
 
