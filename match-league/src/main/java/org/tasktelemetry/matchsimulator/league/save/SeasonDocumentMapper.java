@@ -21,6 +21,9 @@ import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.generation.DevelopmentTraitsGenerator;
+import org.tasktelemetry.matchsimulator.league.management.ApprovalChange;
+import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
+import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.CupDecision;
 import org.tasktelemetry.matchsimulator.league.model.CupSchedule;
@@ -38,6 +41,7 @@ import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.AbsenceEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ApprovalChangeEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ClosedRoundEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupTieEntry;
@@ -46,6 +50,7 @@ import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.FixtureEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GroupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.LetterEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.LineupEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ManagementApprovalEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.RatingEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ResultEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TeamEntry;
@@ -68,6 +73,9 @@ class SeasonDocumentMapper {
     private static final String CUP_TURNS_FIELD = CUP_FIELD + ".closedTurns";
     private static final String SEASON_NUMBER_FIELD = "seasonNumber";
     private static final String RATINGS_FIELD = "ratings";
+    private static final String MANAGEMENT_FIELD = "managementApproval";
+    private static final String MANAGEMENT_LAST_CLOSING_FIELD = MANAGEMENT_FIELD + ".lastClosingChanges";
+    private static final String MANAGEMENT_RECENT_FIELD = MANAGEMENT_FIELD + ".recentChanges";
     private static final String LEAGUE_LOCATION = "league";
 
     private final TeamFileWriter squadWriter;
@@ -101,11 +109,18 @@ class SeasonDocumentMapper {
         CupEntry cup = toCupEntry(season.cup());
         int seasonNumber = season.seasonNumber();
         List<RatingEntry> ratings = toRatingEntries(season.ratings());
+        ManagementApprovalEntry management = toManagementApprovalEntryOfTheUser(season);
         return new SeasonDocument(SeasonDocument.FORMAT_VERSION, league.seed(), league.userTeamName(), groups,
-                closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings);
+                closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings, management);
     }
 
     Season toSeason(SeasonDocument document) {
+        Season season = toSeasonWithTheOpeningApproval(document);
+        restoreManagementApproval(document, season);
+        return season;
+    }
+
+    private Season toSeasonWithTheOpeningApproval(SeasonDocument document) {
         Long seed = requirePresent(document.seed(), SEED_FIELD);
         UnaryOperator<Squad> traitsRule = traitsRuleOf(document, seed);
         List<GroupEntry> groupEntries = requirePresent(document.groups(), GROUPS_FIELD);
@@ -131,6 +146,85 @@ class SeasonDocumentMapper {
             return closedSeason;
         }
         return createSeasonWithAbsences(league, closedRounds, absences, cup);
+    }
+
+    private ManagementApprovalEntry toManagementApprovalEntryOfTheUser(Season season) {
+        if (season.league().userTeam().isEmpty()) {
+            return null;
+        }
+        ManagementApproval approval = season.managementApproval();
+        return toManagementApprovalEntry(approval);
+    }
+
+    ManagementApprovalEntry toManagementApprovalEntry(ManagementApproval approval) {
+        List<ApprovalChangeEntry> lastClosingChanges = toApprovalChangeEntries(approval.lastClosingChanges());
+        List<ApprovalChangeEntry> recentChanges = toApprovalChangeEntries(approval.recentChanges());
+        return new ManagementApprovalEntry(approval.valueTenths(), approval.winningStreak(),
+                approval.losingStreak(), approval.lastClosingAppliedTenths(), lastClosingChanges, recentChanges);
+    }
+
+    private List<ApprovalChangeEntry> toApprovalChangeEntries(List<ApprovalChange> changes) {
+        return changes.stream()
+                .map(this::toApprovalChangeEntry)
+                .toList();
+    }
+
+    private ApprovalChangeEntry toApprovalChangeEntry(ApprovalChange change) {
+        String reason = change.reason().name();
+        return new ApprovalChangeEntry(reason, change.deltaTenths(), change.arguments());
+    }
+
+    private void restoreManagementApproval(SeasonDocument document, Season season) {
+        if (!carriesManagement(document)) {
+            return;
+        }
+        ManagementApprovalEntry entry = document.managementApproval();
+        if (season.league().userTeam().isEmpty()) {
+            requireNoManagementApproval(entry);
+            return;
+        }
+        ManagementApprovalEntry present = requirePresent(entry, MANAGEMENT_FIELD);
+        ManagementApproval approval = toManagementApproval(present);
+        season.recordManagementApproval(approval);
+    }
+
+    private void requireNoManagementApproval(ManagementApprovalEntry entry) {
+        if (entry != null) {
+            throw errors.inconsistent(MANAGEMENT_FIELD, "an approval is saved but the league has no user team");
+        }
+    }
+
+    private ManagementApproval toManagementApproval(ManagementApprovalEntry entry) {
+        String valueField = MANAGEMENT_FIELD + ".valueTenths";
+        Integer valueTenths = requirePresent(entry.valueTenths(), valueField);
+        String winningField = MANAGEMENT_FIELD + ".winningStreak";
+        Integer winningStreak = requirePresent(entry.winningStreak(), winningField);
+        String losingField = MANAGEMENT_FIELD + ".losingStreak";
+        Integer losingStreak = requirePresent(entry.losingStreak(), losingField);
+        String appliedField = MANAGEMENT_FIELD + ".lastClosingAppliedTenths";
+        Integer appliedTenths = requirePresent(entry.lastClosingAppliedTenths(), appliedField);
+        List<ApprovalChange> lastClosingChanges = toApprovalChanges(entry.lastClosingChanges(),
+                MANAGEMENT_LAST_CLOSING_FIELD);
+        List<ApprovalChange> recentChanges = toApprovalChanges(entry.recentChanges(), MANAGEMENT_RECENT_FIELD);
+        return construct(MANAGEMENT_FIELD, () -> new ManagementApproval(valueTenths, winningStreak, losingStreak,
+                appliedTenths, lastClosingChanges, recentChanges));
+    }
+
+    private List<ApprovalChange> toApprovalChanges(List<ApprovalChangeEntry> listed, String field) {
+        List<ApprovalChangeEntry> entries = requirePresent(listed, field);
+        return translateEach(entries, field, this::toApprovalChange);
+    }
+
+    private ApprovalChange toApprovalChange(ApprovalChangeEntry entry, String field) {
+        String reasonField = field + ".reason";
+        String reasonText = requirePresent(entry.reason(), reasonField);
+        ApprovalReason reason = toEnum(ApprovalReason.class, reasonText, reasonField);
+        String deltaField = field + ".deltaTenths";
+        Integer deltaTenths = requirePresent(entry.deltaTenths(), deltaField);
+        String argumentsField = field + ".arguments";
+        List<String> listedArguments = requirePresent(entry.arguments(), argumentsField);
+        List<String> arguments = translateEach(listedArguments, argumentsField, (argument, argumentField) -> argument);
+        return construct(field, () -> new ApprovalChange(reason, deltaTenths, arguments));
     }
 
     private Season toSeasonWithRatings(SeasonDocument document, League league, List<List<MatchResult>> closedRounds,
@@ -709,6 +803,10 @@ class SeasonDocumentMapper {
 
     private boolean carriesRatings(SeasonDocument document) {
         return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_RATINGS;
+    }
+
+    private boolean carriesManagement(SeasonDocument document) {
+        return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_MANAGEMENT;
     }
 
     private boolean carriesTraits(SeasonDocument document) {

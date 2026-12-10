@@ -669,6 +669,17 @@ class LeaguePresenterTest {
         assertThat(season.closedRoundCount()).isEqualTo(2);
     }
 
+    @Test
+    void managementReturnsTheViewOfTheApprovalOfTheSeason() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        ManagementView view = presenter.management(season);
+
+        assertThat(view.title()).isEqualTo("Dirigenza");
+        assertThat(view.valueLine()).isEqualTo("Gradimento: 50 su 100");
+        assertThat(view.bandLine()).isEqualTo("Tiepida");
+    }
+
     private int positionOf(Season season, LeagueGroup group, String teamName) {
         Standings standings = calculator.calculate(season, group);
         return standings.rows().stream()

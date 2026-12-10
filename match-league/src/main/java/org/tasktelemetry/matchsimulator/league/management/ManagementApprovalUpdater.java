@@ -1,0 +1,198 @@
+package org.tasktelemetry.matchsimulator.league.management;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+import org.tasktelemetry.matchsimulator.league.model.Cup;
+import org.tasktelemetry.matchsimulator.league.model.CupTie;
+import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
+import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
+import org.tasktelemetry.matchsimulator.league.transition.MovementPlanner;
+import org.tasktelemetry.matchsimulator.league.transition.SeasonMovements;
+
+public final class ManagementApprovalUpdater {
+
+    private final ManagementProfile profile;
+    private final MatchApprovalRule matchRule;
+    private final StandingsApprovalRule standingsRule;
+    private final StreakApprovalRule streakRule;
+    private final MilestoneApprovalRule milestoneRule;
+    private final MovementPlanner movementPlanner;
+
+    public ManagementApprovalUpdater(ManagementProfile profile, MatchApprovalRule matchRule,
+            StandingsApprovalRule standingsRule, StreakApprovalRule streakRule,
+            MilestoneApprovalRule milestoneRule, MovementPlanner movementPlanner) {
+        this.profile = Objects.requireNonNull(profile, "management profile must not be null");
+        this.matchRule = Objects.requireNonNull(matchRule, "match approval rule must not be null");
+        this.standingsRule = Objects.requireNonNull(standingsRule, "standings approval rule must not be null");
+        this.streakRule = Objects.requireNonNull(streakRule, "streak approval rule must not be null");
+        this.milestoneRule = Objects.requireNonNull(milestoneRule, "milestone approval rule must not be null");
+        this.movementPlanner = Objects.requireNonNull(movementPlanner, "movement planner must not be null");
+    }
+
+    public static ManagementApprovalUpdater standard() {
+        ManagementProfile profile = ManagementProfile.defaults();
+        MatchImpactProfile matchImpact = profile.matchImpact();
+        SquadStrengthMeter strengthMeter = new SquadStrengthMeter();
+        ExpectedResultModel expectedResultModel = new ExpectedResultModel(matchImpact);
+        MatchApprovalRule matchRule = new MatchApprovalRule(strengthMeter, expectedResultModel, matchImpact);
+        ExpectedPositionRanker positionRanker = new ExpectedPositionRanker(strengthMeter);
+        StandingsCalculator standingsCalculator = new StandingsCalculator();
+        StandingsApprovalRule standingsRule = new StandingsApprovalRule(positionRanker, standingsCalculator,
+                profile.standingsImpact());
+        StreakApprovalRule streakRule = new StreakApprovalRule(profile.streak());
+        MilestoneApprovalRule milestoneRule = new MilestoneApprovalRule(profile.milestones());
+        MovementPlanner movementPlanner = new MovementPlanner();
+        return new ManagementApprovalUpdater(profile, matchRule, standingsRule, streakRule, milestoneRule,
+                movementPlanner);
+    }
+
+    public ManagementApproval afterRound(Season season) {
+        Objects.requireNonNull(season, "season must not be null");
+        String userTeam = userTeamOf(season);
+        requireClosedRound(season);
+        MatchResult userResult = userResultOfLastRound(season, userTeam);
+        MatchOutcome outcome = outcomeOfLeagueMatch(userResult, userTeam);
+        StreakStep streakStep = advanceStreak(season, outcome);
+        List<ApprovalChange> changes = collectRoundChanges(season, userResult, streakStep, userTeam);
+        ManagementApproval afterClosing = applyClosing(season, changes, streakStep);
+        return addSeasonEndMilestone(season, afterClosing, userTeam);
+    }
+
+    public ManagementApproval afterCupTurn(Season season) {
+        Objects.requireNonNull(season, "season must not be null");
+        String userTeam = userTeamOf(season);
+        CupTurnResult turn = lastClosedCupTurn(season);
+        Optional<CupTie> userTie = userTieOf(turn, userTeam);
+        return userTie
+                .map(tie -> closeCupTurnOfTheUser(season, turn, tie, userTeam))
+                .orElseGet(season::managementApproval);
+    }
+
+    private ManagementApproval closeCupTurnOfTheUser(Season season, CupTurnResult turn, CupTie userTie,
+            String userTeam) {
+        MatchOutcome outcome = outcomeOfCupTie(userTie, userTeam);
+        StreakStep streakStep = advanceStreak(season, outcome);
+        List<ApprovalChange> changes = collectCupChanges(season, turn, userTie, streakStep, userTeam);
+        return applyClosing(season, changes, streakStep);
+    }
+
+    private List<ApprovalChange> collectRoundChanges(Season season, MatchResult userResult,
+            StreakStep streakStep, String userTeam) {
+        League league = season.league();
+        Stream<ApprovalChange> matchChange = matchRule.ofLeagueMatch(league, userResult, userTeam).stream();
+        Stream<ApprovalChange> streakChanges = streakStep.changes().stream();
+        Stream<ApprovalChange> standingsChange = standingsRule.ofStandings(season, userTeam).stream();
+        return Stream.of(matchChange, streakChanges, standingsChange)
+                .flatMap(changes -> changes)
+                .toList();
+    }
+
+    private List<ApprovalChange> collectCupChanges(Season season, CupTurnResult turn, CupTie userTie,
+            StreakStep streakStep, String userTeam) {
+        Stream<ApprovalChange> tieChange = cupTieChangeOf(season, turn, userTie, userTeam);
+        Stream<ApprovalChange> milestone = milestoneRule.ofCupTurn(season.cup(), turn, userTeam).stream();
+        Stream<ApprovalChange> streakChanges = streakStep.changes().stream();
+        return Stream.of(tieChange, milestone, streakChanges)
+                .flatMap(changes -> changes)
+                .toList();
+    }
+
+    private Stream<ApprovalChange> cupTieChangeOf(Season season, CupTurnResult turn, CupTie userTie,
+            String userTeam) {
+        if (isCupFinal(season.cup(), turn)) {
+            return Stream.empty();
+        }
+        return matchRule.ofCupTie(season.league(), userTie, userTeam).stream();
+    }
+
+    private ManagementApproval applyClosing(Season season, List<ApprovalChange> changes, StreakStep streakStep) {
+        ManagementApproval current = season.managementApproval();
+        ManagementApproval applied = current.applying(changes, profile);
+        return applied.withStreaks(streakStep.winningStreak(), streakStep.losingStreak());
+    }
+
+    private ManagementApproval addSeasonEndMilestone(Season season, ManagementApproval approval,
+            String userTeam) {
+        if (!season.isOver() || !everySeriesHasOneGroup(season.league())) {
+            return approval;
+        }
+        SeasonMovements movements = movementPlanner.plan(season);
+        Optional<ApprovalChange> milestone = milestoneRule.ofSeasonEnd(movements, userTeam);
+        return milestone.map(change -> approval.applyingSeasonEnd(change, profile))
+                .orElse(approval);
+    }
+
+    private boolean everySeriesHasOneGroup(League league) {
+        List<String> divisions = league.groups().stream()
+                .map(LeagueGroup::division)
+                .toList();
+        long distinctDivisions = divisions.stream()
+                .distinct()
+                .count();
+        return distinctDivisions == divisions.size();
+    }
+
+    private StreakStep advanceStreak(Season season, MatchOutcome outcome) {
+        ManagementApproval current = season.managementApproval();
+        return streakRule.advance(current, outcome);
+    }
+
+    private MatchOutcome outcomeOfLeagueMatch(MatchResult result, String userTeam) {
+        return matchRule.outcomeOf(result, userTeam);
+    }
+
+    private MatchOutcome outcomeOfCupTie(CupTie tie, String userTeam) {
+        return matchRule.outcomeOf(tie, userTeam);
+    }
+
+    private boolean isCupFinal(Cup cup, CupTurnResult turn) {
+        return turn.turn() == cup.turnCount();
+    }
+
+    private String userTeamOf(Season season) {
+        return season.league().userTeam()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "the season league has no user team to update the approval for"));
+    }
+
+    private void requireClosedRound(Season season) {
+        if (season.closedRoundCount() == 0) {
+            throw new IllegalStateException("the approval is updated after a closed round, but none is closed");
+        }
+    }
+
+    private MatchResult userResultOfLastRound(Season season, String userTeam) {
+        List<List<MatchResult>> closedRounds = season.closedResults();
+        List<MatchResult> lastRound = closedRounds.getLast();
+        return lastRound.stream()
+                .filter(result -> isPlayedBy(result, userTeam))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("the user team " + userTeam
+                        + " has no result in the last closed round"));
+    }
+
+    private CupTurnResult lastClosedCupTurn(Season season) {
+        List<CupTurnResult> closedTurns = season.cup().closedTurns();
+        if (closedTurns.isEmpty()) {
+            throw new IllegalStateException("the approval is updated after a closed cup turn, but none is closed");
+        }
+        return closedTurns.getLast();
+    }
+
+    private Optional<CupTie> userTieOf(CupTurnResult turn, String userTeam) {
+        return turn.ties().stream()
+                .filter(tie -> tie.home().equals(userTeam) || tie.away().equals(userTeam))
+                .findFirst();
+    }
+
+    private boolean isPlayedBy(MatchResult result, String team) {
+        return result.home().equals(team) || result.away().equals(team);
+    }
+}

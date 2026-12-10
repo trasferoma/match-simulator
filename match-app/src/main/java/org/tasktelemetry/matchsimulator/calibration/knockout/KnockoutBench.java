@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
 
-import org.tasktelemetry.matchsimulator.calibration.SquadStrengthMeter;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
@@ -15,6 +14,7 @@ import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResult;
 import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResultReader;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
+import org.tasktelemetry.matchsimulator.league.management.SquadStrengthMeter;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;

@@ -63,12 +63,12 @@ class SeasonRatingsSaveTest {
     }
 
     @Test
-    void theSavedFileIsVersionFourAndWritesTheRatingsInTheOrderOfTheLedger() {
+    void theSavedFileIsVersionFiveAndWritesTheRatingsInTheOrderOfTheLedger() {
         Season season = seasonWithRatings();
 
         JsonNode saved = json.readTree(SeasonSaveRoundTripTest.save(season));
 
-        assertThat(saved.get("formatVersion").intValue()).isEqualTo(4);
+        assertThat(saved.get("formatVersion").intValue()).isEqualTo(5);
         assertThat(saved.get("seasonNumber").intValue()).isEqualTo(SEASON_NUMBER);
         JsonNode ratings = saved.get("ratings");
         assertThat(ratings.size()).isEqualTo(3);

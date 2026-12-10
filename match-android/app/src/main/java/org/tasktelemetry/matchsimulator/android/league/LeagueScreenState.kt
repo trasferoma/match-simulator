@@ -6,6 +6,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
 import org.tasktelemetry.matchsimulator.league.presentation.LineupView
+import org.tasktelemetry.matchsimulator.league.presentation.ManagementView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonReviewView
@@ -64,6 +65,8 @@ sealed interface LeagueScreenState {
     ) : LeagueScreenState
 
     data class Standings(val board: StandingsBoardView, val selectedTable: Int) : LeagueScreenState
+
+    data class Management(val view: ManagementView) : LeagueScreenState
 
     data class CupBoard(
         val board: CupBoardView,

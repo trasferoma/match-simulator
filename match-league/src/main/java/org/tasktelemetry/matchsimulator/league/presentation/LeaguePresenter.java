@@ -59,6 +59,7 @@ public final class LeaguePresenter {
     private final TraitWording traitWording;
     private final SeasonEvolutionPresenter evolutionPresenter;
     private final CupBoardPresenter cupBoardPresenter;
+    private final ManagementPresenter managementPresenter;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
@@ -91,6 +92,7 @@ public final class LeaguePresenter {
         this.traitWording = new TraitWording(leagueMessages, traitLevels);
         this.evolutionPresenter = new SeasonEvolutionPresenter(leagueMessages, roleWording, stars, traitLevels);
         this.cupBoardPresenter = CupBoardPresenter.standard(leagueMessages);
+        this.managementPresenter = ManagementPresenter.standard(leagueMessages);
     }
 
     public static LeaguePresenter italian() {
@@ -157,6 +159,10 @@ public final class LeaguePresenter {
         String userTeamName = userTeamNameOf(season);
         Cup cup = season.cup();
         return cupBoardPresenter.boardOf(cup, userTeamName);
+    }
+
+    public ManagementView management(Season season) {
+        return managementPresenter.viewOf(season);
     }
 
     public SeasonReviewView seasonReview(Season finished) {

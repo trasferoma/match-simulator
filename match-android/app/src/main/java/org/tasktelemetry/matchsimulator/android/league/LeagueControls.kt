@@ -54,6 +54,8 @@ interface LeagueControls : LineupControls {
 
     fun selectTable(index: Int)
 
+    fun openManagement()
+
     fun openCup()
 
     fun selectCupView(mode: CupViewMode)

@@ -11,6 +11,7 @@ import java.util.OptionalInt;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
@@ -32,6 +33,7 @@ public final class Season {
     private Cup cup;
     private LineupDraft userLineup;
     private RatingLedger ratings;
+    private ManagementApproval managementApproval = ManagementApproval.opening();
 
     public Season(League league) {
         this(league, NO_CLOSED_ROUNDS);
@@ -105,6 +107,13 @@ public final class Season {
         return new Season(league, NO_CLOSED_ROUNDS, NO_ABSENCES, scheduledCup, seasonNumber, RatingLedger.EMPTY);
     }
 
+    public static Season started(League league, int seasonNumber, ManagementApproval approval) {
+        Objects.requireNonNull(approval, "season management approval must not be null");
+        Season season = started(league, seasonNumber);
+        season.managementApproval = approval;
+        return season;
+    }
+
     public League league() {
         return league;
     }
@@ -127,6 +136,10 @@ public final class Season {
 
     public RatingLedger ratings() {
         return ratings;
+    }
+
+    public ManagementApproval managementApproval() {
+        return managementApproval;
     }
 
     public OptionalInt pendingCupTurn() {
@@ -185,6 +198,12 @@ public final class Season {
         requireCompleteLineup(draft);
         requireLineupOfTheUserRoster(draft, youthOfNextMatch);
         this.userLineup = draft;
+    }
+
+    public void recordManagementApproval(ManagementApproval approval) {
+        Objects.requireNonNull(approval, "season management approval must not be null");
+        requireUserTeamForManagementApproval();
+        this.managementApproval = approval;
     }
 
     public void closeRound(List<MatchResult> results) {
@@ -330,6 +349,12 @@ public final class Season {
     private void requireUserTeam() {
         if (league.userTeam().isEmpty()) {
             throw new IllegalArgumentException("the season league has no user team to remember a lineup for");
+        }
+    }
+
+    private void requireUserTeamForManagementApproval() {
+        if (league.userTeam().isEmpty()) {
+            throw new IllegalArgumentException("the season league has no user team to record an approval for");
         }
     }
 

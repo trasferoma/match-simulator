@@ -47,7 +47,7 @@ class SeasonCupSaveTest {
     private static final int ROUNDS_CLOSED = 3;
     private static final int ROUNDS_SIMULATED = 3;
     private static final int PREVIOUS_VERSION = 2;
-    private static final int UNKNOWN_FUTURE_VERSION = 5;
+    private static final int UNKNOWN_FUTURE_VERSION = 6;
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final SeasonReader reader = new SeasonReader();
@@ -126,12 +126,12 @@ class SeasonCupSaveTest {
     }
 
     @Test
-    void theSavedFileIsVersionFourAndWritesTheCupCalendarAndTheClosedTurns() {
+    void theSavedFileIsVersionFiveAndWritesTheCupCalendarAndTheClosedTurns() {
         Season season = seasonWithTurnTwoWaiting();
 
         JsonNode saved = json.readTree(SeasonSaveRoundTripTest.save(season));
 
-        assertThat(saved.get("formatVersion").intValue()).isEqualTo(4);
+        assertThat(saved.get("formatVersion").intValue()).isEqualTo(5);
         JsonNode cup = saved.get("cup");
         assertThat(cup.get("turnsAfterRound").size()).isEqualTo(3);
         assertThat(cup.get("closedTurns").size()).isEqualTo(1);
@@ -180,13 +180,13 @@ class SeasonCupSaveTest {
     }
 
     @Test
-    void aPreviousVersionFileIsRewrittenAsVersionFourWithAnEmptyCup() {
+    void aPreviousVersionFileIsRewrittenAsVersionFiveWithAnEmptyCup() {
         ObjectNode save = previousVersionSaveOf(new Season(smallGeneratedLeague()));
         Season resumed = reader.read(new ByteArrayInputStream(json.writeValueAsBytes(save)));
 
         JsonNode rewritten = json.readTree(SeasonSaveRoundTripTest.save(resumed));
 
-        assertThat(rewritten.get("formatVersion").intValue()).isEqualTo(4);
+        assertThat(rewritten.get("formatVersion").intValue()).isEqualTo(5);
         assertThat(rewritten.get("cup").get("turnsAfterRound").size()).isZero();
         assertThat(rewritten.get("cup").get("closedTurns").size()).isZero();
     }

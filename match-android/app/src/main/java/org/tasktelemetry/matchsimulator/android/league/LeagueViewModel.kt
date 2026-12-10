@@ -20,6 +20,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueF
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Management
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchRatingsSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
@@ -138,6 +139,8 @@ class LeagueViewModel(
     override fun openStandings() = enqueue(::openStandingsScreen)
 
     override fun selectTable(index: Int) = enqueue { selectStandingsTable(index) }
+
+    override fun openManagement() = enqueue(::openManagementScreen)
 
     override fun openCup() = enqueue(::openCupScreen)
 
@@ -584,6 +587,15 @@ class LeagueViewModel(
         screen.value = current.copy(selectedTable = index)
     }
 
+    private fun openManagementScreen() {
+        if (screen.value !is Home) {
+            return
+        }
+        val currentSeason = requireSeason()
+        val view = presenter.management(currentSeason)
+        screen.value = Management(view)
+    }
+
     private fun openCupScreen() {
         if (screen.value !is Home) {
             return
@@ -681,7 +693,7 @@ class LeagueViewModel(
             is PlayerSheet -> screen.value = current.returnTo
             is TeamSheet -> screen.value = current.returnTo
             is Lineup -> parkLineupAndShowNextMatch(current)
-            is Standings, is CupBoard, is NextMatch, is RoundFailed, is SeasonSummary -> showHome()
+            is Standings, is Management, is CupBoard, is NextMatch, is RoundFailed, is SeasonSummary -> showHome()
         }
     }
 

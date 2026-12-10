@@ -21,13 +21,15 @@ record SeasonDocument(
         @JsonProperty("userLineup") LineupEntry userLineup,
         @JsonProperty("cup") CupEntry cup,
         @JsonProperty("seasonNumber") Integer seasonNumber,
-        @JsonProperty("ratings") List<RatingEntry> ratings) {
+        @JsonProperty("ratings") List<RatingEntry> ratings,
+        @JsonProperty("managementApproval") ManagementApprovalEntry managementApproval) {
 
-    static final int FORMAT_VERSION = 4;
+    static final int FORMAT_VERSION = 5;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
     static final int FIRST_VERSION_WITH_RATINGS = 4;
+    static final int FIRST_VERSION_WITH_MANAGEMENT = 5;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -157,6 +159,29 @@ record SeasonDocument(
 
         @JsonCreator
         RatingEntry {
+        }
+    }
+
+    record ManagementApprovalEntry(
+            @JsonProperty("valueTenths") Integer valueTenths,
+            @JsonProperty("winningStreak") Integer winningStreak,
+            @JsonProperty("losingStreak") Integer losingStreak,
+            @JsonProperty("lastClosingAppliedTenths") Integer lastClosingAppliedTenths,
+            @JsonProperty("lastClosingChanges") List<ApprovalChangeEntry> lastClosingChanges,
+            @JsonProperty("recentChanges") List<ApprovalChangeEntry> recentChanges) {
+
+        @JsonCreator
+        ManagementApprovalEntry {
+        }
+    }
+
+    record ApprovalChangeEntry(
+            @JsonProperty("reason") String reason,
+            @JsonProperty("deltaTenths") Integer deltaTenths,
+            @JsonProperty("arguments") List<String> arguments) {
+
+        @JsonCreator
+        ApprovalChangeEntry {
         }
     }
 }

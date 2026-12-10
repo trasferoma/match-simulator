@@ -1,0 +1,421 @@
+package org.tasktelemetry.matchsimulator.league.management;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.tasktelemetry.matchsimulator.league.management.ManagementSeasons.ALPHA;
+import static org.tasktelemetry.matchsimulator.league.management.ManagementSeasons.BRAVO;
+import static org.tasktelemetry.matchsimulator.league.management.ManagementSeasons.CHARLIE;
+import static org.tasktelemetry.matchsimulator.league.management.ManagementSeasons.DELTA;
+import static org.tasktelemetry.matchsimulator.league.management.ManagementSeasons.ECHO;
+import static org.tasktelemetry.matchsimulator.league.management.ManagementSeasons.ROUNDS_OF_THE_SEASON;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
+import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
+import org.tasktelemetry.matchsimulator.league.transition.MovementPlanner;
+
+class ManagementApprovalUpdaterTest {
+
+    private static final int EARLY_JUDGING_ROUNDS = 1;
+    private static final int STREAK_OF_TWO = 2;
+    private static final int DEFAULT_STREAK = 4;
+    private static final int DEFAULT_DROP_LIMIT = 100;
+    private static final int DEFAULT_RECENT_CHANGES_KEPT = 6;
+    private static final int RELEGATION_TENTHS = -150;
+    private static final int PROMOTION_TENTHS = 120;
+    private static final int CUP_WON_TENTHS = 80;
+    private static final int CUP_FINAL_REACHED_TENTHS = 50;
+
+    private final List<String> alphaFirst = List.of(ALPHA, BRAVO, CHARLIE, DELTA);
+    private final List<String> alphaLast = List.of(BRAVO, CHARLIE, DELTA, ALPHA);
+
+    @Test
+    void afterARoundItGathersMatchStreakAndStandingsAndKeepsThemAllWithTheTotal() {
+        ManagementApprovalUpdater updater = updaterWith(profileWith(DEFAULT_DROP_LIMIT,
+                DEFAULT_RECENT_CHANGES_KEPT, STREAK_OF_TWO));
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval oneWinInARow = ManagementApproval.opening().withStreaks(1, 0);
+        Season season = roundsSeason(league, 2, alphaFirst, oneWinInARow);
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        List<ApprovalChange> changes = approval.lastClosingChanges();
+        assertThat(changes).extracting(ApprovalChange::reason)
+                .containsExactly(ApprovalReason.MATCH_WON, ApprovalReason.WIN_STREAK,
+                        ApprovalReason.STANDINGS_ON_TARGET);
+        assertThat(changes.get(0).deltaTenths()).isPositive();
+        assertThat(changes.get(1)).isEqualTo(new ApprovalChange(ApprovalReason.WIN_STREAK, 30, List.of("2")));
+        assertThat(changes.get(2)).isEqualTo(new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 3,
+                List.of("1", "1")));
+        int total = totalOf(changes);
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(total);
+        assertThat(approval.valueTenths()).isEqualTo(500 + total);
+        assertThat(approval.winningStreak()).isZero();
+        assertThat(approval.losingStreak()).isZero();
+    }
+
+    @Test
+    void aDropBeyondTheLimitIsCutButTheTotalKeptIsTheAppliedOne() {
+        int dropLimit = 20;
+        ManagementApprovalUpdater updater = updaterWith(profileWith(dropLimit, DEFAULT_RECENT_CHANGES_KEPT,
+                STREAK_OF_TWO));
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval oneLossInARow = ManagementApproval.opening().withStreaks(0, 1);
+        Season season = roundsSeason(league, 2, alphaLast, oneLossInARow);
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        List<ApprovalChange> changes = approval.lastClosingChanges();
+        assertThat(changes).extracting(ApprovalChange::reason)
+                .containsExactly(ApprovalReason.MATCH_LOST, ApprovalReason.LOSS_STREAK,
+                        ApprovalReason.STANDINGS_BELOW_TARGET);
+        assertThat(totalOf(changes)).isLessThan(-dropLimit);
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(-dropLimit);
+        assertThat(approval.valueTenths()).isEqualTo(500 - dropLimit);
+    }
+
+    @Test
+    void theNextClosingMovesThePreviousOnesAmongTheEarlierChanges() {
+        ManagementApprovalUpdater updater = updaterWith(profileWith(DEFAULT_DROP_LIMIT,
+                DEFAULT_RECENT_CHANGES_KEPT, STREAK_OF_TWO));
+
+        List<ManagementApproval> closings = threeClosingsOfAlphaWinning(updater);
+
+        ManagementApproval first = closings.get(0);
+        ManagementApproval second = closings.get(1);
+        ManagementApproval third = closings.get(2);
+        assertThat(third.recentChanges()).containsExactlyElementsOf(
+                concat(first.lastClosingChanges(), second.lastClosingChanges()));
+        assertThat(third.lastClosingChanges()).extracting(ApprovalChange::reason)
+                .containsExactly(ApprovalReason.MATCH_WON, ApprovalReason.STANDINGS_ON_TARGET);
+    }
+
+    @Test
+    void theEarlierChangesAreCutToTheConfiguredNumber() {
+        ManagementApprovalUpdater updater = updaterWith(profileWith(DEFAULT_DROP_LIMIT, 1, STREAK_OF_TWO));
+
+        List<ManagementApproval> closings = threeClosingsOfAlphaWinning(updater);
+
+        ManagementApproval second = closings.get(1);
+        ManagementApproval third = closings.get(2);
+        ApprovalChange lastOfTheSecond = second.lastClosingChanges().getLast();
+        assertThat(third.recentChanges()).containsExactly(lastOfTheSecond);
+    }
+
+    @Test
+    void afterTheLastRoundAPromotionIsAddedOnceAndWithoutLimit() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.twoSeriesLeague(ECHO);
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, ManagementSeasons.twoSeriesTableInRatingOrder(),
+                ManagementApproval.opening());
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        List<ApprovalChange> changes = approval.lastClosingChanges();
+        ApprovalChange promotion = new ApprovalChange(ApprovalReason.PROMOTION, PROMOTION_TENTHS, List.of("A"));
+        assertThat(changes.getLast()).isEqualTo(promotion);
+        assertThat(changes).filteredOn(change -> change.reason() == ApprovalReason.PROMOTION).hasSize(1);
+        int total = totalOf(changes);
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(total);
+        assertThat(approval.valueTenths()).isEqualTo(500 + total);
+    }
+
+    @Test
+    void afterTheLastRoundARelegationIsNotHeldBackByTheDropLimit() {
+        int dropLimit = 1;
+        ManagementApprovalUpdater updater = updaterWith(profileWith(dropLimit, DEFAULT_RECENT_CHANGES_KEPT,
+                DEFAULT_STREAK));
+        League league = ManagementSeasons.twoSeriesLeague(DELTA);
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, ManagementSeasons.twoSeriesTableInRatingOrder(),
+                ManagementApproval.opening());
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        List<ApprovalChange> changes = approval.lastClosingChanges();
+        ApprovalChange relegation = new ApprovalChange(ApprovalReason.RELEGATION, RELEGATION_TENTHS, List.of("B"));
+        assertThat(changes.getLast()).isEqualTo(relegation);
+        List<ApprovalChange> roundChanges = changes.subList(0, changes.size() - 1);
+        assertThat(totalOf(roundChanges)).isLessThan(-dropLimit);
+        int expectedApplied = -dropLimit + RELEGATION_TENTHS;
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(expectedApplied);
+        assertThat(approval.valueTenths()).isEqualTo(500 + expectedApplied);
+    }
+
+    @Test
+    void afterTheLastRoundATeamThatStaysGetsNeitherPromotionNorRelegation() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.twoSeriesLeague(BRAVO);
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, ManagementSeasons.twoSeriesTableInRatingOrder(),
+                ManagementApproval.opening());
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        assertThat(approval.lastClosingChanges()).extracting(ApprovalChange::reason)
+                .doesNotContain(ApprovalReason.PROMOTION, ApprovalReason.RELEGATION);
+    }
+
+    @Test
+    void aLeagueOfASingleSeriesHasNeitherPromotionNorRelegation() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(DELTA);
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, alphaFirst, ManagementApproval.opening());
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        assertThat(approval.lastClosingChanges()).extracting(ApprovalChange::reason)
+                .doesNotContain(ApprovalReason.PROMOTION, ApprovalReason.RELEGATION);
+    }
+
+    @Test
+    void aSeriesWithMoreThanOneGroupHasNoMovementsSoNoPromotionNorRelegation() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.oneSeriesOfTwoGroupsLeague(DELTA);
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, ManagementSeasons.twoSeriesTableInRatingOrder(),
+                ManagementApproval.opening());
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        assertThat(approval.lastClosingChanges()).extracting(ApprovalChange::reason)
+                .doesNotContain(ApprovalReason.PROMOTION, ApprovalReason.RELEGATION);
+    }
+
+    @Test
+    void aWonSemifinalGivesTheMatchTheFinalReachedAndTheStreak() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval threeWinsInARow = ManagementApproval.opening().withStreaks(DEFAULT_STREAK - 1, 0);
+        Season season = cupSeason(league, 2, List.of(ManagementSeasons.semifinals(ALPHA, BRAVO)),
+                threeWinsInARow);
+
+        ManagementApproval approval = updater.afterCupTurn(season);
+
+        List<ApprovalChange> changes = approval.lastClosingChanges();
+        assertThat(changes).extracting(ApprovalChange::reason)
+                .containsExactly(ApprovalReason.CUP_TIE_WON, ApprovalReason.CUP_FINAL_REACHED,
+                        ApprovalReason.WIN_STREAK);
+        assertThat(changes.get(0).deltaTenths()).isPositive();
+        assertThat(changes.get(1).deltaTenths()).isEqualTo(CUP_FINAL_REACHED_TENTHS);
+        assertThat(changes.get(2).deltaTenths()).isEqualTo(30);
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(totalOf(changes));
+        assertThat(approval.winningStreak()).isZero();
+    }
+
+    @Test
+    void aWonFinalGivesOnlyTheCupWonWithNoMatchChange() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        List<CupTurnResult> turns = List.of(ManagementSeasons.semifinals(ALPHA, BRAVO),
+                ManagementSeasons.cupFinal(ALPHA, BRAVO, ALPHA));
+        Season season = cupSeason(league, 5, turns, ManagementApproval.opening());
+
+        ManagementApproval approval = updater.afterCupTurn(season);
+
+        ApprovalChange cupWon = new ApprovalChange(ApprovalReason.CUP_WON, CUP_WON_TENTHS, List.of());
+        assertThat(approval.lastClosingChanges()).containsExactly(cupWon);
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(CUP_WON_TENTHS);
+        assertThat(approval.valueTenths()).isEqualTo(500 + CUP_WON_TENTHS);
+        assertThat(approval.winningStreak()).isEqualTo(1);
+    }
+
+    @Test
+    void aLostFinalGivesNothingButStillCountsForTheStreak() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        List<CupTurnResult> turns = List.of(ManagementSeasons.semifinals(ALPHA, BRAVO),
+                ManagementSeasons.cupFinal(ALPHA, BRAVO, BRAVO));
+        Season season = cupSeason(league, 5, turns, ManagementApproval.opening());
+
+        ManagementApproval approval = updater.afterCupTurn(season);
+
+        assertThat(approval.lastClosingChanges()).isEmpty();
+        assertThat(approval.lastClosingAppliedTenths()).isZero();
+        assertThat(approval.valueTenths()).isEqualTo(500);
+        assertThat(approval.losingStreak()).isEqualTo(1);
+    }
+
+    @Test
+    void aLostCupTieGivesTheMatchChangeWithTheOpponent() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        Season season = cupSeason(league, 2, List.of(ManagementSeasons.semifinals(DELTA, BRAVO)),
+                ManagementApproval.opening());
+
+        ManagementApproval approval = updater.afterCupTurn(season);
+
+        List<ApprovalChange> changes = approval.lastClosingChanges();
+        assertThat(changes).hasSize(1);
+        assertThat(changes.getFirst().reason()).isEqualTo(ApprovalReason.CUP_TIE_LOST);
+        assertThat(changes.getFirst().arguments()).containsExactly(DELTA);
+        assertThat(approval.losingStreak()).isEqualTo(1);
+    }
+
+    @Test
+    void aTeamThatPassesTheTurnWithoutPlayingLeavesTheApprovalUnchanged() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval twoWinsInARow = ManagementApproval.opening().withStreaks(2, 0);
+        CupTurnResult turnWithByes = ManagementSeasons.semifinalsWithByes(BRAVO, List.of(ALPHA, DELTA));
+        Season season = cupSeason(league, 2, List.of(turnWithByes), twoWinsInARow);
+
+        ManagementApproval approval = updater.afterCupTurn(season);
+
+        assertThat(approval).isEqualTo(twoWinsInARow);
+    }
+
+    @Test
+    void aTeamAlreadyEliminatedLeavesTheApprovalUnchanged() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval oneLossInARow = ManagementApproval.opening().withStreaks(0, 1);
+        List<CupTurnResult> turns = List.of(ManagementSeasons.semifinals(DELTA, BRAVO),
+                ManagementSeasons.cupFinal(DELTA, BRAVO, BRAVO));
+        Season season = cupSeason(league, 5, turns, oneLossInARow);
+
+        ManagementApproval approval = updater.afterCupTurn(season);
+
+        assertThat(approval).isEqualTo(oneLossInARow);
+    }
+
+    @Test
+    void theStreakCountsLeagueAndCupInTheOrderTheyWereClosed() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        Season afterFirstRound = roundsSeason(league, 1, alphaFirst, ManagementApproval.opening());
+        ManagementApproval afterOneWin = updater.afterRound(afterFirstRound);
+        Season afterSecondRound = roundsSeason(league, 2, alphaFirst, afterOneWin);
+        ManagementApproval afterTwoWins = updater.afterRound(afterSecondRound);
+        List<CupTurnResult> semifinal = List.of(ManagementSeasons.semifinals(ALPHA, BRAVO));
+        Season afterTheSemifinal = cupSeason(league, 2, semifinal, afterTwoWins);
+
+        ManagementApproval afterThreeWins = updater.afterCupTurn(afterTheSemifinal);
+
+        assertThat(afterOneWin.winningStreak()).isEqualTo(1);
+        assertThat(afterTwoWins.winningStreak()).isEqualTo(2);
+        assertThat(afterThreeWins.winningStreak()).isEqualTo(3);
+    }
+
+    @Test
+    void aLeagueWithoutAUserTeamIsRejected() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeagueWithoutUser();
+        Season afterARound = ManagementSeasons.afterRounds(league, 1, alphaFirst);
+        List<CupTurnResult> semifinal = List.of(ManagementSeasons.semifinals(ALPHA, BRAVO));
+        Season afterACupTurn = ManagementSeasons.afterRoundsAndCupTurns(league, 2, alphaFirst, semifinal);
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> updater.afterRound(afterARound))
+                .withMessageContaining("user team");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> updater.afterCupTurn(afterACupTurn))
+                .withMessageContaining("user team");
+    }
+
+    @Test
+    void withoutAClosedRoundOrCupTurnThereIsNothingToUpdateFrom() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        Season noRound = ManagementSeasons.afterRounds(league, 0, alphaFirst);
+
+        assertThatIllegalStateException().isThrownBy(() -> updater.afterRound(noRound));
+        assertThatIllegalStateException().isThrownBy(() -> updater.afterCupTurn(noRound));
+    }
+
+    @Test
+    void theSameSeasonGivesTheSameApprovalAndIsNotModified() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        Season season = roundsSeason(league, 2, alphaFirst, ManagementApproval.opening());
+
+        ManagementApproval first = updater.afterRound(season);
+        ManagementApproval second = updater.afterRound(season);
+
+        assertThat(first).isEqualTo(second);
+        assertThat(season.managementApproval()).isEqualTo(ManagementApproval.opening());
+    }
+
+    @Test
+    void theCollaboratorsAreRequired() {
+        ManagementProfile profile = ManagementProfile.defaults();
+        MatchApprovalRule matchRule = matchRuleOf(profile);
+        StandingsApprovalRule standingsRule = standingsRuleOf(profile);
+        StreakApprovalRule streakRule = new StreakApprovalRule(profile.streak());
+        MilestoneApprovalRule milestoneRule = new MilestoneApprovalRule(profile.milestones());
+        MovementPlanner planner = new MovementPlanner();
+
+        assertThatNullPointerException().isThrownBy(() -> new ManagementApprovalUpdater(profile, null,
+                standingsRule, streakRule, milestoneRule, planner));
+        assertThatNullPointerException().isThrownBy(() -> ManagementApprovalUpdater.standard().afterRound(null));
+    }
+
+    private List<ManagementApproval> threeClosingsOfAlphaWinning(ManagementApprovalUpdater updater) {
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        Season afterRound1 = roundsSeason(league, 1, alphaFirst, ManagementApproval.opening());
+        ManagementApproval first = updater.afterRound(afterRound1);
+        Season afterRound2 = roundsSeason(league, 2, alphaFirst, first);
+        ManagementApproval second = updater.afterRound(afterRound2);
+        Season afterRound3 = roundsSeason(league, 3, alphaFirst, second);
+        ManagementApproval third = updater.afterRound(afterRound3);
+        return List.of(first, second, third);
+    }
+
+    private Season roundsSeason(League league, int closedRounds, List<String> table, ManagementApproval approval) {
+        Season season = ManagementSeasons.afterRounds(league, closedRounds, table);
+        return ManagementSeasons.withApproval(season, approval);
+    }
+
+    private Season cupSeason(League league, int closedRounds, List<CupTurnResult> turns,
+            ManagementApproval approval) {
+        Season season = ManagementSeasons.afterRoundsAndCupTurns(league, closedRounds, alphaFirst, turns);
+        return ManagementSeasons.withApproval(season, approval);
+    }
+
+    private int totalOf(List<ApprovalChange> changes) {
+        return changes.stream()
+                .mapToInt(ApprovalChange::deltaTenths)
+                .sum();
+    }
+
+    private List<ApprovalChange> concat(List<ApprovalChange> first, List<ApprovalChange> second) {
+        List<ApprovalChange> all = new ArrayList<>(first);
+        all.addAll(second);
+        return all;
+    }
+
+    private ManagementProfile profileWith(int dropLimitTenths, int recentChangesKept, int streakLength) {
+        ManagementProfile defaults = ManagementProfile.defaults();
+        ApprovalScaleProfile scale = new ApprovalScaleProfile(500, 0, 1000, dropLimitTenths,
+                List.of(200, 400, 600, 800), recentChangesKept);
+        StandingsImpactProfile standings = new StandingsImpactProfile(EARLY_JUDGING_ROUNDS, 1, 1, -10, 3, 8);
+        StreakProfile streak = new StreakProfile(streakLength, 30, -30);
+        return new ManagementProfile(scale, defaults.matchImpact(), standings, streak, defaults.milestones());
+    }
+
+    private ManagementApprovalUpdater updaterWith(ManagementProfile profile) {
+        MatchApprovalRule matchRule = matchRuleOf(profile);
+        StandingsApprovalRule standingsRule = standingsRuleOf(profile);
+        StreakApprovalRule streakRule = new StreakApprovalRule(profile.streak());
+        MilestoneApprovalRule milestoneRule = new MilestoneApprovalRule(profile.milestones());
+        MovementPlanner planner = new MovementPlanner();
+        return new ManagementApprovalUpdater(profile, matchRule, standingsRule, streakRule, milestoneRule,
+                planner);
+    }
+
+    private MatchApprovalRule matchRuleOf(ManagementProfile profile) {
+        MatchImpactProfile matchImpact = profile.matchImpact();
+        ExpectedResultModel expectedResultModel = new ExpectedResultModel(matchImpact);
+        return new MatchApprovalRule(new SquadStrengthMeter(), expectedResultModel, matchImpact);
+    }
+
+    private StandingsApprovalRule standingsRuleOf(ManagementProfile profile) {
+        ExpectedPositionRanker ranker = ExpectedPositionRanker.standard();
+        StandingsCalculator calculator = new StandingsCalculator();
+        return new StandingsApprovalRule(ranker, calculator, profile.standingsImpact());
+    }
+}

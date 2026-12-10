@@ -20,6 +20,8 @@ import org.tasktelemetry.matchsimulator.league.availability.TeamIncident;
 import org.tasktelemetry.matchsimulator.league.cup.CupDraw;
 import org.tasktelemetry.matchsimulator.league.cup.CupDrawer;
 import org.tasktelemetry.matchsimulator.league.cup.CupTieReader;
+import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
+import org.tasktelemetry.matchsimulator.league.management.ManagementApprovalUpdater;
 import org.tasktelemetry.matchsimulator.league.model.CupTie;
 import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
@@ -52,6 +54,7 @@ public final class LeagueSimulator {
     private final CupDrawer cupDrawer;
     private final CupTieReader cupTieReader = CupTieReader.standard();
     private final IncidentAttributor incidentAttributor = new IncidentAttributor();
+    private final ManagementApprovalUpdater approvalUpdater = ManagementApprovalUpdater.standard();
 
     public LeagueSimulator(
             MatchPreparation preparation,
@@ -170,6 +173,7 @@ public final class LeagueSimulator {
         List<MatchRatings> ratings = ratingsOf(played);
         Absences updatedAbsences = recordAbsences(season, round, incidents);
         closeRoundWith(season, results, updatedAbsences, ratings);
+        updateApprovalAfterRound(season);
     }
 
     private void simulateWaitingCupTurn(Season season) {
@@ -228,6 +232,7 @@ public final class LeagueSimulator {
         }
         CupTurnResult result = new CupTurnResult(draw.turn(), ties, draw.byes());
         season.closeCupTurn(result);
+        updateApprovalAfterCupTurn(season);
     }
 
     private CupTie tieOf(Season season, CupDraw draw, int tieIndex, List<CupTie> playedTies) {
@@ -292,6 +297,26 @@ public final class LeagueSimulator {
     private void closeRoundWith(Season season, List<MatchResult> results, Absences absences,
             List<MatchRatings> ratings) {
         season.closeRound(results, absences, ratings);
+    }
+
+    private void updateApprovalAfterRound(Season season) {
+        if (!hasUserTeam(season)) {
+            return;
+        }
+        ManagementApproval approval = approvalUpdater.afterRound(season);
+        season.recordManagementApproval(approval);
+    }
+
+    private void updateApprovalAfterCupTurn(Season season) {
+        if (!hasUserTeam(season)) {
+            return;
+        }
+        ManagementApproval approval = approvalUpdater.afterCupTurn(season);
+        season.recordManagementApproval(approval);
+    }
+
+    private boolean hasUserTeam(Season season) {
+        return season.league().userTeam().isPresent();
     }
 
     private List<MatchRatings> ratingsOf(List<SimulatedFixture> played) {

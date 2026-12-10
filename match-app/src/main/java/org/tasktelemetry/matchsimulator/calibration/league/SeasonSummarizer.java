@@ -3,9 +3,9 @@ package org.tasktelemetry.matchsimulator.calibration.league;
 import java.util.List;
 import java.util.Objects;
 
-import org.tasktelemetry.matchsimulator.calibration.SquadStrengthMeter;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
+import org.tasktelemetry.matchsimulator.league.management.SquadStrengthMeter;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.CupDecision;
 import org.tasktelemetry.matchsimulator.league.model.CupTie;

@@ -1,4 +1,4 @@
-package org.tasktelemetry.matchsimulator.calibration;
+package org.tasktelemetry.matchsimulator.league.management;
 
 import java.util.Comparator;
 import java.util.List;

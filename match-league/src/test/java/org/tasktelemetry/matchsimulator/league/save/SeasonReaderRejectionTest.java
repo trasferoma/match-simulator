@@ -27,10 +27,10 @@ class SeasonReaderRejectionTest {
 
     @Test
     void anUnknownVersionIsRefusedNamingTheVersion() {
-        InvalidSaveFileException exception = refusedAfter(save -> save.put("formatVersion", 5));
+        InvalidSaveFileException exception = refusedAfter(save -> save.put("formatVersion", 6));
 
         assertThat(exception.problem()).isEqualTo(SaveFileProblem.UNKNOWN_VERSION);
-        assertThat(exception.getMessage()).contains("versione 5");
+        assertThat(exception.getMessage()).contains("versione 6");
     }
 
     @Test

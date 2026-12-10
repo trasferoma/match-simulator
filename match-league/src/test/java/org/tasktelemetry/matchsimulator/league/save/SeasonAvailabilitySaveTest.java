@@ -96,7 +96,7 @@ class SeasonAvailabilitySaveTest {
 
         JsonNode saved = json.readTree(SeasonSaveRoundTripTest.save(season));
 
-        assertThat(saved.get("formatVersion").intValue()).isEqualTo(4);
+        assertThat(saved.get("formatVersion").intValue()).isEqualTo(5);
         assertThat(saved.get("absences").size()).isEqualTo(2);
         assertThat(saved.get("userLineup").get("formation").asString()).isEqualTo("4-4-2");
         int rememberedLetters = season.userLineup().orElseThrow().letters().size();
@@ -127,7 +127,7 @@ class SeasonAvailabilitySaveTest {
 
         JsonNode rewritten = json.readTree(SeasonSaveRoundTripTest.save(resumed));
 
-        assertThat(rewritten.get("formatVersion").intValue()).isEqualTo(4);
+        assertThat(rewritten.get("formatVersion").intValue()).isEqualTo(5);
         assertThat(rewritten.get("absences").size()).isZero();
         assertThat(rewritten.has("userLineup")).isFalse();
     }

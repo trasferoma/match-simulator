@@ -72,6 +72,7 @@
     <string name="league_season_end">Fine stagione</string>
     <string name="league_new_season">Nuova stagione</string>
     <string name="league_standings">Classifica</string>
+    <string name="league_management">Dirigenza</string>
     <string name="league_cup">Coppa</string>
     <string name="league_cup_empty_slot">?</string>
     <string name="league_squad">La squadra</string>

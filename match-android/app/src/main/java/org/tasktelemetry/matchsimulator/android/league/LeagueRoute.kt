@@ -48,6 +48,7 @@ private fun LeagueScreen(
         is LeagueScreenState.ChoosingTeam -> LeagueTeamChoiceScreen(state, controls)
         is LeagueScreenState.Home -> LeagueHomeScreen(state, controls)
         is LeagueScreenState.Standings -> StandingsScreen(state, controls)
+        is LeagueScreenState.Management -> ManagementScreen(state, controls)
         is LeagueScreenState.CupBoard -> CupScreen(state, controls)
         is LeagueScreenState.TeamSheet -> SquadScreen(state, controls)
         is LeagueScreenState.PlayerSheet -> PlayerDetailScreen(state.player, controls)
