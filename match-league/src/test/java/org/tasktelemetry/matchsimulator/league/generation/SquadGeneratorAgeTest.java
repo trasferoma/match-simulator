@@ -33,28 +33,31 @@ class SquadGeneratorAgeTest {
     private static final AgeProfile NO_AGE_EFFECT = new AgeProfile(17, 36, 26, 31, 0, 0);
 
     private static final List<String> BUNDLED_FIRST_TEAM_NAMES = List.of(
-            "Emminster Wasps", "Talbothays Corsairs", "Sicilia Kestrels");
+            "Emminster Wasps", "Sariola Pumas", "Thrinacia Yachts");
     private static final List<String> BUNDLED_FIRST_COACH_NAMES = List.of(
-            "Luciano Sbarbaro", "Aldo Manfredoni", "Giulio Fabrelli");
+            "Luciano Sbarbaro", "Gaetano Giovannini", "Yuri Barolizzi");
     private static final List<List<String>> BUNDLED_FIRST_PLAYER_NAMES = List.of(
             List.of("Flavio Grimaldesi", "Daniele Fiorsanti", "Raffaele Valentinelli",
                     "Cesare Cortesani", "Emanuele Spadolini", "Tommaso Lucarossi",
                     "Damiano Viscardesi", "Lorenzo Pellegrinesi", "Arturo Tamburini",
                     "Marco Valentinelli", "Oscar Tamburini", "Andrea Manfredoni",
                     "Giulio Fioravesi", "Renato Nespolini", "Luca Rossiglioni", "Renato Aldrovani",
-                    "Oreste Salvetrini", "Filippo Montecorvi"),
-            List.of("Zeno Zambelloni", "Carlo Orsatelli", "Gabriele Paolinesi",
-                    "Matteo Pellegrinesi", "Davide Nespolini", "Ugo Marcovicchi",
-                    "Nicola Alberici", "Edoardo Calvarano", "Carlo Landriani", "Mauro Dellamora",
-                    "Emanuele Orsatelli", "Guido Lucarossi", "Dino Fabrelli",
-                    "Vincenzo Ricciardesi", "Giulio Dalmonte", "Mario Bellandi",
-                    "Sergio Lanfrancoli", "Rocco Lanfrancoli"),
-            List.of("Adriano Ercolasi", "Vincenzo Marcovicchi", "Enrico Fabrelli",
-                    "Giorgio Sannazzari", "Zeno Garbinelli", "Mario Vergaroli",
-                    "Cesare Salvetrini", "Sandro Brunamonti", "Ugo Fioravesi", "Luca Sartoretti",
-                    "Angelo Dondoli", "Cesare Fornaroli", "Edoardo Vergaroli",
-                    "Emanuele Tonnarelli", "Livio Vannoncini", "Massimo Fiorsanti",
-                    "Mauro Rossiglioni", "Antonio Torricolli"));
+                    "Oreste Salvetrini", "Filippo Montecorvi", "Daniele Viscardesi",
+                    "Ugo Dellamora", "Lorenzo Dalmonte"),
+            List.of("Cesare Mastrangeli", "Flavio Nardolini", "Marco Lazzarotti",
+                    "Bruno Cavallesi", "Roberto Fioravesi", "Edoardo Cavallesi",
+                    "Flavio Rossiglioni", "Michele Giovannini", "Vincenzo Novaresi", "Oscar Alberici",
+                    "Livio Tamburini", "Michele Landriani", "Yuri Abbadessa",
+                    "Valerio Bellandi", "Nicola Viscardesi", "Filippo Rinaldesi",
+                    "Ettore Dalmonte", "Corrado Pallavicci", "Aldo Ercolasi",
+                    "Ettore Cortesani", "Dario Spadolini"),
+            List.of("Riccardo Calvarano", "Gabriele Bellandi", "Edoardo Landriani",
+                    "Filippo Manfredoni", "Giulio Ricciardesi", "Oreste Grimaldesi",
+                    "Sandro Landriani", "Franco Fornaroli", "Giulio Domenicali", "Leonardo Brandolini",
+                    "Luciano Carraresi", "Leonardo Tamburini", "Massimo Abbadessa",
+                    "Ugo Paolinesi", "Marco Sbarbaro", "Davide Garbinelli",
+                    "Stefano Pellegrinesi", "Ivan Ercolasi", "Livio Fabrelli",
+                    "Dario Fioravesi", "Ugo Quintavalle"));
 
     private final RoleProfiles profiles = RoleProfiles.defaults();
     private final SquadGenerator generator = new SquadGenerator(VARIATION, profiles, DEFAULT_AGE);
@@ -334,7 +337,7 @@ class SquadGeneratorAgeTest {
     private LeagueProfile profileWith(AgeProfile ageProfile) {
         LeagueProfile defaults = LeagueProfile.defaults();
         return new LeagueProfile(defaults.divisions(), defaults.individualVariation(), defaults.minimumCoachReading(),
-                defaults.maximumCoachReading(), ageProfile);
+                defaults.maximumCoachReading(), ageProfile, defaults.talents());
     }
 
     private List<Squad> squadsOf(League league) {

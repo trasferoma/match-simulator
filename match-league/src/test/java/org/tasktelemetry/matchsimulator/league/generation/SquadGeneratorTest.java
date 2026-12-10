@@ -28,7 +28,9 @@ class SquadGeneratorTest {
             Role.GOALKEEPER,
             Role.DEFENDER, Role.DEFENDER,
             Role.MIDFIELDER, Role.MIDFIELDER,
-            Role.FORWARD, Role.FORWARD);
+            Role.FORWARD, Role.FORWARD,
+            Role.DEFENDER, Role.DEFENDER,
+            Role.MIDFIELDER);
 
     private final AgeProfile noAgeEffect = new AgeProfile(17, 36, 26, 31, 0, 0);
     private final RoleProfiles profiles = RoleProfiles.defaults();
@@ -101,12 +103,12 @@ class SquadGeneratorTest {
 
     @Test
     void aRosterWithTheWrongNumberOfNamesIsRejected() {
-        List<String> seventeenNames = playerNames().subList(0, SquadGenerator.ROSTER_SIZE - 1);
+        List<String> oneNameShort = playerNames().subList(0, SquadGenerator.ROSTER_SIZE - 1);
 
-        assertThatThrownBy(() -> new SquadSpecification("Rovers", "Mister", 65, seventeenNames, 60))
+        assertThatThrownBy(() -> new SquadSpecification("Rovers", "Mister", 65, oneNameShort, 60))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("18")
-                .hasMessageContaining("17");
+                .hasMessageContaining(String.valueOf(SquadGenerator.ROSTER_SIZE))
+                .hasMessageContaining(String.valueOf(SquadGenerator.ROSTER_SIZE - 1));
     }
 
     @Test

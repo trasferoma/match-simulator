@@ -19,6 +19,6 @@
 
 
 mercato
-le partite di coppa forniscono una entrata extra crescente
+classifica marcatori da un bonus al giocatore e al suo valore, aumenta la dirigenza
 
 

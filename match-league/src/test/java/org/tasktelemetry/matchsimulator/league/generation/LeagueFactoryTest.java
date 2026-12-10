@@ -56,7 +56,7 @@ class LeagueFactoryTest {
     }
 
     @Test
-    void everyRosterHasEighteenPlayersWithDistinctNames() {
+    void everyRosterHasTwentyOnePlayersWithDistinctNames() {
         League league = factory.generated(SEED);
 
         for (LeagueTeam team : allTeams(league)) {
@@ -162,14 +162,14 @@ class LeagueFactoryTest {
         LeagueGroup first = league.groups().get(0);
         List<Fixture> firstRound = first.calendar().fixturesOf(1);
 
-        assertThat(first.teamNames()).startsWith("Emminster Wasps", "Talbothays Corsairs", "Sicilia Kestrels");
-        assertThat(first.teamNames()).endsWith("Delos Scouts", "Ardea Bulls");
+        assertThat(first.teamNames()).startsWith("Emminster Wasps", "Sariola Pumas", "Thrinacia Yachts");
+        assertThat(first.teamNames()).endsWith("Mycenae Templars", "Antium Chiefs");
         assertThat(firstRound).startsWith(
-                new Fixture("Sariola Miners", "Forres Navigators"),
-                new Fixture("Blefuscu Quasars", "Delos Scouts"));
+                new Fixture("Caerleon Rebels", "Budmouth Pelicans"),
+                new Fixture("Agincourt Legends", "Mycenae Templars"));
         assertThat(firstRound).endsWith(
-                new Fixture("Logres Travelers", "Talbothays Corsairs"),
-                new Fixture("Emminster Wasps", "Ardea Bulls"));
+                new Fixture("Lyrnessus Kestrels", "Sariola Pumas"),
+                new Fixture("Emminster Wasps", "Antium Chiefs"));
     }
 
     @Test

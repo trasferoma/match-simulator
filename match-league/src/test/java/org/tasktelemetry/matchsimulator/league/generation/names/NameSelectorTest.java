@@ -9,11 +9,12 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
+import org.tasktelemetry.matchsimulator.league.generation.SquadGenerator;
 
 class NameSelectorTest {
 
     private static final int TEAMS_IN_A_LEAGUE = 60;
-    private static final int PLAYERS_IN_A_SQUAD = 18;
+    private static final int PLAYERS_IN_A_SQUAD = SquadGenerator.ROSTER_SIZE;
 
     private final NameCatalog standardCatalog = NameCatalogReader.standard().read();
 

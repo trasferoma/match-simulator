@@ -86,7 +86,7 @@ class AvailabilitySimulationTest {
         League league = leagueOfSix();
         Fixture fixture = fixturesOfRound(league, 1).get(0);
         Squad roster = league.teamNamed(fixture.home()).squad();
-        Absences absences = absentUntilTheEnd(Absences.none(), roster, 1, 3, 3, 2);
+        Absences absences = absentUntilTheEnd(Absences.none(), roster, 1, 5, 4, 2);
         Season season = new Season(league, List.of(), absences);
 
         FixtureSides sides = assembleSides(season, 1, fixture);
@@ -95,7 +95,7 @@ class AvailabilitySimulationTest {
         List<Player> unavailable = sides.home().matchSquad().unavailable();
         List<Player> youth = sides.home().youth();
         Team fielded = prepared.home();
-        assertThat(unavailable).hasSize(9);
+        assertThat(unavailable).hasSize(12);
         assertThat(youth).hasSize(6);
         List<Player> fieldedPlayers = new ArrayList<>(fielded.starters());
         fieldedPlayers.addAll(fielded.bench());

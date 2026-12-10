@@ -80,14 +80,14 @@ class TalentAssignerTest {
     }
 
     @Test
-    void aSingleTalentLeavesFifteenPlayersOnePointLowerAndTwoUnchanged() {
+    void aSingleTalentLeavesFifteenPlayersOnePointLowerAndFiveUnchanged() {
         TalentRule exactlyOne = new TalentRule(1, 1, BONUS);
 
         List<Integer> deviations = assigner.deviationsOf(exactlyOne, mixedAges, new MatchRandom(5L));
 
         assertThat(deviations).containsOnlyOnce(BONUS);
         assertThat(deviations.stream().filter(deviation -> deviation == -1).count()).isEqualTo(15L);
-        assertThat(deviations.stream().filter(deviation -> deviation == 0).count()).isEqualTo(2L);
+        assertThat(deviations.stream().filter(deviation -> deviation == 0).count()).isEqualTo(5L);
     }
 
     @Test

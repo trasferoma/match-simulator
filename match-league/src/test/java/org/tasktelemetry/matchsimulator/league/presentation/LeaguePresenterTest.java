@@ -462,7 +462,7 @@ class LeaguePresenterTest {
     }
 
     @Test
-    void squadOfAGeneratedTeamHasTheEighteenPlayersWithRolesAndStarsOfTheRaters() {
+    void squadOfAGeneratedTeamHasTheTwentyOnePlayersWithRolesAndStarsOfTheRaters() {
         League league = generatedLeague();
         String userTeamName = league.groups().get(1).teamNames().get(2);
         Season season = new Season(league.withUserTeam(userTeamName));
@@ -471,7 +471,7 @@ class LeaguePresenterTest {
 
         SquadView view = presenter.squad(season);
 
-        assertThat(rosterLines(view)).hasSize(18);
+        assertThat(rosterLines(view)).hasSize(21);
         for (SquadPlayerView line : rosterLines(view)) {
             Player player = squad.players().get(line.index());
             assertThat(line.name()).isEqualTo(player.name());

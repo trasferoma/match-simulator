@@ -15,8 +15,6 @@ import org.tasktelemetry.matchsimulator.league.generation.TalentProfile.TalentRu
 
 public final class SquadGenerator {
 
-    public static final int ROSTER_SIZE = 18;
-
     private static final List<Role> ROSTER_ROLES = List.of(
             Role.GOALKEEPER,
             Role.DEFENDER, Role.DEFENDER, Role.DEFENDER, Role.DEFENDER,
@@ -25,7 +23,11 @@ public final class SquadGenerator {
             Role.GOALKEEPER,
             Role.DEFENDER, Role.DEFENDER,
             Role.MIDFIELDER, Role.MIDFIELDER,
-            Role.FORWARD, Role.FORWARD);
+            Role.FORWARD, Role.FORWARD,
+            Role.DEFENDER, Role.DEFENDER,
+            Role.MIDFIELDER);
+
+    public static final int ROSTER_SIZE = ROSTER_ROLES.size();
 
     private static final TalentProfile NO_TALENTS = TalentProfile.none();
     private static final TalentRule NO_TALENT_RULE = TalentRule.none();
