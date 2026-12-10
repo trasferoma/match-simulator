@@ -1,5 +1,8 @@
 package org.tasktelemetry.matchsimulator.narration.field;
 
+import static org.tasktelemetry.matchsimulator.narration.field.ContestantPlacer.clamp;
+import static org.tasktelemetry.matchsimulator.narration.field.ContestantPlacer.facing;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,11 +29,14 @@ public final class FieldChoreographer {
 
     private final ChoreographyConfig config;
     private final Formation formation;
+    private final ContestantPlacer contestantPlacer;
+    private final NearestOpponentFinder nearestOpponentFinder = new NearestOpponentFinder();
 
     public FieldChoreographer(ChoreographyConfig config) {
         Objects.requireNonNull(config, "choreography config must not be null");
         this.config = config;
         this.formation = new Formation(config);
+        this.contestantPlacer = new ContestantPlacer(config);
     }
 
     public List<PitchScene> scenesOf(Team home, Team away, List<MatchEvent> events) {
@@ -55,15 +61,17 @@ public final class FieldChoreographer {
             case KICK_OFF, SECOND_HALF_START, EXTRA_TIME_START, EXTRA_TIME_SECOND_HALF_START,
                     KICK_OFF_AFTER_GOAL -> kickOffScene(after);
             case PASS_COMPLETED -> passScene(event, after);
-            case DRIBBLE_COMPLETED, BALL_CIRCULATED, INTERCEPTION, TACKLE, GOAL_KICK, FREE_KICK,
+            case DRIBBLE_COMPLETED, INTERCEPTION, TACKLE -> carriedUnderPressureScene(event, after);
+            case BALL_CIRCULATED, GOAL_KICK, FREE_KICK,
                     OFFSIDE_FREE_KICK -> carriedByPrimaryScene(event, after);
             case FOUL -> foulScene(event, after);
             case SHOT_SAVED -> savedShotScene(event, after, previous);
             case CROSS_COMPLETED, CORNER_KICK, FREE_KICK_CROSS -> ballInTheBoxScene(event, after);
-            case CROSS_FAILED, CLEARANCE -> ballInTheZoneScene(event, after);
+            case CROSS_FAILED -> failedCrossScene(event, after);
+            case CLEARANCE -> clearanceScene(event, after);
             case CROSS_DEFLECTED_TO_CORNER -> ballAtTheCornerFlagScene(event, after);
             case OFFSIDE -> offsideScene(event, after);
-            case SHOT_BLOCKED -> blockedShotScene(event, previous);
+            case SHOT_BLOCKED -> blockedShotScene(event, after, previous);
             case SHOT_OFF_TARGET -> shotWideScene(event, previous);
             case GOAL -> goalScene(event, previous);
             case STOPPAGE_ANNOUNCED, FIRST_HALF_END, REGULATION_TIME_END, EXTRA_TIME_FIRST_HALF_END,
@@ -94,13 +102,28 @@ public final class FieldChoreographer {
         return placement.sceneHeldBy(carrier);
     }
 
+    private PitchScene carriedUnderPressureScene(MatchEvent event, FieldLineups lineups) {
+        FieldPlayer carrier = FieldLineups.requirePrimary(event);
+        MatchSide carrierSide = carrier.side();
+        MatchSide opponents = carrierSide.opposite();
+        Placement placement = placeOnTheBall(event, lineups, carrier);
+        Placement contested = withOpponentBesideBall(placement, lineups, opponents, carrierSide);
+        return contested.sceneHeldBy(carrier);
+    }
+
+    private Placement withOpponentBesideBall(Placement placement, FieldLineups lineups,
+            MatchSide opponents, MatchSide referenceSide) {
+        return nearestOpponentFinder.closestToBall(placement, opponents, lineups)
+                .map(opponent -> contestantPlacer.besideTheBall(placement, opponent, referenceSide))
+                .orElse(placement);
+    }
+
     private PitchScene foulScene(MatchEvent event, FieldLineups lineups) {
         FieldPlayer fouler = FieldLineups.requirePrimary(event);
         FieldPlayer fouled = FieldLineups.requireSecondary(event);
         Placement onTheBall = placeOnTheBall(event, lineups, fouled);
-        Offset besideTheBall = config.opponentBesideBall();
-        PitchPoint foulerSpot = besideThePoint(fouled.side(), onTheBall.ball(), besideTheBall);
-        Placement withFouler = onTheBall.withPlayerAt(fouler, foulerSpot);
+        MatchSide referenceSide = fouled.side();
+        Placement withFouler = contestantPlacer.besideTheBall(onTheBall, fouler, referenceSide);
         return withFouler.sceneHeldBy(fouled);
     }
 
@@ -124,12 +147,27 @@ public final class FieldChoreographer {
         return placement.sceneWithLooseBall();
     }
 
-    private PitchScene ballInTheZoneScene(MatchEvent event, FieldLineups lineups) {
-        MatchSide possession = event.ball().possession();
-        double zoneCentre = zoneCentreOf(event.ball());
+    private PitchScene failedCrossScene(MatchEvent event, FieldLineups lineups) {
+        Placement placement = formationAroundTheZoneBall(event, lineups);
+        Optional<FieldPlayer> crosser = FieldLineups.primaryOf(event);
+        Placement contested = crosser.map(FieldPlayer::side)
+                .map(MatchSide::opposite)
+                .map(defenders -> withOpponentBesideBall(placement, lineups, defenders, defenders))
+                .orElse(placement);
+        return contested.sceneWithLooseBall();
+    }
+
+    private PitchScene clearanceScene(MatchEvent event, FieldLineups lineups) {
+        Placement placement = formationAroundTheZoneBall(event, lineups);
+        return looseBallBesideNamedDefender(event, placement);
+    }
+
+    private Placement formationAroundTheZoneBall(MatchEvent event, FieldLineups lineups) {
+        BallPosition eventBall = event.ball();
+        MatchSide possession = eventBall.possession();
+        double zoneCentre = zoneCentreOf(eventBall);
         PitchPoint ball = new PitchPoint(MIDDLE, zoneCentre);
-        Placement placement = aroundTheBall(lineups, possession, ball);
-        return placement.sceneWithLooseBall();
+        return aroundTheBall(lineups, possession, ball);
     }
 
     private PitchScene ballAtTheCornerFlagScene(MatchEvent event, FieldLineups lineups) {
@@ -137,7 +175,19 @@ public final class FieldChoreographer {
         PitchPoint cornerFlag = config.specialPoints().cornerFlag();
         PitchPoint ball = facing(attackers, cornerFlag);
         Placement placement = aroundTheBall(lineups, attackers, ball);
-        return placement.sceneWithLooseBall();
+        return looseBallBesideNamedDefender(event, placement);
+    }
+
+    private PitchScene looseBallBesideNamedDefender(MatchEvent event, Placement placement) {
+        Optional<FieldPlayer> defender = FieldLineups.primaryOf(event);
+        Placement contested = defender.map(player -> besideNamedDefender(placement, player))
+                .orElse(placement);
+        return contested.sceneWithLooseBall();
+    }
+
+    private Placement besideNamedDefender(Placement placement, FieldPlayer defender) {
+        MatchSide defenderSide = defender.side();
+        return contestantPlacer.besideTheBall(placement, defender, defenderSide);
     }
 
     private PitchScene offsideScene(MatchEvent event, FieldLineups lineups) {
@@ -146,12 +196,18 @@ public final class FieldChoreographer {
         return onTheBall.sceneWithLooseBall();
     }
 
-    private PitchScene blockedShotScene(MatchEvent event, PitchScene previous) {
+    private PitchScene blockedShotScene(MatchEvent event, FieldLineups lineups, PitchScene previous) {
         FieldPlayer shooter = FieldLineups.requirePrimary(event);
         PitchPoint shooterSpot = positionBefore(event, previous, shooter);
         Offset besideTheShooter = config.ballBesideShooter();
-        PitchPoint ball = besideThePoint(shooter.side(), shooterSpot, besideTheShooter);
-        return looseBallAt(previous, ball);
+        MatchSide attackers = shooter.side();
+        PitchPoint ball = contestantPlacer.besideThePoint(attackers, shooterSpot, besideTheShooter);
+        MatchSide defenders = attackers.opposite();
+        Placement placement = Placement.withPreviousPositions(previous, ball);
+        Placement blocked = nearestOpponentFinder.closestToBall(placement, defenders, lineups)
+                .map(opponent -> placement.withPlayerAt(opponent, ball))
+                .orElse(placement);
+        return blocked.sceneWithLooseBall();
     }
 
     private PitchScene shotWideScene(MatchEvent event, PitchScene previous) {
@@ -221,15 +277,6 @@ public final class FieldChoreographer {
         return isStillOnThePitch && (staysInHisSector || holdsTheBall);
     }
 
-    private PitchPoint besideThePoint(MatchSide attackers, PitchPoint point, Offset offset) {
-        PitchPoint inAttackFrame = facing(attackers, point);
-        double margin = config.sideMargin();
-        double x = clamp(inAttackFrame.x() + offset.lateral(), margin, 1.0 - margin);
-        double y = clamp(inAttackFrame.y() + offset.ahead(), 0.0, 1.0);
-        PitchPoint beside = new PitchPoint(x, y);
-        return facing(attackers, beside);
-    }
-
     private static PitchPoint positionBefore(MatchEvent event, PitchScene previous, FieldPlayer player) {
         return previous.positionOf(player).orElseThrow(() -> FieldLineups.incoherentEvent(event,
                 player.player().name() + " (" + player.side() + ") has no place in the scene before it"));
@@ -260,19 +307,15 @@ public final class FieldChoreographer {
         return (column + MIDDLE) / zoneCount;
     }
 
-    private static PitchPoint facing(MatchSide side, PitchPoint point) {
-        return switch (side) {
-            case HOME -> point;
-            case AWAY -> new PitchPoint(1.0 - point.x(), 1.0 - point.y());
-        };
-    }
+    record Placement(Map<FieldPlayer, PitchPoint> positions, PitchPoint ball) {
 
-    private static double clamp(double value, double lowest, double highest) {
-        double notAboveTheHighest = Math.min(highest, value);
-        return Math.max(lowest, notAboveTheHighest);
-    }
-
-    private record Placement(Map<FieldPlayer, PitchPoint> positions, PitchPoint ball) {
+        static Placement withPreviousPositions(PitchScene previous, PitchPoint ball) {
+            Map<FieldPlayer, PitchPoint> positions = new LinkedHashMap<>();
+            for (PlayerSpot spot : previous.players()) {
+                positions.put(spot.player(), spot.position());
+            }
+            return new Placement(positions, ball);
+        }
 
         Placement withPlayerAt(FieldPlayer player, PitchPoint point) {
             Map<FieldPlayer, PitchPoint> moved = new LinkedHashMap<>(positions);

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -185,6 +186,25 @@ class FieldChoreographerTest {
         assertThat(scene.holder()).contains(fieldPlayer(MatchSide.AWAY, SECOND_MIDFIELDER));
     }
 
+    @ParameterizedTest
+    @EnumSource(value = EventType.class, names = {"INTERCEPTION", "TACKLE", "DRIBBLE_COMPLETED"})
+    void aContestedCarryPlacesTheClosestOutfieldOpponentAheadOfTheCarrier(EventType type) {
+        MatchEvent uncontested = playedBy(1, EventType.BALL_CIRCULATED, MatchSide.AWAY, ZoneRole.MIDFIELD,
+                SECOND_MIDFIELDER);
+        MatchEvent contested = playedBy(2, type, MatchSide.AWAY, ZoneRole.MIDFIELD, SECOND_MIDFIELDER);
+        List<PitchScene> scenes = scenesOf(uncontested, contested);
+        PitchScene before = scenes.get(1);
+        PitchScene after = scenes.get(2);
+        FieldPlayer carrier = fieldPlayer(MatchSide.AWAY, SECOND_MIDFIELDER);
+        FieldPlayer opponent = closestOutfieldPlayer(before, MatchSide.HOME, before.ball());
+
+        assertThat(after.ball()).isEqualTo(before.ball());
+        assertThat(after.holder()).contains(carrier);
+        assertThat(positionOf(after, carrier)).isEqualTo(after.ball());
+        assertOpponentBesideBall(after, opponent, MatchSide.AWAY);
+        assertOnlyPlayerMoved(before, after, opponent);
+    }
+
     @Test
     void theFouledPlayerHasTheBallAndTheOpponentWhoFouledStandsBesideItTowardsHisOwnGoal() {
         MatchEvent foul = foul(1, MatchSide.HOME);
@@ -275,6 +295,36 @@ class FieldChoreographerTest {
         assertThat(scene.holder()).isEmpty();
     }
 
+    @ParameterizedTest
+    @EnumSource(value = EventType.class, names = {"CROSS_FAILED", "CLEARANCE", "CROSS_DEFLECTED_TO_CORNER"})
+    void aCrossOutcomeWithoutAPrimaryPlayerStillLeavesTheBallLoose(EventType type) {
+        MatchEvent event = event(1, type, MatchSide.HOME, ZoneRole.OPPONENT_BOX, Participants.nobody());
+
+        PitchScene scene = scenesOf(event).get(1);
+
+        PitchPoint expectedBall = type == EventType.CROSS_DEFLECTED_TO_CORNER
+                ? CONFIG.specialPoints().cornerFlag() : new PitchPoint(0.5, 0.9);
+        assertThat(scene.ball()).isEqualTo(expectedBall);
+        assertThat(scene.holder()).isEmpty();
+        assertThat(scene.players()).hasSize(22);
+    }
+
+    @Test
+    void aFailedHomeCrossMovesTheClosestAwayOutfieldPlayerBesideTheLooseBall() {
+        MatchEvent goalKick = playedBy(1, EventType.GOAL_KICK, MatchSide.AWAY, ZoneRole.OWN_BOX, GOALKEEPER);
+        Participants crosser = Participants.of(player(MatchSide.HOME, SECOND_MIDFIELDER), MatchSide.HOME);
+        MatchEvent failed = event(2, EventType.CROSS_FAILED, MatchSide.AWAY, ZoneRole.OWN_BOX, crosser);
+        List<PitchScene> scenes = scenesOf(goalKick, failed);
+        PitchScene before = scenes.get(1);
+        PitchScene after = scenes.get(2);
+        FieldPlayer defender = closestOutfieldPlayer(before, MatchSide.AWAY, before.ball());
+
+        assertThat(after.ball()).isEqualTo(before.ball());
+        assertThat(after.holder()).isEmpty();
+        assertOpponentBesideBall(after, defender, MatchSide.AWAY);
+        assertThat(playersOf(after, MatchSide.HOME)).isEqualTo(playersOf(before, MatchSide.HOME));
+    }
+
     @Test
     void aCrossDeflectedToCornerLeavesTheBallAtTheCornerFlagOfTheAttackers() {
         MatchEvent homeCorner = playedBy(1, EventType.CROSS_DEFLECTED_TO_CORNER, MatchSide.HOME,
@@ -292,6 +342,44 @@ class FieldChoreographerTest {
     }
 
     @Test
+    void aCrossDeflectedToCornerPlacesTheNamedDefenderInsideThePitchByTheFlag() {
+        FieldPlayer defender = fieldPlayer(MatchSide.AWAY, FIRST_DEFENDER);
+        Participants participants = Participants.of(defender.player(), MatchSide.AWAY,
+                player(MatchSide.HOME, FIRST_MIDFIELDER), MatchSide.HOME);
+        MatchEvent deflection = event(1, EventType.CROSS_DEFLECTED_TO_CORNER, MatchSide.HOME,
+                ZoneRole.OPPONENT_BOX, participants);
+
+        PitchScene scene = scenesOf(deflection).get(1);
+
+        PitchPoint ball = scene.ball();
+        PitchPoint defenderSpot = positionOf(scene, defender);
+        double expectedX = ball.x() - CONFIG.sideMargin();
+        double expectedY = ball.y() - CONFIG.opponentBesideBall().ahead();
+        assertThat(ball).isEqualTo(CONFIG.specialPoints().cornerFlag());
+        assertThat(scene.holder()).isEmpty();
+        assertThat(defenderSpot.x()).isCloseTo(expectedX, within(TOLERANCE));
+        assertThat(defenderSpot.y()).isCloseTo(expectedY, within(TOLERANCE));
+    }
+
+    @Test
+    void aClearancePlacesTheNamedDefenderBesideTheLooseBall() {
+        FieldPlayer defender = fieldPlayer(MatchSide.AWAY, FIRST_DEFENDER);
+        Participants participants = Participants.of(defender.player(), MatchSide.AWAY,
+                player(MatchSide.HOME, FIRST_MIDFIELDER), MatchSide.HOME);
+        MatchEvent clearance = event(1, EventType.CLEARANCE, MatchSide.HOME, ZoneRole.OPPONENT_BOX, participants);
+
+        PitchScene scene = scenesOf(clearance).get(1);
+
+        PitchPoint ball = scene.ball();
+        PitchPoint defenderSpot = positionOf(scene, defender);
+        double expectedX = ball.x() - CONFIG.opponentBesideBall().lateral();
+        double expectedY = ball.y() - CONFIG.opponentBesideBall().ahead();
+        assertThat(scene.holder()).isEmpty();
+        assertThat(defenderSpot.x()).isCloseTo(expectedX, within(TOLERANCE));
+        assertThat(defenderSpot.y()).isCloseTo(expectedY, within(TOLERANCE));
+    }
+
+    @Test
     void aBlockedShotLeavesTheBallBesideTheShooterWhoStaysWhereHeWas() {
         MatchEvent toTheShooter = pass(1, MatchSide.HOME, ZoneRole.ATTACKING_THIRD, FIRST_MIDFIELDER, FIRST_FORWARD);
         MatchEvent blocked = shot(2, EventType.SHOT_BLOCKED, MatchSide.HOME, FIRST_FORWARD, MatchSide.AWAY,
@@ -299,10 +387,14 @@ class FieldChoreographerTest {
 
         List<PitchScene> scenes = scenesOf(toTheShooter, blocked);
 
+        PitchScene before = scenes.get(1);
         PitchScene scene = scenes.get(2);
-        PitchPoint shooterSpot = positionOf(scenes.get(1), fieldPlayer(MatchSide.HOME, FIRST_FORWARD));
+        FieldPlayer shooter = fieldPlayer(MatchSide.HOME, FIRST_FORWARD);
+        PitchPoint shooterSpot = positionOf(before, shooter);
+        FieldPlayer blocker = closestOutfieldPlayer(before, MatchSide.AWAY, scene.ball());
         assertThat(scene.holder()).isEmpty();
-        assertThat(scene.players()).isEqualTo(scenes.get(1).players());
+        assertThat(positionOf(scene, blocker)).isEqualTo(scene.ball());
+        assertOnlyPlayerMoved(before, scene, blocker);
         assertThat(scene.ball().x()).isCloseTo(shooterSpot.x() + CONFIG.ballBesideShooter().lateral(),
                 within(TOLERANCE));
         assertThat(scene.ball().y()).isCloseTo(shooterSpot.y() + CONFIG.ballBesideShooter().ahead(),
@@ -627,6 +719,37 @@ class FieldChoreographerTest {
         return scene.players().stream()
                 .filter(spot -> spot.player().side() == side)
                 .toList();
+    }
+
+    private static FieldPlayer closestOutfieldPlayer(PitchScene scene, MatchSide side, PitchPoint ball) {
+        FieldPlayer goalkeeper = fieldPlayer(side, GOALKEEPER);
+        return playersOf(scene, side).stream()
+                .filter(spot -> !spot.player().equals(goalkeeper))
+                .min(Comparator.comparingDouble(spot -> distanceInMetres(spot.position(), ball)))
+                .orElseThrow()
+                .player();
+    }
+
+    private static double distanceInMetres(PitchPoint point, PitchPoint ball) {
+        return Math.hypot((point.x() - ball.x()) * 68.0, (point.y() - ball.y()) * 105.0);
+    }
+
+    private static void assertOpponentBesideBall(PitchScene scene, FieldPlayer opponent, MatchSide referenceSide) {
+        PitchPoint position = positionOf(scene, opponent);
+        double direction = referenceSide == MatchSide.HOME ? 1.0 : -1.0;
+        double expectedX = scene.ball().x() + direction * CONFIG.opponentBesideBall().lateral();
+        double expectedY = scene.ball().y() + direction * CONFIG.opponentBesideBall().ahead();
+        assertThat(position.x()).isCloseTo(expectedX, within(TOLERANCE));
+        assertThat(position.y()).isCloseTo(expectedY, within(TOLERANCE));
+    }
+
+    private static void assertOnlyPlayerMoved(PitchScene before, PitchScene after, FieldPlayer moved) {
+        assertThat(positionOf(after, moved)).isNotEqualTo(positionOf(before, moved));
+        List<PlayerSpot> unchanged = before.players().stream()
+                .filter(spot -> !spot.player().equals(moved))
+                .toList();
+        assertThat(after.players()).filteredOn(spot -> !spot.player().equals(moved))
+                .containsExactlyElementsOf(unchanged);
     }
 
     private static List<PitchPoint> midfieldersOf(PitchScene scene, MatchSide side) {

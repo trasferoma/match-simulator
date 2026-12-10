@@ -6,9 +6,7 @@ Per avviare un'implementazione si apre una sessione nuova e si incolla il prompt
 
 | Spec | Stato | Prompt di implementazione | SPEC | Piano |
 |---|---|---|---|---|
-| Partita rapida con fermate e stile prima della partita | confermata, da implementare | `C:\build\git\spec\match-misulator\partita-rapida\prompt-implementazione-partita-rapida.md` | `C:\build\git\spec\match-misulator\partita-rapida\spec-partita-rapida.md` | `C:\build\git\spec\match-misulator\partita-rapida\implementation-partita-rapida.md` |
 | Infortuni visibili nei momenti salienti e nella partita intera | confermata, da implementare | `C:\build\git\spec\match-misulator\infortuni-in-partita\prompt-implementazione-infortuni-in-partita.md` | `C:\build\git\spec\match-misulator\infortuni-in-partita\spec-infortuni-in-partita.md` | `C:\build\git\spec\match-misulator\infortuni-in-partita\implementation-infortuni-in-partita.md` |
-| Messa in scena del campo: un avversario sempre vicino alla palla | confermata, da implementare | `C:\build\git\spec\match-misulator\messa-in-scena-campo\prompt-implementazione-messa-in-scena-campo.md` | `C:\build\git\spec\match-misulator\messa-in-scena-campo\spec-messa-in-scena-campo.md` | `C:\build\git\spec\match-misulator\messa-in-scena-campo\implementation-messa-in-scena-campo.md` |
 
 ## Ordine consigliato
 
