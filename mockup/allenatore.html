@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Match Simulator — mock-up schermata allenatore</title>
+<style>
+  @font-face { font-family:"PixelifyApp"; src:url("../match-android/app/src/main/res/font/pixelify_sans_variable.ttf"); font-weight:400 700; }
+  :root { --bg:#000; --tile:#1b1bd8; --tile2:#1414a8; --edge:#4747ff; --shade:#0b0b6e; --yel:#f6c744; --yeldim:#a98a2c; --txt:#d9d9ff; --red:#ff3a2e; --me:#f6c744; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#15151a; color:#ddd; font-family:"Segoe UI",system-ui,sans-serif; }
+  header { max-width:1240px; margin:32px auto 8px; padding:0 24px; }
+  header h1 { margin:0 0 6px; font-size:22px; } header p { margin:0; color:#999; font-size:14px; line-height:1.5; max-width:820px; }
+  .screens { display:flex; gap:28px; flex-wrap:wrap; justify-content:center; max-width:1240px; margin:24px auto 48px; padding:0 24px; }
+  figure { margin:0; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  figcaption { font-size:13px; color:#999; text-align:center; max-width:340px; line-height:1.4; } figcaption b { color:#eee; }
+  .phone { width:340px; height:700px; background:var(--bg); border-radius:36px; border:10px solid #2a2a30; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 18px 40px rgba(0,0,0,.5); position:relative; }
+  .status { height:26px; font-size:11px; color:#777; display:flex; justify-content:space-between; padding:7px 18px 0; }
+  .content { flex:1; padding:10px 12px 8px; display:flex; flex-direction:column; gap:8px; overflow:hidden; font-family:"PixelifyApp","Press Start 2P",monospace; }
+  .navbar { height:20px; display:flex; justify-content:center; align-items:center; } .navbar span { width:100px; height:4px; border-radius:2px; background:#444; }
+  .tile { background:var(--tile); border:2px solid var(--edge); border-bottom-color:var(--shade); border-right-color:var(--shade); color:var(--yel); text-shadow:2px 2px 0 #000; }
+  .title { text-align:center; font-size:22px; font-weight:700; padding:8px 6px; letter-spacing:.04em; }
+  .tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .tab { text-align:center; font-size:13px; padding:6px 0; font-weight:700; } .tab.off { color:var(--yeldim); background:#12127a; }
+  .board { background:var(--tile2); border:2px solid var(--shade); flex:1; padding:4px 4px 2px; overflow:hidden; }
+  .hd,.row { display:grid; grid-template-columns:1fr repeat(7,24px); gap:2px; align-items:center; font-size:11.5px; }
+  .hd { color:var(--yel); text-align:center; padding:3px 0 5px; font-weight:700; } .hd span:first-child { text-align:center; }
+  .row { padding:2px 2px; color:var(--txt); border-top:1px solid rgba(0,0,0,.35); }
+  .row .club { text-align:left; padding-left:3px; white-space:nowrap; overflow:hidden; letter-spacing:.02em; }
+  .row .num { text-align:center; background:var(--shade); padding:2px 0; color:#fff; }
+  .row.me { background:var(--me); color:#10105a; } .row.me .num { background:#fff0b3; color:#10105a; } .row.me .club { font-weight:700; }
+  .done { text-align:center; padding:8px; font-size:17px; font-weight:700; color:var(--red); text-shadow:2px 2px 0 #000; }
+  .ball { position:absolute; right:30px; bottom:96px; image-rendering:pixelated; filter:drop-shadow(2px 2px 0 rgba(0,0,0,.5)); }
+  .menu { display:flex; flex-direction:column; gap:10px; } .menu .tile { text-align:center; font-size:20px; padding:20px 8px; font-weight:700; } .menu .tile.off { color:var(--yeldim); background:#12127a; }
+  .head2 { display:grid; grid-template-columns:1.1fr 1fr; gap:6px; } .head2 .tile { text-align:center; padding:8px 4px; font-size:19px; font-weight:700; } .head2 .tile.t { font-size:14px; padding-top:12px; }
+  .shd,.srow { display:grid; grid-template-columns:96px 28px 82px 60px 20px; gap:3px; font-size:11.5px; align-items:center; }
+  .shd { background:var(--tile); color:var(--yel); border:2px solid var(--shade); padding:4px 3px; text-align:center; text-shadow:1px 1px 0 #000; font-weight:700; }
+  .slist { background:var(--tile2); border:2px solid var(--shade); flex:1; padding:5px 3px; display:flex; flex-direction:column; gap:3px; overflow:hidden; }
+  .srow { color:#fff; text-shadow:1px 1px 0 #000; } .srow .nm { color:#eee; } .srow .ag { text-align:center; } .srow .cl { color:#e8e8ff; } .srow .stt { text-align:center; color:var(--yel); font-weight:700; }
+  .srow .inj { color:var(--red); } .st { color:var(--yel); letter-spacing:0; font-size:10.5px; white-space:nowrap; } .st i { font-style:normal; color:#3b3bb0; }
+  .legendl { font-size:10px; color:var(--yeldim); text-align:center; }
+  .info { background:#1d6c76; border:2px solid #0e3b42; padding:8px; flex:1; display:flex; flex-direction:column; gap:7px; }
+  .info h3 { margin:0; text-align:center; color:var(--yel); font-size:16px; text-shadow:2px 2px 0 #000; }
+  .field { display:grid; grid-template-columns:96px 1fr; gap:5px; align-items:center; font-size:12px; }
+  .field .k { background:#1414a8; color:var(--yel); padding:4px 6px; border:1px solid #000; text-shadow:1px 1px 0 #000; }
+  .field .v { background:#0b0b3c; color:#fff; padding:4px 6px; border:1px solid #000; }
+  .skills { background:rgba(0,0,0,.25); border:1px solid #0e3b42; padding:6px; display:flex; flex-direction:column; gap:4px; }
+  .skills .t { text-align:center; color:var(--yel); font-size:14px; text-shadow:2px 2px 0 #000; margin-bottom:2px; }
+  .skill { display:grid; grid-template-columns:84px 1fr 28px; gap:5px; align-items:center; font-size:11.5px; }
+  .skill .sl { background:#1414a8; color:var(--yel); padding:2px 5px; border:1px solid #000; text-shadow:1px 1px 0 #000; }
+  .skill .bar { height:12px; background:#0b0b3c; border:1px solid #000; } .skill .bar i { display:block; height:100%; background:var(--yel); }
+  .skill .sv { text-align:center; background:#0b0b3c; color:#fff; border:1px solid #000; padding:1px 0; }
+  .big { text-align:center; font-size:15px; color:#fff; letter-spacing:2px; } .big .st { font-size:17px; }
+  footer { max-width:1240px; margin:0 auto 40px; padding:0 24px; font-size:12.5px; color:#888; line-height:1.55; }
+</style><style>
+.coach-title{text-align:center;font-size:22px;font-weight:700;padding:8px 6px}
+.sp{display:flex;flex-direction:column;flex:1;gap:8px;min-height:0}
+.blk{flex:1;min-height:0;display:flex;flex-direction:column}
+.grades{justify-content:space-evenly;align-items:stretch;background:var(--tile2);border:2px solid var(--shade);padding:6px 10px}
+.g{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:8px;color:var(--txt)}
+.g .n{font-size:16px;text-align:center;grid-column:1/-1;color:var(--yel);text-shadow:2px 2px 0 #000}
+.g .v{font-size:38px;font-weight:700;color:#fff;text-shadow:3px 3px 0 #000;text-align:center;grid-column:1/-1;line-height:1}
+.g .v small{font-size:20px;color:var(--yeldim)}
+.slot{border:2px dashed #4747ff;color:#6f6fd0;align-items:center;justify-content:center;text-align:center;font-size:13px;padding:10px}
+.old .row2{display:flex;justify-content:space-between;color:var(--txt);font-size:14px;padding:3px 2px}
+.old .row2 b{color:#fff}
+.guide{position:absolute;left:0;right:0;top:50%;border-top:1px dotted #f6c744;opacity:.5;pointer-events:none}
+</style></head><body>
+<header><h1>Schermata «L'allenatore»</h1><p>Proposta: due blocchi in orizzontale, ciascuno circa metà dell'area visibile tra il titolo e «Fatto». In alto i voti dei reparti, centrati e con font grande. In basso lo spazio per i bottoni, vuoto per ora (la linea tratteggiata è solo un segno del mock-up, nell'app non si vede).</p></header>
+<div class="screens">
+<figure><div class="phone"><div class="status"><span>13:09</span><span>●●● 94%</span></div><div class="content"><div class="tile coach-title">L'allenatore</div><div class="old" style="flex:1"><div class="row2"><span>Portieri</span><b>6/10</b></div><div class="row2"><span>Difensori</span><b>8/10</b></div><div class="row2"><span>Centrocampisti</span><b>5/10</b></div><div class="row2"><span>Attaccanti</span><b>9/10</b></div></div><div class="tile done" style="background:var(--tile)">Fatto</div></div><div class="navbar"><span></span></div></div><figcaption><b>Oggi.</b> Elenco di righe «reparto — voto» in alto, il resto della schermata vuoto.</figcaption></figure>
+<figure><div class="phone"><div class="status"><span>13:09</span><span>●●● 94%</span></div><div class="content"><div class="tile coach-title">L'allenatore</div><div class="sp" style="position:relative">
+ <div class="blk grades"><div class="g"><span class="n">Portieri</span><span class="v">6<small>/10</small></span></div><div class="g"><span class="n">Difensori</span><span class="v">8<small>/10</small></span></div><div class="g"><span class="n">Centrocampisti</span><span class="v">5<small>/10</small></span></div><div class="g"><span class="n">Attaccanti</span><span class="v">9<small>/10</small></span></div></div>
+ <div class="blk slot">spazio riservato ai bottoni<br>(per ora vuoto)</div></div><div class="tile done" style="background:var(--tile)">Fatto</div></div><div class="navbar"><span></span></div></div><figcaption><b>Proposta.</b> Metà alta: i quattro voti centrati, font grande. Metà bassa: spazio libero per i bottoni.</figcaption></figure>
+</div>
+<footer style="max-width:1240px;margin:0 auto 40px;padding:0 24px;color:#999;font-size:13px">Mock-up statico, senza logica. Voti di esempio.</footer>
+</body></html>
