@@ -24,6 +24,7 @@ final class SquadGroupDescriber {
     private final UserMessages liveMessages;
     private final RoleWording roleWording;
     private final StarRater starRater;
+    private final DepartmentTitles departmentTitles;
 
     SquadGroupDescriber(
             UserMessages leagueMessages, UserMessages liveMessages, RoleWording roleWording, StarRater starRater) {
@@ -31,6 +32,7 @@ final class SquadGroupDescriber {
         this.liveMessages = Objects.requireNonNull(liveMessages, "live messages must not be null");
         this.roleWording = Objects.requireNonNull(roleWording, "role wording must not be null");
         this.starRater = Objects.requireNonNull(starRater, "star rater must not be null");
+        this.departmentTitles = new DepartmentTitles(leagueMessages);
     }
 
     List<SquadGroupView> byDecreasingStars(LineupDesk desk, Function<Player, String> unavailableStatusOf) {
@@ -126,17 +128,7 @@ final class SquadGroupDescriber {
     }
 
     String departmentTitleOf(Role role) {
-        LeagueText titleText = titleTextOf(role);
-        return leagueMessages.text(titleText);
-    }
-
-    private LeagueText titleTextOf(Role role) {
-        return switch (role) {
-            case GOALKEEPER -> LeagueText.GOALKEEPERS_TITLE;
-            case DEFENDER -> LeagueText.DEFENDERS_TITLE;
-            case MIDFIELDER -> LeagueText.MIDFIELDERS_TITLE;
-            case FORWARD -> LeagueText.FORWARDS_TITLE;
-        };
+        return departmentTitles.titleOf(role);
     }
 
     private record SquadEntry(Role role, SquadPlayerView view) {

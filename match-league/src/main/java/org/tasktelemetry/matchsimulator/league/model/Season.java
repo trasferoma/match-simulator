@@ -11,6 +11,8 @@ import java.util.OptionalInt;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
+import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
@@ -34,6 +36,7 @@ public final class Season {
     private LineupDraft userLineup;
     private RatingLedger ratings;
     private ManagementApproval managementApproval = ManagementApproval.opening();
+    private SeasonHistory history = SeasonHistory.empty();
 
     public Season(League league) {
         this(league, NO_CLOSED_ROUNDS);
@@ -114,6 +117,13 @@ public final class Season {
         return season;
     }
 
+    public static Season started(League league, int seasonNumber, ManagementApproval approval,
+            SeasonHistory history) {
+        Season season = started(league, seasonNumber, approval);
+        season.recordHistory(history);
+        return season;
+    }
+
     public League league() {
         return league;
     }
@@ -140,6 +150,10 @@ public final class Season {
 
     public ManagementApproval managementApproval() {
         return managementApproval;
+    }
+
+    public SeasonHistory history() {
+        return history;
     }
 
     public OptionalInt pendingCupTurn() {
@@ -204,6 +218,12 @@ public final class Season {
         Objects.requireNonNull(approval, "season management approval must not be null");
         requireUserTeamForManagementApproval();
         this.managementApproval = approval;
+    }
+
+    public void recordHistory(SeasonHistory history) {
+        Objects.requireNonNull(history, "season history must not be null");
+        requireHistoryOfTheLeague(history);
+        this.history = history;
     }
 
     public void closeRound(List<MatchResult> results) {
@@ -278,6 +298,37 @@ public final class Season {
                 throw new IllegalArgumentException("ledger names a player who is not in the roster of "
                         + key.teamName() + ": " + key.playerName());
             }
+        }
+    }
+
+    private void requireHistoryOfTheLeague(SeasonHistory toCheck) {
+        for (SeasonRecord record : toCheck.records()) {
+            requireRecordBeforeThisSeason(record);
+            requireRatingsOfKnownTeams(record);
+            requireOutcomeOnlyWithUserTeam(record);
+        }
+    }
+
+    private void requireRecordBeforeThisSeason(SeasonRecord record) {
+        if (record.seasonNumber() >= seasonNumber) {
+            throw new IllegalArgumentException("history record of season " + record.seasonNumber()
+                    + " must come before the season that carries it (" + seasonNumber + ")");
+        }
+    }
+
+    private void requireRatingsOfKnownTeams(SeasonRecord record) {
+        for (PlayerKey key : record.ratings().entries().keySet()) {
+            if (findTeam(key.teamName()).isEmpty()) {
+                throw new IllegalArgumentException("history record of season " + record.seasonNumber()
+                        + " has ratings of an unknown team: " + key.teamName());
+            }
+        }
+    }
+
+    private void requireOutcomeOnlyWithUserTeam(SeasonRecord record) {
+        if (record.userOutcome().isPresent() && league.userTeam().isEmpty()) {
+            throw new IllegalArgumentException("history record of season " + record.seasonNumber()
+                    + " has an outcome of the user team but the season league has no user team");
         }
     }
 

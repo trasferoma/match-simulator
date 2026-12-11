@@ -24,7 +24,9 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
     val seasonEndLabel = stringResource(R.string.league_season_end)
     val standingsLabel = stringResource(R.string.league_standings)
     val managementLabel = stringResource(R.string.league_management)
+    val historyLabel = stringResource(R.string.league_history)
     val cupLabel = stringResource(R.string.league_cup)
+    val coachLabel = stringResource(R.string.league_coach)
     val squadLabel = stringResource(R.string.league_squad)
     val exitLabel = stringResource(R.string.league_exit)
     val saveFailure = state.saveFailure
@@ -46,9 +48,19 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
             RetroTile(standingsLabel, controls::openStandings, cell)
             RetroTile(squadLabel, controls::openSquad, cell)
         }
-        RetroTile(managementLabel, controls::openManagement, fullWidth)
+        TileRow {
+            val cell = tileCell()
+            RetroTile(managementLabel, controls::openManagement, cell)
+            RetroTile(historyLabel, controls::openHistory, cell)
+        }
         if (view.hasCup()) {
-            RetroTile(cupLabel, controls::openCup, fullWidth)
+            TileRow {
+                val cell = tileCell()
+                RetroTile(cupLabel, controls::openCup, cell)
+                RetroTile(coachLabel, controls::openCoach, cell)
+            }
+        } else {
+            RetroTile(coachLabel, controls::openCoach, fullWidth)
         }
         RetroTile(exitLabel, controls::back, fullWidth)
         Spacer(filler)

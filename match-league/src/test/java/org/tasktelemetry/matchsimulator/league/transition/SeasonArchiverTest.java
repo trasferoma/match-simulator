@@ -1,0 +1,117 @@
+package org.tasktelemetry.matchsimulator.league.transition;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Set;
+import java.util.TreeSet;
+
+import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
+import org.tasktelemetry.matchsimulator.league.history.UserSeasonOutcome;
+import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
+
+class SeasonArchiverTest {
+
+    private static final int TURN_OF_DEFEAT = 2;
+
+    private final SeasonArchiver archiver = SeasonArchiver.standard();
+    private final SeasonReviewer reviewer = SeasonReviewer.standard();
+
+    @Test
+    void archivesTheNumberAndAllTheRatingsOfEveryTeamOfTheSeason() {
+        Season season = simulatedSeasonWithTheUser();
+
+        SeasonRecord record = archiver.archive(season);
+
+        assertThat(record.seasonNumber()).isEqualTo(season.seasonNumber());
+        assertThat(record.ratings()).isEqualTo(season.ratings());
+        assertThat(record.ratings().entries()).isNotEmpty();
+        assertThat(teamsWithRatings(record)).hasSizeGreaterThan(1);
+    }
+
+    @Test
+    void archivesTheOutcomeOfTheUserTeamWhenTheCupIsWon() {
+        League league = FinishedSeasons.twoSeriesLeague("a2");
+        Season season = FinishedSeasons.withCup(league, "a2", FinishedSeasons.NEVER);
+
+        UserSeasonOutcome outcome = archiver.archive(season).userOutcome().orElseThrow();
+
+        assertThat(outcome.cup().kind()).isEqualTo(CupResultKind.WINNER);
+        assertTheOutcomeIsTheOneOfTheReviewer(outcome, season);
+    }
+
+    @Test
+    void archivesTheOutcomeOfTheUserTeamWhenTheCupIsLost() {
+        League league = FinishedSeasons.twoSeriesLeague("b2");
+        Season season = FinishedSeasons.withCup(league, "b2", TURN_OF_DEFEAT);
+
+        UserSeasonOutcome outcome = archiver.archive(season).userOutcome().orElseThrow();
+
+        assertThat(outcome.cup().kind()).isEqualTo(CupResultKind.ELIMINATED);
+        assertThat(outcome.cup().turn()).isEqualTo(TURN_OF_DEFEAT);
+        assertTheOutcomeIsTheOneOfTheReviewer(outcome, season);
+    }
+
+    @Test
+    void archivesTheOutcomeOfTheUserTeamWhenThereIsNoCup() {
+        League league = FinishedSeasons.twoSeriesLeague("a4");
+        Season season = FinishedSeasons.withoutCup(league);
+
+        UserSeasonOutcome outcome = archiver.archive(season).userOutcome().orElseThrow();
+
+        assertThat(outcome.cup().kind()).isEqualTo(CupResultKind.NOT_IN_CUP);
+        assertThat(outcome.division()).isEqualTo("A");
+        assertThat(outcome.finalPosition()).isEqualTo(4);
+        assertTheOutcomeIsTheOneOfTheReviewer(outcome, season);
+    }
+
+    @Test
+    void aLeagueWithoutTheUserTeamArchivesTheNumberAndTheRatingsWithoutOutcome() {
+        League league = FinishedSeasons.generatedTwoSeriesLeague();
+        Season season = new Season(league);
+        LeagueSimulator.standard().simulateSeason(season);
+
+        SeasonRecord record = archiver.archive(season);
+
+        assertThat(record.seasonNumber()).isEqualTo(season.seasonNumber());
+        assertThat(record.ratings()).isEqualTo(season.ratings());
+        assertThat(record.userOutcome()).isEmpty();
+    }
+
+    @Test
+    void refusesASeasonThatIsNotOver() {
+        League league = FinishedSeasons.twoSeriesLeague("a1");
+        Season season = Season.started(league);
+
+        assertThatThrownBy(() -> archiver.archive(season))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("only a finished season can be archived");
+    }
+
+    private Season simulatedSeasonWithTheUser() {
+        League league = FinishedSeasons.generatedTwoSeriesLeagueWithUser();
+        Season season = Season.started(league);
+        LeagueSimulator.standard().simulateSeason(season);
+        return season;
+    }
+
+    private Set<String> teamsWithRatings(SeasonRecord record) {
+        Set<String> teams = new TreeSet<>();
+        for (PlayerKey key : record.ratings().entries().keySet()) {
+            teams.add(key.teamName());
+        }
+        return teams;
+    }
+
+    private void assertTheOutcomeIsTheOneOfTheReviewer(UserSeasonOutcome outcome, Season season) {
+        SeasonReview review = reviewer.review(season);
+
+        assertThat(outcome.division()).isEqualTo(review.division());
+        assertThat(outcome.finalPosition()).isEqualTo(review.finalPosition());
+        assertThat(outcome.cup()).isEqualTo(review.cup());
+    }
+}

@@ -49,6 +49,8 @@ private fun LeagueScreen(
         is LeagueScreenState.Home -> LeagueHomeScreen(state, controls)
         is LeagueScreenState.Standings -> StandingsScreen(state, controls)
         is LeagueScreenState.Management -> ManagementScreen(state, controls)
+        is LeagueScreenState.Coach -> CoachScreen(state, controls)
+        is LeagueScreenState.History -> HistoryScreen(state, controls)
         is LeagueScreenState.CupBoard -> CupScreen(state, controls)
         is LeagueScreenState.TeamSheet -> SquadScreen(state, controls)
         is LeagueScreenState.PlayerSheet -> PlayerDetailScreen(state.player, controls)
@@ -57,6 +59,7 @@ private fun LeagueScreen(
         is LeagueScreenState.SeasonSummary -> SeasonSummaryScreen(state, controls)
         is LeagueScreenState.Playing -> LeagueMatch(state, controls, dugoutStars, setupDescription)
         is LeagueScreenState.MatchRatingsSheet -> LeagueRatings(state, controls)
+        is LeagueScreenState.RoundAvailability -> RoundAvailabilityScreen(state, controls)
         is LeagueScreenState.RoundFailed -> LeagueErrorScreen(state)
         is LeagueScreenState.LeagueFailed -> LeagueErrorScreen(state)
     }

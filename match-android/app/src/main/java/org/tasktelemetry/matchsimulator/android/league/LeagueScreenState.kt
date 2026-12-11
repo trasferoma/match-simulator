@@ -2,13 +2,16 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
+import org.tasktelemetry.matchsimulator.league.presentation.CoachView
 import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
 import org.tasktelemetry.matchsimulator.league.presentation.LineupView
 import org.tasktelemetry.matchsimulator.league.presentation.ManagementView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
+import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
+import org.tasktelemetry.matchsimulator.league.presentation.SeasonHistoryView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonReviewView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.StandingsBoardView
@@ -68,6 +71,10 @@ sealed interface LeagueScreenState {
 
     data class Management(val view: ManagementView) : LeagueScreenState
 
+    data class Coach(val view: CoachView) : LeagueScreenState
+
+    data class History(val view: SeasonHistoryView) : LeagueScreenState
+
     data class CupBoard(
         val board: CupBoardView,
         val selectedView: CupViewMode,
@@ -99,6 +106,8 @@ sealed interface LeagueScreenState {
         val returnTo: Playing,
         val inspectable: Set<PlayerKey>,
     ) : LeagueScreenState
+
+    data class RoundAvailability(val view: RoundAvailabilityView) : LeagueScreenState
 
     data class RoundFailed(val reason: String) : LeagueScreenState
 

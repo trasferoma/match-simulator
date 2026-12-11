@@ -77,6 +77,10 @@ public final class SeasonProgressPresenter {
 
     public String cupResultLineOf(SeasonReview review) {
         CupSummary cup = review.cup();
+        return cupResultLineOf(cup);
+    }
+
+    public String cupResultLineOf(CupSummary cup) {
         CupResultKind kind = cup.kind();
         if (kind != CupResultKind.ELIMINATED) {
             return messages.text(kind);

@@ -29,6 +29,7 @@ import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
+import org.tasktelemetry.matchsimulator.league.presentation.PastRatingsView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerSkillView
 
@@ -55,6 +56,7 @@ fun PlayerDetailScreen(player: PlayerDetailView, controls: LeagueControls) {
             modifier = starsModifier,
         )
         DetailLine(player.ratingLine())
+        PastRatings(player.pastRatings())
         DetailLine(player.growthLine())
         DetailLine(player.resilienceLine())
         RetroBoard(modifier = boardModifier) {
@@ -74,6 +76,16 @@ private fun DetailLine(line: String) {
         return
     }
     Text(line, style = MaterialTheme.typography.bodyLarge)
+}
+
+@Composable
+private fun PastRatings(pastRatings: PastRatingsView) {
+    val lines = pastRatings.lines()
+    if (lines.isEmpty()) {
+        return
+    }
+    Text(pastRatings.title(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    lines.forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable

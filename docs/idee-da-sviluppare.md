@@ -19,6 +19,11 @@
 
 
 mercato
-classifica marcatori da un bonus al giocatore e al suo valore, aumenta la dirigenza
+**Gruppo: premi dei migliori (classifiche cannonieri e portieri)**
+- Fatto subito (spec a parte): classifica cannonieri e classifica portieri, con bonus di gradimento della dirigenza per chi ha un giocatore in alto o vincitore.
+- Da fare con il gruppo 1 (economia): premio in denaro alla squadra per i giocatori nelle posizioni alte e per il vincitore. Serve il budget.
+- Da fare con il gruppo 1 (economia): il vincitore di una classifica chiede uno stipendio più alto al rinnovo. Servono contratti e stipendi.
+- Da fare con il gruppo 1 (economia): il vincitore vale di più sul mercato (bonus al valore del giocatore). Serve il valore di mercato.
+- Da valutare: classifiche anche per la coppa e premi di altro tipo (assist, media voto).
 
 

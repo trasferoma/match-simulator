@@ -15,6 +15,8 @@ import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolver;
 import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.ReplacementPlayerGenerator;
+import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
+import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
 import org.tasktelemetry.matchsimulator.league.model.League;
@@ -34,12 +36,19 @@ public final class NextSeasonStarter {
     private final MovementPlanner movementPlanner;
     private final CalendarBuilder calendarBuilder;
     private final RosterEvolver rosterEvolver;
+    private final SeasonArchiver seasonArchiver;
 
     public NextSeasonStarter(
             MovementPlanner movementPlanner, CalendarBuilder calendarBuilder, RosterEvolver rosterEvolver) {
+        this(movementPlanner, calendarBuilder, rosterEvolver, SeasonArchiver.standard());
+    }
+
+    public NextSeasonStarter(MovementPlanner movementPlanner, CalendarBuilder calendarBuilder,
+            RosterEvolver rosterEvolver, SeasonArchiver seasonArchiver) {
         this.movementPlanner = Objects.requireNonNull(movementPlanner, "movement planner must not be null");
         this.calendarBuilder = Objects.requireNonNull(calendarBuilder, "calendar builder must not be null");
         this.rosterEvolver = Objects.requireNonNull(rosterEvolver, "roster evolver must not be null");
+        this.seasonArchiver = Objects.requireNonNull(seasonArchiver, "season archiver must not be null");
     }
 
     public static NextSeasonStarter standard() {
@@ -72,8 +81,14 @@ public final class NextSeasonStarter {
         League next = new League(seed, groups, previous.userTeamName());
         int nextSeasonNumber = finished.seasonNumber() + 1;
         ManagementApproval carriedApproval = finished.managementApproval().carriedToNextSeason(managementProfile);
-        Season season = Season.started(next, nextSeasonNumber, carriedApproval);
+        SeasonHistory history = historyWithTheFinishedSeason(finished);
+        Season season = Season.started(next, nextSeasonNumber, carriedApproval, history);
         return evolutionOf(season, previous, rosters);
+    }
+
+    private SeasonHistory historyWithTheFinishedSeason(Season finished) {
+        SeasonRecord finishedRecord = seasonArchiver.archive(finished);
+        return finished.history().with(finishedRecord);
     }
 
     private Map<String, RosterEvolution> evolveRosters(League previous, RatingLedger ledger, long seed) {

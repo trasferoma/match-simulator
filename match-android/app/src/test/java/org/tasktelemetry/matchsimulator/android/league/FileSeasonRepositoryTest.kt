@@ -170,7 +170,7 @@ class FileSeasonRepositoryTest {
     @Test
     fun anUnknownFormatVersionIsRefusedAndLeftIdentical() {
         val saved = savedText()
-        val content = saved.replace("\"formatVersion\":5", "\"formatVersion\":6").toByteArray()
+        val content = saved.replace("\"formatVersion\":6", "\"formatVersion\":7").toByteArray()
 
         val problem = problemOfLoadingTheFileWith(content)
 

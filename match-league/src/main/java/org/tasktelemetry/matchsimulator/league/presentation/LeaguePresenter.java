@@ -20,9 +20,12 @@ import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
+import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.cup.UserCupMatch;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
+import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
+import org.tasktelemetry.matchsimulator.league.management.DepartmentGrader;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
@@ -60,6 +63,10 @@ public final class LeaguePresenter {
     private final SeasonEvolutionPresenter evolutionPresenter;
     private final CupBoardPresenter cupBoardPresenter;
     private final ManagementPresenter managementPresenter;
+    private final CoachPresenter coachPresenter;
+    private final PastRatingsPresenter pastRatingsPresenter;
+    private final SeasonHistoryPresenter historyPresenter;
+    private final RoundAvailabilityPresenter roundAvailabilityPresenter;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
@@ -93,6 +100,11 @@ public final class LeaguePresenter {
         this.evolutionPresenter = new SeasonEvolutionPresenter(leagueMessages, roleWording, stars, traitLevels);
         this.cupBoardPresenter = CupBoardPresenter.standard(leagueMessages);
         this.managementPresenter = ManagementPresenter.standard(leagueMessages);
+        DepartmentGrader departmentGrader = new DepartmentGrader(stars);
+        this.coachPresenter = new CoachPresenter(leagueMessages, departmentGrader);
+        this.pastRatingsPresenter = new PastRatingsPresenter(leagueMessages);
+        this.historyPresenter = new SeasonHistoryPresenter(leagueMessages, progress);
+        this.roundAvailabilityPresenter = RoundAvailabilityPresenter.standard(leagueMessages);
     }
 
     public static LeaguePresenter italian() {
@@ -166,6 +178,24 @@ public final class LeaguePresenter {
         return managementPresenter.viewOf(season);
     }
 
+    public CoachView coach(Season season) {
+        return coachPresenter.viewOf(season);
+    }
+
+    public SeasonHistoryView history(Season season) {
+        Objects.requireNonNull(season, "season must not be null");
+        SeasonHistory history = season.history();
+        return historyPresenter.viewOf(history);
+    }
+
+    public Optional<RoundAvailabilityView> availabilityAfterRoundOf(Absences beforeTheRound,
+            Season seasonAfterTheRound) {
+        Objects.requireNonNull(beforeTheRound, "absences before the round must not be null");
+        String userTeamName = userTeamNameOf(seasonAfterTheRound);
+        LeagueTeam userTeam = seasonAfterTheRound.league().teamNamed(userTeamName);
+        return roundAvailabilityPresenter.viewOf(beforeTheRound, seasonAfterTheRound, userTeam);
+    }
+
     public SeasonReviewView seasonReview(Season finished) {
         SeasonReview review = seasonProgress.reviewOf(finished);
         String title = messages.text(LeagueText.SEASON_OVER_HEADING);
@@ -214,13 +244,15 @@ public final class LeaguePresenter {
         Player player = playerAt(team, playerIndex);
         String absenceLine = lineupPresenter.absenceLine(season, userTeamName, player);
         String ratingLine = describeSeasonRating(season, userTeamName, player);
-        return describePlayer(player, absenceLine, ratingLine);
+        PastRatingsView pastRatings = describePastRatings(season, userTeamName, player);
+        return describePlayer(player, absenceLine, ratingLine, pastRatings);
     }
 
     public PlayerDetailView playerDetailOf(League league, String teamName, int playerIndex) {
         LeagueTeam team = teamOf(league, teamName);
         Player player = playerAt(team, playerIndex);
-        return describePlayer(player, NO_TEXT, NO_TEXT);
+        PastRatingsView noPastRatings = PastRatingsView.none();
+        return describePlayer(player, NO_TEXT, NO_TEXT, noPastRatings);
     }
 
     public PlayerDetailView playerDetailOf(Season season, String teamName, int playerIndex) {
@@ -231,7 +263,8 @@ public final class LeaguePresenter {
         LeagueTeam team = teamOf(season.league(), teamName);
         Player player = playerAt(team, playerIndex);
         String ratingLine = describeRatingIfAny(season, teamName, player);
-        return describePlayer(player, NO_TEXT, ratingLine);
+        PastRatingsView pastRatings = describePastRatings(season, teamName, player);
+        return describePlayer(player, NO_TEXT, ratingLine, pastRatings);
     }
 
     public OptionalInt rosterIndexOf(League league, String teamName, String playerName) {
@@ -285,6 +318,12 @@ public final class LeaguePresenter {
                 .orElse(NO_TEXT);
     }
 
+    private PastRatingsView describePastRatings(Season season, String teamName, Player player) {
+        SeasonHistory history = season.history();
+        String playerName = player.name();
+        return pastRatingsPresenter.viewOf(history, teamName, playerName);
+    }
+
     private PlayerKey keyOf(PlayerRating rating) {
         return new PlayerKey(rating.teamName(), rating.playerName());
     }
@@ -317,7 +356,8 @@ public final class LeaguePresenter {
         return messages.text(line, wholePoints, tenths, matches);
     }
 
-    private PlayerDetailView describePlayer(Player player, String statusLine, String ratingLine) {
+    private PlayerDetailView describePlayer(Player player, String statusLine, String ratingLine,
+            PastRatingsView pastRatings) {
         String roleLabel = roleWording.describe(player.role());
         String ageLine = messages.text(LeagueText.AGE_LINE, player.age());
         int stars = starRater.starsOf(player);
@@ -329,7 +369,7 @@ public final class LeaguePresenter {
         String resilienceLine = traitWording.resilienceLineOf(player);
         return new PlayerDetailView(player.name(), roleLabel, ageLine, stars, StarRater.MAX_STARS,
                 keySkillsTitle, keySkills, otherSkillsTitle, otherSkills, statusLine, ratingLine, growthLine,
-                resilienceLine);
+                resilienceLine, pastRatings);
     }
 
     private LeagueTeam teamOf(League league, String teamName) {

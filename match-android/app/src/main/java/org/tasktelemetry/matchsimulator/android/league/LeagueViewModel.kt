@@ -14,7 +14,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Coach
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.CupBoard
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.History
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
@@ -26,6 +28,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMat
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Preparing
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundAvailability
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonSummary
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standings
@@ -45,6 +48,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
+import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadGroupView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
@@ -76,6 +80,7 @@ class LeagueViewModel(
     private var parkedLineup: Lineup? = null
     private var nextSeason: Season? = null
     private var finishedSummary: MatchSummary? = null
+    private var roundAvailability: RoundAvailabilityView? = null
 
     val state: StateFlow<LeagueScreenState> = screen.asStateFlow()
 
@@ -141,6 +146,10 @@ class LeagueViewModel(
     override fun selectTable(index: Int) = enqueue { selectStandingsTable(index) }
 
     override fun openManagement() = enqueue(::openManagementScreen)
+
+    override fun openCoach() = enqueue(::openCoachScreen)
+
+    override fun openHistory() = enqueue(::openHistoryScreen)
 
     override fun openCup() = enqueue(::openCupScreen)
 
@@ -454,6 +463,7 @@ class LeagueViewModel(
         }
         val matchKey = issueMatchKey(match.round())
         finishedSummary = null
+        roundAvailability = null
         screen.value = Playing(match, current.viewMode, matchKey)
     }
 
@@ -516,7 +526,10 @@ class LeagueViewModel(
 
     private fun closeLeagueRound(currentSeason: Season, match: UserMatch, summary: MatchSummary) {
         val userResult = match.resultWith(summary)
+        val absencesBeforeTheRound = currentSeason.absences()
         progression.closeRound(currentSeason, userResult)
+        val availability = presenter.availabilityAfterRoundOf(absencesBeforeTheRound, currentSeason)
+        roundAvailability = availability.orElse(null)
     }
 
     private fun closeCupTurn(currentSeason: Season, match: UserMatch, summary: MatchSummary) {
@@ -536,6 +549,10 @@ class LeagueViewModel(
         if (playing.roundClosing == RoundClosing.FAILED) {
             val reason = requireClosingFailure()
             return RoundFailed(reason)
+        }
+        val availability = roundAvailability
+        if (playing.roundClosing == RoundClosing.DONE && availability != null) {
+            return RoundAvailability(availability)
         }
         return homeScreen()
     }
@@ -594,6 +611,24 @@ class LeagueViewModel(
         val currentSeason = requireSeason()
         val view = presenter.management(currentSeason)
         screen.value = Management(view)
+    }
+
+    private fun openCoachScreen() {
+        if (screen.value !is Home) {
+            return
+        }
+        val currentSeason = requireSeason()
+        val view = presenter.coach(currentSeason)
+        screen.value = Coach(view)
+    }
+
+    private fun openHistoryScreen() {
+        if (screen.value !is Home) {
+            return
+        }
+        val currentSeason = requireSeason()
+        val view = presenter.history(currentSeason)
+        screen.value = History(view)
     }
 
     private fun openCupScreen() {
@@ -693,7 +728,8 @@ class LeagueViewModel(
             is PlayerSheet -> screen.value = current.returnTo
             is TeamSheet -> screen.value = current.returnTo
             is Lineup -> parkLineupAndShowNextMatch(current)
-            is Standings, is Management, is CupBoard, is NextMatch, is RoundFailed, is SeasonSummary -> showHome()
+            is Standings, is Management, is Coach, is History, is CupBoard, is NextMatch, is RoundAvailability,
+            is RoundFailed, is SeasonSummary -> showHome()
         }
     }
 
@@ -737,6 +773,7 @@ class LeagueViewModel(
         pendingLeague = null
         nextSeason = null
         finishedSummary = null
+        roundAvailability = null
         season = null
         saveFailure = null
         closingFailure = null

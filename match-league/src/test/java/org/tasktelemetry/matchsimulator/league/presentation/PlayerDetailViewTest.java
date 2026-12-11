@@ -99,6 +99,22 @@ class PlayerDetailViewTest {
     }
 
     @Test
+    void theOldConstructorsGiveNoPastRatings() {
+        PlayerDetailView withoutAge = detail(3, List.of(KEY), List.of());
+        PlayerDetailView withStatus = new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                List.of(KEY), "Altre", List.of(), "indisponibile");
+
+        assertThat(withoutAge.pastRatings()).isEqualTo(PastRatingsView.none());
+        assertThat(withStatus.pastRatings()).isEqualTo(PastRatingsView.none());
+    }
+
+    @Test
+    void aNullPastRatingsIsRejected() {
+        assertThatNullPointerException().isThrownBy(() -> new PlayerDetailView("Rossi", "portiere", "Età: 30 anni",
+                3, 5, "Chiave", List.of(KEY), "Altre", List.of(), "", "", "", "", null));
+    }
+
+    @Test
     void aSkillValueMustNotExceedTheMaximum() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new PlayerSkillView("Tiro", 101, 100))
@@ -108,7 +124,7 @@ class PlayerDetailViewTest {
 
     private static PlayerDetailView fullDetail(String ratingLine, String growthLine, String resilienceLine) {
         return new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave", List.of(KEY), "Altre",
-                List.of(), "", ratingLine, growthLine, resilienceLine);
+                List.of(), "", ratingLine, growthLine, resilienceLine, PastRatingsView.none());
     }
 
     private static PlayerDetailView detail(int stars, List<PlayerSkillView> keySkills,

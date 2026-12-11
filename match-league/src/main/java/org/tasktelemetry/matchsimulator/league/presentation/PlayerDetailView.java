@@ -16,9 +16,11 @@ public record PlayerDetailView(
         String statusLine,
         String ratingLine,
         String growthLine,
-        String resilienceLine) {
+        String resilienceLine,
+        PastRatingsView pastRatings) {
 
     private static final String NO_TEXT = "";
+    private static final PastRatingsView NO_PAST_RATINGS = PastRatingsView.none();
 
     public PlayerDetailView(
             String name,
@@ -45,7 +47,7 @@ public record PlayerDetailView(
             List<PlayerSkillView> otherSkills,
             String statusLine) {
         this(name, roleLabel, ageLine, stars, maxStars, keySkillsTitle, keySkills, otherSkillsTitle, otherSkills,
-                statusLine, NO_TEXT, NO_TEXT, NO_TEXT);
+                statusLine, NO_TEXT, NO_TEXT, NO_TEXT, NO_PAST_RATINGS);
     }
 
     public PlayerDetailView {
@@ -60,6 +62,7 @@ public record PlayerDetailView(
         Objects.requireNonNull(ratingLine, "player detail rating line must not be null");
         Objects.requireNonNull(growthLine, "player detail growth line must not be null");
         Objects.requireNonNull(resilienceLine, "player detail resilience line must not be null");
+        Objects.requireNonNull(pastRatings, "player detail past ratings must not be null");
         keySkills = List.copyOf(keySkills);
         otherSkills = List.copyOf(otherSkills);
         requireStarsWithinMaxStars(name, stars, maxStars);

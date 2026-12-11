@@ -21,6 +21,9 @@ import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.generation.DevelopmentTraitsGenerator;
+import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
+import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
+import org.tasktelemetry.matchsimulator.league.history.UserSeasonOutcome;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalChange;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
@@ -53,7 +56,11 @@ import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.LineupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ManagementApprovalEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.RatingEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ResultEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.SeasonRecordEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TeamEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.UserOutcomeEntry;
+import org.tasktelemetry.matchsimulator.league.transition.CupResultKind;
+import org.tasktelemetry.matchsimulator.league.transition.CupSummary;
 import org.tasktelemetry.matchsimulator.teamfile.InvalidTeamFileException;
 import org.tasktelemetry.matchsimulator.teamfile.TeamFileReader;
 import org.tasktelemetry.matchsimulator.teamfile.TeamFileWriter;
@@ -76,6 +83,7 @@ class SeasonDocumentMapper {
     private static final String MANAGEMENT_FIELD = "managementApproval";
     private static final String MANAGEMENT_LAST_CLOSING_FIELD = MANAGEMENT_FIELD + ".lastClosingChanges";
     private static final String MANAGEMENT_RECENT_FIELD = MANAGEMENT_FIELD + ".recentChanges";
+    private static final String HISTORY_FIELD = "history";
     private static final String LEAGUE_LOCATION = "league";
 
     private final TeamFileWriter squadWriter;
@@ -110,13 +118,15 @@ class SeasonDocumentMapper {
         int seasonNumber = season.seasonNumber();
         List<RatingEntry> ratings = toRatingEntries(season.ratings());
         ManagementApprovalEntry management = toManagementApprovalEntryOfTheUser(season);
+        List<SeasonRecordEntry> history = toHistoryEntries(season.history());
         return new SeasonDocument(SeasonDocument.FORMAT_VERSION, league.seed(), league.userTeamName(), groups,
-                closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings, management);
+                closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings, management, history);
     }
 
     Season toSeason(SeasonDocument document) {
         Season season = toSeasonWithTheOpeningApproval(document);
         restoreManagementApproval(document, season);
+        restoreHistory(document, season);
         return season;
     }
 
@@ -172,6 +182,98 @@ class SeasonDocumentMapper {
     private ApprovalChangeEntry toApprovalChangeEntry(ApprovalChange change) {
         String reason = change.reason().name();
         return new ApprovalChangeEntry(reason, change.deltaTenths(), change.arguments());
+    }
+
+    private List<SeasonRecordEntry> toHistoryEntries(SeasonHistory history) {
+        return history.records().stream()
+                .map(this::toSeasonRecordEntry)
+                .toList();
+    }
+
+    private SeasonRecordEntry toSeasonRecordEntry(SeasonRecord record) {
+        List<RatingEntry> ratings = toRatingEntries(record.ratings());
+        UserOutcomeEntry outcome = record.userOutcome()
+                .map(this::toUserOutcomeEntry)
+                .orElse(null);
+        return new SeasonRecordEntry(record.seasonNumber(), ratings, outcome);
+    }
+
+    private UserOutcomeEntry toUserOutcomeEntry(UserSeasonOutcome outcome) {
+        CupSummary cup = outcome.cup();
+        String cupKind = cup.kind().name();
+        return new UserOutcomeEntry(outcome.division(), outcome.finalPosition(), cupKind, cup.turn(),
+                cup.survivorsAtStart());
+    }
+
+    private void restoreHistory(SeasonDocument document, Season season) {
+        if (!carriesHistory(document)) {
+            return;
+        }
+        List<SeasonRecordEntry> entries = requirePresent(document.history(), HISTORY_FIELD);
+        List<SeasonRecord> records = translateEach(entries, HISTORY_FIELD,
+                (entry, field) -> toSeasonRecord(entry, field, season));
+        SeasonHistory history = construct(HISTORY_FIELD, () -> SeasonHistory.of(records));
+        season.recordHistory(history);
+    }
+
+    private SeasonRecord toSeasonRecord(SeasonRecordEntry entry, String field, Season season) {
+        String numberField = field + ".seasonNumber";
+        Integer seasonNumber = requirePresent(entry.seasonNumber(), numberField);
+        requireBeforeTheSeason(seasonNumber, season.seasonNumber(), numberField);
+        String ratingsField = field + ".ratings";
+        List<RatingEntry> ratingEntries = requirePresent(entry.ratings(), ratingsField);
+        List<Map.Entry<PlayerKey, SeasonPerformance>> ratings = translateEach(ratingEntries, ratingsField,
+                (rating, ratingField) -> toArchivedRating(rating, ratingField, season.league()));
+        RatingLedger ledger = ledgerOf(ratings, ratingsField);
+        String outcomeField = field + ".outcome";
+        Optional<UserSeasonOutcome> outcome = toUserOutcome(entry.outcome(), outcomeField, season.league());
+        return construct(field, () -> new SeasonRecord(seasonNumber, ledger, outcome));
+    }
+
+    private void requireBeforeTheSeason(int recordNumber, int seasonNumber, String field) {
+        if (recordNumber >= seasonNumber) {
+            String detail = "the record of season " + recordNumber
+                    + " must come before the season that carries it (" + seasonNumber + ")";
+            throw errors.inconsistent(field, detail);
+        }
+    }
+
+    private Map.Entry<PlayerKey, SeasonPerformance> toArchivedRating(RatingEntry entry, String field,
+            League league) {
+        PlayerKey key = toArchivedPlayerKey(entry, field, league);
+        SeasonPerformance performance = toSeasonPerformance(entry, field);
+        return Map.entry(key, performance);
+    }
+
+    private Optional<UserSeasonOutcome> toUserOutcome(UserOutcomeEntry entry, String field, League league) {
+        if (entry == null) {
+            return Optional.empty();
+        }
+        requireUserTeamForOutcome(league, field);
+        String divisionField = field + ".division";
+        String division = requirePresent(entry.division(), divisionField);
+        String positionField = field + ".finalPosition";
+        Integer finalPosition = requirePresent(entry.finalPosition(), positionField);
+        CupSummary cup = toCupSummary(entry, field);
+        UserSeasonOutcome outcome = construct(field, () -> new UserSeasonOutcome(division, finalPosition, cup));
+        return Optional.of(outcome);
+    }
+
+    private void requireUserTeamForOutcome(League league, String field) {
+        if (league.userTeam().isEmpty()) {
+            throw errors.inconsistent(field, "an outcome is saved but the league has no user team");
+        }
+    }
+
+    private CupSummary toCupSummary(UserOutcomeEntry entry, String field) {
+        String kindField = field + ".cupKind";
+        String kindText = requirePresent(entry.cupKind(), kindField);
+        CupResultKind kind = toEnum(CupResultKind.class, kindText, kindField);
+        String turnField = field + ".cupTurn";
+        Integer turn = requirePresent(entry.cupTurn(), turnField);
+        String survivorsField = field + ".cupSurvivorsAtStart";
+        Integer survivors = requirePresent(entry.cupSurvivorsAtStart(), survivorsField);
+        return construct(field, () -> new CupSummary(kind, turn, survivors));
     }
 
     private void restoreManagementApproval(SeasonDocument document, Season season) {
@@ -269,7 +371,7 @@ class SeasonDocumentMapper {
         List<RatingEntry> ratingEntries = requirePresent(document.ratings(), RATINGS_FIELD);
         List<Map.Entry<PlayerKey, SeasonPerformance>> ratings = translateEach(ratingEntries, RATINGS_FIELD,
                 (entry, field) -> toRating(entry, field, league));
-        return ledgerOf(ratings);
+        return ledgerOf(ratings, RATINGS_FIELD);
     }
 
     private Map.Entry<PlayerKey, SeasonPerformance> toRating(RatingEntry entry, String field, League league) {
@@ -279,12 +381,19 @@ class SeasonDocumentMapper {
     }
 
     private PlayerKey toPlayerKey(RatingEntry entry, String field, League league) {
+        PlayerKey key = toArchivedPlayerKey(entry, field, league);
+        LeagueTeam team = league.teamNamed(key.teamName());
+        String playerField = field + ".player";
+        requirePlayerInTheRoster(team, key.playerName(), playerField);
+        return key;
+    }
+
+    private PlayerKey toArchivedPlayerKey(RatingEntry entry, String field, League league) {
         String teamField = field + ".team";
         String teamName = requirePresent(entry.team(), teamField);
         LeagueTeam team = construct(teamField, () -> league.teamNamed(teamName));
         String playerField = field + ".player";
         String playerName = requirePresent(entry.player(), playerField);
-        requirePlayerInTheRoster(team, playerName, playerField);
         return construct(field, () -> new PlayerKey(team.name(), playerName));
     }
 
@@ -306,19 +415,19 @@ class SeasonDocumentMapper {
         }
     }
 
-    private RatingLedger ledgerOf(List<Map.Entry<PlayerKey, SeasonPerformance>> ratings) {
+    private RatingLedger ledgerOf(List<Map.Entry<PlayerKey, SeasonPerformance>> ratings, String field) {
         Map<PlayerKey, SeasonPerformance> performances = new LinkedHashMap<>();
         for (Map.Entry<PlayerKey, SeasonPerformance> rating : ratings) {
-            requireNotRatedYet(performances, rating.getKey());
+            requireNotRatedYet(performances, rating.getKey(), field);
             performances.put(rating.getKey(), rating.getValue());
         }
         return RatingLedger.of(performances);
     }
 
-    private void requireNotRatedYet(Map<PlayerKey, SeasonPerformance> performances, PlayerKey key) {
+    private void requireNotRatedYet(Map<PlayerKey, SeasonPerformance> performances, PlayerKey key, String field) {
         if (performances.containsKey(key)) {
             String detail = "more than one rating for " + key.playerName() + " of " + key.teamName();
-            throw errors.inconsistent(RATINGS_FIELD, detail);
+            throw errors.inconsistent(field, detail);
         }
     }
 
@@ -807,6 +916,10 @@ class SeasonDocumentMapper {
 
     private boolean carriesManagement(SeasonDocument document) {
         return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_MANAGEMENT;
+    }
+
+    private boolean carriesHistory(SeasonDocument document) {
+        return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_HISTORY;
     }
 
     private boolean carriesTraits(SeasonDocument document) {

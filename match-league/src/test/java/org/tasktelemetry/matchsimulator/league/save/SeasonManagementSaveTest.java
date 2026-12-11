@@ -135,12 +135,12 @@ class SeasonManagementSaveTest {
     }
 
     @Test
-    void theSavedFileIsVersionFiveAndWritesTheApprovalWithItsChangesAndTheirReasons() {
+    void theSavedFileIsTheCurrentVersionAndWritesTheApprovalWithItsChangesAndTheirReasons() {
         Season season = seasonInTheMiddle();
 
         JsonNode saved = json.readTree(SeasonSaveRoundTripTest.save(season));
 
-        assertThat(saved.get("formatVersion").intValue()).isEqualTo(5);
+        assertThat(saved.get("formatVersion").intValue()).isEqualTo(SeasonDocument.FORMAT_VERSION);
         JsonNode approval = saved.get(MANAGEMENT_FIELD);
         assertThat(approval.get("valueTenths").intValue()).isEqualTo(season.managementApproval().valueTenths());
         assertThat(approval.get("winningStreak").intValue()).isEqualTo(3);
@@ -178,13 +178,13 @@ class SeasonManagementSaveTest {
     }
 
     @Test
-    void aVersionFourFileIsRewrittenAsVersionFiveWithTheOpeningApproval() {
+    void aVersionFourFileIsRewrittenAsTheCurrentVersionWithTheOpeningApproval() {
         ObjectNode save = versionFourSaveOf(new Season(leagueWithUserTeam()));
         Season resumed = reader.read(new ByteArrayInputStream(json.writeValueAsBytes(save)));
 
         JsonNode rewritten = json.readTree(SeasonSaveRoundTripTest.save(resumed));
 
-        assertThat(rewritten.get("formatVersion").intValue()).isEqualTo(5);
+        assertThat(rewritten.get("formatVersion").intValue()).isEqualTo(SeasonDocument.FORMAT_VERSION);
         assertThat(rewritten.get(MANAGEMENT_FIELD).get("valueTenths").intValue())
                 .isEqualTo(ManagementApproval.opening().valueTenths());
     }

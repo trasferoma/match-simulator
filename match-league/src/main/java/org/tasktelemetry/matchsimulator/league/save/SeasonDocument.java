@@ -22,14 +22,16 @@ record SeasonDocument(
         @JsonProperty("cup") CupEntry cup,
         @JsonProperty("seasonNumber") Integer seasonNumber,
         @JsonProperty("ratings") List<RatingEntry> ratings,
-        @JsonProperty("managementApproval") ManagementApprovalEntry managementApproval) {
+        @JsonProperty("managementApproval") ManagementApprovalEntry managementApproval,
+        @JsonProperty("history") List<SeasonRecordEntry> history) {
 
-    static final int FORMAT_VERSION = 5;
+    static final int FORMAT_VERSION = 6;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
     static final int FIRST_VERSION_WITH_RATINGS = 4;
     static final int FIRST_VERSION_WITH_MANAGEMENT = 5;
+    static final int FIRST_VERSION_WITH_HISTORY = 6;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -182,6 +184,29 @@ record SeasonDocument(
 
         @JsonCreator
         ApprovalChangeEntry {
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record SeasonRecordEntry(
+            @JsonProperty("seasonNumber") Integer seasonNumber,
+            @JsonProperty("ratings") List<RatingEntry> ratings,
+            @JsonProperty("outcome") UserOutcomeEntry outcome) {
+
+        @JsonCreator
+        SeasonRecordEntry {
+        }
+    }
+
+    record UserOutcomeEntry(
+            @JsonProperty("division") String division,
+            @JsonProperty("finalPosition") Integer finalPosition,
+            @JsonProperty("cupKind") String cupKind,
+            @JsonProperty("cupTurn") Integer cupTurn,
+            @JsonProperty("cupSurvivorsAtStart") Integer cupSurvivorsAtStart) {
+
+        @JsonCreator
+        UserOutcomeEntry {
         }
     }
 }
