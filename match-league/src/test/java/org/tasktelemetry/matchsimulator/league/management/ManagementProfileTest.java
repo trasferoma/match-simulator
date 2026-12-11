@@ -96,6 +96,30 @@ class ManagementProfileTest {
     }
 
     @Test
+    void theDefaultLeadersImpactIsTwentyTenAndFiveTenthsForBothRankings() {
+        LeadersImpactProfile leadersImpact = defaults.leadersImpact();
+
+        assertThat(leadersImpact.scorerBonusTenths()).containsExactly(20, 10, 5);
+        assertThat(leadersImpact.goalkeeperBonusTenths()).containsExactly(20, 10, 5);
+    }
+
+    @Test
+    void theFormWithoutTheLeadersImpactUsesTheDefaultOne() {
+        ManagementProfile withoutLeaders = new ManagementProfile(defaults.scale(), defaults.matchImpact(),
+                defaults.standingsImpact(), defaults.streak(), defaults.milestones());
+
+        assertThat(withoutLeaders).isEqualTo(defaults);
+    }
+
+    @Test
+    void aNullLeadersImpactIsRejected() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ManagementProfile(defaults.scale(), defaults.matchImpact(),
+                        defaults.standingsImpact(), defaults.streak(), defaults.milestones(), null))
+                .withMessageContaining("leaders impact");
+    }
+
+    @Test
     void aNullGroupIsRejected() {
         assertThatNullPointerException()
                 .isThrownBy(() -> new ManagementProfile(null, defaults.matchImpact(), defaults.standingsImpact(),

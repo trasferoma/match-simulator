@@ -16,6 +16,10 @@ import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.history.UserSeasonOutcome;
+import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
+import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
+import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
+import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
@@ -134,6 +138,44 @@ class SeasonHistoryTest {
     }
 
     @Test
+    void recordHistoryRefusesAScorerPodiumOfAnUnknownTeam() {
+        Season season = Season.started(league(), 3);
+        ScorerRow ghostScorer = new ScorerRow(1, new PlayerKey("ghost", "striker"), 5, 900, 10);
+        SeasonHistory unknownTeam = SeasonHistory.of(List.of(recordWithPodium(1, scorersPodium(ghostScorer))));
+
+        assertThatThrownBy(() -> season.recordHistory(unknownTeam))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("history record of season 1 has a podium of an unknown team: ghost");
+
+        assertThat(season.history().isEmpty()).isTrue();
+    }
+
+    @Test
+    void recordHistoryRefusesAGoalkeeperPodiumOfAnUnknownTeam() {
+        Season season = Season.started(league(), 3);
+        GoalkeeperRow ghostKeeper = new GoalkeeperRow(1, new PlayerKey("ghost", "keeper"), 4, 900, 40, 10);
+        GroupPodium groupPodium = new GroupPodium("A", 1, List.of(), List.of(ghostKeeper));
+        SeasonRecord record = recordWithPodium(1, new SeasonPodiums(List.of(groupPodium)));
+
+        assertThatThrownBy(() -> season.recordHistory(SeasonHistory.of(List.of(record))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("history record of season 1 has a podium of an unknown team: ghost");
+    }
+
+    @Test
+    void recordHistoryAcceptsAPodiumOfKnownTeamsWithoutCheckingTheirGroupAgainstTheCurrentLeague() {
+        Season season = Season.started(league(), 3);
+        ScorerRow scorer = new ScorerRow(1, new PlayerKey("b2", "retired player"), 5, 900, 10);
+        GroupPodium otherGroup = new GroupPodium("Z", 9, List.of(scorer), List.of());
+        SeasonHistory history = SeasonHistory.of(
+                List.of(recordWithPodium(1, new SeasonPodiums(List.of(otherGroup)))));
+
+        season.recordHistory(history);
+
+        assertThat(season.history()).isEqualTo(history);
+    }
+
+    @Test
     void aMissingHistoryIsRejected() {
         Season season = Season.started(league(), 3);
         ManagementApproval approval = ManagementApproval.opening();
@@ -163,6 +205,15 @@ class SeasonHistoryTest {
         entries.put(new PlayerKey(teamName, "retired player"), new SeasonPerformance(1, 90, 90 * 60));
         RatingLedger ratings = RatingLedger.of(entries);
         return new SeasonRecord(seasonNumber, ratings, Optional.empty());
+    }
+
+    private static SeasonPodiums scorersPodium(ScorerRow scorer) {
+        GroupPodium groupPodium = new GroupPodium("A", 1, List.of(scorer), List.of());
+        return new SeasonPodiums(List.of(groupPodium));
+    }
+
+    private static SeasonRecord recordWithPodium(int seasonNumber, SeasonPodiums podiums) {
+        return new SeasonRecord(seasonNumber, RatingLedger.EMPTY, Optional.empty(), podiums);
     }
 
     private static SeasonRecord recordWithOutcome(int seasonNumber) {

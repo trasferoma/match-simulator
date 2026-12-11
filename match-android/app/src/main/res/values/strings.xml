@@ -78,6 +78,8 @@
     <string name="league_coach">L\'allenatore</string>
     <string name="league_coach_grade">%1$d/%2$d</string>
     <string name="league_history">Storico</string>
+    <string name="league_scorers">Cannonieri</string>
+    <string name="league_goalkeepers">Portieri</string>
     <string name="league_cup">Coppa</string>
     <string name="league_cup_empty_slot">?</string>
     <string name="league_squad">La squadra</string>

@@ -13,6 +13,7 @@ import org.tasktelemetry.matchsimulator.league.availability.TeamIncident;
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
+import org.tasktelemetry.matchsimulator.summary.MatchTallies;
 
 public record UserMatch(int round, Squad home, Squad away, long seed, MatchSide userSide,
         SideSelection homeSelection, SideSelection awaySelection, List<Player> youth,
@@ -64,8 +65,9 @@ public record UserMatch(int round, Squad home, Squad away, long seed, MatchSide 
         Score officialScore = summary.officialScore();
         List<TeamIncident> incidents = INCIDENT_ATTRIBUTOR.attribute(summary, home.name(), away.name(), youth);
         MatchRatings ratings = summary.ratings();
+        MatchTallies tallies = summary.tallies();
         return new ExternalMatchResult(home.name(), away.name(), officialScore.home(), officialScore.away(),
-                incidents, ratings);
+                incidents, ratings, tallies);
     }
 
     private static void requireRoundFromOne(int round) {

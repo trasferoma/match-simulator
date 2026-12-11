@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -38,10 +40,13 @@ import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
+import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
 import org.tasktelemetry.matchsimulator.league.standings.Standings;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
+import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
+import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
@@ -376,6 +381,43 @@ class LeaguePresenterTest {
         assertThat(view.tables()).extracting(StandingsView::title)
                 .containsExactly("Serie A", "Serie B - girone 1", "Serie B - girone 2");
         assertThat(view.userTableIndex()).isEqualTo(2);
+    }
+
+    @Test
+    void leadersHaveOneGroupPerLeagueGroupTitledAsTheStandingsOpenedOnTheGroupOfTheUser() {
+        Season season = new Season(threeGroupLeague("Lilla"));
+
+        LeadersBoardView view = presenter.leaders(season);
+
+        StandingsBoardView standings = presenter.standings(season);
+        assertThat(view.groups()).extracting(LeadersGroupView::title)
+                .containsExactlyElementsOf(standings.tables().stream().map(StandingsView::title).toList());
+        assertThat(view.userGroupIndex()).isEqualTo(standings.userTableIndex());
+    }
+
+    @Test
+    void leadersListTheTalliesOfTheSeasonInTheGroupOfTheirTeam() {
+        Season season = new Season(threeGroupLeague("Lilla"));
+        Map<PlayerKey, SeasonTally> entries = new TreeMap<>();
+        entries.put(new PlayerKey("Lilla", "Lilla forward"), new SeasonTally(4, 360, 2, 0, 0));
+        entries.put(new PlayerKey("Rossi", "Rossi goalkeeper"), new SeasonTally(4, 360, 0, 360, 2));
+        season.recordTallies(TallyLedger.of(entries));
+
+        LeadersBoardView view = presenter.leaders(season);
+
+        LeaderLineView scorer = view.groups().get(2).scorerLines().get(0);
+        assertThat(scorer).isEqualTo(new LeaderLineView("1°", "Lilla forward", "Lilla", "2 gol in 4 partite", true));
+        assertThat(view.groups().get(0).goalkeeperLines()).extracting(LeaderLineView::figureText)
+                .containsExactly("0,50 gol subiti ogni 90 minuti");
+        assertThat(view.groups().get(0).scorerLines()).isEmpty();
+    }
+
+    @Test
+    void leadersNeedTheUserTeamAndANonNullSeason() {
+        Season withoutUser = new Season(singleGroupLeague(null));
+
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.leaders(withoutUser));
+        assertThatNullPointerException().isThrownBy(() -> presenter.leaders(null));
     }
 
     @Test

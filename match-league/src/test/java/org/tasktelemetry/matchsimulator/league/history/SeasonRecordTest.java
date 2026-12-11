@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
+import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.transition.CupResultKind;
 import org.tasktelemetry.matchsimulator.league.transition.CupSummary;
@@ -47,5 +50,30 @@ class SeasonRecordTest {
         assertThatNullPointerException()
                 .isThrownBy(() -> new SeasonRecord(1, RatingLedger.EMPTY, null))
                 .withMessage("record user outcome must not be null");
+    }
+
+    @Test
+    void aRecordBuiltWithoutPodiumsHasNoPodiums() {
+        SeasonRecord record = new SeasonRecord(1, RatingLedger.EMPTY, Optional.empty());
+
+        assertThat(record.podiums()).isEqualTo(SeasonPodiums.none());
+        assertThat(record.podiums().groups()).isEmpty();
+    }
+
+    @Test
+    void aRecordKeepsTheGivenPodiums() {
+        GroupPodium groupPodium = new GroupPodium("A", 1, List.of(), List.of());
+        SeasonPodiums podiums = new SeasonPodiums(List.of(groupPodium));
+
+        SeasonRecord record = new SeasonRecord(1, RatingLedger.EMPTY, Optional.empty(), podiums);
+
+        assertThat(record.podiums()).isEqualTo(podiums);
+    }
+
+    @Test
+    void missingPodiumsAreRejected() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SeasonRecord(1, RatingLedger.EMPTY, Optional.empty(), null))
+                .withMessage("record podiums must not be null");
     }
 }

@@ -10,13 +10,14 @@ import org.tasktelemetry.matchsimulator.engine.state.Score;
 
 public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away,
         Suspension suspension, List<MatchIncident> incidents, List<TimedOccurrence> occurrences,
-        KnockoutResult knockoutOutcome, MatchRatings ratings) {
+        KnockoutResult knockoutOutcome, MatchRatings ratings, MatchTallies tallies) {
 
     private static final List<MatchIncident> NO_INCIDENTS = List.of();
     private static final List<TimedOccurrence> NO_OCCURRENCES = List.of();
     private static final KnockoutResult NOT_A_KNOCKOUT = null;
     private static final List<PlayerRating> NO_PLAYER_RATINGS = List.of();
     private static final MatchRatings NO_RATINGS = new MatchRatings(NO_PLAYER_RATINGS, NO_PLAYER_RATINGS);
+    private static final MatchTallies NO_TALLIES = MatchTallies.none();
 
     public MatchSummary {
         Objects.requireNonNull(goals, "goals must not be null");
@@ -25,9 +26,16 @@ public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStat
         Objects.requireNonNull(incidents, "incidents must not be null");
         Objects.requireNonNull(occurrences, "occurrences must not be null");
         Objects.requireNonNull(ratings, "ratings must not be null");
+        Objects.requireNonNull(tallies, "tallies must not be null");
         goals = List.copyOf(goals);
         incidents = List.copyOf(incidents);
         occurrences = List.copyOf(occurrences);
+    }
+
+    public MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away, Suspension suspension,
+            List<MatchIncident> incidents, List<TimedOccurrence> occurrences, KnockoutResult knockoutOutcome,
+            MatchRatings ratings) {
+        this(goals, home, away, suspension, incidents, occurrences, knockoutOutcome, ratings, NO_TALLIES);
     }
 
     public MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away, Suspension suspension,
@@ -55,12 +63,19 @@ public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStat
 
     public MatchSummary withKnockoutResult(KnockoutResult result) {
         Objects.requireNonNull(result, "knockout result must not be null");
-        return new MatchSummary(goals, home, away, suspension, incidents, occurrences, result, ratings);
+        return new MatchSummary(goals, home, away, suspension, incidents, occurrences, result, ratings, tallies);
     }
 
     public MatchSummary withRatings(MatchRatings newRatings) {
         Objects.requireNonNull(newRatings, "ratings must not be null");
-        return new MatchSummary(goals, home, away, suspension, incidents, occurrences, knockoutOutcome, newRatings);
+        return new MatchSummary(goals, home, away, suspension, incidents, occurrences, knockoutOutcome, newRatings,
+                tallies);
+    }
+
+    public MatchSummary withTallies(MatchTallies newTallies) {
+        Objects.requireNonNull(newTallies, "tallies must not be null");
+        return new MatchSummary(goals, home, away, suspension, incidents, occurrences, knockoutOutcome, ratings,
+                newTallies);
     }
 
     public boolean isSuspended() {

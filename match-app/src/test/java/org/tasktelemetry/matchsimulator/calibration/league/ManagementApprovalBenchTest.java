@@ -6,21 +6,26 @@ import static org.assertj.core.api.Assertions.within;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
+import java.util.function.IntFunction;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.tasktelemetry.matchsimulator.calibration.SmallLeagueProfile;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.ExpectedScore;
+import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.SeasonLeaders;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.SeasonRow;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.UserTeam;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.UserCostComparison;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.UserTeamStrength;
+import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.ValueDistribution;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.league.calendar.CalendarBuilder;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.management.CupObjective;
 import org.tasktelemetry.matchsimulator.league.management.CupObjectiveRule;
+import org.tasktelemetry.matchsimulator.league.management.LeadersImpactProfile;
 import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
 import org.tasktelemetry.matchsimulator.league.management.SeasonObjective;
 import org.tasktelemetry.matchsimulator.league.management.SeasonObjectiveRule;
@@ -37,6 +42,7 @@ class ManagementApprovalBenchTest {
 
     private static final int SEASONS = 2;
     private static final int USER_TEAMS_PER_SEED = 3;
+    private static final SeasonLeaders NO_LEADERS = new SeasonLeaders(List.of(), List.of(), 0, List.of(), List.of());
 
     private final ManagementBenchConfig smallConfig = new ManagementBenchConfig(SEASONS, List.of(1L, 2L));
 
@@ -248,9 +254,9 @@ class ManagementApprovalBenchTest {
 
     @Test
     void theReportCountsTheSeasonsWithExtremeTargetsAndWithTheConfirmation() {
-        SeasonRow wholeGroupFirstTurnConfirmed = rowOf(teamObjectives("Alfa", 18, 20, 20, 1), true);
-        SeasonRow ordinary = rowOf(teamObjectives("Beta", 5, 7, 20, 2), false);
-        SeasonRow wholeGroupOnly = rowOf(teamObjectives("Gamma", 19, 20, 20, 3), false);
+        SeasonRow wholeGroupFirstTurnConfirmed = rowOf(teamObjectives("Alfa", 18, 20, 20, 1), true, NO_LEADERS);
+        SeasonRow ordinary = rowOf(teamObjectives("Beta", 5, 7, 20, 2), false, NO_LEADERS);
+        SeasonRow wholeGroupOnly = rowOf(teamObjectives("Gamma", 19, 20, 20, 3), false, NO_LEADERS);
         UserCostComparison cost = new UserCostComparison(1.0, 1.0, 1);
         ManagementApprovalReport handBuilt = new ManagementApprovalReport(
                 List.of(wholeGroupFirstTurnConfirmed, ordinary, wholeGroupOnly), List.of(), List.of(), cost);
@@ -295,10 +301,97 @@ class ManagementApprovalBenchTest {
         return new TeamObjectives(teamName, standings, cup);
     }
 
-    private SeasonRow rowOf(TeamObjectives objectives, boolean confirmationApplied) {
+    @Test
+    void everySeasonShowsThePodiumPlacesOfTheUserTeamAndTheBonusOfTheRule() {
+        LeadersImpactProfile impact = ManagementProfile.defaults().leadersImpact();
+
+        for (SeasonRow row : report.rows()) {
+            SeasonLeaders leaders = row.leaders();
+            int scorersBonus = bonusOf(leaders.userScorerPositions(), impact::scorerBonusTenthsOf);
+            int goalkeepersBonus = bonusOf(leaders.userGoalkeeperPositions(), impact::goalkeeperBonusTenthsOf);
+
+            assertThat(leaders.bonusTenths()).isEqualTo(scorersBonus + goalkeepersBonus);
+            assertThat(leaders.userScorerPositions()).isSubsetOf(1, 2, 3);
+            assertThat(leaders.userGoalkeeperPositions()).isSubsetOf(1, 2, 3);
+            assertThat(leaders.userScorerPositions()).doesNotHaveDuplicates();
+            assertThat(leaders.userGoalkeeperPositions()).doesNotHaveDuplicates();
+        }
+    }
+
+    @Test
+    void everySeasonListsTheTopScorerAndTheBestGoalkeeperOfAtMostEveryGroup() {
+        for (SeasonRow row : report.rows()) {
+            League league = LeagueFactory.standard().create(SmallLeagueProfile.create(), row.seed());
+            int groupCount = league.groups().size();
+
+            assertThat(row.leaders().topScorerGoals()).hasSizeLessThanOrEqualTo(groupCount);
+            assertThat(row.leaders().topScorerGoals()).allMatch(goals -> goals >= 1);
+            assertThat(row.leaders().bestGoalkeeperHundredths()).hasSizeLessThanOrEqualTo(groupCount);
+            assertThat(row.leaders().bestGoalkeeperHundredths()).allMatch(value -> value >= 0);
+        }
+    }
+
+    @Test
+    void theReportCountsTheSeasonsWithUserPlayersOnAPodiumAndTheUserWinners() {
+        SeasonLeaders winner = new SeasonLeaders(List.of(1), List.of(), 20, List.of(), List.of());
+        SeasonLeaders podiumOnly = new SeasonLeaders(List.of(), List.of(2, 3), 15, List.of(), List.of());
+        SeasonLeaders nobody = new SeasonLeaders(List.of(), List.of(), 0, List.of(), List.of());
+        TeamObjectives objectives = teamObjectives("Alfa", 5, 7, 20, 2);
+        ManagementApprovalReport handBuilt = new ManagementApprovalReport(
+                List.of(rowOf(objectives, false, winner), rowOf(objectives, false, podiumOnly),
+                        rowOf(objectives, false, nobody)),
+                List.of(), List.of(), new UserCostComparison(1.0, 1.0, 1));
+
+        assertThat(handBuilt.seasonsWithUserPlayersOnAPodium()).isEqualTo(2);
+        assertThat(handBuilt.seasonsWithAUserWinner()).isEqualTo(1);
+    }
+
+    @Test
+    void theReportDistributesTheGoalsOfTheTopScorersAndTheValuesOfTheBestGoalkeepers() {
+        SeasonLeaders first = new SeasonLeaders(List.of(), List.of(), 0, List.of(18, 22), List.of(95, 60));
+        SeasonLeaders second = new SeasonLeaders(List.of(), List.of(), 0, List.of(15), List.of(120));
+        TeamObjectives objectives = teamObjectives("Alfa", 5, 7, 20, 2);
+        ManagementApprovalReport handBuilt = new ManagementApprovalReport(
+                List.of(rowOf(objectives, false, first), rowOf(objectives, false, second)),
+                List.of(), List.of(), new UserCostComparison(1.0, 1.0, 1));
+
+        ValueDistribution goals = handBuilt.topScorerGoalsDistribution();
+        ValueDistribution values = handBuilt.bestGoalkeeperValuesDistribution();
+
+        assertThat(goals.values()).containsExactly(15, 18, 22);
+        assertThat(goals.minimum()).isEqualTo(15);
+        assertThat(goals.median()).isEqualTo(18);
+        assertThat(goals.maximum()).isEqualTo(22);
+        assertThat(values.values()).containsExactly(60, 95, 120);
+        assertThat(handBuilt.render()).contains("capocannonieri di tutti i gironi (3): minimo 15, mediana 18,"
+                + " massimo 22 gol");
+        assertThat(handBuilt.render()).contains("migliori portieri di tutti i gironi (3): minimo 0.60,"
+                + " mediana 0.95, massimo 1.20 gol subiti ogni 90 minuti");
+    }
+
+    @Test
+    void theRenderedReportShowsThePodiumsOfTheUserAndTheDistributions() {
+        String text = report.render();
+
+        assertThat(text).contains("podi dell'utente: cannonieri");
+        assertThat(text).contains("bonus ricevuto");
+        assertThat(text).contains("stagioni con giocatori dell'utente sul podio dei cannonieri o dei portieri:");
+        assertThat(text).contains("capocannonieri di tutti i gironi (");
+        assertThat(text).contains("migliori portieri di tutti i gironi (");
+    }
+
+    private int bonusOf(List<Integer> positions, IntFunction<OptionalInt> bonusOfPosition) {
+        return positions.stream()
+                .map(bonusOfPosition::apply)
+                .mapToInt(bonus -> bonus.orElse(0))
+                .sum();
+    }
+
+    private SeasonRow rowOf(TeamObjectives objectives, boolean confirmationApplied, SeasonLeaders leaders) {
         UserTeam userTeam = new UserTeam(UserTeamStrength.MEDIUM, objectives.teamName());
         SeasonObjectivesOutcome outcome = new SeasonObjectivesOutcome(objectives, 1, 1);
-        return new SeasonRow(1L, userTeam, 1, 500, 400, 600, Map.of(), 1, 10, outcome, confirmationApplied);
+        return new SeasonRow(1L, userTeam, 1, 500, 400, 600, Map.of(), 1, 10, outcome, confirmationApplied,
+                leaders);
     }
 
     private League equalStrengthLeague(League league) {

@@ -120,6 +120,19 @@ class HistoryViewModelTest {
     }
 
     @Test
+    fun theEntryOfAnArchivedSeasonCarriesTheLinesOfTheTopScorerAndOfTheBestGoalkeeper() {
+        openHome(finishedSeason())
+        startTheFollowingSeason()
+
+        model.openHistory()
+        settle()
+        val line = stateAs<History>().view.lines().single()
+
+        assertThat(line.scorersLine()).startsWith("Capocannoniere:")
+        assertThat(line.goalkeepersLine()).startsWith("Miglior portiere:")
+    }
+
+    @Test
     fun thePlayerOpenedFromTheSquadCarriesThePastRatingsOfTheArchivedSeason() {
         openHome(finishedSeason())
         startTheFollowingSeason()

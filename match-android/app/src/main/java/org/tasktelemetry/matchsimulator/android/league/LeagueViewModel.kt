@@ -18,6 +18,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Coach
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.CupBoard
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.History
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Leaders
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
@@ -144,6 +145,14 @@ class LeagueViewModel(
     override fun openStandings() = enqueue(::openStandingsScreen)
 
     override fun selectTable(index: Int) = enqueue { selectStandingsTable(index) }
+
+    override fun openScorers() = enqueue { openLeadersScreen(LeadersKind.SCORERS) }
+
+    override fun openGoalkeepers() = enqueue { openLeadersScreen(LeadersKind.GOALKEEPERS) }
+
+    override fun selectLeadersGroup(index: Int) = enqueue { selectLeadersGroupAt(index) }
+
+    override fun selectLeadersKind(kind: LeadersKind) = enqueue { selectLeadersKindOf(kind) }
 
     override fun openManagement() = enqueue(::openManagementScreen)
 
@@ -604,6 +613,28 @@ class LeagueViewModel(
         screen.value = current.copy(selectedTable = index)
     }
 
+    private fun openLeadersScreen(kind: LeadersKind) {
+        if (screen.value !is Home) {
+            return
+        }
+        val currentSeason = requireSeason()
+        val board = presenter.leaders(currentSeason)
+        screen.value = Leaders(board, board.userGroupIndex(), kind)
+    }
+
+    private fun selectLeadersGroupAt(index: Int) {
+        val current = screen.value as? Leaders ?: return
+        if (index !in current.board.groups().indices) {
+            return
+        }
+        screen.value = current.copy(selectedGroup = index)
+    }
+
+    private fun selectLeadersKindOf(kind: LeadersKind) {
+        val current = screen.value as? Leaders ?: return
+        screen.value = current.copy(selectedKind = kind)
+    }
+
     private fun openManagementScreen() {
         if (screen.value !is Home) {
             return
@@ -728,8 +759,8 @@ class LeagueViewModel(
             is PlayerSheet -> screen.value = current.returnTo
             is TeamSheet -> screen.value = current.returnTo
             is Lineup -> parkLineupAndShowNextMatch(current)
-            is Standings, is Management, is Coach, is History, is CupBoard, is NextMatch, is RoundAvailability,
-            is RoundFailed, is SeasonSummary -> showHome()
+            is Standings, is Leaders, is Management, is Coach, is History, is CupBoard, is NextMatch,
+            is RoundAvailability, is RoundFailed, is SeasonSummary -> showHome()
         }
     }
 

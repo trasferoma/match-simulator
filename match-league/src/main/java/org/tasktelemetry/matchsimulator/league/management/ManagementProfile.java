@@ -8,7 +8,8 @@ public record ManagementProfile(
         MatchImpactProfile matchImpact,
         StandingsImpactProfile standingsImpact,
         StreakProfile streak,
-        MilestoneProfile milestones) {
+        MilestoneProfile milestones,
+        LeadersImpactProfile leadersImpact) {
 
     public ManagementProfile {
         Objects.requireNonNull(scale, "approval scale must not be null");
@@ -16,6 +17,12 @@ public record ManagementProfile(
         Objects.requireNonNull(standingsImpact, "standings impact must not be null");
         Objects.requireNonNull(streak, "streak must not be null");
         Objects.requireNonNull(milestones, "milestones must not be null");
+        Objects.requireNonNull(leadersImpact, "leaders impact must not be null");
+    }
+
+    public ManagementProfile(ApprovalScaleProfile scale, MatchImpactProfile matchImpact,
+            StandingsImpactProfile standingsImpact, StreakProfile streak, MilestoneProfile milestones) {
+        this(scale, matchImpact, standingsImpact, streak, milestones, defaultLeadersImpact());
     }
 
     public static ManagementProfile defaults() {
@@ -24,7 +31,8 @@ public record ManagementProfile(
         StandingsImpactProfile standingsImpact = defaultStandingsImpact();
         StreakProfile streak = defaultStreak();
         MilestoneProfile milestones = defaultMilestones();
-        return new ManagementProfile(scale, matchImpact, standingsImpact, streak, milestones);
+        LeadersImpactProfile leadersImpact = defaultLeadersImpact();
+        return new ManagementProfile(scale, matchImpact, standingsImpact, streak, milestones, leadersImpact);
     }
 
     public ApprovalBand bandOf(int valueTenths) {
@@ -84,5 +92,11 @@ public record ManagementProfile(
         double cupTargetMinReachProbability = 0.5;
         return new MilestoneProfile(cupFinalReachedTenths, cupWonTenths, promotionTenths, relegationTenths,
                 cupTargetAboveTenths, cupTargetOnTenths, cupTargetBelowTenths, cupTargetMinReachProbability);
+    }
+
+    private static LeadersImpactProfile defaultLeadersImpact() {
+        List<Integer> scorerBonusTenths = List.of(20, 10, 5);
+        List<Integer> goalkeeperBonusTenths = List.of(20, 10, 5);
+        return new LeadersImpactProfile(scorerBonusTenths, goalkeeperBonusTenths);
     }
 }

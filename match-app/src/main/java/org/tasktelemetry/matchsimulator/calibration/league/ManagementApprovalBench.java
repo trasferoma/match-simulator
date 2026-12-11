@@ -4,13 +4,16 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.LongFunction;
 
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.ExpectedScore;
+import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.SeasonLeaders;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.SeasonRow;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.UserCostComparison;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.UserTeam;
@@ -18,20 +21,29 @@ import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalRep
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
+import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
+import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
+import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
+import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
+import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalChange;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
 import org.tasktelemetry.matchsimulator.league.management.ExpectedResultModel;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.SquadStrengthMeter;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
+import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter;
 
 public final class ManagementApprovalBench {
 
     private static final double NANOS_PER_MILLI = 1_000_000.0;
+    private static final Set<ApprovalReason> LEADERS_REASONS = EnumSet.of(ApprovalReason.SCORERS_WINNER,
+            ApprovalReason.SCORERS_PODIUM, ApprovalReason.GOALKEEPERS_WINNER, ApprovalReason.GOALKEEPERS_PODIUM);
 
     private final ManagementBenchConfig config;
     private final LongFunction<League> leagueOfSeed;
@@ -40,6 +52,7 @@ public final class ManagementApprovalBench {
     private final SquadStrengthMeter strengthMeter;
     private final ExpectedResultModel expectedResultModel;
     private final ManagementObjectivesMeasurer objectivesMeasurer;
+    private final PodiumSelector podiumSelector = PodiumSelector.standard();
 
     public ManagementApprovalBench(ManagementBenchConfig config, LongFunction<League> leagueOfSeed,
             LeagueSimulator simulator, NextSeasonStarter starter, SquadStrengthMeter strengthMeter,
@@ -132,9 +145,10 @@ public final class ManagementApprovalBench {
         for (int seasonNumber = 1; seasonNumber <= config.seasonsPerChain(); seasonNumber++) {
             PlayedSeason played = playSeason(season);
             SeasonObjectivesOutcome objectives = measureObjectives(season, userTeamName);
+            SeasonLeaders leaders = measureLeaders(season, userTeamName, played);
             Season nextSeason = startNextSeason(season);
             boolean confirmationApplied = startedWithConfirmation(nextSeason);
-            SeasonRow row = rowOf(seed, userTeam, seasonNumber, played, objectives, confirmationApplied);
+            SeasonRow row = rowOf(seed, userTeam, seasonNumber, played, objectives, confirmationApplied, leaders);
             rows.add(row);
             season = nextSeason;
         }
@@ -161,6 +175,70 @@ public final class ManagementApprovalBench {
         return objectivesMeasurer.outcomeOf(finished, userTeamName);
     }
 
+    private SeasonLeaders measureLeaders(Season finished, String userTeamName, PlayedSeason played) {
+        SeasonPodiums podiums = selectPodiums(finished);
+        GroupPodium userPodium = podiumOfTheUserGroup(finished.league(), podiums, userTeamName);
+        List<Integer> userScorerPositions = userScorerPositions(userPodium, userTeamName);
+        List<Integer> userGoalkeeperPositions = userGoalkeeperPositions(userPodium, userTeamName);
+        int bonusTenths = leadersBonusTenths(played.snapshots());
+        List<Integer> topScorerGoals = topScorerGoalsOf(podiums);
+        List<Integer> bestGoalkeeperValues = bestGoalkeeperValuesOf(podiums);
+        return new SeasonLeaders(userScorerPositions, userGoalkeeperPositions, bonusTenths, topScorerGoals,
+                bestGoalkeeperValues);
+    }
+
+    private SeasonPodiums selectPodiums(Season finished) {
+        League league = finished.league();
+        TallyLedger ledger = finished.tallies();
+        int closedRounds = finished.closedRoundCount();
+        return podiumSelector.select(league, ledger, closedRounds);
+    }
+
+    private GroupPodium podiumOfTheUserGroup(League league, SeasonPodiums podiums, String userTeamName) {
+        LeagueGroup userGroup = league.groups().stream()
+                .filter(group -> group.teamNames().contains(userTeamName))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("user team not in the league: " + userTeamName));
+        return podiums.podiumOf(userGroup.division(), userGroup.index())
+                .orElseThrow(() -> new IllegalStateException("no podium for the group of " + userTeamName));
+    }
+
+    private List<Integer> userScorerPositions(GroupPodium podium, String userTeamName) {
+        return podium.scorers().stream()
+                .filter(row -> row.player().teamName().equals(userTeamName))
+                .map(ScorerRow::position)
+                .toList();
+    }
+
+    private List<Integer> userGoalkeeperPositions(GroupPodium podium, String userTeamName) {
+        return podium.goalkeepers().stream()
+                .filter(row -> row.player().teamName().equals(userTeamName))
+                .map(GoalkeeperRow::position)
+                .toList();
+    }
+
+    private int leadersBonusTenths(List<ManagementApproval> snapshots) {
+        return snapshots.stream()
+                .flatMap(snapshot -> snapshot.lastClosingChanges().stream())
+                .filter(change -> LEADERS_REASONS.contains(change.reason()))
+                .mapToInt(ApprovalChange::deltaTenths)
+                .sum();
+    }
+
+    private List<Integer> topScorerGoalsOf(SeasonPodiums podiums) {
+        return podiums.groups().stream()
+                .flatMap(group -> group.scorers().stream().limit(1))
+                .map(ScorerRow::goals)
+                .toList();
+    }
+
+    private List<Integer> bestGoalkeeperValuesOf(SeasonPodiums podiums) {
+        return podiums.groups().stream()
+                .flatMap(group -> group.goalkeepers().stream().limit(1))
+                .map(GoalkeeperRow::concededPer90Hundredths)
+                .toList();
+    }
+
     private List<GroupObjectives> measureObjectivesOfTheWholeLeague(long seed, League league) {
         return objectivesMeasurer.objectivesOfEveryTeam(seed, league);
     }
@@ -175,7 +253,7 @@ public final class ManagementApprovalBench {
     }
 
     private SeasonRow rowOf(long seed, UserTeam userTeam, int seasonNumber, PlayedSeason played,
-            SeasonObjectivesOutcome objectives, boolean confirmationApplied) {
+            SeasonObjectivesOutcome objectives, boolean confirmationApplied, SeasonLeaders leaders) {
         List<ManagementApproval> snapshots = played.snapshots();
         int lastIndex = snapshots.size() - 1;
         ManagementApproval last = snapshots.get(lastIndex);
@@ -189,7 +267,7 @@ public final class ManagementApprovalBench {
         int roundCount = snapshots.size();
         int roundsWithCupTurn = played.roundsWithCupTurn();
         return new SeasonRow(seed, userTeam, seasonNumber, finalTenths, minimumTenths, maximumTenths, reasons,
-                roundsWithCupTurn, roundCount, objectives, confirmationApplied);
+                roundsWithCupTurn, roundCount, objectives, confirmationApplied, leaders);
     }
 
     private Map<ApprovalReason, Integer> countReasons(List<ManagementApproval> snapshots) {

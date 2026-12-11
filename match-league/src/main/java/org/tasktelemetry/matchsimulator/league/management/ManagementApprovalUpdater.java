@@ -5,6 +5,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
+import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.CupTie;
 import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
@@ -24,16 +26,28 @@ public final class ManagementApprovalUpdater {
     private final StreakApprovalRule streakRule;
     private final MilestoneApprovalRule milestoneRule;
     private final MovementPlanner movementPlanner;
+    private final PodiumSelector podiumSelector;
+    private final LeadersApprovalRule leadersRule;
 
     public ManagementApprovalUpdater(ManagementProfile profile, MatchApprovalRule matchRule,
             StandingsApprovalRule standingsRule, StreakApprovalRule streakRule,
             MilestoneApprovalRule milestoneRule, MovementPlanner movementPlanner) {
+        this(profile, matchRule, standingsRule, streakRule, milestoneRule, movementPlanner,
+                PodiumSelector.standard(), leadersRuleOf(profile));
+    }
+
+    public ManagementApprovalUpdater(ManagementProfile profile, MatchApprovalRule matchRule,
+            StandingsApprovalRule standingsRule, StreakApprovalRule streakRule,
+            MilestoneApprovalRule milestoneRule, MovementPlanner movementPlanner,
+            PodiumSelector podiumSelector, LeadersApprovalRule leadersRule) {
         this.profile = Objects.requireNonNull(profile, "management profile must not be null");
         this.matchRule = Objects.requireNonNull(matchRule, "match approval rule must not be null");
         this.standingsRule = Objects.requireNonNull(standingsRule, "standings approval rule must not be null");
         this.streakRule = Objects.requireNonNull(streakRule, "streak approval rule must not be null");
         this.milestoneRule = Objects.requireNonNull(milestoneRule, "milestone approval rule must not be null");
         this.movementPlanner = Objects.requireNonNull(movementPlanner, "movement planner must not be null");
+        this.podiumSelector = Objects.requireNonNull(podiumSelector, "podium selector must not be null");
+        this.leadersRule = Objects.requireNonNull(leadersRule, "leaders approval rule must not be null");
     }
 
     public static ManagementApprovalUpdater standard() {
@@ -53,8 +67,16 @@ public final class ManagementApprovalUpdater {
         CupObjectiveRule cupObjectiveRule = new CupObjectiveRule(strengthMeter, expectedResultModel, milestones);
         MilestoneApprovalRule milestoneRule = new MilestoneApprovalRule(milestones, cupObjectiveRule);
         MovementPlanner movementPlanner = new MovementPlanner();
+        PodiumSelector podiumSelector = PodiumSelector.standard();
+        LeadersApprovalRule leadersRule = leadersRuleOf(profile);
         return new ManagementApprovalUpdater(profile, matchRule, standingsRule, streakRule, milestoneRule,
-                movementPlanner);
+                movementPlanner, podiumSelector, leadersRule);
+    }
+
+    private static LeadersApprovalRule leadersRuleOf(ManagementProfile profile) {
+        Objects.requireNonNull(profile, "management profile must not be null");
+        LeadersImpactProfile leadersImpact = profile.leadersImpact();
+        return new LeadersApprovalRule(leadersImpact);
     }
 
     public ManagementApproval afterRound(Season season) {
@@ -66,7 +88,7 @@ public final class ManagementApprovalUpdater {
         StreakStep streakStep = advanceStreak(season, outcome);
         List<ApprovalChange> changes = collectRoundChanges(season, userResult, streakStep, userTeam);
         ManagementApproval afterClosing = applyClosing(season, changes, streakStep);
-        return addSeasonEndMilestone(season, afterClosing, userTeam);
+        return addSeasonEndChanges(season, afterClosing, userTeam);
     }
 
     public ManagementApproval afterCupTurn(Season season) {
@@ -125,15 +147,35 @@ public final class ManagementApprovalUpdater {
         return applied.withStreaks(streakStep.winningStreak(), streakStep.losingStreak());
     }
 
+    private ManagementApproval addSeasonEndChanges(Season season, ManagementApproval approval,
+            String userTeam) {
+        if (!season.isOver()) {
+            return approval;
+        }
+        ManagementApproval afterMilestone = addSeasonEndMilestone(season, approval, userTeam);
+        return addLeadersBonuses(season, afterMilestone, userTeam);
+    }
+
     private ManagementApproval addSeasonEndMilestone(Season season, ManagementApproval approval,
             String userTeam) {
-        if (!season.isOver() || !everySeriesHasOneGroup(season.league())) {
+        if (!everySeriesHasOneGroup(season.league())) {
             return approval;
         }
         SeasonMovements movements = movementPlanner.plan(season);
         Optional<ApprovalChange> milestone = milestoneRule.ofSeasonEnd(movements, userTeam);
         return milestone.map(change -> approval.applyingSeasonEnd(change, profile))
                 .orElse(approval);
+    }
+
+    private ManagementApproval addLeadersBonuses(Season season, ManagementApproval approval, String userTeam) {
+        League league = season.league();
+        SeasonPodiums podiums = podiumSelector.select(league, season.tallies(), season.closedRoundCount());
+        List<ApprovalChange> bonuses = leadersRule.ofSeasonEnd(podiums, league, userTeam);
+        ManagementApproval updated = approval;
+        for (ApprovalChange bonus : bonuses) {
+            updated = updated.applyingSeasonEnd(bonus, profile);
+        }
+        return updated;
     }
 
     private boolean everySeriesHasOneGroup(League league) {

@@ -25,7 +25,9 @@ import org.tasktelemetry.matchsimulator.summary.ContourCounters;
 import org.tasktelemetry.matchsimulator.summary.MatchIncident;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
+import org.tasktelemetry.matchsimulator.summary.MatchTallies;
 import org.tasktelemetry.matchsimulator.summary.PlayerRating;
+import org.tasktelemetry.matchsimulator.summary.PlayerTally;
 import org.tasktelemetry.matchsimulator.summary.ScoredGoal;
 import org.tasktelemetry.matchsimulator.summary.TeamStatistics;
 
@@ -206,6 +208,21 @@ class UserMatchTest {
 
         assertThat(fromSummary.ratings()).isEqualTo(ratings);
         assertThat(fromScore.ratings()).isEqualTo(new MatchRatings(List.of(), List.of()));
+    }
+
+    @Test
+    void resultWithASummaryCarriesItsTalliesAndTheScoreFormHasNone() {
+        PlayerTally scorer = new PlayerTally("Rossi", home.players().get(3).name(), 90, 1, 0, 0);
+        PlayerTally goalkeeper = new PlayerTally("Verdi", away.players().get(0).name(), 90, 0, 90, 1);
+        MatchTallies tallies = new MatchTallies(List.of(scorer), List.of(goalkeeper));
+        MatchSummary summary = summaryWith(List.of(), List.of()).withTallies(tallies);
+        UserMatch match = new UserMatch(1, home, away, 7L, MatchSide.HOME);
+
+        ExternalMatchResult fromSummary = match.resultWith(summary);
+        ExternalMatchResult fromScore = match.resultWith(new Score(0, 0));
+
+        assertThat(fromSummary.tallies()).isEqualTo(tallies);
+        assertThat(fromScore.tallies()).isEqualTo(MatchTallies.none());
     }
 
     @Test

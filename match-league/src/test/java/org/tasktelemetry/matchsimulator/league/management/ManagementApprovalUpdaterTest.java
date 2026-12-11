@@ -13,12 +13,18 @@ import static org.tasktelemetry.matchsimulator.league.management.ManagementSeaso
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
+import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
+import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
+import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 import org.tasktelemetry.matchsimulator.league.transition.MovementPlanner;
 
 class ManagementApprovalUpdaterTest {
@@ -405,6 +411,116 @@ class ManagementApprovalUpdaterTest {
 
         assertThat(first).isEqualTo(second);
         assertThat(season.managementApproval()).isEqualTo(ManagementApproval.opening());
+    }
+
+    @Test
+    void afterTheLastRoundTheBonusesOfTheBestPlayersFollowThePromotion() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.twoSeriesLeague(ECHO);
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, ManagementSeasons.twoSeriesTableInRatingOrder(),
+                ManagementApproval.opening());
+        recordLeaders(season, ECHO, "Foxtrot", "Golf");
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        List<ApprovalChange> changes = approval.lastClosingChanges();
+        List<ApprovalChange> lastThree = changes.subList(changes.size() - 3, changes.size());
+        assertThat(lastThree).extracting(ApprovalChange::reason)
+                .containsExactly(ApprovalReason.PROMOTION, ApprovalReason.SCORERS_WINNER,
+                        ApprovalReason.GOALKEEPERS_WINNER);
+        assertThat(lastThree).extracting(ApprovalChange::deltaTenths).containsExactly(PROMOTION_TENTHS, 20, 20);
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(totalOf(changes));
+    }
+
+    @Test
+    void theBonusesOfTheBestPlayersAreNotHeldBackByTheDropLimit() {
+        int dropLimit = 1;
+        ManagementApprovalUpdater updater = updaterWith(profileWith(dropLimit, DEFAULT_RECENT_CHANGES_KEPT,
+                DEFAULT_STREAK));
+        League league = ManagementSeasons.twoSeriesLeague(DELTA);
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, ManagementSeasons.twoSeriesTableInRatingOrder(),
+                ManagementApproval.opening());
+        recordLeaders(season, DELTA, ALPHA, BRAVO);
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        List<ApprovalChange> changes = approval.lastClosingChanges();
+        assertThat(changes).extracting(ApprovalChange::reason)
+                .contains(ApprovalReason.RELEGATION, ApprovalReason.SCORERS_WINNER,
+                        ApprovalReason.GOALKEEPERS_WINNER);
+        int expectedApplied = -dropLimit + RELEGATION_TENTHS + 20 + 20;
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(expectedApplied);
+        assertThat(approval.valueTenths()).isEqualTo(500 + expectedApplied);
+    }
+
+    @Test
+    void theValueAfterTheBonusesOfTheBestPlayersDoesNotExceedTheScale() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval nearTheTop = new ManagementApproval(999, 0, 0, 0, List.of(), List.of());
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, alphaFirst, nearTheTop);
+        recordLeaders(season, ALPHA, BRAVO, CHARLIE);
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        assertThat(approval.lastClosingChanges()).extracting(ApprovalChange::reason)
+                .contains(ApprovalReason.SCORERS_WINNER, ApprovalReason.GOALKEEPERS_WINNER);
+        assertThat(approval.valueTenths()).isEqualTo(1000);
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(1000 - 999);
+    }
+
+    @Test
+    void theBonusesOfTheBestPlayersAreAlsoGivenWhenTheSeriesHasMoreThanOneGroup() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.oneSeriesOfTwoGroupsLeague(DELTA);
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, ManagementSeasons.twoSeriesTableInRatingOrder(),
+                ManagementApproval.opening());
+        recordLeaders(season, DELTA, ALPHA, BRAVO);
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        List<ApprovalChange> changes = approval.lastClosingChanges();
+        assertThat(changes.subList(changes.size() - 2, changes.size())).extracting(ApprovalChange::reason)
+                .containsExactly(ApprovalReason.SCORERS_WINNER, ApprovalReason.GOALKEEPERS_WINNER);
+    }
+
+    @Test
+    void whileTheSeasonIsRunningThereAreNoBonusesOfTheBestPlayers() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON - 1, alphaFirst, ManagementApproval.opening());
+        recordLeaders(season, ALPHA, BRAVO, CHARLIE);
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        assertThat(approval.lastClosingChanges()).extracting(ApprovalChange::reason)
+                .doesNotContain(ApprovalReason.SCORERS_WINNER, ApprovalReason.SCORERS_PODIUM,
+                        ApprovalReason.GOALKEEPERS_WINNER, ApprovalReason.GOALKEEPERS_PODIUM);
+    }
+
+    @Test
+    void theBestPlayersCollaboratorsAreRequired() {
+        ManagementProfile profile = ManagementProfile.defaults();
+        MatchApprovalRule matchRule = matchRuleOf(profile);
+        StandingsApprovalRule standingsRule = standingsRuleOf(profile);
+        StreakApprovalRule streakRule = new StreakApprovalRule(profile.streak());
+        MilestoneApprovalRule milestoneRule = milestoneRuleOf(profile);
+        MovementPlanner planner = new MovementPlanner();
+        PodiumSelector selector = PodiumSelector.standard();
+        LeadersApprovalRule leadersRule = new LeadersApprovalRule(profile.leadersImpact());
+
+        assertThatNullPointerException().isThrownBy(() -> new ManagementApprovalUpdater(profile, matchRule,
+                standingsRule, streakRule, milestoneRule, planner, null, leadersRule));
+        assertThatNullPointerException().isThrownBy(() -> new ManagementApprovalUpdater(profile, matchRule,
+                standingsRule, streakRule, milestoneRule, planner, selector, null));
+    }
+
+    private void recordLeaders(Season season, String best, String second, String third) {
+        Map<PlayerKey, SeasonTally> entries = new TreeMap<>();
+        entries.put(new PlayerKey(best, best + " goalkeeper"), new SeasonTally(6, 540, 8, 540, 3));
+        entries.put(new PlayerKey(second, second + " goalkeeper"), new SeasonTally(6, 540, 5, 540, 9));
+        entries.put(new PlayerKey(third, third + " goalkeeper"), new SeasonTally(6, 540, 2, 540, 12));
+        season.recordTallies(TallyLedger.of(entries));
     }
 
     @Test

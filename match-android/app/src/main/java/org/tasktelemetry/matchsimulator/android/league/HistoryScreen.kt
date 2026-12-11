@@ -46,9 +46,15 @@ private fun HistoryContent(view: SeasonHistoryView) {
 @Composable
 private fun HistoryEntry(line: SeasonHistoryLineView) {
     Text(line.seasonLine(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-    val cupLine = line.cupLine()
-    if (cupLine.isBlank()) {
+    HistoryDetail(line.cupLine())
+    HistoryDetail(line.scorersLine())
+    HistoryDetail(line.goalkeepersLine())
+}
+
+@Composable
+private fun HistoryDetail(text: String) {
+    if (text.isBlank()) {
         return
     }
-    Text(cupLine, style = MaterialTheme.typography.bodyMedium)
+    Text(text, style = MaterialTheme.typography.bodyMedium)
 }

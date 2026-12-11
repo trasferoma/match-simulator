@@ -23,15 +23,17 @@ record SeasonDocument(
         @JsonProperty("seasonNumber") Integer seasonNumber,
         @JsonProperty("ratings") List<RatingEntry> ratings,
         @JsonProperty("managementApproval") ManagementApprovalEntry managementApproval,
-        @JsonProperty("history") List<SeasonRecordEntry> history) {
+        @JsonProperty("history") List<SeasonRecordEntry> history,
+        @JsonProperty("tallies") List<TallyEntry> tallies) {
 
-    static final int FORMAT_VERSION = 6;
+    static final int FORMAT_VERSION = 7;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
     static final int FIRST_VERSION_WITH_RATINGS = 4;
     static final int FIRST_VERSION_WITH_MANAGEMENT = 5;
     static final int FIRST_VERSION_WITH_HISTORY = 6;
+    static final int FIRST_VERSION_WITH_TALLIES = 7;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -191,7 +193,8 @@ record SeasonDocument(
     record SeasonRecordEntry(
             @JsonProperty("seasonNumber") Integer seasonNumber,
             @JsonProperty("ratings") List<RatingEntry> ratings,
-            @JsonProperty("outcome") UserOutcomeEntry outcome) {
+            @JsonProperty("outcome") UserOutcomeEntry outcome,
+            @JsonProperty("podiums") List<GroupPodiumEntry> podiums) {
 
         @JsonCreator
         SeasonRecordEntry {
@@ -207,6 +210,57 @@ record SeasonDocument(
 
         @JsonCreator
         UserOutcomeEntry {
+        }
+    }
+
+    record TallyEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("player") String player,
+            @JsonProperty("matches") Integer matches,
+            @JsonProperty("minutes") Integer minutes,
+            @JsonProperty("goals") Integer goals,
+            @JsonProperty("goalkeeperMinutes") Integer goalkeeperMinutes,
+            @JsonProperty("goalsConceded") Integer goalsConceded) {
+
+        @JsonCreator
+        TallyEntry {
+        }
+    }
+
+    record GroupPodiumEntry(
+            @JsonProperty("division") String division,
+            @JsonProperty("index") Integer index,
+            @JsonProperty("scorers") List<ScorerEntry> scorers,
+            @JsonProperty("goalkeepers") List<GoalkeeperEntry> goalkeepers) {
+
+        @JsonCreator
+        GroupPodiumEntry {
+        }
+    }
+
+    record ScorerEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("player") String player,
+            @JsonProperty("position") Integer position,
+            @JsonProperty("goals") Integer goals,
+            @JsonProperty("minutes") Integer minutes,
+            @JsonProperty("matches") Integer matches) {
+
+        @JsonCreator
+        ScorerEntry {
+        }
+    }
+
+    record GoalkeeperEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("player") String player,
+            @JsonProperty("position") Integer position,
+            @JsonProperty("goalsConceded") Integer goalsConceded,
+            @JsonProperty("goalkeeperMinutes") Integer goalkeeperMinutes,
+            @JsonProperty("matches") Integer matches) {
+
+        @JsonCreator
+        GoalkeeperEntry {
         }
     }
 }

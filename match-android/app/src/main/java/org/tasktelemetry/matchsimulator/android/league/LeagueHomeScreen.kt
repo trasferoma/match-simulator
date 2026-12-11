@@ -25,6 +25,8 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
     val standingsLabel = stringResource(R.string.league_standings)
     val managementLabel = stringResource(R.string.league_management)
     val historyLabel = stringResource(R.string.league_history)
+    val scorersLabel = stringResource(R.string.league_scorers)
+    val goalkeepersLabel = stringResource(R.string.league_goalkeepers)
     val cupLabel = stringResource(R.string.league_cup)
     val coachLabel = stringResource(R.string.league_coach)
     val squadLabel = stringResource(R.string.league_squad)
@@ -52,6 +54,11 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
             val cell = tileCell()
             RetroTile(managementLabel, controls::openManagement, cell)
             RetroTile(historyLabel, controls::openHistory, cell)
+        }
+        TileRow {
+            val cell = tileCell()
+            RetroTile(scorersLabel, controls::openScorers, cell)
+            RetroTile(goalkeepersLabel, controls::openGoalkeepers, cell)
         }
         if (view.hasCup()) {
             TileRow {

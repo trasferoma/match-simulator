@@ -334,8 +334,12 @@ class ManagementPresenterTest {
                 change(ApprovalReason.CUP_TARGET_BELOW, 10, "16", "1"),
                 change(ApprovalReason.PROMOTION, 10, "Serie A"),
                 change(ApprovalReason.RELEGATION, 10, "Serie B"),
-                change(ApprovalReason.SEASON_CONFIRMATION, 10, "35"));
-        ManagementApproval approval = new ManagementApproval(640, 0, 0, 170, changes, List.of());
+                change(ApprovalReason.SEASON_CONFIRMATION, 10, "35"),
+                change(ApprovalReason.SCORERS_WINNER, 10, "Rossi", "1", "18"),
+                change(ApprovalReason.SCORERS_PODIUM, 10, "Bianchi", "3", "12"),
+                change(ApprovalReason.GOALKEEPERS_WINNER, 10, "Verdi", "1", "72"),
+                change(ApprovalReason.GOALKEEPERS_PODIUM, 10, "Neri", "2", "105"));
+        ManagementApproval approval = new ManagementApproval(640, 0, 0, 210, changes, List.of());
 
         ManagementView view = presenter.viewOf(seasonWith(approval));
 
@@ -360,8 +364,28 @@ class ManagementPresenterTest {
                 "Coppa sotto le attese: Ottavi di finale, traguardo vittoria: +1,0",
                 "Promozione in Serie A: +1,0",
                 "Retrocessione in Serie B: +1,0",
-                "Confermata dalla dirigenza: gradimento di partenza almeno 35: +1,0");
-        assertThat(view.lastClosingTitle()).isEqualTo("Ultime variazioni: +17,0 in totale");
+                "Confermata dalla dirigenza: gradimento di partenza almeno 35: +1,0",
+                "Capocannoniere: Rossi (18 gol): +1,0",
+                "Podio dei cannonieri: Bianchi, 3° posto (12 gol): +1,0",
+                "Miglior portiere: Verdi (0,72 gol subiti ogni 90 minuti): +1,0",
+                "Podio dei portieri: Neri, 2° posto (1,05 gol subiti ogni 90 minuti): +1,0");
+        assertThat(view.lastClosingTitle()).isEqualTo("Ultime variazioni: +21,0 in totale");
+    }
+
+    @Test
+    void theGoalkeeperValueKeepsTheLeadingZerosOfTheHundredthsAndTheScorersValueIsLeftAsIs() {
+        ApprovalChange tiny = change(ApprovalReason.GOALKEEPERS_WINNER, 20, "Verdi", "1", "5");
+        ApprovalChange perfect = change(ApprovalReason.GOALKEEPERS_PODIUM, 10, "Neri", "2", "0");
+        ApprovalChange scorer = change(ApprovalReason.SCORERS_PODIUM, 5, "Rossi", "3", "7");
+        ManagementApproval approval = new ManagementApproval(640, 0, 0, 35, List.of(tiny, perfect, scorer),
+                List.of());
+
+        ManagementView view = presenter.viewOf(seasonWith(approval));
+
+        assertThat(view.lastClosingLines()).containsExactly(
+                "Miglior portiere: Verdi (0,05 gol subiti ogni 90 minuti): +2,0",
+                "Podio dei portieri: Neri, 2° posto (0,00 gol subiti ogni 90 minuti): +1,0",
+                "Podio dei cannonieri: Rossi, 3° posto (7 gol): +0,5");
     }
 
     @Test

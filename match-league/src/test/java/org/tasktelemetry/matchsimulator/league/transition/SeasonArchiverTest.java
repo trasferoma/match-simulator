@@ -9,6 +9,8 @@ import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.history.UserSeasonOutcome;
+import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
+import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
@@ -80,6 +82,34 @@ class SeasonArchiverTest {
         assertThat(record.seasonNumber()).isEqualTo(season.seasonNumber());
         assertThat(record.ratings()).isEqualTo(season.ratings());
         assertThat(record.userOutcome()).isEmpty();
+    }
+
+    @Test
+    void theRecordCarriesThePodiumsOfEveryGroupComputedOnTheFinalTallies() {
+        Season season = simulatedSeasonWithTheUser();
+        SeasonPodiums expected = PodiumSelector.standard()
+                .select(season.league(), season.tallies(), season.closedRoundCount());
+
+        SeasonRecord record = archiver.archive(season);
+
+        assertThat(record.podiums()).isEqualTo(expected);
+        assertThat(record.podiums().groups()).hasSameSizeAs(season.league().groups());
+        assertThat(record.podiums().groups()).anyMatch(podium -> !podium.scorers().isEmpty());
+    }
+
+    @Test
+    void aLeagueWithoutTheUserTeamArchivesThePodiumsAnyway() {
+        League league = FinishedSeasons.generatedTwoSeriesLeague();
+        Season season = new Season(league);
+        LeagueSimulator.standard().simulateSeason(season);
+        SeasonPodiums expected = PodiumSelector.standard()
+                .select(season.league(), season.tallies(), season.closedRoundCount());
+
+        SeasonRecord record = archiver.archive(season);
+
+        assertThat(record.userOutcome()).isEmpty();
+        assertThat(record.podiums()).isEqualTo(expected);
+        assertThat(record.podiums().groups()).hasSameSizeAs(league.groups());
     }
 
     @Test

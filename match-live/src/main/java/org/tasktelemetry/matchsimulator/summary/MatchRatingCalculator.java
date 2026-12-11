@@ -53,19 +53,13 @@ public final class MatchRatingCalculator {
         Objects.requireNonNull(home, "home team must not be null");
         Objects.requireNonNull(away, "away team must not be null");
         MatchAppearances appearances = MatchAppearances.of(home, away);
-        List<MatchEvent> playedEvents = excludeShootout(events);
-        applyEvents(appearances, playedEvents);
-        SideOutcome homeOutcome = findOutcomeOf(home, MatchSide.HOME, playedEvents);
-        SideOutcome awayOutcome = findOutcomeOf(away, MatchSide.AWAY, playedEvents);
+        PlayedMatch played = PlayedMatch.of(events);
+        applyEvents(appearances, played.events());
+        SideOutcome homeOutcome = findOutcomeOf(home, MatchSide.HOME, played);
+        SideOutcome awayOutcome = findOutcomeOf(away, MatchSide.AWAY, played);
         List<PlayerRating> homeRatings = rateSide(appearances, MatchSide.HOME, homeOutcome);
         List<PlayerRating> awayRatings = rateSide(appearances, MatchSide.AWAY, awayOutcome);
         return new MatchRatings(homeRatings, awayRatings);
-    }
-
-    private List<MatchEvent> excludeShootout(List<MatchEvent> events) {
-        return events.stream()
-                .filter(event -> !event.type().isShootout())
-                .toList();
     }
 
     private void applyEvents(MatchAppearances appearances, List<MatchEvent> events) {
@@ -157,21 +151,13 @@ public final class MatchRatingCalculator {
         }
     }
 
-    private SideOutcome findOutcomeOf(Team team, MatchSide side, List<MatchEvent> playedEvents) {
-        int finalMinute = findFinalMinute(playedEvents);
+    private SideOutcome findOutcomeOf(Team team, MatchSide side, PlayedMatch played) {
+        List<MatchEvent> playedEvents = played.events();
+        int finalMinute = played.finalMinute();
         int goalsFor = countGoals(playedEvents, side);
         MatchSide opponentSide = side.opposite();
         int goalsAgainst = countGoals(playedEvents, opponentSide);
         return new SideOutcome(team.name(), finalMinute, goalsFor, goalsAgainst);
-    }
-
-    private int findFinalMinute(List<MatchEvent> playedEvents) {
-        if (playedEvents.isEmpty()) {
-            return 0;
-        }
-        int lastIndex = playedEvents.size() - 1;
-        MatchEvent lastEvent = playedEvents.get(lastIndex);
-        return lastEvent.time().minute();
     }
 
     private int countGoals(List<MatchEvent> playedEvents, MatchSide side) {

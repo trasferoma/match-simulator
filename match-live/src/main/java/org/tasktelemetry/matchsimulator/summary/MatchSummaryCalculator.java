@@ -33,6 +33,7 @@ public final class MatchSummaryCalculator {
     private static final Set<EventType> INJURY_TYPES = EnumSet.of(EventType.INJURY);
 
     private final KnockoutResultReader knockoutResultReader = new KnockoutResultReader();
+    private final MatchTallyCalculator tallyCalculator = new MatchTallyCalculator();
     private final MatchRatingCalculator ratingCalculator;
 
     public MatchSummaryCalculator() {
@@ -45,14 +46,12 @@ public final class MatchSummaryCalculator {
 
     public MatchSummary summarizeKnockout(List<MatchEvent> events, Team home, Team away) {
         MatchSummary summary = summarizeKnockout(events);
-        MatchRatings ratings = ratingCalculator.calculate(events, home, away);
-        return summary.withRatings(ratings);
+        return withRatingsAndTallies(summary, events, home, away);
     }
 
     public MatchSummary summarize(List<MatchEvent> events, Team home, Team away) {
         MatchSummary summary = summarize(events);
-        MatchRatings ratings = ratingCalculator.calculate(events, home, away);
-        return summary.withRatings(ratings);
+        return withRatingsAndTallies(summary, events, home, away);
     }
 
     public MatchSummary summarizeKnockout(List<MatchEvent> events) {
@@ -70,6 +69,12 @@ public final class MatchSummaryCalculator {
         List<TimedOccurrence> occurrences = listOccurrences(events);
         List<MatchIncident> incidents = listIncidents(occurrences);
         return new MatchSummary(goals, home, away, suspension, incidents, occurrences);
+    }
+
+    private MatchSummary withRatingsAndTallies(MatchSummary summary, List<MatchEvent> events, Team home, Team away) {
+        MatchRatings ratings = ratingCalculator.calculate(events, home, away);
+        MatchTallies tallies = tallyCalculator.calculate(events, home, away);
+        return summary.withRatings(ratings).withTallies(tallies);
     }
 
     private List<TimedOccurrence> listOccurrences(List<MatchEvent> events) {

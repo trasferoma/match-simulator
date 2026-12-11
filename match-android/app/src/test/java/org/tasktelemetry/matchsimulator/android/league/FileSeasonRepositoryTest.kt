@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.Optional
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -14,13 +15,20 @@ import org.tasktelemetry.matchsimulator.league.availability.Absence
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause
 import org.tasktelemetry.matchsimulator.league.availability.Absences
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
+import org.tasktelemetry.matchsimulator.league.history.SeasonHistory
+import org.tasktelemetry.matchsimulator.league.history.SeasonRecord
+import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector
+import org.tasktelemetry.matchsimulator.league.model.Cup
+import org.tasktelemetry.matchsimulator.league.model.MatchResult
 import org.tasktelemetry.matchsimulator.league.model.Season
+import org.tasktelemetry.matchsimulator.league.rating.RatingLedger
 import org.tasktelemetry.matchsimulator.league.save.InvalidSaveFileException
 import org.tasktelemetry.matchsimulator.league.save.SaveFileProblem
 import org.tasktelemetry.matchsimulator.league.save.SeasonWriter
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 
 private const val ABSENCE_ROUNDS = 2
+private const val SECOND_SEASON = 2
 
 class FileSeasonRepositoryTest {
 
@@ -168,9 +176,23 @@ class FileSeasonRepositoryTest {
     }
 
     @Test
+    fun aSeasonWithTheArchivedPodiumsReadsBackEqualWithTheLedgerAndThePodiums() {
+        val repository = FileSeasonRepository(saveDirectory)
+        val season = seasonWithArchivedPodiums()
+
+        repository.save(season)
+        val loaded = repository.load()
+
+        assertThat(loaded.tallies()).isEqualTo(season.tallies())
+        assertThat(loaded.history()).isEqualTo(season.history())
+        assertThat(loaded.history().records().single().podiums().groups()).isNotEmpty()
+        assertThat(bytesOf(loaded)).isEqualTo(bytesOf(season))
+    }
+
+    @Test
     fun anUnknownFormatVersionIsRefusedAndLeftIdentical() {
         val saved = savedText()
-        val content = saved.replace("\"formatVersion\":6", "\"formatVersion\":7").toByteArray()
+        val content = saved.replace("\"formatVersion\":7", "\"formatVersion\":8").toByteArray()
 
         val problem = problemOfLoadingTheFileWith(content)
 
@@ -258,6 +280,23 @@ class FileSeasonRepositoryTest {
 
     private fun teamCountOf(season: Season): Int =
         season.league().groups().sumOf { group -> group.teamNames().size }
+
+    private fun seasonWithArchivedPodiums(): Season {
+        val league = LeagueFactory.standard().bundled()
+        val userTeam = league.groups().first().teamNames().first()
+        val leagueWithUser = league.withUserTeam(userTeam)
+        val noAbsences = Absences.none()
+        val noCup = Cup.none()
+        val noResults = emptyList<List<MatchResult>>()
+        val season = Season(leagueWithUser, noResults, noAbsences, noCup, SECOND_SEASON, RatingLedger.EMPTY)
+        LeagueSimulator.standard().simulateSeason(season)
+        val selector = PodiumSelector.standard()
+        val podiums = selector.select(season.league(), season.tallies(), season.closedRoundCount())
+        val record = SeasonRecord(1, RatingLedger.EMPTY, Optional.empty(), podiums)
+        val history = SeasonHistory.of(listOf(record))
+        season.recordHistory(history)
+        return season
+    }
 
     private fun seasonWithOneClosedRound(): Season {
         val league = LeagueFactory.standard().bundled()

@@ -5,15 +5,26 @@ import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.history.UserSeasonOutcome;
+import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
+import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
+import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 
 public final class SeasonArchiver {
 
     private final SeasonReviewer seasonReviewer;
+    private final PodiumSelector podiumSelector;
 
     public SeasonArchiver(SeasonReviewer seasonReviewer) {
         this.seasonReviewer = Objects.requireNonNull(seasonReviewer, "season reviewer must not be null");
+        PodiumSelector standardSelector = PodiumSelector.standard();
+        this.podiumSelector = standardSelector;
+    }
+
+    public SeasonArchiver(SeasonReviewer seasonReviewer, PodiumSelector podiumSelector) {
+        this.seasonReviewer = Objects.requireNonNull(seasonReviewer, "season reviewer must not be null");
+        this.podiumSelector = Objects.requireNonNull(podiumSelector, "podium selector must not be null");
     }
 
     public static SeasonArchiver standard() {
@@ -27,7 +38,14 @@ public final class SeasonArchiver {
         int seasonNumber = finished.seasonNumber();
         RatingLedger ratings = finished.ratings();
         Optional<UserSeasonOutcome> userOutcome = outcomeOfTheUserTeam(finished);
-        return new SeasonRecord(seasonNumber, ratings, userOutcome);
+        SeasonPodiums podiums = selectPodiums(finished);
+        return new SeasonRecord(seasonNumber, ratings, userOutcome, podiums);
+    }
+
+    private SeasonPodiums selectPodiums(Season finished) {
+        TallyLedger tallies = finished.tallies();
+        int closedRounds = finished.closedRoundCount();
+        return podiumSelector.select(finished.league(), tallies, closedRounds);
     }
 
     private void requireOver(Season season) {

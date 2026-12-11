@@ -5,6 +5,7 @@ import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
 import org.tasktelemetry.matchsimulator.league.presentation.CoachView
 import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
+import org.tasktelemetry.matchsimulator.league.presentation.LeadersBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
 import org.tasktelemetry.matchsimulator.league.presentation.LineupView
 import org.tasktelemetry.matchsimulator.league.presentation.ManagementView
@@ -39,6 +40,11 @@ enum class RoundClosing {
     FAILED,
 }
 
+enum class LeadersKind {
+    SCORERS,
+    GOALKEEPERS,
+}
+
 sealed interface LeagueScreenState {
 
     data class Start(val saveAvailable: Boolean, val pendingOverwrite: LeagueStart?) : LeagueScreenState
@@ -68,6 +74,12 @@ sealed interface LeagueScreenState {
     ) : LeagueScreenState
 
     data class Standings(val board: StandingsBoardView, val selectedTable: Int) : LeagueScreenState
+
+    data class Leaders(
+        val board: LeadersBoardView,
+        val selectedGroup: Int,
+        val selectedKind: LeadersKind,
+    ) : LeagueScreenState
 
     data class Management(val view: ManagementView) : LeagueScreenState
 

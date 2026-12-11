@@ -40,6 +40,7 @@ import org.tasktelemetry.matchsimulator.live.SilentObserver;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
 import org.tasktelemetry.matchsimulator.summary.MatchSummaryCalculator;
+import org.tasktelemetry.matchsimulator.summary.MatchTallies;
 
 public final class LeagueSimulator {
 
@@ -171,8 +172,9 @@ public final class LeagueSimulator {
         List<MatchResult> results = resultsOf(played);
         List<TeamIncident> incidents = incidentsOf(played);
         List<MatchRatings> ratings = ratingsOf(played);
+        List<MatchTallies> tallies = talliesOf(played);
         Absences updatedAbsences = recordAbsences(season, round, incidents);
-        closeRoundWith(season, results, updatedAbsences, ratings);
+        closeRoundWith(season, results, updatedAbsences, ratings, tallies);
         updateApprovalAfterRound(season);
     }
 
@@ -265,7 +267,8 @@ public final class LeagueSimulator {
         MatchResult result = resultOf(round, fixture, summary);
         List<TeamIncident> incidents = attributeIncidents(fixture, summary, sides);
         MatchRatings ratings = summary.ratings();
-        return new SimulatedFixture(result, incidents, ratings);
+        MatchTallies tallies = summary.tallies();
+        return new SimulatedFixture(result, incidents, ratings, tallies);
     }
 
     private List<MatchEvent> playKnockout(PreparedMatch prepared, long seed) {
@@ -295,8 +298,8 @@ public final class LeagueSimulator {
     }
 
     private void closeRoundWith(Season season, List<MatchResult> results, Absences absences,
-            List<MatchRatings> ratings) {
-        season.closeRound(results, absences, ratings);
+            List<MatchRatings> ratings, List<MatchTallies> tallies) {
+        season.closeRound(results, absences, ratings, tallies);
     }
 
     private void updateApprovalAfterRound(Season season) {
@@ -322,6 +325,12 @@ public final class LeagueSimulator {
     private List<MatchRatings> ratingsOf(List<SimulatedFixture> played) {
         return played.stream()
                 .map(SimulatedFixture::ratings)
+                .toList();
+    }
+
+    private List<MatchTallies> talliesOf(List<SimulatedFixture> played) {
+        return played.stream()
+                .map(SimulatedFixture::tallies)
                 .toList();
     }
 
@@ -385,7 +394,7 @@ public final class LeagueSimulator {
     private SimulatedFixture registeredUserMatch(int round, ExternalMatchResult userResult) {
         MatchResult result = new MatchResult(round, userResult.home(), userResult.away(),
                 userResult.homeGoals(), userResult.awayGoals());
-        return new SimulatedFixture(result, userResult.incidents(), userResult.ratings());
+        return new SimulatedFixture(result, userResult.incidents(), userResult.ratings(), userResult.tallies());
     }
 
     private Fixture userFixtureOf(Season season) {

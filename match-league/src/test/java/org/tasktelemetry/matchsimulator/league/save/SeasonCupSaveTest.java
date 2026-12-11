@@ -47,7 +47,7 @@ class SeasonCupSaveTest {
     private static final int ROUNDS_CLOSED = 3;
     private static final int ROUNDS_SIMULATED = 3;
     private static final int PREVIOUS_VERSION = 2;
-    private static final int UNKNOWN_FUTURE_VERSION = 7;
+    private static final int UNKNOWN_FUTURE_VERSION = 8;
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final SeasonReader reader = new SeasonReader();

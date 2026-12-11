@@ -15,6 +15,9 @@ final class PlayerAppearance {
     private int entryMinute;
     private int exitMinute = STILL_ON_PITCH;
     private final Map<RatingContribution, Integer> contributions = new EnumMap<>(RatingContribution.class);
+    private int goalsScored;
+    private int goalkeeperMinutes;
+    private int goalsConceded;
 
     private PlayerAppearance(Player player, int entryMinute) {
         this.player = player;
@@ -63,6 +66,30 @@ final class PlayerAppearance {
         contributions.merge(contribution, tenths, Integer::sum);
     }
 
+    void scoreGoal() {
+        goalsScored++;
+    }
+
+    void concedeGoalInGoal() {
+        goalsConceded++;
+    }
+
+    void addGoalkeeperMinutes(int minutes) {
+        goalkeeperMinutes += minutes;
+    }
+
+    int goalsScored() {
+        return goalsScored;
+    }
+
+    int goalkeeperMinutes() {
+        return goalkeeperMinutes;
+    }
+
+    int goalsConceded() {
+        return goalsConceded;
+    }
+
     int minutesPlayed(int finalMinute) {
         if (!hasEntered()) {
             return 0;
@@ -71,7 +98,7 @@ final class PlayerAppearance {
         return Math.max(0, leftAt - entryMinute);
     }
 
-    private boolean hasEntered() {
+    boolean hasEntered() {
         return entryMinute != NOT_ENTERED;
     }
 }

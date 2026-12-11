@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
+import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
+import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
@@ -36,6 +38,20 @@ class NextSeasonHistoryTest {
         assertThat(next.ratings().entries()).isEmpty();
         assertThat(finished.history()).isEqualTo(SeasonHistory.empty());
         assertThat(finished.ratings()).isEqualTo(ratingsBefore);
+    }
+
+    @Test
+    void afterThePassageTheHistoryHasThePodiumsOfTheFinishedSeasonAndTheNewRegistryIsEmpty() {
+        Season finished = simulatedSeasonWithTheUser();
+        SeasonPodiums expected = PodiumSelector.standard()
+                .select(finished.league(), finished.tallies(), finished.closedRoundCount());
+
+        Season next = starter.startNextSeason(finished);
+
+        SeasonRecord record = next.history().records().getFirst();
+        assertThat(record.podiums()).isEqualTo(expected);
+        assertThat(record.podiums().groups()).isNotEmpty();
+        assertThat(next.tallies().entries()).isEmpty();
     }
 
     @Test

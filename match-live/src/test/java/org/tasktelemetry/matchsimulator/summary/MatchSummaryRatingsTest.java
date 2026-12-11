@@ -89,7 +89,9 @@ class MatchSummaryRatingsTest {
         KnockoutResult result = calculator.summarizeKnockout(events).knockoutResult().orElseThrow();
 
         MatchSummary withBoth = withRatings.withKnockoutResult(result);
-        MatchSummary ratingsAddedLast = calculator.summarizeKnockout(events).withRatings(withRatings.ratings());
+        MatchSummary ratingsAddedLast = calculator.summarizeKnockout(events)
+                .withRatings(withRatings.ratings())
+                .withTallies(withRatings.tallies());
 
         assertThat(withBoth.ratings()).isEqualTo(withRatings.ratings());
         assertThat(withBoth.knockoutResult()).contains(result);

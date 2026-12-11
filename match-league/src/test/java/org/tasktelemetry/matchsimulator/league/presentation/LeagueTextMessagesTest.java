@@ -133,6 +133,19 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void theLeadersTextsAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(LeagueText.LEADERS_SCORERS_TITLE)).isEqualTo("Cannonieri");
+        assertThat(italian.text(LeagueText.LEADERS_GOALKEEPERS_TITLE)).isEqualTo("Portieri");
+        assertThat(italian.text(LeagueText.LEADERS_SCORERS_EMPTY)).isEqualTo("Nessun gol ancora segnato");
+        assertThat(italian.text(LeagueText.LEADERS_GOALKEEPERS_EMPTY))
+                .isEqualTo("Nessun portiere ancora in classifica");
+        assertThat(italian.text(LeagueText.LEADERS_POSITION, 3)).isEqualTo("3°");
+        assertThat(italian.text(LeagueText.LEADERS_SCORER_FIGURE, 5, 10)).isEqualTo("5 gol in 10 partite");
+        assertThat(italian.text(LeagueText.LEADERS_GOALKEEPER_FIGURE, "0,72"))
+                .isEqualTo("0,72 gol subiti ogni 90 minuti");
+    }
+
+    @Test
     void theLeagueTextsAreTheOnesOfTheSpecification() {
         assertThat(italian.text(LeagueText.DIVISION_TITLE, "A")).isEqualTo("Serie A");
         assertThat(italian.text(LeagueText.GROUP_TITLE, "C", 2)).isEqualTo("Serie C - girone 2");

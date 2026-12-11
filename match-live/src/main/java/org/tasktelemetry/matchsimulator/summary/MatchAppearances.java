@@ -63,7 +63,7 @@ final class MatchAppearances {
         return find(secondarySide, secondaryPlayer);
     }
 
-    private Optional<PlayerAppearance> find(MatchSide side, Player player) {
+    Optional<PlayerAppearance> find(MatchSide side, Player player) {
         Map<String, PlayerAppearance> sideAppearances = bySide.get(side);
         PlayerAppearance appearance = sideAppearances.get(player.name());
         return Optional.ofNullable(appearance);

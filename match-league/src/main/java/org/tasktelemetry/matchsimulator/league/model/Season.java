@@ -7,17 +7,24 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
+import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
+import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
+import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
+import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
+import org.tasktelemetry.matchsimulator.summary.MatchTallies;
 import org.tasktelemetry.matchsimulator.summary.PlayerRating;
+import org.tasktelemetry.matchsimulator.summary.PlayerTally;
 
 public final class Season {
 
@@ -26,6 +33,7 @@ public final class Season {
     private static final List<Player> NO_YOUTH = List.of();
     private static final Cup NO_CUP = Cup.none();
     private static final List<MatchRatings> NO_RATINGS = List.of();
+    private static final List<MatchTallies> NO_TALLIES = List.of();
     private static final int FIRST_SEASON_NUMBER = 1;
 
     private final League league;
@@ -35,6 +43,7 @@ public final class Season {
     private Cup cup;
     private LineupDraft userLineup;
     private RatingLedger ratings;
+    private TallyLedger tallies = TallyLedger.EMPTY;
     private ManagementApproval managementApproval = ManagementApproval.opening();
     private SeasonHistory history = SeasonHistory.empty();
 
@@ -66,7 +75,8 @@ public final class Season {
             appendRound(results);
         }
         requireAbsencesOfTheLeague(absences, closedRounds.size());
-        requireLedgerOfTheLeague(ratings);
+        Set<PlayerKey> ratedPlayers = ratings.entries().keySet();
+        requirePlayersOfTheRosters(ratedPlayers);
         this.absences = absences;
         this.cup = cup;
         this.seasonNumber = seasonNumber;
@@ -146,6 +156,10 @@ public final class Season {
 
     public RatingLedger ratings() {
         return ratings;
+    }
+
+    public TallyLedger tallies() {
+        return tallies;
     }
 
     public ManagementApproval managementApproval() {
@@ -235,18 +249,33 @@ public final class Season {
     }
 
     public void closeRound(List<MatchResult> results, Absences newAbsences, List<MatchRatings> roundRatings) {
+        closeRound(results, newAbsences, roundRatings, NO_TALLIES);
+    }
+
+    public void closeRound(List<MatchResult> results, Absences newAbsences, List<MatchRatings> roundRatings,
+            List<MatchTallies> roundTallies) {
         Objects.requireNonNull(results, "round results must not be null");
         Objects.requireNonNull(newAbsences, "season absences must not be null");
         Objects.requireNonNull(roundRatings, "round ratings must not be null");
+        Objects.requireNonNull(roundTallies, "round tallies must not be null");
         requireNoPendingCupTurn();
         int round = nextRound();
         List<MatchResult> inCalendarOrder = arrangeInCalendarOrder(round, results);
         requireAbsencesOfTheLeague(newAbsences, round);
         RatingLedger updatedRatings = addToTheLedger(roundRatings);
+        TallyLedger updatedTallies = addToTheTallyLedger(roundTallies);
         closedRounds.add(inCalendarOrder);
         this.absences = newAbsences;
         this.ratings = updatedRatings;
+        this.tallies = updatedTallies;
         forgetLettersOfPlayersOutsideTheRoster();
+    }
+
+    public void recordTallies(TallyLedger tallies) {
+        Objects.requireNonNull(tallies, "season tallies must not be null");
+        Set<PlayerKey> talliedPlayers = tallies.entries().keySet();
+        requirePlayersOfTheRosters(talliedPlayers);
+        this.tallies = tallies;
     }
 
     public void closeCupTurn(CupTurnResult result) {
@@ -256,6 +285,36 @@ public final class Season {
         List<String> survivors = cupSurvivors();
         requireParticipantsAre(result, survivors);
         this.cup = cup.withClosedTurn(result);
+    }
+
+    private TallyLedger addToTheTallyLedger(List<MatchTallies> roundTallies) {
+        TallyLedger updated = tallies;
+        for (MatchTallies matchTallies : roundTallies) {
+            Objects.requireNonNull(matchTallies, "round tallies must not contain null");
+            MatchTallies ofTheRoster = keepTalliesOfTheRoster(matchTallies);
+            updated = updated.withMatch(ofTheRoster);
+        }
+        return updated;
+    }
+
+    private MatchTallies keepTalliesOfTheRoster(MatchTallies match) {
+        List<PlayerTally> home = keepTalliedPlayersOfTheRoster(match.home());
+        List<PlayerTally> away = keepTalliedPlayersOfTheRoster(match.away());
+        return new MatchTallies(home, away);
+    }
+
+    private List<PlayerTally> keepTalliedPlayersOfTheRoster(List<PlayerTally> sideTallies) {
+        List<PlayerTally> ofTheRoster = new ArrayList<>();
+        for (PlayerTally tally : sideTallies) {
+            Optional<LeagueTeam> team = findTeam(tally.teamName());
+            if (team.isEmpty()) {
+                throw new IllegalArgumentException("tally names an unknown team: " + tally.teamName());
+            }
+            if (isInTheRoster(team.get(), tally.playerName())) {
+                ofTheRoster.add(tally);
+            }
+        }
+        return ofTheRoster;
     }
 
     private RatingLedger addToTheLedger(List<MatchRatings> roundRatings) {
@@ -288,8 +347,8 @@ public final class Season {
         return ofTheRoster;
     }
 
-    private void requireLedgerOfTheLeague(RatingLedger ledger) {
-        for (PlayerKey key : ledger.entries().keySet()) {
+    private void requirePlayersOfTheRosters(Set<PlayerKey> keys) {
+        for (PlayerKey key : keys) {
             Optional<LeagueTeam> team = findTeam(key.teamName());
             if (team.isEmpty()) {
                 throw new IllegalArgumentException("ledger names an unknown team: " + key.teamName());
@@ -306,6 +365,25 @@ public final class Season {
             requireRecordBeforeThisSeason(record);
             requireRatingsOfKnownTeams(record);
             requireOutcomeOnlyWithUserTeam(record);
+            requirePodiumsOfKnownTeams(record);
+        }
+    }
+
+    private void requirePodiumsOfKnownTeams(SeasonRecord record) {
+        for (GroupPodium podium : record.podiums().groups()) {
+            for (ScorerRow row : podium.scorers()) {
+                requirePodiumTeamKnown(record, row.player());
+            }
+            for (GoalkeeperRow row : podium.goalkeepers()) {
+                requirePodiumTeamKnown(record, row.player());
+            }
+        }
+    }
+
+    private void requirePodiumTeamKnown(SeasonRecord record, PlayerKey player) {
+        if (findTeam(player.teamName()).isEmpty()) {
+            throw new IllegalArgumentException("history record of season " + record.seasonNumber()
+                    + " has a podium of an unknown team: " + player.teamName());
         }
     }
 

@@ -63,6 +63,7 @@ public final class LeaguePresenter {
     private final SeasonEvolutionPresenter evolutionPresenter;
     private final CupBoardPresenter cupBoardPresenter;
     private final ManagementPresenter managementPresenter;
+    private final LeadersPresenter leadersPresenter;
     private final CoachPresenter coachPresenter;
     private final PastRatingsPresenter pastRatingsPresenter;
     private final SeasonHistoryPresenter historyPresenter;
@@ -100,6 +101,7 @@ public final class LeaguePresenter {
         this.evolutionPresenter = new SeasonEvolutionPresenter(leagueMessages, roleWording, stars, traitLevels);
         this.cupBoardPresenter = CupBoardPresenter.standard(leagueMessages);
         this.managementPresenter = ManagementPresenter.standard(leagueMessages);
+        this.leadersPresenter = LeadersPresenter.standard(leagueMessages);
         DepartmentGrader departmentGrader = new DepartmentGrader(stars);
         this.coachPresenter = new CoachPresenter(leagueMessages, departmentGrader);
         this.pastRatingsPresenter = new PastRatingsPresenter(leagueMessages);
@@ -215,6 +217,15 @@ public final class LeaguePresenter {
         LeagueGroup userGroup = groupOfTeam(league, userTeamName);
         int userTableIndex = league.groups().indexOf(userGroup);
         return new StandingsBoardView(tables, userTableIndex);
+    }
+
+    public LeadersBoardView leaders(Season season) {
+        Objects.requireNonNull(season, "season must not be null");
+        League league = season.league();
+        List<String> groupTitles = league.groups().stream()
+                .map(group -> describeTitle(league, group))
+                .toList();
+        return leadersPresenter.boardOf(season, groupTitles);
     }
 
     public SquadView squad(Season season) {

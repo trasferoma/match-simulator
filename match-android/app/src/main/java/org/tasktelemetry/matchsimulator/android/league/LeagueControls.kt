@@ -54,6 +54,14 @@ interface LeagueControls : LineupControls {
 
     fun selectTable(index: Int)
 
+    fun openScorers()
+
+    fun openGoalkeepers()
+
+    fun selectLeadersGroup(index: Int)
+
+    fun selectLeadersKind(kind: LeadersKind)
+
     fun openManagement()
 
     fun openCoach()

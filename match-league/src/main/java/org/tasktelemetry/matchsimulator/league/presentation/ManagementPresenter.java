@@ -32,10 +32,14 @@ public final class ManagementPresenter {
     private static final int TENTHS_PER_POINT = 10;
     private static final int HALF_POINT_TENTHS = 5;
     private static final int SURVIVORS_OF_THE_WINNER = 1;
+    private static final int CONCEDED_PER_90_ARGUMENT = 2;
     private static final String NO_TEXT = "";
     private static final Set<ApprovalReason> CUP_TARGET_REASONS = EnumSet.of(ApprovalReason.CUP_TARGET_ABOVE,
             ApprovalReason.CUP_TARGET_ON, ApprovalReason.CUP_TARGET_BELOW);
+    private static final Set<ApprovalReason> GOALKEEPER_REASONS = EnumSet.of(ApprovalReason.GOALKEEPERS_WINNER,
+            ApprovalReason.GOALKEEPERS_PODIUM);
 
+    private final HundredthsFormatter hundredthsFormatter = new HundredthsFormatter();
     private final UserMessages messages;
     private final ManagementProfile profile;
     private final SeasonObjectiveRule seasonObjectiveRule;
@@ -274,12 +278,24 @@ public final class ManagementPresenter {
     }
 
     private Object[] reasonArgumentsOf(ApprovalChange change) {
-        if (!CUP_TARGET_REASONS.contains(change.reason())) {
-            return change.arguments().toArray();
+        if (CUP_TARGET_REASONS.contains(change.reason())) {
+            return change.arguments().stream()
+                    .map(this::describeSurvivorsArgument)
+                    .toArray();
         }
-        return change.arguments().stream()
-                .map(this::describeSurvivorsArgument)
-                .toArray();
+        if (GOALKEEPER_REASONS.contains(change.reason())) {
+            return withConcededPer90Written(change.arguments());
+        }
+        return change.arguments().toArray();
+    }
+
+    private Object[] withConcededPer90Written(List<String> arguments) {
+        String hundredthsText = arguments.get(CONCEDED_PER_90_ARGUMENT);
+        int hundredths = Integer.parseInt(hundredthsText);
+        String concededPer90 = hundredthsFormatter.format(hundredths);
+        List<String> written = new ArrayList<>(arguments);
+        written.set(CONCEDED_PER_90_ARGUMENT, concededPer90);
+        return written.toArray();
     }
 
     private String describeSurvivorsArgument(String survivorsText) {
