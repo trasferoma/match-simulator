@@ -68,13 +68,6 @@ class LeagueTest {
     }
 
     @Test
-    void tiersCarryTheirAmbition() {
-        assertThat(TeamTier.STRONG.ambition()).isEqualTo(Ambition.TITLE);
-        assertThat(TeamTier.MEDIUM.ambition()).isEqualTo(Ambition.BEST_POSITION);
-        assertThat(TeamTier.WEAK.ambition()).isEqualTo(Ambition.SURVIVAL);
-    }
-
-    @Test
     void leagueTeamTakesItsNameFromTheSquadAndRejectsNull() {
         LeagueTeam team = TestSquads.team("Alpha", TeamTier.WEAK);
 

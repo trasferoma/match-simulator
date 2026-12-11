@@ -88,15 +88,17 @@ class LeaguePresenterTest {
     }
 
     @Test
-    void teamChoiceLabelsEveryTeamWithItsTierAndTheAmbitionOfTheTier() {
+    void teamChoiceLabelsEveryTeamWithItsTierAndTheAmbitionOfItsExpectedPosition() {
         League league = singleGroupLeague("Rossi");
 
         TeamChoiceView view = presenter.teamChoice(league);
 
-        for (TeamChoiceLineView line : view.groups().get(0).teams()) {
-            assertThat(line.tierLabel()).isEqualTo("media");
-            assertThat(line.ambitionLabel()).isEqualTo("punta alla miglior posizione");
-        }
+        List<TeamChoiceLineView> lines = view.groups().get(0).teams();
+        assertThat(lines).extracting(TeamChoiceLineView::tierLabel).containsOnly("media");
+        assertThat(ambitionOf(lines, "Blu")).isEqualTo("lotta per il titolo");
+        assertThat(ambitionOf(lines, "Gialli")).isEqualTo("punta a una posizione di metà classifica");
+        assertThat(ambitionOf(lines, "Rossi")).isEqualTo("punta a una posizione di metà classifica");
+        assertThat(ambitionOf(lines, "Verdi")).isEqualTo("lotta per la salvezza");
     }
 
     @Test
@@ -114,8 +116,35 @@ class LeaguePresenterTest {
                 TeamChoiceLineView line = lines.get(position);
                 assertThat(line.teamName()).isEqualTo(team.name());
                 assertThat(line.tierLabel()).isEqualTo(tierText(team.tier()));
-                assertThat(line.ambitionLabel()).isEqualTo(ambitionText(team.tier()));
             }
+        }
+    }
+
+    @Test
+    void inARealLeagueOnlyTheTopOfTheExpectedRankingFightsForTheTitleWhateverTheTier() {
+        League league = realLeague();
+
+        TeamChoiceView view = presenter.teamChoice(league);
+
+        TeamChoiceGroupView seriesA = view.groups().get(0);
+        long strongTeams = seriesA.teams().stream()
+                .filter(line -> line.tierLabel().equals("forte"))
+                .count();
+        List<TeamChoiceLineView> titleContenders = seriesA.teams().stream()
+                .filter(line -> line.ambitionLabel().equals("lotta per il titolo"))
+                .toList();
+        assertThat(strongTeams).isEqualTo(4);
+        assertThat(titleContenders).hasSize(2);
+    }
+
+    @Test
+    void theAmbitionOfTheChoiceMatchesTheOneOfTheSquadOfTheSameTeam() {
+        League league = realLeague();
+        TeamChoiceView view = presenter.teamChoice(league);
+
+        for (TeamChoiceLineView line : view.groups().get(0).teams()) {
+            SquadView squad = presenter.squadOf(league, line.teamName());
+            assertThat(squad.ambitionLabel()).isEqualTo(line.ambitionLabel());
         }
     }
 
@@ -489,7 +518,7 @@ class LeaguePresenterTest {
 
         assertThat(view.teamName()).isEqualTo("Rossi");
         assertThat(view.coachLine()).isEqualTo("Allenatore: Rossi coach");
-        assertThat(view.ambitionLabel()).isEqualTo("punta alla miglior posizione");
+        assertThat(view.ambitionLabel()).isEqualTo("punta a una posizione di metà classifica");
         assertThat(view.maxStars()).isEqualTo(StarRater.MAX_STARS);
         assertThat(rosterLines(view)).extracting(SquadPlayerView::name)
                 .containsExactly("Rossi goalkeeper", "Rossi defender", "Rossi midfielder", "Rossi forward");
@@ -781,12 +810,12 @@ class LeaguePresenterTest {
         };
     }
 
-    private static String ambitionText(TeamTier tier) {
-        return switch (tier) {
-            case STRONG -> "lotta per il titolo";
-            case MEDIUM -> "punta alla miglior posizione";
-            case WEAK -> "lotta per la salvezza";
-        };
+    private static String ambitionOf(List<TeamChoiceLineView> lines, String teamName) {
+        return lines.stream()
+                .filter(line -> line.teamName().equals(teamName))
+                .findFirst()
+                .orElseThrow()
+                .ambitionLabel();
     }
 
     private static List<Object> summaryOf(StandingsLineView line) {
@@ -908,6 +937,10 @@ class LeaguePresenterTest {
         AgeProfile ageProfile = AgeProfile.defaults();
         LeagueProfile profile = new LeagueProfile(List.of(division), 3, 40, 70, ageProfile);
         return LeagueFactory.standard().create(profile, LEAGUE_SEED);
+    }
+
+    private static League realLeague() {
+        return LeagueFactory.standard().create(LeagueProfile.defaults(), LEAGUE_SEED);
     }
 
     private static void closeRoundsWhereTheUserLoses(Season season, int roundCount) {

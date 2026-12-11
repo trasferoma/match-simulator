@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.league.model;
 
 public enum Ambition {
     TITLE,
-    BEST_POSITION,
+    HIGH_TABLE,
+    MID_TABLE,
     SURVIVAL
 }

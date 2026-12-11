@@ -603,3 +603,20 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** le stelle ★/☆ del riepilogo sono disegnate con `starsOf` e non hanno una descrizione per TalkBack; lo stesso vale per rosa, dettaglio giocatore e panchina.
 - **Alternative:** una descrizione semantica comune («da 3 a 4 stelle su 5») con una stringa parametrica e un `semantics` in ogni punto che usa `starsOf`, da fare come lavoro a parte.
 - **Dal:** 2026-12-11.
+
+## Ambizione mostrata nella scelta squadra
+
+### Con quattro squadre la classe «alta classifica» è vuota
+- **Oggi:** le soglie sono quote del girone (10%, 30%, 70%); in un girone da 4 il 30% arrotonda a una sola posizione, che è già il titolo, quindi il testo «punta all'alta classifica» non compare mai.
+- **Alternative:** una soglia minima di una posizione per ogni classe; lasciare, perché i gironi reali sono da 20.
+- **Dal:** 2026-12-11.
+
+### L'ambizione mostrata segue la rosa di oggi, non l'obiettivo fissato a inizio stagione
+- **Oggi:** l'etichetta si calcola sulla forza delle rose al momento della visualizzazione; a stagione avviata, con rose cambiate, può discostarsi dall'obiettivo di stagione.
+- **Alternative:** congelare l'ambizione a inizio stagione insieme all'obiettivo; lasciare.
+- **Dal:** 2026-12-11.
+
+### Etichetta d'ambizione e obiettivo di stagione usano regole diverse sulla stessa posizione attesa
+- **Oggi:** l'obiettivo è «posizione attesa più il margine», l'etichetta è una fascia percentuale: possono sembrare in contrasto (per esempio «metà classifica» con obiettivo «primi 3»).
+- **Alternative:** derivare l'etichetta dall'obiettivo; mostrare anche l'obiettivo nella scelta squadra; lasciare.
+- **Dal:** 2026-12-11.

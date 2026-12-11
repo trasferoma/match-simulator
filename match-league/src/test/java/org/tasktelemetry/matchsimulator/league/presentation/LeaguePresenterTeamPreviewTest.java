@@ -28,7 +28,7 @@ class LeaguePresenterTeamPreviewTest {
 
         assertThat(view.teamName()).isEqualTo("Verdi");
         assertThat(view.coachLine()).isEqualTo("Allenatore: Verdi coach");
-        assertThat(view.ambitionLabel()).isEqualTo("punta alla miglior posizione");
+        assertThat(view.ambitionLabel()).isEqualTo("lotta per la salvezza");
         assertThat(view.maxStars()).isEqualTo(StarRater.MAX_STARS);
         assertThat(playersOf(view)).extracting(SquadPlayerView::roleLabel)
                 .containsExactly("portiere", "difensore", "centrocampista", "attaccante");

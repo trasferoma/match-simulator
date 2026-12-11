@@ -252,7 +252,8 @@ class LeagueTextMessagesTest {
         assertThat(italian.text(TeamTier.MEDIUM)).isEqualTo("media");
         assertThat(italian.text(TeamTier.WEAK)).isEqualTo("debole");
         assertThat(italian.text(Ambition.TITLE)).isEqualTo("lotta per il titolo");
-        assertThat(italian.text(Ambition.BEST_POSITION)).isEqualTo("punta alla miglior posizione");
+        assertThat(italian.text(Ambition.HIGH_TABLE)).isEqualTo("punta all'alta classifica");
+        assertThat(italian.text(Ambition.MID_TABLE)).isEqualTo("punta a una posizione di metà classifica");
         assertThat(italian.text(Ambition.SURVIVAL)).isEqualTo("lotta per la salvezza");
     }
 

@@ -25,6 +25,7 @@ import org.tasktelemetry.matchsimulator.league.cup.UserCupMatch;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
+import org.tasktelemetry.matchsimulator.league.management.AmbitionClassifier;
 import org.tasktelemetry.matchsimulator.league.management.DepartmentGrader;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
@@ -62,6 +63,7 @@ public final class LeaguePresenter {
     private final TraitWording traitWording;
     private final SeasonEvolutionPresenter evolutionPresenter;
     private final CupBoardPresenter cupBoardPresenter;
+    private final AmbitionClassifier ambitionClassifier;
     private final ManagementPresenter managementPresenter;
     private final LeadersPresenter leadersPresenter;
     private final CoachPresenter coachPresenter;
@@ -100,6 +102,7 @@ public final class LeaguePresenter {
         this.traitWording = new TraitWording(leagueMessages, traitLevels);
         this.evolutionPresenter = new SeasonEvolutionPresenter(leagueMessages, roleWording, stars, traitLevels);
         this.cupBoardPresenter = CupBoardPresenter.standard(leagueMessages);
+        this.ambitionClassifier = AmbitionClassifier.standard();
         this.managementPresenter = ManagementPresenter.standard(leagueMessages);
         this.leadersPresenter = LeadersPresenter.standard(leagueMessages);
         DepartmentGrader departmentGrader = new DepartmentGrader(stars);
@@ -232,13 +235,13 @@ public final class LeaguePresenter {
         String userTeamName = userTeamNameOf(season);
         LeagueTeam team = season.league().teamNamed(userTeamName);
         List<SquadGroupView> groups = lineupPresenter.squadGroups(season);
-        return describeSquad(team, groups);
+        return describeSquad(season.league(), team, groups);
     }
 
     public SquadView squadOf(League league, String teamName) {
         LeagueTeam team = teamOf(league, teamName);
         List<SquadGroupView> groups = lineupPresenter.squadGroups(team.squad());
-        return describeSquad(team, groups);
+        return describeSquad(league, team, groups);
     }
 
     public SquadView squadOf(Season season, String teamName) {
@@ -305,11 +308,11 @@ public final class LeaguePresenter {
         return evolutionPresenter.viewOf(evolution);
     }
 
-    private SquadView describeSquad(LeagueTeam team, List<SquadGroupView> groups) {
+    private SquadView describeSquad(League league, LeagueTeam team, List<SquadGroupView> groups) {
         Squad squad = team.squad();
         String coachName = squad.coach().name();
         String coachLine = messages.text(LeagueText.COACH_LINE, coachName);
-        String ambitionLabel = describeAmbitionOf(team);
+        String ambitionLabel = describeAmbitionOf(league, team);
         return new SquadView(squad.name(), coachLine, ambitionLabel, StarRater.MAX_STARS, groups);
     }
 
@@ -429,14 +432,14 @@ public final class LeaguePresenter {
     private TeamChoiceGroupView describeChoiceGroup(League league, LeagueGroup group) {
         String title = describeTitle(league, group);
         List<TeamChoiceLineView> teams = group.teams().stream()
-                .map(this::describeChoiceLine)
+                .map(team -> describeChoiceLine(league, team))
                 .toList();
         return new TeamChoiceGroupView(title, teams);
     }
 
-    private TeamChoiceLineView describeChoiceLine(LeagueTeam team) {
+    private TeamChoiceLineView describeChoiceLine(League league, LeagueTeam team) {
         String tierLabel = describeTierOf(team);
-        String ambitionLabel = describeAmbitionOf(team);
+        String ambitionLabel = describeAmbitionOf(league, team);
         return new TeamChoiceLineView(team.name(), tierLabel, ambitionLabel);
     }
 
@@ -445,9 +448,8 @@ public final class LeaguePresenter {
         return messages.text(tier);
     }
 
-    private String describeAmbitionOf(LeagueTeam team) {
-        TeamTier tier = team.tier();
-        Ambition ambition = tier.ambition();
+    private String describeAmbitionOf(League league, LeagueTeam team) {
+        Ambition ambition = ambitionClassifier.ambitionOf(league, team.name());
         return messages.text(ambition);
     }
 
