@@ -8,6 +8,7 @@ import org.tasktelemetry.matchsimulator.dugout.Skill;
 import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalBand;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
+import org.tasktelemetry.matchsimulator.league.management.ObjectiveVerdict;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
@@ -99,6 +100,13 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everyObjectiveVerdictHasItsItalianMessage() {
+        for (ObjectiveVerdict verdict : ObjectiveVerdict.values()) {
+            assertThat(italian.has(verdict)).as(verdict.name()).isTrue();
+        }
+    }
+
+    @Test
     void everyApprovalBandHasItsItalianMessage() {
         for (ApprovalBand band : ApprovalBand.values()) {
             assertThat(italian.has(band)).as(band.name()).isTrue();
@@ -118,7 +126,8 @@ class LeagueTextMessagesTest {
                 + Ambition.values().length + LineupNotice.values().length + MovementKind.values().length
                 + CupResultKind.values().length + CupRoundName.values().length
                 + CupEliminationPlace.values().length + TraitLevel.values().length
-                + ApprovalReason.values().length + ApprovalBand.values().length;
+                + ApprovalReason.values().length + ApprovalBand.values().length
+                + ObjectiveVerdict.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
     }

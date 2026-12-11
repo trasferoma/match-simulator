@@ -52,6 +52,7 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
         }
         RetroTile(exitLabel, controls::back, fullWidth)
         Spacer(filler)
+        InfoBar(view.objectiveLine())
         InfoBar(view.nextMatchLine())
         if (saveFailure != null) {
             SaveFailureNotice(saveFailure)

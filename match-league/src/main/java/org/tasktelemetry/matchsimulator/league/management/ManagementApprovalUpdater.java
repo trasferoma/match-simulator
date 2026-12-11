@@ -43,11 +43,15 @@ public final class ManagementApprovalUpdater {
         ExpectedResultModel expectedResultModel = new ExpectedResultModel(matchImpact);
         MatchApprovalRule matchRule = new MatchApprovalRule(strengthMeter, expectedResultModel, matchImpact);
         ExpectedPositionRanker positionRanker = new ExpectedPositionRanker(strengthMeter);
+        StandingsImpactProfile standingsImpact = profile.standingsImpact();
+        SeasonObjectiveRule objectiveRule = new SeasonObjectiveRule(positionRanker, standingsImpact);
         StandingsCalculator standingsCalculator = new StandingsCalculator();
-        StandingsApprovalRule standingsRule = new StandingsApprovalRule(positionRanker, standingsCalculator,
-                profile.standingsImpact());
+        StandingsApprovalRule standingsRule = new StandingsApprovalRule(objectiveRule, standingsCalculator,
+                standingsImpact);
         StreakApprovalRule streakRule = new StreakApprovalRule(profile.streak());
-        MilestoneApprovalRule milestoneRule = new MilestoneApprovalRule(profile.milestones());
+        MilestoneProfile milestones = profile.milestones();
+        CupObjectiveRule cupObjectiveRule = new CupObjectiveRule(strengthMeter, expectedResultModel, milestones);
+        MilestoneApprovalRule milestoneRule = new MilestoneApprovalRule(milestones, cupObjectiveRule);
         MovementPlanner movementPlanner = new MovementPlanner();
         return new ManagementApprovalUpdater(profile, matchRule, standingsRule, streakRule, milestoneRule,
                 movementPlanner);
@@ -97,9 +101,12 @@ public final class ManagementApprovalUpdater {
     private List<ApprovalChange> collectCupChanges(Season season, CupTurnResult turn, CupTie userTie,
             StreakStep streakStep, String userTeam) {
         Stream<ApprovalChange> tieChange = cupTieChangeOf(season, turn, userTie, userTeam);
-        Stream<ApprovalChange> milestone = milestoneRule.ofCupTurn(season.cup(), turn, userTeam).stream();
+        League league = season.league();
+        Cup cup = season.cup();
+        Stream<ApprovalChange> milestone = milestoneRule.ofCupTurn(cup, turn, userTeam).stream();
+        Stream<ApprovalChange> cupObjective = milestoneRule.ofCupObjective(league, cup, turn, userTie, userTeam).stream();
         Stream<ApprovalChange> streakChanges = streakStep.changes().stream();
-        return Stream.of(tieChange, milestone, streakChanges)
+        return Stream.of(tieChange, milestone, cupObjective, streakChanges)
                 .flatMap(changes -> changes)
                 .toList();
     }

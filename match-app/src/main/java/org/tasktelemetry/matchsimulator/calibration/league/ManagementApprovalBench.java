@@ -39,10 +39,11 @@ public final class ManagementApprovalBench {
     private final NextSeasonStarter starter;
     private final SquadStrengthMeter strengthMeter;
     private final ExpectedResultModel expectedResultModel;
+    private final ManagementObjectivesMeasurer objectivesMeasurer;
 
     public ManagementApprovalBench(ManagementBenchConfig config, LongFunction<League> leagueOfSeed,
             LeagueSimulator simulator, NextSeasonStarter starter, SquadStrengthMeter strengthMeter,
-            ExpectedResultModel expectedResultModel) {
+            ExpectedResultModel expectedResultModel, ManagementObjectivesMeasurer objectivesMeasurer) {
         this.config = Objects.requireNonNull(config, "config must not be null");
         this.leagueOfSeed = Objects.requireNonNull(leagueOfSeed, "league of seed must not be null");
         this.simulator = Objects.requireNonNull(simulator, "simulator must not be null");
@@ -50,6 +51,8 @@ public final class ManagementApprovalBench {
         this.strengthMeter = Objects.requireNonNull(strengthMeter, "strength meter must not be null");
         this.expectedResultModel = Objects.requireNonNull(expectedResultModel,
                 "expected result model must not be null");
+        this.objectivesMeasurer = Objects.requireNonNull(objectivesMeasurer,
+                "objectives measurer must not be null");
     }
 
     public static ManagementApprovalBench standard(ManagementBenchConfig config) {
@@ -64,8 +67,9 @@ public final class ManagementApprovalBench {
         NextSeasonStarter starter = NextSeasonStarter.standard();
         SquadStrengthMeter strengthMeter = new SquadStrengthMeter();
         ExpectedResultModel expectedResultModel = ExpectedResultModel.standard();
+        ManagementObjectivesMeasurer objectivesMeasurer = ManagementObjectivesMeasurer.standard();
         return new ManagementApprovalBench(config, leagueOfSeed, simulator, starter, strengthMeter,
-                expectedResultModel);
+                expectedResultModel, objectivesMeasurer);
     }
 
     public static void main(String[] arguments) {
@@ -80,15 +84,18 @@ public final class ManagementApprovalBench {
     public ManagementApprovalReport run() {
         List<SeasonRow> rows = new ArrayList<>();
         List<ExpectedScore> expectedScores = new ArrayList<>();
+        List<GroupObjectives> leagueObjectives = new ArrayList<>();
         for (long seed : config.seeds()) {
             League league = leagueOfSeed.apply(seed);
             List<SeasonRow> seedRows = playChainsOf(seed, league);
             rows.addAll(seedRows);
             ExpectedScore expectedScore = expectedScoreOf(seed, league);
             expectedScores.add(expectedScore);
+            List<GroupObjectives> seedObjectives = measureObjectivesOfTheWholeLeague(seed, league);
+            leagueObjectives.addAll(seedObjectives);
         }
         UserCostComparison cost = measureUserCost();
-        return new ManagementApprovalReport(rows, expectedScores, cost);
+        return new ManagementApprovalReport(rows, expectedScores, leagueObjectives, cost);
     }
 
     public List<UserTeam> userTeamsOf(League league) {
@@ -124,9 +131,12 @@ public final class ManagementApprovalBench {
         List<SeasonRow> rows = new ArrayList<>();
         for (int seasonNumber = 1; seasonNumber <= config.seasonsPerChain(); seasonNumber++) {
             PlayedSeason played = playSeason(season);
-            SeasonRow row = rowOf(seed, userTeam, seasonNumber, played);
+            SeasonObjectivesOutcome objectives = measureObjectives(season, userTeamName);
+            Season nextSeason = startNextSeason(season);
+            boolean confirmationApplied = startedWithConfirmation(nextSeason);
+            SeasonRow row = rowOf(seed, userTeam, seasonNumber, played, objectives, confirmationApplied);
             rows.add(row);
-            season = starter.startNextSeason(season);
+            season = nextSeason;
         }
         return rows;
     }
@@ -147,7 +157,25 @@ public final class ManagementApprovalBench {
         return new PlayedSeason(snapshots, roundsWithCupTurn);
     }
 
-    private SeasonRow rowOf(long seed, UserTeam userTeam, int seasonNumber, PlayedSeason played) {
+    private SeasonObjectivesOutcome measureObjectives(Season finished, String userTeamName) {
+        return objectivesMeasurer.outcomeOf(finished, userTeamName);
+    }
+
+    private List<GroupObjectives> measureObjectivesOfTheWholeLeague(long seed, League league) {
+        return objectivesMeasurer.objectivesOfEveryTeam(seed, league);
+    }
+
+    private Season startNextSeason(Season finished) {
+        return starter.startNextSeason(finished);
+    }
+
+    private boolean startedWithConfirmation(Season season) {
+        return season.managementApproval().lastClosingChanges().stream()
+                .anyMatch(change -> change.reason() == ApprovalReason.SEASON_CONFIRMATION);
+    }
+
+    private SeasonRow rowOf(long seed, UserTeam userTeam, int seasonNumber, PlayedSeason played,
+            SeasonObjectivesOutcome objectives, boolean confirmationApplied) {
         List<ManagementApproval> snapshots = played.snapshots();
         int lastIndex = snapshots.size() - 1;
         ManagementApproval last = snapshots.get(lastIndex);
@@ -159,8 +187,9 @@ public final class ManagementApprovalBench {
         int minimumTenths = values.getMin();
         int maximumTenths = values.getMax();
         int roundCount = snapshots.size();
+        int roundsWithCupTurn = played.roundsWithCupTurn();
         return new SeasonRow(seed, userTeam, seasonNumber, finalTenths, minimumTenths, maximumTenths, reasons,
-                played.roundsWithCupTurn(), roundCount);
+                roundsWithCupTurn, roundCount, objectives, confirmationApplied);
     }
 
     private Map<ApprovalReason, Integer> countReasons(List<ManagementApproval> snapshots) {

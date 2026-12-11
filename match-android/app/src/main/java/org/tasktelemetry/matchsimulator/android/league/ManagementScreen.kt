@@ -36,7 +36,7 @@ fun ManagementScreen(state: LeagueScreenState.Management, controls: LeagueContro
         InfoBar(view.bandLine())
         Column(modifier = scrollModifier, verticalArrangement = spacing) {
             ApprovalValue(view)
-            Text(view.expectationLine(), style = MaterialTheme.typography.bodyMedium)
+            ObjectiveLines(view)
             ChangesSection(view.lastClosingTitle(), view.lastClosingLines())
             ChangesSection(view.recentTitle(), view.recentLines())
         }
@@ -52,6 +52,22 @@ private fun ApprovalValue(view: ManagementView) {
         Text(view.valueLine(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
         ApprovalBar(view.valuePoints(), view.maxPoints())
     }
+}
+
+@Composable
+private fun ObjectiveLines(view: ManagementView) {
+    ObjectiveLine(view.objectiveLine())
+    ObjectiveLine(view.objectiveStatusLine())
+    ObjectiveLine(view.cupObjectiveLine())
+    ObjectiveLine(view.cupStatusLine())
+}
+
+@Composable
+private fun ObjectiveLine(text: String) {
+    if (text.isBlank()) {
+        return
+    }
+    Text(text, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable

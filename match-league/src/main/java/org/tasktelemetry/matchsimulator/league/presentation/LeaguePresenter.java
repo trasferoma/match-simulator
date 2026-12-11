@@ -151,8 +151,9 @@ public final class LeaguePresenter {
         String opponentName = cupMatch
                 .map(match -> opponentOf(match.tie(), userTeamName))
                 .orElseGet(() -> describeLeagueOpponent(season, userTeamName));
+        String objectiveLine = managementPresenter.objectiveLineOf(season);
         return new LeagueHomeView(userTeamName, roundHeading, nextMatchLine, season.isOver(), lineupLine,
-                lineupReady, cupLine, standingsLine, hasCup, opponentName);
+                lineupReady, cupLine, standingsLine, hasCup, opponentName, objectiveLine);
     }
 
     public Optional<CupBoardView> cup(Season season) {

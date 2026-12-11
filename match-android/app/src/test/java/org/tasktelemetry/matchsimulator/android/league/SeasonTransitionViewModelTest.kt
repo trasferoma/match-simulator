@@ -139,6 +139,19 @@ class SeasonTransitionViewModelTest {
     }
 
     @Test
+    fun theHomeOfTheNewSeasonShowsTheObjectiveOfItsOwnLeague() {
+        openSummaryOn(finishedSeasonOfTheBundledLeague)
+
+        model.startNewSeason()
+        settle()
+
+        val home = stateAs<Home>()
+        val managementLine = LeaguePresenter.italian().management(repository.savedSeason()).objectiveLine()
+        val position = managementLine.substringAfter("entro il ").substringBefore("°")
+        assertThat(home.home.objectiveLine()).startsWith("Obiettivo: entro il $position° posto")
+    }
+
+    @Test
     fun theNewSeasonKeepsTheClubsAndTheTeamOfTheUser() {
         val finished = finishedSeasonOfTheBundledLeague
         openSummaryOn(finished)

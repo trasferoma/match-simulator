@@ -14,6 +14,7 @@ import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.TierBand;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApprovalUpdater;
+import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.CupTie;
 import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
@@ -33,6 +34,7 @@ class ManagementSimulationTest {
     private final LeagueSimulator simulator = LeagueSimulator.standard();
     private final ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
     private final NextSeasonStarter starter = NextSeasonStarter.standard();
+    private final ManagementProfile profile = ManagementProfile.defaults();
 
     @Test
     void simulatingEveryRoundOfASeasonWithTheUserUpdatesTheApprovalAtEveryRound() {
@@ -145,7 +147,7 @@ class ManagementSimulationTest {
             simulator.simulateSeason(season);
             ManagementApproval atTheEnd = season.managementApproval();
             Season next = starter.startNextSeason(season);
-            assertThat(next.managementApproval()).isEqualTo(atTheEnd.carriedToNextSeason());
+            assertThat(next.managementApproval()).isEqualTo(atTheEnd.carriedToNextSeason(profile));
             season = next;
         }
     }

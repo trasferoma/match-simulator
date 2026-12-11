@@ -60,8 +60,22 @@ public record ManagementApproval(
                 recentChanges);
     }
 
-    public ManagementApproval carriedToNextSeason() {
-        return withStreaks(0, 0);
+    public ManagementApproval carriedToNextSeason(ManagementProfile profile) {
+        ManagementApproval withoutStreaks = withStreaks(0, 0);
+        int floorTenths = profile.scale().confirmationFloorTenths();
+        if (valueTenths >= floorTenths) {
+            return withoutStreaks;
+        }
+        ApprovalChange confirmation = confirmationUpTo(floorTenths);
+        List<ApprovalChange> confirmations = List.of(confirmation);
+        return withoutStreaks.applying(confirmations, profile);
+    }
+
+    private ApprovalChange confirmationUpTo(int floorTenths) {
+        int raiseTenths = floorTenths - valueTenths;
+        String floorPoints = String.valueOf(floorTenths / 10);
+        List<String> arguments = List.of(floorPoints);
+        return new ApprovalChange(ApprovalReason.SEASON_CONFIRMATION, raiseTenths, arguments);
     }
 
     private static int totalOf(List<ApprovalChange> changes) {

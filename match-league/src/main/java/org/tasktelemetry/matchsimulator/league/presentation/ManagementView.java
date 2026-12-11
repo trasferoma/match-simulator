@@ -9,7 +9,10 @@ public record ManagementView(
         int valuePoints,
         int maxPoints,
         String bandLine,
-        String expectationLine,
+        String objectiveLine,
+        String objectiveStatusLine,
+        String cupObjectiveLine,
+        String cupStatusLine,
         String lastClosingTitle,
         List<String> lastClosingLines,
         String recentTitle,
@@ -19,7 +22,10 @@ public record ManagementView(
         Objects.requireNonNull(title, "management title must not be null");
         Objects.requireNonNull(valueLine, "management value line must not be null");
         Objects.requireNonNull(bandLine, "management band line must not be null");
-        Objects.requireNonNull(expectationLine, "management expectation line must not be null");
+        Objects.requireNonNull(objectiveLine, "management objective line must not be null");
+        Objects.requireNonNull(objectiveStatusLine, "management objective status line must not be null");
+        Objects.requireNonNull(cupObjectiveLine, "management cup objective line must not be null");
+        Objects.requireNonNull(cupStatusLine, "management cup status line must not be null");
         Objects.requireNonNull(lastClosingTitle, "management last closing title must not be null");
         Objects.requireNonNull(lastClosingLines, "management last closing lines must not be null");
         Objects.requireNonNull(recentTitle, "management recent title must not be null");

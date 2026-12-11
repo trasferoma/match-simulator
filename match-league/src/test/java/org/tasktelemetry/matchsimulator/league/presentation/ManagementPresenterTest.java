@@ -11,12 +11,15 @@ import java.util.Map;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.CupSeasons;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalChange;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
+import org.tasktelemetry.matchsimulator.league.management.CupObjectiveRule;
 import org.tasktelemetry.matchsimulator.league.management.ExpectedPositionRanker;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
+import org.tasktelemetry.matchsimulator.league.management.SeasonObjectiveRule;
 import org.tasktelemetry.matchsimulator.league.management.StandingsImpactProfile;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
@@ -31,8 +34,11 @@ class ManagementPresenterTest {
     private static final long LEAGUE_SEED = 2026L;
     private static final String USER = "Rossi";
     private static final int ROUNDS_OF_A_GROUP_OF_FOUR = 6;
-    private static final String EXPECTED_AND_CURRENT = "Posizione attesa 3, attuale 4";
-    private static final String STILL_WAITING = "La dirigenza aspetta ancora di giudicare la classifica";
+    private static final String CUP_USER = "a2";
+    private static final int JUDGING_AFTER_FIVE_ROUNDS = 5;
+    private static final int NO_MARGIN = 0;
+    private static final int DEFAULT_MARGIN = ManagementProfile.defaults().standingsImpact().targetMarginPositions();
+    private static final String STILL_WAITING = "La dirigenza giudica la classifica dalla 6ª giornata";
 
     private final UserMessages messages = LeaguePresenter.italianMessages();
     private final ManagementPresenter presenter = ManagementPresenter.standard(messages);
@@ -81,32 +87,150 @@ class ManagementPresenterTest {
     }
 
     @Test
+    void theObjectiveLineSaysTheTargetPositionOfTheSeasonFromTheFirstRound() {
+        ManagementView view = presenter.viewOf(seasonWithClosedRounds(0));
+
+        assertThat(view.objectiveLine()).isEqualTo("Obiettivo della stagione: arrivare entro il 4° posto");
+    }
+
+    @Test
+    void theObjectiveLineTakesTheTargetFromTheMarginOfTheProfile() {
+        ManagementPresenter withoutMargin = presenterWith(JUDGING_AFTER_FIVE_ROUNDS, NO_MARGIN);
+
+        ManagementView view = withoutMargin.viewOf(seasonWithClosedRounds(0));
+
+        assertThat(view.objectiveLine()).isEqualTo("Obiettivo della stagione: arrivare entro il 3° posto");
+    }
+
+    @Test
     void theDirectionWaitsUntilTheRoundsBeforeJudgingAreClosed() {
         ManagementView atTheStart = presenter.viewOf(seasonWithClosedRounds(0));
         ManagementView onTheLastRoundBeforeJudging = presenter.viewOf(seasonWithClosedRounds(5));
 
-        assertThat(atTheStart.expectationLine()).isEqualTo(STILL_WAITING);
-        assertThat(onTheLastRoundBeforeJudging.expectationLine()).isEqualTo(STILL_WAITING);
+        assertThat(atTheStart.objectiveStatusLine()).isEqualTo(STILL_WAITING);
+        assertThat(onTheLastRoundBeforeJudging.objectiveStatusLine()).isEqualTo(STILL_WAITING);
     }
 
     @Test
-    void afterTheRoundsBeforeJudgingTheLineSaysTheExpectedAndTheCurrentPosition() {
-        ManagementPresenter judgingAfterTwoRounds = presenterJudgingAfter(2);
+    void afterTheRoundsBeforeJudgingTheStatusSaysTheCurrentPositionAndThatTheTargetIsReached() {
+        ManagementPresenter judgingAfterTwoRounds = presenterWith(2, DEFAULT_MARGIN);
         Season season = seasonWithClosedRounds(3);
 
         ManagementView view = judgingAfterTwoRounds.viewOf(season);
 
-        assertThat(view.expectationLine()).isEqualTo(EXPECTED_AND_CURRENT);
+        assertThat(view.objectiveStatusLine()).isEqualTo("Ora sei 4°: obiettivo raggiunto");
     }
 
     @Test
-    void whenTheSeasonIsOverTheLineSaysTheExpectedAndTheFinalPosition() {
+    void afterTheRoundsBeforeJudgingTheStatusSaysTheCurrentPositionAndThatTheTargetIsMissed() {
+        ManagementPresenter judgingAfterTwoRounds = presenterWith(2, NO_MARGIN);
+        Season season = seasonWithClosedRounds(3);
+
+        ManagementView view = judgingAfterTwoRounds.viewOf(season);
+
+        assertThat(view.objectiveStatusLine()).isEqualTo("Ora sei 4°: obiettivo mancato");
+    }
+
+    @Test
+    void whenTheSeasonIsOverTheStatusIsTheFinalVerdictOnTheFinalPosition() {
         Season season = seasonWithClosedRounds(ROUNDS_OF_A_GROUP_OF_FOUR);
+        ManagementPresenter withoutMargin = presenterWith(JUDGING_AFTER_FIVE_ROUNDS, NO_MARGIN);
+
+        ManagementView reached = presenter.viewOf(season);
+        ManagementView missed = withoutMargin.viewOf(season);
+
+        assertThat(season.isOver()).isTrue();
+        assertThat(reached.objectiveStatusLine()).isEqualTo("Stagione chiusa al 4°: obiettivo raggiunto");
+        assertThat(missed.objectiveStatusLine()).isEqualTo("Stagione chiusa al 4°: obiettivo mancato");
+    }
+
+    @Test
+    void aSeasonWithoutCupHasEmptyCupLines() {
+        ManagementView view = presenter.viewOf(seasonWithClosedRounds(0));
+
+        assertThat(view.cupObjectiveLine()).isEmpty();
+        assertThat(view.cupStatusLine()).isEmpty();
+    }
+
+    @Test
+    void theCupObjectiveLineNamesTheRoundTheUserShouldReach() {
+        Season season = CupSeasons.firstTurnWaitingInTwoSeries(CupSeasons.twoSeriesLeague(CUP_USER));
 
         ManagementView view = presenter.viewOf(season);
 
+        assertThat(view.cupObjectiveLine()).isEqualTo("Obiettivo in coppa: Semifinali");
+    }
+
+    @Test
+    void whileTheUserIsStillInTheCupTheStatusSaysTheCupIsRunning() {
+        Season season = CupSeasons.firstTurnWaitingInTwoSeries(CupSeasons.twoSeriesLeague(CUP_USER));
+
+        ManagementView view = presenter.viewOf(season);
+
+        assertThat(view.cupStatusLine()).isEqualTo("Coppa in corso");
+    }
+
+    @Test
+    void aCupEndedBeforeTheTargetRoundIsBelowTheObjective() {
+        Season season = CupSeasons.finishedWithCup(CupSeasons.twoSeriesLeague(CUP_USER), CUP_USER, 1);
+
+        ManagementView view = presenter.viewOf(season);
+
+        assertThat(view.cupStatusLine()).isEqualTo("Coppa finita: Quarti di finale, obiettivo mancato");
+    }
+
+    @Test
+    void aCupEndedInTheTargetRoundIsOnTheObjective() {
+        Season season = CupSeasons.finishedWithCup(CupSeasons.twoSeriesLeague(CUP_USER), CUP_USER, 2);
+
+        ManagementView view = presenter.viewOf(season);
+
+        assertThat(view.cupStatusLine()).isEqualTo("Coppa finita: Semifinali, obiettivo raggiunto");
+    }
+
+    @Test
+    void aCupEndedAfterTheTargetRoundIsAboveTheObjective() {
+        Season season = CupSeasons.finishedWithCup(CupSeasons.twoSeriesLeague(CUP_USER), CUP_USER, 3);
+
+        ManagementView view = presenter.viewOf(season);
+
+        assertThat(view.cupStatusLine()).isEqualTo("Coppa finita: Finale, obiettivo superato");
+    }
+
+    @Test
+    void aWonCupIsReportedAsVictoryAboveTheObjective() {
+        Season season = CupSeasons.finishedWithCup(CupSeasons.twoSeriesLeague(CUP_USER), CUP_USER,
+                CupSeasons.NEVER);
+
+        ManagementView view = presenter.viewOf(season);
+
+        assertThat(view.cupStatusLine()).isEqualTo("Coppa finita: vittoria, obiettivo superato");
+    }
+
+    @Test
+    void theHomeObjectiveLineHasOnlyThePositionWhenThereIsNoCup() {
+        String line = presenter.objectiveLineOf(seasonWithClosedRounds(0));
+
+        assertThat(line).isEqualTo("Obiettivo: entro il 4° posto");
+    }
+
+    @Test
+    void theHomeObjectiveLineContinuesWithTheCupTargetWhenTheCupIsScheduled() {
+        Season season = CupSeasons.firstTurnWaitingInTwoSeries(CupSeasons.twoSeriesLeague(CUP_USER));
+
+        String line = presenter.objectiveLineOf(season);
+
+        assertThat(line).isEqualTo("Obiettivo: entro il 4° posto · Coppa: Semifinali");
+    }
+
+    @Test
+    void theHomeObjectiveLineIsAvailableOnAFinishedSeason() {
+        Season season = CupSeasons.finishedWithCup(CupSeasons.twoSeriesLeague(CUP_USER), CUP_USER, 1);
+
+        String line = presenter.objectiveLineOf(season);
+
         assertThat(season.isOver()).isTrue();
-        assertThat(view.expectationLine()).isEqualTo(EXPECTED_AND_CURRENT);
+        assertThat(line).isEqualTo("Obiettivo: entro il 4° posto · Coppa: Semifinali");
     }
 
     @Test
@@ -119,11 +243,11 @@ class ManagementPresenterTest {
 
         ManagementView view = presenter.viewOf(seasonWith(approval));
 
-        assertThat(view.lastClosingTitle()).isEqualTo("Ultima giornata: +4,7 in totale");
+        assertThat(view.lastClosingTitle()).isEqualTo("Ultime variazioni: +4,7 in totale");
         assertThat(view.lastClosingLines()).containsExactly(
                 "Vittoria contro Parma (2-1): +2,7",
                 "Serie di 4 vittorie: +3,0",
-                "Classifica sotto le attese: 4° posto, attesa 3°: -1,0");
+                "Obiettivo mancato: 4° posto, traguardo entro il 3°: -1,0");
     }
 
     @Test
@@ -133,7 +257,7 @@ class ManagementPresenterTest {
 
         ManagementView view = presenter.viewOf(seasonWith(approval));
 
-        assertThat(view.lastClosingTitle()).isEqualTo("Ultima giornata: -0,4 in totale");
+        assertThat(view.lastClosingTitle()).isEqualTo("Ultime variazioni: -0,4 in totale");
         assertThat(view.lastClosingLines()).containsExactly("Sconfitta contro Parma (0-1): -0,4");
     }
 
@@ -201,14 +325,17 @@ class ManagementPresenterTest {
                 change(ApprovalReason.CUP_TIE_LOST, 10, "Parma"),
                 change(ApprovalReason.STANDINGS_BELOW_TARGET, 10, "5", "2"),
                 change(ApprovalReason.STANDINGS_ON_TARGET, 10, "2", "2"),
-                change(ApprovalReason.STANDINGS_ABOVE_TARGET, 10, "1", "3"),
                 change(ApprovalReason.WIN_STREAK, 10, "4"),
                 change(ApprovalReason.LOSS_STREAK, 10, "5"),
                 change(ApprovalReason.CUP_FINAL_REACHED, 10),
                 change(ApprovalReason.CUP_WON, 10),
+                change(ApprovalReason.CUP_TARGET_ABOVE, 10, "2", "8"),
+                change(ApprovalReason.CUP_TARGET_ON, 10, "4", "4"),
+                change(ApprovalReason.CUP_TARGET_BELOW, 10, "16", "1"),
                 change(ApprovalReason.PROMOTION, 10, "Serie A"),
-                change(ApprovalReason.RELEGATION, 10, "Serie B"));
-        ManagementApproval approval = new ManagementApproval(640, 0, 0, 140, changes, List.of());
+                change(ApprovalReason.RELEGATION, 10, "Serie B"),
+                change(ApprovalReason.SEASON_CONFIRMATION, 10, "35"));
+        ManagementApproval approval = new ManagementApproval(640, 0, 0, 170, changes, List.of());
 
         ManagementView view = presenter.viewOf(seasonWith(approval));
 
@@ -222,16 +349,35 @@ class ManagementPresenterTest {
                 "Sconfitta contro Parma (0-1): +1,0",
                 "Coppa: turno superato contro Parma: +1,0",
                 "Coppa: eliminazione contro Parma: +1,0",
-                "Classifica sotto le attese: 5° posto, attesa 2°: +1,0",
-                "Classifica in linea con le attese: 2° posto, attesa 2°: +1,0",
-                "Classifica sopra le attese: 1° posto, attesa 3°: +1,0",
+                "Obiettivo mancato: 5° posto, traguardo entro il 2°: +1,0",
+                "Obiettivo raggiunto: 2° posto, traguardo entro il 2°: +1,0",
                 "Serie di 4 vittorie: +1,0",
                 "Serie di 5 sconfitte: +1,0",
                 "Finale di coppa raggiunta: +1,0",
                 "Coppa vinta: +1,0",
+                "Coppa sopra le attese: Finale, traguardo Quarti di finale: +1,0",
+                "Coppa in linea con le attese: Semifinali, traguardo Semifinali: +1,0",
+                "Coppa sotto le attese: Ottavi di finale, traguardo vittoria: +1,0",
                 "Promozione in Serie A: +1,0",
-                "Retrocessione in Serie B: +1,0");
-        assertThat(view.lastClosingTitle()).isEqualTo("Ultima giornata: +14,0 in totale");
+                "Retrocessione in Serie B: +1,0",
+                "Confermata dalla dirigenza: gradimento di partenza almeno 35: +1,0");
+        assertThat(view.lastClosingTitle()).isEqualTo("Ultime variazioni: +17,0 in totale");
+    }
+
+    @Test
+    void theCupTargetReasonsNameTheRoundsAndSayVictoryForASingleSurvivor() {
+        ApprovalChange wonTheCup = change(ApprovalReason.CUP_TARGET_ABOVE, 30, "1", "2");
+        ApprovalChange preliminary = change(ApprovalReason.CUP_TARGET_BELOW, -30, "60", "8");
+        ApprovalChange numbered = change(ApprovalReason.CUP_TARGET_ON, 2, "64", "64");
+        ManagementApproval approval = new ManagementApproval(640, 0, 0, 2, List.of(wonTheCup, preliminary, numbered),
+                List.of());
+
+        ManagementView view = presenter.viewOf(seasonWith(approval));
+
+        assertThat(view.lastClosingLines()).containsExactly(
+                "Coppa sopra le attese: vittoria, traguardo Finale: +3,0",
+                "Coppa sotto le attese: Turno preliminare, traguardo Quarti di finale: -3,0",
+                "Coppa in linea con le attese: Turno 64, traguardo Turno 64: +0,2");
     }
 
     @Test
@@ -254,8 +400,18 @@ class ManagementPresenterTest {
     }
 
     @Test
+    void theHomeObjectiveLineOfALeagueWithoutTheUserTeamIsRejected() {
+        LeagueGroup group = TestSquads.groupOfFour("A", 1, USER, "Verdi", "Blu", "Gialli");
+        Season withoutUser = new Season(new League(LEAGUE_SEED, List.of(group), null));
+
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.objectiveLineOf(withoutUser))
+                .withMessageContaining("no user team");
+    }
+
+    @Test
     void aNullSeasonIsRejected() {
         assertThatNullPointerException().isThrownBy(() -> presenter.viewOf(null));
+        assertThatNullPointerException().isThrownBy(() -> presenter.objectiveLineOf(null));
     }
 
     private static ApprovalChange change(ApprovalReason reason, int deltaTenths, String... arguments) {
@@ -267,17 +423,19 @@ class ManagementPresenterTest {
         return new ManagementApproval(valueTenths, 0, 0, 0, noChanges, noChanges);
     }
 
-    private ManagementPresenter presenterJudgingAfter(int roundsBeforeJudging) {
+    private ManagementPresenter presenterWith(int roundsBeforeJudging, int targetMarginPositions) {
         ManagementProfile defaults = ManagementProfile.defaults();
         StandingsImpactProfile standings = defaults.standingsImpact();
-        StandingsImpactProfile judgingEarlier = new StandingsImpactProfile(roundsBeforeJudging,
-                standings.roundsToFullInfluence(), standings.neutralBandPositions(), standings.belowPaceTenths(),
-                standings.onTargetPaceTenths(), standings.abovePaceTenths());
-        ManagementProfile profile = new ManagementProfile(defaults.scale(), defaults.matchImpact(), judgingEarlier,
+        StandingsImpactProfile customStandings = new StandingsImpactProfile(roundsBeforeJudging,
+                standings.roundsToFullInfluence(), targetMarginPositions, standings.missedPaceTenths(),
+                standings.reachedPaceTenths());
+        ManagementProfile profile = new ManagementProfile(defaults.scale(), defaults.matchImpact(), customStandings,
                 defaults.streak(), defaults.milestones());
         ExpectedPositionRanker ranker = ExpectedPositionRanker.standard();
+        SeasonObjectiveRule seasonObjectiveRule = new SeasonObjectiveRule(ranker, customStandings);
+        CupObjectiveRule cupObjectiveRule = CupObjectiveRule.standard();
         StandingsCalculator calculator = new StandingsCalculator();
-        return new ManagementPresenter(messages, profile, ranker, calculator);
+        return new ManagementPresenter(messages, profile, seasonObjectiveRule, cupObjectiveRule, calculator);
     }
 
     private static League leagueWithTheUserTeam() {

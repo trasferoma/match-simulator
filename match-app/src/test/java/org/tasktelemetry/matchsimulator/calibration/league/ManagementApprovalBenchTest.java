@@ -1,8 +1,11 @@
 package org.tasktelemetry.matchsimulator.calibration.league;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -11,13 +14,23 @@ import org.tasktelemetry.matchsimulator.calibration.SmallLeagueProfile;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.ExpectedScore;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.SeasonRow;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.UserTeam;
+import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.UserCostComparison;
 import org.tasktelemetry.matchsimulator.calibration.league.ManagementApprovalReport.UserTeamStrength;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.league.calendar.CalendarBuilder;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
+import org.tasktelemetry.matchsimulator.league.management.CupObjective;
+import org.tasktelemetry.matchsimulator.league.management.CupObjectiveRule;
 import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
+import org.tasktelemetry.matchsimulator.league.management.SeasonObjective;
+import org.tasktelemetry.matchsimulator.league.management.SeasonObjectiveRule;
 import org.tasktelemetry.matchsimulator.league.management.SquadStrengthMeter;
+import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ManagementApprovalBenchTest {
@@ -119,6 +132,148 @@ class ManagementApprovalBenchTest {
 
         assertThat(again.rows()).isEqualTo(report.rows());
         assertThat(again.expectedScores()).isEqualTo(report.expectedScores());
+        assertThat(again.leagueObjectives()).isEqualTo(report.leagueObjectives());
+    }
+
+    @Test
+    void theObjectivesOfTheFirstSeasonAreTheOnesOfTheRulesOnTheSameLeague() {
+        for (SeasonRow row : report.rows()) {
+            if (row.seasonNumber() != 1) {
+                continue;
+            }
+            League league = LeagueFactory.standard().create(SmallLeagueProfile.create(), row.seed());
+            String teamName = row.userTeam().name();
+            SeasonObjective expectedStandings = SeasonObjectiveRule.standard().objectiveOf(league, teamName);
+            Cup cup = Season.started(league).cup();
+            CupObjective expectedCup = CupObjectiveRule.standard().objectiveOf(league, cup, teamName).orElseThrow();
+
+            TeamObjectives objectives = row.objectives().objectives();
+
+            assertThat(objectives.standings()).isEqualTo(expectedStandings);
+            assertThat(objectives.cup()).isEqualTo(expectedCup);
+            assertThat(objectives.cup().targetReachProbability()).isEqualTo(expectedCup.targetReachProbability());
+        }
+    }
+
+    @Test
+    void theFinalPositionAndTheReachedCupTurnStayInsideTheirRanges() {
+        for (SeasonRow row : report.rows()) {
+            SeasonObjectivesOutcome outcome = row.objectives();
+            TeamObjectives objectives = outcome.objectives();
+
+            assertThat(outcome.finalPosition()).isBetween(1, objectives.standings().groupSize());
+            assertThat(outcome.reachedCupTurn()).isBetween(1, objectives.cup().turnCount() + 1);
+            assertThat(outcome.cupVerdict()).isNotNull();
+        }
+    }
+
+    @Test
+    void theConfirmationIsAppliedExactlyWhenTheSeasonEndsBelowTheFloor() {
+        int floorTenths = ManagementProfile.defaults().scale().confirmationFloorTenths();
+
+        for (SeasonRow row : report.rows()) {
+            assertThat(row.confirmationApplied()).isEqualTo(row.finalTenths() < floorTenths);
+        }
+    }
+
+    @Test
+    void theLeagueSectionHasTheObjectivesOfEveryTeamOfEveryGroupOfEverySeed() {
+        for (long seed : smallConfig.seeds()) {
+            League league = LeagueFactory.standard().create(SmallLeagueProfile.create(), seed);
+            List<GroupObjectives> seedGroups = report.leagueObjectives().stream()
+                    .filter(group -> group.seed() == seed)
+                    .toList();
+            List<String> reportedTeams = seedGroups.stream()
+                    .flatMap(group -> group.teams().stream())
+                    .map(TeamObjectives::teamName)
+                    .toList();
+            List<Squad> allSquads = league.groups().stream()
+                    .flatMap(group -> group.teams().stream())
+                    .map(LeagueTeam::squad)
+                    .toList();
+            List<Squad> strongestFirst = new SquadStrengthMeter().strongestFirst(allSquads);
+            String strongestOfTheLeague = strongestFirst.get(0).name();
+            String weakestOfTheLeague = strongestFirst.get(strongestFirst.size() - 1).name();
+
+            assertThat(seedGroups).hasSize(league.groups().size());
+            assertThat(reportedTeams).containsExactlyInAnyOrderElementsOf(allSquads.stream().map(Squad::name).toList());
+            assertThat(reportedTeams).contains(strongestOfTheLeague, weakestOfTheLeague);
+        }
+    }
+
+    @Test
+    void everyTeamOfTheLeagueSectionHasTheObjectivesOfTheRules() {
+        for (GroupObjectives group : report.leagueObjectives()) {
+            League league = LeagueFactory.standard().create(SmallLeagueProfile.create(), group.seed());
+            Cup cup = Season.started(league).cup();
+            for (TeamObjectives team : group.teams()) {
+                SeasonObjective expectedStandings = SeasonObjectiveRule.standard().objectiveOf(league, team.teamName());
+                CupObjective expectedCup = CupObjectiveRule.standard()
+                        .objectiveOf(league, cup, team.teamName())
+                        .orElseThrow();
+
+                assertThat(team.standings()).isEqualTo(expectedStandings);
+                assertThat(team.cup()).isEqualTo(expectedCup);
+            }
+        }
+    }
+
+    @Test
+    void withEqualStrengthsEveryCupTargetIsTheSecondTurnWithHalfProbability() {
+        League league = LeagueFactory.standard().create(SmallLeagueProfile.create(), 1L);
+        League equalLeague = equalStrengthLeague(league);
+
+        List<GroupObjectives> groups = ManagementObjectivesMeasurer.standard().objectivesOfEveryTeam(1L, equalLeague);
+
+        for (GroupObjectives group : groups) {
+            for (TeamObjectives team : group.teams()) {
+                assertThat(team.cup().targetTurn()).isEqualTo(2);
+                assertThat(team.cup().targetReachProbability()).isCloseTo(0.5, within(0.0005));
+            }
+        }
+    }
+
+    @Test
+    void theGroupCountsTheTargetsEqualToTheGroupAndTheExtremeCupTargets() {
+        TeamObjectives wholeGroupAndFirstTurn = teamObjectives("Alfa", 18, 20, 20, 1);
+        TeamObjectives ordinary = teamObjectives("Beta", 5, 7, 20, 2);
+        TeamObjectives wholeGroupAndWin = teamObjectives("Gamma", 19, 20, 20, 5);
+        GroupObjectives group = new GroupObjectives(1L, "A-1",
+                List.of(wholeGroupAndFirstTurn, ordinary, wholeGroupAndWin));
+
+        assertThat(group.standingsTargetIsWholeGroupCount()).isEqualTo(2);
+        assertThat(group.cupTargetIsFirstTurnCount()).isEqualTo(1);
+        assertThat(group.cupTargetIsWinCount()).isEqualTo(1);
+    }
+
+    @Test
+    void theReportCountsTheSeasonsWithExtremeTargetsAndWithTheConfirmation() {
+        SeasonRow wholeGroupFirstTurnConfirmed = rowOf(teamObjectives("Alfa", 18, 20, 20, 1), true);
+        SeasonRow ordinary = rowOf(teamObjectives("Beta", 5, 7, 20, 2), false);
+        SeasonRow wholeGroupOnly = rowOf(teamObjectives("Gamma", 19, 20, 20, 3), false);
+        UserCostComparison cost = new UserCostComparison(1.0, 1.0, 1);
+        ManagementApprovalReport handBuilt = new ManagementApprovalReport(
+                List.of(wholeGroupFirstTurnConfirmed, ordinary, wholeGroupOnly), List.of(), List.of(), cost);
+
+        assertThat(handBuilt.seasonsWithStandingsTargetEqualToTheGroup()).isEqualTo(2);
+        assertThat(handBuilt.seasonsWithCupTargetAtTheFirstTurn()).isEqualTo(1);
+        assertThat(handBuilt.seasonsWithConfirmationApplied()).isEqualTo(1);
+    }
+
+    @Test
+    void theOutcomeTextSaysTargetsAndResultsInTheWordsOfTheReport() {
+        TeamObjectives objectives = teamObjectives("Beta", 5, 7, 20, 2);
+
+        SeasonObjectivesOutcome missedAndAbove = new SeasonObjectivesOutcome(objectives, 8, 3);
+        SeasonObjectivesOutcome reachedAndWon = new SeasonObjectivesOutcome(objectives, 7, 5);
+        SeasonObjectivesOutcome reachedAndBelow = new SeasonObjectivesOutcome(objectives, 1, 1);
+
+        assertThat(missedAndAbove.render()).isEqualTo("classifica: attesa 5, traguardo 7 su 20, finale 8, mancato;"
+                + " coppa: traguardo turno 2 di 4, probabilità 0.500, raggiunto turno 3 di 4, sopra le attese");
+        assertThat(reachedAndWon.render()).isEqualTo("classifica: attesa 5, traguardo 7 su 20, finale 7, raggiunto;"
+                + " coppa: traguardo turno 2 di 4, probabilità 0.500, raggiunto vittoria, sopra le attese");
+        assertThat(reachedAndBelow.render()).isEqualTo("classifica: attesa 5, traguardo 7 su 20, finale 1, raggiunto;"
+                + " coppa: traguardo turno 2 di 4, probabilità 0.500, raggiunto turno 1 di 4, sotto le attese");
     }
 
     @Test
@@ -128,6 +283,42 @@ class ManagementApprovalBenchTest {
         assertThat(text).contains("motivi:");
         assertThat(text).contains("motivi contati per difetto in");
         assertThat(text).contains("punteggio atteso medio");
+        assertThat(text).contains("obiettivi: classifica: attesa");
+        assertThat(text).contains("conferma alla stagione nuova:");
+        assertThat(text).contains("con la conferma applicata alla stagione nuova:");
+        assertThat(text).contains("obiettivi di tutta la lega, seme 1, girone A-1");
+    }
+
+    private TeamObjectives teamObjectives(String teamName, int expected, int target, int groupSize, int cupTarget) {
+        SeasonObjective standings = new SeasonObjective(expected, target, groupSize);
+        CupObjective cup = new CupObjective(12, 4, cupTarget, 0.5);
+        return new TeamObjectives(teamName, standings, cup);
+    }
+
+    private SeasonRow rowOf(TeamObjectives objectives, boolean confirmationApplied) {
+        UserTeam userTeam = new UserTeam(UserTeamStrength.MEDIUM, objectives.teamName());
+        SeasonObjectivesOutcome outcome = new SeasonObjectivesOutcome(objectives, 1, 1);
+        return new SeasonRow(1L, userTeam, 1, 500, 400, 600, Map.of(), 1, 10, outcome, confirmationApplied);
+    }
+
+    private League equalStrengthLeague(League league) {
+        Squad template = league.groups().get(0).teams().get(0).squad();
+        List<LeagueGroup> groups = new ArrayList<>();
+        int teamNumber = 1;
+        for (LeagueGroup group : league.groups()) {
+            List<LeagueTeam> teams = new ArrayList<>();
+            for (LeagueTeam team : group.teams()) {
+                Squad clone = new Squad("Equal " + teamNumber, template.coach(), template.players());
+                teams.add(new LeagueTeam(clone, team.tier()));
+                teamNumber++;
+            }
+            List<String> names = teams.stream()
+                    .map(LeagueTeam::name)
+                    .toList();
+            SeasonCalendar calendar = new CalendarBuilder().build(names, league.seed());
+            groups.add(new LeagueGroup(group.division(), group.index(), teams, calendar));
+        }
+        return new League(league.seed(), groups, null);
     }
 
     private ManagementApprovalReport run(ManagementBenchConfig config) {

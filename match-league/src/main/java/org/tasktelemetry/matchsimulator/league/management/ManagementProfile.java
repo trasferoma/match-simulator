@@ -43,8 +43,9 @@ public record ManagementProfile(
         int maxDropPerClosingTenths = 100;
         List<Integer> bandLowerBoundsTenths = List.of(200, 400, 600, 800);
         int recentChangesKept = 6;
+        int confirmationFloorTenths = 350;
         return new ApprovalScaleProfile(openingTenths, minimumTenths, maximumTenths, maxDropPerClosingTenths,
-                bandLowerBoundsTenths, recentChangesKept);
+                bandLowerBoundsTenths, recentChangesKept, confirmationFloorTenths);
     }
 
     private static MatchImpactProfile defaultMatchImpact() {
@@ -58,12 +59,11 @@ public record ManagementProfile(
     private static StandingsImpactProfile defaultStandingsImpact() {
         int roundsBeforeJudging = 5;
         int roundsToFullInfluence = 5;
-        int neutralBandPositions = 2;
-        int belowPaceTenths = -10;
-        int onTargetPaceTenths = 3;
-        int abovePaceTenths = 8;
-        return new StandingsImpactProfile(roundsBeforeJudging, roundsToFullInfluence, neutralBandPositions,
-                belowPaceTenths, onTargetPaceTenths, abovePaceTenths);
+        int targetMarginPositions = 2;
+        int missedPaceTenths = -10;
+        int reachedPaceTenths = 3;
+        return new StandingsImpactProfile(roundsBeforeJudging, roundsToFullInfluence, targetMarginPositions,
+                missedPaceTenths, reachedPaceTenths);
     }
 
     private static StreakProfile defaultStreak() {
@@ -78,6 +78,11 @@ public record ManagementProfile(
         int cupWonTenths = 80;
         int promotionTenths = 120;
         int relegationTenths = -150;
-        return new MilestoneProfile(cupFinalReachedTenths, cupWonTenths, promotionTenths, relegationTenths);
+        int cupTargetAboveTenths = 30;
+        int cupTargetOnTenths = 2;
+        int cupTargetBelowTenths = -30;
+        double cupTargetMinReachProbability = 0.5;
+        return new MilestoneProfile(cupFinalReachedTenths, cupWonTenths, promotionTenths, relegationTenths,
+                cupTargetAboveTenths, cupTargetOnTenths, cupTargetBelowTenths, cupTargetMinReachProbability);
     }
 }

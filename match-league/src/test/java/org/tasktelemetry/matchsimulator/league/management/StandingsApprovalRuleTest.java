@@ -33,9 +33,10 @@ class StandingsApprovalRuleTest {
     private static final String WEAKEST = "Delta";
     private static final int ROUNDS_BEFORE_JUDGING = 2;
     private static final int ROUNDS_TO_FULL_INFLUENCE = 3;
+    private static final int MARGIN = 1;
 
     private final StandingsImpactProfile profile = new StandingsImpactProfile(ROUNDS_BEFORE_JUDGING,
-            ROUNDS_TO_FULL_INFLUENCE, 2, -10, 3, 8);
+            ROUNDS_TO_FULL_INFLUENCE, MARGIN, -10, 3);
     private final StandingsApprovalRule rule = ruleWith(profile);
 
     @Test
@@ -73,55 +74,77 @@ class StandingsApprovalRuleTest {
     }
 
     @Test
-    void belowTheExpectationsIsNegativeWithTheCurrentAndExpectedPositions() {
+    void missingTheTargetIsNegativeWithTheCurrentPositionAndTheTarget() {
         Season season = seasonAfter(5, STRONGEST, List.of(SECOND, THIRD, WEAKEST, STRONGEST));
 
         Optional<ApprovalChange> change = rule.ofStandings(season, STRONGEST);
 
         assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_BELOW_TARGET, -10,
-                List.of("4", "1")));
+                List.of("4", "2")));
     }
 
     @Test
-    void inLineWithTheExpectationsIsSmallAndPositive() {
+    void reachingTheTargetIsSmallAndPositive() {
         Season season = seasonAfter(5, STRONGEST, List.of(STRONGEST, SECOND, THIRD, WEAKEST));
 
         Optional<ApprovalChange> change = rule.ofStandings(season, STRONGEST);
 
-        assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 3, List.of("1", "1")));
+        assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 3, List.of("1", "2")));
     }
 
     @Test
-    void aboveTheExpectationsIsPositiveAndLargerThanInLine() {
-        Season season = seasonAfter(5, WEAKEST, List.of(WEAKEST, STRONGEST, SECOND, THIRD));
+    void thePositionExactlyOnTheTargetIsReached() {
+        Season season = seasonAfter(5, STRONGEST, List.of(SECOND, STRONGEST, THIRD, WEAKEST));
 
-        Optional<ApprovalChange> change = rule.ofStandings(season, WEAKEST);
+        Optional<ApprovalChange> change = rule.ofStandings(season, STRONGEST);
 
-        assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_ABOVE_TARGET, 8, List.of("1", "4")));
+        assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 3, List.of("2", "2")));
     }
 
     @Test
-    void aGapExactlyAsWideAsTheNeutralBandIsInLine() {
+    void theFirstPositionBeyondTheTargetIsMissed() {
         Season season = seasonAfter(5, STRONGEST, List.of(SECOND, THIRD, STRONGEST, WEAKEST));
 
         Optional<ApprovalChange> change = rule.ofStandings(season, STRONGEST);
 
-        assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 3, List.of("3", "1")));
+        assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_BELOW_TARGET, -10,
+                List.of("3", "2")));
     }
 
     @Test
-    void aLeadExactlyAsWideAsTheNeutralBandIsInLine() {
-        Season season = seasonAfter(5, WEAKEST, List.of(SECOND, WEAKEST, STRONGEST, THIRD));
+    void aTeamAheadOfItsExpectationsIsJudgedLikeOneThatReachedTheTarget() {
+        Season season = seasonAfter(5, WEAKEST, List.of(WEAKEST, STRONGEST, SECOND, THIRD));
 
         Optional<ApprovalChange> change = rule.ofStandings(season, WEAKEST);
 
-        assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 3, List.of("2", "4")));
+        assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 3, List.of("1", "4")));
+    }
+
+    @Test
+    void aTargetAsWideAsTheGroupIsAlwaysReached() {
+        Season season = seasonAfter(5, WEAKEST, List.of(SECOND, THIRD, STRONGEST, WEAKEST));
+
+        Optional<ApprovalChange> change = rule.ofStandings(season, WEAKEST);
+
+        assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 3, List.of("4", "4")));
+    }
+
+    @Test
+    void aWiderMarginMakesAMissedTargetReached() {
+        StandingsImpactProfile wideMargin = new StandingsImpactProfile(ROUNDS_BEFORE_JUDGING,
+                ROUNDS_TO_FULL_INFLUENCE, 3, -10, 3);
+        StandingsApprovalRule wideRule = ruleWith(wideMargin);
+        Season season = seasonAfter(5, STRONGEST, List.of(SECOND, THIRD, STRONGEST, WEAKEST));
+
+        Optional<ApprovalChange> change = wideRule.ofStandings(season, STRONGEST);
+
+        assertThat(change).contains(new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 3, List.of("3", "4")));
     }
 
     @Test
     void aChangeRoundedToZeroIsNotRecorded() {
         StandingsImpactProfile tinyPace = new StandingsImpactProfile(ROUNDS_BEFORE_JUDGING,
-                ROUNDS_TO_FULL_INFLUENCE, 2, -10, 1, 8);
+                ROUNDS_TO_FULL_INFLUENCE, MARGIN, -10, 1);
         StandingsApprovalRule tinyRule = ruleWith(tinyPace);
         Season season = seasonAfter(3, STRONGEST, List.of(STRONGEST, SECOND, THIRD, WEAKEST));
 
@@ -144,8 +167,9 @@ class StandingsApprovalRuleTest {
     }
 
     private StandingsApprovalRule ruleWith(StandingsImpactProfile standingsProfile) {
-        return new StandingsApprovalRule(ExpectedPositionRanker.standard(), new StandingsCalculator(),
+        SeasonObjectiveRule objectiveRule = new SeasonObjectiveRule(ExpectedPositionRanker.standard(),
                 standingsProfile);
+        return new StandingsApprovalRule(objectiveRule, new StandingsCalculator(), standingsProfile);
     }
 
     private Season seasonAfter(int closedRounds, String userTeam, List<String> tableBestFirst) {

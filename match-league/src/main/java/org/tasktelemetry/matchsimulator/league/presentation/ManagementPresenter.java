@@ -2,14 +2,23 @@ package org.tasktelemetry.matchsimulator.league.presentation;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
 
 import org.tasktelemetry.matchsimulator.league.management.ApprovalBand;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalChange;
-import org.tasktelemetry.matchsimulator.league.management.ExpectedPositionRanker;
+import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
+import org.tasktelemetry.matchsimulator.league.management.CupObjective;
+import org.tasktelemetry.matchsimulator.league.management.CupObjectiveRule;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
+import org.tasktelemetry.matchsimulator.league.management.ObjectiveVerdict;
+import org.tasktelemetry.matchsimulator.league.management.SeasonObjective;
+import org.tasktelemetry.matchsimulator.league.management.SeasonObjectiveRule;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.Season;
@@ -22,29 +31,39 @@ public final class ManagementPresenter {
 
     private static final int TENTHS_PER_POINT = 10;
     private static final int HALF_POINT_TENTHS = 5;
+    private static final int SURVIVORS_OF_THE_WINNER = 1;
+    private static final String NO_TEXT = "";
+    private static final Set<ApprovalReason> CUP_TARGET_REASONS = EnumSet.of(ApprovalReason.CUP_TARGET_ABOVE,
+            ApprovalReason.CUP_TARGET_ON, ApprovalReason.CUP_TARGET_BELOW);
 
     private final UserMessages messages;
     private final ManagementProfile profile;
-    private final ExpectedPositionRanker positionRanker;
+    private final SeasonObjectiveRule seasonObjectiveRule;
+    private final CupObjectiveRule cupObjectiveRule;
     private final StandingsCalculator standingsCalculator;
 
     public ManagementPresenter(
             UserMessages leagueMessages,
             ManagementProfile profile,
-            ExpectedPositionRanker positionRanker,
+            SeasonObjectiveRule seasonObjectiveRule,
+            CupObjectiveRule cupObjectiveRule,
             StandingsCalculator standingsCalculator) {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
         this.profile = Objects.requireNonNull(profile, "management profile must not be null");
-        this.positionRanker = Objects.requireNonNull(positionRanker, "expected position ranker must not be null");
+        this.seasonObjectiveRule = Objects.requireNonNull(seasonObjectiveRule,
+                "season objective rule must not be null");
+        this.cupObjectiveRule = Objects.requireNonNull(cupObjectiveRule, "cup objective rule must not be null");
         this.standingsCalculator = Objects.requireNonNull(standingsCalculator,
                 "standings calculator must not be null");
     }
 
     public static ManagementPresenter standard(UserMessages leagueMessages) {
         ManagementProfile profile = ManagementProfile.defaults();
-        ExpectedPositionRanker positionRanker = ExpectedPositionRanker.standard();
+        SeasonObjectiveRule seasonObjectiveRule = SeasonObjectiveRule.standard();
+        CupObjectiveRule cupObjectiveRule = CupObjectiveRule.standard();
         StandingsCalculator standingsCalculator = new StandingsCalculator();
-        return new ManagementPresenter(leagueMessages, profile, positionRanker, standingsCalculator);
+        return new ManagementPresenter(leagueMessages, profile, seasonObjectiveRule, cupObjectiveRule,
+                standingsCalculator);
     }
 
     public ManagementView viewOf(Season season) {
@@ -55,19 +74,46 @@ public final class ManagementPresenter {
         String title = describeTitle();
         String valueLine = describeValueLine(valuePoints, maxPoints);
         String bandLine = describeBand(approval);
-        String expectationLine = describeExpectation(season, userTeamName);
+        SeasonObjective seasonObjective = seasonObjectiveOf(season, userTeamName);
+        Optional<CupObjective> cupObjective = cupObjectiveOf(season, userTeamName);
+        String objectiveLine = describeObjective(seasonObjective);
+        String objectiveStatusLine = describeObjectiveStatus(season, userTeamName, seasonObjective);
+        String cupObjectiveLine = cupObjective
+                .map(this::describeCupObjective)
+                .orElse(NO_TEXT);
+        String cupStatusLine = cupObjective
+                .map(objective -> describeCupStatus(season, userTeamName, objective))
+                .orElse(NO_TEXT);
         String lastClosingTitle = describeLastClosingTitle(approval);
         List<String> lastClosingLines = describeChanges(approval.lastClosingChanges());
         String recentTitle = describeRecentTitle();
         List<String> recentLines = describeRecentChanges(approval);
-        return new ManagementView(title, valueLine, valuePoints, maxPoints, bandLine, expectationLine,
-                lastClosingTitle, lastClosingLines, recentTitle, recentLines);
+        return new ManagementView(title, valueLine, valuePoints, maxPoints, bandLine, objectiveLine,
+                objectiveStatusLine, cupObjectiveLine, cupStatusLine, lastClosingTitle, lastClosingLines,
+                recentTitle, recentLines);
+    }
+
+    public String objectiveLineOf(Season season) {
+        String userTeamName = userTeamNameOf(season);
+        SeasonObjective seasonObjective = seasonObjectiveOf(season, userTeamName);
+        Optional<CupObjective> cupObjective = cupObjectiveOf(season, userTeamName);
+        return cupObjective
+                .map(objective -> describeHomeObjectiveWithCup(seasonObjective, objective))
+                .orElseGet(() -> describeHomeObjective(seasonObjective));
     }
 
     private String userTeamNameOf(Season season) {
         Objects.requireNonNull(season, "season must not be null");
         return season.league().userTeam()
                 .orElseThrow(() -> new IllegalArgumentException("the season league has no user team"));
+    }
+
+    private SeasonObjective seasonObjectiveOf(Season season, String userTeamName) {
+        return seasonObjectiveRule.objectiveOf(season.league(), userTeamName);
+    }
+
+    private Optional<CupObjective> cupObjectiveOf(Season season, String userTeamName) {
+        return cupObjectiveRule.objectiveOf(season.league(), season.cup(), userTeamName);
     }
 
     private int roundedPointsOf(int tenths) {
@@ -92,15 +138,79 @@ public final class ManagementPresenter {
         return messages.text(band);
     }
 
-    private String describeExpectation(Season season, String userTeamName) {
+    private String describeObjective(SeasonObjective objective) {
+        int targetPosition = objective.targetPosition();
+        return messages.text(LeagueText.MANAGEMENT_OBJECTIVE_LINE, targetPosition);
+    }
+
+    private String describeObjectiveStatus(Season season, String userTeamName, SeasonObjective objective) {
         int roundsBeforeJudging = profile.standingsImpact().roundsBeforeJudging();
         boolean notJudgedYet = season.closedRoundCount() <= roundsBeforeJudging;
         if (notJudgedYet) {
-            return messages.text(LeagueText.MANAGEMENT_EXPECTATION_PENDING);
+            int firstJudgedRound = roundsBeforeJudging + 1;
+            return messages.text(LeagueText.MANAGEMENT_OBJECTIVE_PENDING, firstJudgedRound);
         }
-        int expectedPosition = positionRanker.expectedPositionOf(season.league(), userTeamName);
         int currentPosition = currentPositionOf(season, userTeamName);
-        return messages.text(LeagueText.MANAGEMENT_EXPECTATION_LINE, expectedPosition, currentPosition);
+        boolean targetReached = objective.isReachedBy(currentPosition);
+        LeagueText statusText = objectiveStatusTextOf(season.isOver(), targetReached);
+        return messages.text(statusText, currentPosition);
+    }
+
+    private LeagueText objectiveStatusTextOf(boolean seasonOver, boolean targetReached) {
+        if (seasonOver) {
+            return targetReached
+                    ? LeagueText.MANAGEMENT_OBJECTIVE_REACHED_FINAL
+                    : LeagueText.MANAGEMENT_OBJECTIVE_MISSED_FINAL;
+        }
+        return targetReached
+                ? LeagueText.MANAGEMENT_OBJECTIVE_REACHED_NOW
+                : LeagueText.MANAGEMENT_OBJECTIVE_MISSED_NOW;
+    }
+
+    private String describeCupObjective(CupObjective objective) {
+        String targetName = describeCupTarget(objective);
+        return messages.text(LeagueText.MANAGEMENT_CUP_OBJECTIVE_LINE, targetName);
+    }
+
+    private String describeCupStatus(Season season, String userTeamName, CupObjective objective) {
+        OptionalInt reachedTurn = cupObjectiveRule.reachedTurnOf(season.cup(), userTeamName);
+        if (reachedTurn.isEmpty()) {
+            return messages.text(LeagueText.MANAGEMENT_CUP_RUNNING);
+        }
+        return describeEndedCup(objective, reachedTurn.getAsInt());
+    }
+
+    private String describeEndedCup(CupObjective objective, int reachedTurn) {
+        int survivors = objective.survivorsAtStartOf(reachedTurn);
+        String reachedName = describeSurvivors(survivors);
+        ObjectiveVerdict verdict = objective.verdictOf(reachedTurn);
+        String verdictText = messages.text(verdict);
+        return messages.text(LeagueText.MANAGEMENT_CUP_ENDED, reachedName, verdictText);
+    }
+
+    private String describeHomeObjective(SeasonObjective objective) {
+        int targetPosition = objective.targetPosition();
+        return messages.text(LeagueText.HOME_OBJECTIVE_LINE, targetPosition);
+    }
+
+    private String describeHomeObjectiveWithCup(SeasonObjective seasonObjective, CupObjective cupObjective) {
+        int targetPosition = seasonObjective.targetPosition();
+        String cupTargetName = describeCupTarget(cupObjective);
+        return messages.text(LeagueText.HOME_OBJECTIVE_WITH_CUP_LINE, targetPosition, cupTargetName);
+    }
+
+    private String describeCupTarget(CupObjective objective) {
+        int targetTurn = objective.targetTurn();
+        int survivors = objective.survivorsAtStartOf(targetTurn);
+        return describeSurvivors(survivors);
+    }
+
+    private String describeSurvivors(int survivors) {
+        if (survivors == SURVIVORS_OF_THE_WINNER) {
+            return messages.text(LeagueText.MANAGEMENT_CUP_TARGET_WIN);
+        }
+        CupRoundName roundName = CupRoundName.forSurvivors(survivors);
+        return messages.text(roundName, survivors);
     }
 
     private int currentPositionOf(Season season, String userTeamName) {
@@ -157,10 +267,24 @@ public final class ManagementPresenter {
     }
 
     private String describeChange(ApprovalChange change) {
-        Object[] reasonArguments = change.arguments().toArray();
+        Object[] reasonArguments = reasonArgumentsOf(change);
         String reasonText = messages.text(change.reason(), reasonArguments);
         String deltaText = describeSignedTenths(change.deltaTenths());
         return messages.text(LeagueText.MANAGEMENT_CHANGE_LINE, reasonText, deltaText);
+    }
+
+    private Object[] reasonArgumentsOf(ApprovalChange change) {
+        if (!CUP_TARGET_REASONS.contains(change.reason())) {
+            return change.arguments().toArray();
+        }
+        return change.arguments().stream()
+                .map(this::describeSurvivorsArgument)
+                .toArray();
+    }
+
+    private String describeSurvivorsArgument(String survivorsText) {
+        int survivors = Integer.parseInt(survivorsText);
+        return describeSurvivors(survivors);
     }
 
     private String describeSignedTenths(int tenths) {

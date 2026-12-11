@@ -60,6 +60,26 @@ class SeasonManagementSaveTest {
     }
 
     @Test
+    void theCupObjectiveReasonsAreWrittenByNameAndReadBackWithTheirArguments() {
+        Season season = seasonInTheMiddle();
+        ApprovalChange above = new ApprovalChange(ApprovalReason.CUP_TARGET_ABOVE, 30, List.of("1", "4"));
+        ApprovalChange inLine = new ApprovalChange(ApprovalReason.CUP_TARGET_ON, 2, List.of("8", "8"));
+        ApprovalChange below = new ApprovalChange(ApprovalReason.CUP_TARGET_BELOW, -30, List.of("16", "1"));
+        ManagementApproval afterFirst = ManagementApproval.opening().applying(List.of(above, inLine), profile);
+        ManagementApproval afterSecond = afterFirst.applying(List.of(below), profile);
+        season.recordManagementApproval(afterSecond);
+
+        JsonNode saved = json.readTree(SeasonSaveRoundTripTest.save(season));
+        Season resumed = roundTrip(season);
+
+        JsonNode lastClosing = saved.get(MANAGEMENT_FIELD).get("lastClosingChanges");
+        assertThat(lastClosing.get(0).get("reason").asString()).isEqualTo("CUP_TARGET_BELOW");
+        assertThat(resumed.managementApproval()).isEqualTo(afterSecond);
+        assertThat(resumed.managementApproval().recentChanges()).containsExactly(above, inLine);
+        assertThat(resumed.managementApproval().lastClosingChanges()).containsExactly(below);
+    }
+
+    @Test
     void aRunningLosingStreakIsReadBackAsTheLosingStreak() {
         Season season = seasonInTheMiddle();
         ManagementApproval losing = season.managementApproval().withStreaks(0, 2);
@@ -84,7 +104,7 @@ class SeasonManagementSaveTest {
     void theSeasonBornFromTheSeasonPassageIsReadBackWithItsApprovalAndPlayedToTheEnd() {
         Season finished = Season.started(smallGeneratedLeagueWithUserTeam());
         simulator.simulateSeason(finished);
-        ManagementApproval carried = seasonInTheMiddle().managementApproval().carriedToNextSeason();
+        ManagementApproval carried = seasonInTheMiddle().managementApproval().carriedToNextSeason(profile);
         Season next = NextSeasonStarter.standard().startNextSeason(finished);
         next.recordManagementApproval(carried);
 
@@ -95,6 +115,23 @@ class SeasonManagementSaveTest {
         assertThat(resumed.managementApproval().winningStreak()).isZero();
         simulator.simulateSeason(resumed);
         assertThat(resumed.isOver()).isTrue();
+    }
+
+    @Test
+    void theSeasonBornFromThePassageWithTheConfirmationIsReadBackEqual() {
+        Season finished = Season.started(smallGeneratedLeagueWithUserTeam());
+        simulator.simulateSeason(finished);
+        List<ApprovalChange> relegation = List.of(relegationChange());
+        ManagementApproval afterFirst = ManagementApproval.opening().applying(relegation, profile);
+        ManagementApproval belowTheFloor = afterFirst.applying(relegation, profile);
+        finished.recordManagementApproval(belowTheFloor);
+        Season next = NextSeasonStarter.standard().startNextSeason(finished);
+
+        Season resumed = roundTrip(next);
+
+        List<ApprovalChange> confirmed = resumed.managementApproval().lastClosingChanges();
+        assertThat(confirmed).extracting(ApprovalChange::reason).containsExactly(ApprovalReason.SEASON_CONFIRMATION);
+        assertThat(resumed.managementApproval()).isEqualTo(next.managementApproval());
     }
 
     @Test
@@ -235,6 +272,29 @@ class SeasonManagementSaveTest {
     }
 
     @Test
+    void theRetiredReasonAboveTheTargetIsRefusedNamingThePoint() {
+        InvalidSaveFileException exception = refusedAfter(
+                save -> recentChange(save, 1).put("reason", "STANDINGS_ABOVE_TARGET"));
+
+        assertThat(exception.problem()).isEqualTo(SaveFileProblem.INCONSISTENT_CONTENT);
+        assertThat(exception.getMessage()).contains("managementApproval.recentChanges[1].reason");
+    }
+
+    @Test
+    void theTwoStandingsReasonsThatRemainAreReadBack() {
+        ObjectNode save = (ObjectNode) json.readTree(SeasonSaveRoundTripTest.save(seasonInTheMiddle()));
+        recentChange(save, 1).put("reason", "STANDINGS_ON_TARGET");
+        lastClosingChange(save, 0).put("reason", "STANDINGS_BELOW_TARGET");
+        byte[] content = json.writeValueAsBytes(save);
+
+        Season read = reader.read(new ByteArrayInputStream(content));
+
+        ManagementApproval approval = read.managementApproval();
+        assertThat(approval.recentChanges().get(1).reason()).isEqualTo(ApprovalReason.STANDINGS_ON_TARGET);
+        assertThat(approval.lastClosingChanges().get(0).reason()).isEqualTo(ApprovalReason.STANDINGS_BELOW_TARGET);
+    }
+
+    @Test
     void aChangeOfZeroTenthsIsRefusedNamingThePoint() {
         InvalidSaveFileException exception = refusedAfter(save -> recentChange(save, 1).put("deltaTenths", 0));
 
@@ -269,6 +329,10 @@ class SeasonManagementSaveTest {
         assertThat(output.writes).isZero();
     }
 
+    private ApprovalChange relegationChange() {
+        return new ApprovalChange(ApprovalReason.RELEGATION, -100, List.of("B"));
+    }
+
     private Season seasonInTheMiddle() {
         League league = leagueWithUserTeam();
         Season season = SeasonSaveRoundTripTest.seasonWithClosedRounds(league, ROUNDS_CLOSED);
@@ -280,7 +344,7 @@ class SeasonManagementSaveTest {
         ApprovalChange won = new ApprovalChange(ApprovalReason.MATCH_WON, 25, List.of("b2", "2", "0"));
         ApprovalChange lost = new ApprovalChange(ApprovalReason.MATCH_LOST, -20, List.of("a3", "0", "1"));
         ApprovalChange belowTarget = new ApprovalChange(ApprovalReason.STANDINGS_BELOW_TARGET, -10,
-                List.of("3", "1"));
+                List.of("3", "2"));
         ManagementApproval afterFirst = ManagementApproval.opening().applying(List.of(won), profile);
         ManagementApproval afterSecond = afterFirst.applying(List.of(lost, belowTarget), profile);
         ManagementApproval afterThird = afterSecond.applying(List.of(won), profile);

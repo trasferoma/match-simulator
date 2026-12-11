@@ -15,14 +15,13 @@ public final class StandingsApprovalRule {
 
     private static final double FULL_INFLUENCE = 1.0;
 
-    private final ExpectedPositionRanker expectedPositionRanker;
+    private final SeasonObjectiveRule objectiveRule;
     private final StandingsCalculator standingsCalculator;
     private final StandingsImpactProfile profile;
 
-    public StandingsApprovalRule(ExpectedPositionRanker expectedPositionRanker,
-            StandingsCalculator standingsCalculator, StandingsImpactProfile profile) {
-        this.expectedPositionRanker = Objects.requireNonNull(expectedPositionRanker,
-                "expected position ranker must not be null");
+    public StandingsApprovalRule(SeasonObjectiveRule objectiveRule, StandingsCalculator standingsCalculator,
+            StandingsImpactProfile profile) {
+        this.objectiveRule = Objects.requireNonNull(objectiveRule, "season objective rule must not be null");
         this.standingsCalculator = Objects.requireNonNull(standingsCalculator,
                 "standings calculator must not be null");
         this.profile = Objects.requireNonNull(profile, "standings impact profile must not be null");
@@ -36,18 +35,18 @@ public final class StandingsApprovalRule {
             return Optional.empty();
         }
         double influence = influenceAfter(closedRounds);
-        int expectedPosition = expectedPositionRanker.expectedPositionOf(season.league(), userTeam);
+        SeasonObjective objective = objectiveRule.objectiveOf(season.league(), userTeam);
         int currentPosition = currentPositionOf(season, userTeam);
-        int positionsAheadOfTarget = expectedPosition - currentPosition;
-        ApprovalReason reason = reasonOf(positionsAheadOfTarget);
-        int paceTenths = paceTenthsOf(reason);
+        boolean targetReached = objective.isReachedBy(currentPosition);
+        ApprovalReason reason = reasonOf(targetReached);
+        int paceTenths = paceTenthsOf(targetReached);
         int deltaTenths = influencedPaceTenths(paceTenths, influence);
         if (deltaTenths == 0) {
             return Optional.empty();
         }
         String currentPositionText = String.valueOf(currentPosition);
-        String expectedPositionText = String.valueOf(expectedPosition);
-        List<String> arguments = List.of(currentPositionText, expectedPositionText);
+        String targetPositionText = String.valueOf(objective.targetPosition());
+        List<String> arguments = List.of(currentPositionText, targetPositionText);
         ApprovalChange change = new ApprovalChange(reason, deltaTenths, arguments);
         return Optional.of(change);
     }
@@ -75,22 +74,12 @@ public final class StandingsApprovalRule {
                 .orElseThrow(() -> new IllegalArgumentException("unknown team: " + userTeam));
     }
 
-    private ApprovalReason reasonOf(int positionsAheadOfTarget) {
-        int neutralBand = profile.neutralBandPositions();
-        if (positionsAheadOfTarget < -neutralBand) {
-            return ApprovalReason.STANDINGS_BELOW_TARGET;
-        }
-        return positionsAheadOfTarget > neutralBand
-                ? ApprovalReason.STANDINGS_ABOVE_TARGET
-                : ApprovalReason.STANDINGS_ON_TARGET;
+    private ApprovalReason reasonOf(boolean targetReached) {
+        return targetReached ? ApprovalReason.STANDINGS_ON_TARGET : ApprovalReason.STANDINGS_BELOW_TARGET;
     }
 
-    private int paceTenthsOf(ApprovalReason reason) {
-        return switch (reason) {
-            case STANDINGS_BELOW_TARGET -> profile.belowPaceTenths();
-            case STANDINGS_ABOVE_TARGET -> profile.abovePaceTenths();
-            default -> profile.onTargetPaceTenths();
-        };
+    private int paceTenthsOf(boolean targetReached) {
+        return targetReached ? profile.reachedPaceTenths() : profile.missedPaceTenths();
     }
 
     private int influencedPaceTenths(int paceTenths, double influence) {

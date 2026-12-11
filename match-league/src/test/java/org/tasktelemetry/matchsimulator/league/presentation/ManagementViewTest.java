@@ -50,24 +50,36 @@ class ManagementViewTest {
     @Test
     void aNullTextIsRejected() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ManagementView(null, "valore", 50, 100, "fascia", "attese", "ultima", List.of(),
-                        "precedenti", List.of()))
+                .isThrownBy(() -> new ManagementView(null, "valore", 50, 100, "fascia", "obiettivo", "stato",
+                        "coppa", "stato coppa", "ultima", List.of(), "precedenti", List.of()))
                 .withMessageContaining("title");
         assertThatNullPointerException()
-                .isThrownBy(() -> new ManagementView("titolo", "valore", 50, 100, "fascia", null, "ultima",
-                        List.of(), "precedenti", List.of()))
-                .withMessageContaining("expectation line");
+                .isThrownBy(() -> new ManagementView("titolo", "valore", 50, 100, "fascia", null, "stato",
+                        "coppa", "stato coppa", "ultima", List.of(), "precedenti", List.of()))
+                .withMessageContaining("objective line");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ManagementView("titolo", "valore", 50, 100, "fascia", "obiettivo", null,
+                        "coppa", "stato coppa", "ultima", List.of(), "precedenti", List.of()))
+                .withMessageContaining("objective status line");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ManagementView("titolo", "valore", 50, 100, "fascia", "obiettivo", "stato",
+                        null, "stato coppa", "ultima", List.of(), "precedenti", List.of()))
+                .withMessageContaining("cup objective line");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ManagementView("titolo", "valore", 50, 100, "fascia", "obiettivo", "stato",
+                        "coppa", null, "ultima", List.of(), "precedenti", List.of()))
+                .withMessageContaining("cup status line");
     }
 
     @Test
     void nullListsAreRejected() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ManagementView("titolo", "valore", 50, 100, "fascia", "attese", "ultima", null,
-                        "precedenti", List.of()))
+                .isThrownBy(() -> new ManagementView("titolo", "valore", 50, 100, "fascia", "obiettivo", "stato",
+                        "coppa", "stato coppa", "ultima", null, "precedenti", List.of()))
                 .withMessageContaining("last closing lines");
         assertThatNullPointerException()
-                .isThrownBy(() -> new ManagementView("titolo", "valore", 50, 100, "fascia", "attese", "ultima",
-                        List.of(), "precedenti", null))
+                .isThrownBy(() -> new ManagementView("titolo", "valore", 50, 100, "fascia", "obiettivo", "stato",
+                        "coppa", "stato coppa", "ultima", List.of(), "precedenti", null))
                 .withMessageContaining("recent lines");
     }
 
@@ -87,6 +99,7 @@ class ManagementViewTest {
     private static ManagementView view(int valuePoints, int maxPoints, List<String> lastClosingLines,
             List<String> recentLines) {
         return new ManagementView("Dirigenza", "Gradimento: 50 su 100", valuePoints, maxPoints, "Tiepida",
-                "attese", "Ultima giornata", lastClosingLines, "Precedenti", recentLines);
+                "Obiettivo", "Stato", "Coppa", "Stato coppa", "Ultime variazioni", lastClosingLines, "Precedenti",
+                recentLines);
     }
 }

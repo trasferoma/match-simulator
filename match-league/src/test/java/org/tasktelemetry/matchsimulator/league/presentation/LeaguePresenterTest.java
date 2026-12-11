@@ -28,6 +28,8 @@ import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.TierBand;
+import org.tasktelemetry.matchsimulator.league.management.SeasonObjective;
+import org.tasktelemetry.matchsimulator.league.management.SeasonObjectiveRule;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -40,6 +42,7 @@ import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
 import org.tasktelemetry.matchsimulator.league.standings.Standings;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
+import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 class LeaguePresenterTest {
@@ -323,6 +326,45 @@ class LeaguePresenterTest {
         assertThat(winnerView.seasonOver()).isTrue();
         assertThat(winnerView.cupLine()).isEqualTo("Coppa: vincitrice");
         assertThat(beatenView.cupLine()).isEqualTo("Coppa: eliminata ai quarti di finale");
+    }
+
+    @Test
+    void homeWithoutACupHasTheObjectiveLineWithOnlyThePosition() {
+        Season season = new Season(singleGroupLeague("Rossi"));
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.objectiveLine()).isEqualTo("Obiettivo: entro il 4° posto");
+    }
+
+    @Test
+    void homeWithAScheduledCupHasTheObjectiveLineWithTheCupTarget() {
+        Season season = CupSeasons.firstTurnWaiting(singleGroupLeague("Rossi"), Absences.none());
+
+        LeagueHomeView view = presenter.home(season);
+
+        assertThat(view.objectiveLine()).isEqualTo("Obiettivo: entro il 4° posto · Coppa: Finale");
+    }
+
+    @Test
+    void homeOfAFinishedSeasonKeepsTheObjectiveLine() {
+        Season finished = CupSeasons.finishedWithCup(CupSeasons.twoSeriesLeague("a2"), "a2", 1);
+
+        LeagueHomeView view = presenter.home(finished);
+
+        assertThat(view.objectiveLine()).isEqualTo("Obiettivo: entro il 4° posto · Coppa: Semifinali");
+    }
+
+    @Test
+    void homeOfTheSeasonBornFromThePassageHasTheObjectivesOfItsOwnLeague() {
+        Season finished = CupSeasons.finishedWithCup(CupSeasons.twoSeriesLeague("a2"), "a2", CupSeasons.NEVER);
+        Season next = NextSeasonStarter.standard().startNextSeason(finished);
+        SeasonObjective expected = SeasonObjectiveRule.standard().objectiveOf(next.league(), "a2");
+
+        LeagueHomeView view = presenter.home(next);
+
+        assertThat(view.objectiveLine())
+                .startsWith("Obiettivo: entro il " + expected.targetPosition() + "° posto · Coppa: ");
     }
 
     @Test

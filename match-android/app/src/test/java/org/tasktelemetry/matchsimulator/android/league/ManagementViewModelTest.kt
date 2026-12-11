@@ -16,12 +16,14 @@ import org.tasktelemetry.matchsimulator.engine.state.Score
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
+import org.tasktelemetry.matchsimulator.league.presentation.ManagementView
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
 
 private const val SETTLE_SECONDS = 20L
 private const val WORKER_NAME = "management-test-worker"
 private const val SEED = 12345L
+private const val JUDGING_FROM_THE_SIXTH_ROUND = "La dirigenza giudica la classifica dalla 6ª giornata"
 
 @Timeout(120)
 class ManagementViewModelTest {
@@ -124,6 +126,55 @@ class ManagementViewModelTest {
         val management = stateAs<Management>()
 
         assertThat(management.view).isEqualTo(presenter.management(saved))
+    }
+
+    @Test
+    fun fromTheFirstRoundTheScreenShowsTheObjectivesOfTheLeagueAndTheCup() {
+        openHome(seasonInProgress(), SeasonProgression.standard())
+
+        val view = openManagementView()
+
+        assertThat(view.objectiveLine()).startsWith("Obiettivo della stagione: arrivare entro il ")
+        assertThat(view.objectiveStatusLine()).isEqualTo(JUDGING_FROM_THE_SIXTH_ROUND)
+        assertThat(view.cupObjectiveLine()).startsWith("Obiettivo in coppa: ")
+        assertThat(view.cupStatusLine()).isEqualTo("Coppa in corso")
+    }
+
+    @Test
+    fun afterAClosedRoundTheStatusStillSaysWhenTheJudgingStarts() {
+        openHome(seasonInProgress(), SeasonProgression.standard())
+        playTheFirstRound()
+
+        val view = openManagementView()
+
+        assertThat(view.objectiveStatusLine()).isEqualTo(JUDGING_FROM_THE_SIXTH_ROUND)
+    }
+
+    @Test
+    fun whenTheSeasonIsOverTheStatusGivesTheVerdictOfTheClassification() {
+        openHome(finishedSeason(), SeasonProgression.standard())
+
+        val view = openManagementView()
+
+        assertThat(view.objectiveStatusLine()).startsWith("Stagione chiusa al ")
+        assertThat(view.objectiveStatusLine()).containsPattern("obiettivo (raggiunto|mancato)$")
+    }
+
+    private fun openManagementView(): ManagementView {
+        model.openManagement()
+        settle()
+        return stateAs<Management>().view
+    }
+
+    private fun playTheFirstRound() {
+        model.openNextMatch()
+        model.play()
+        settle()
+        val playing = stateAs<Playing>()
+        model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
+        settle()
+        model.leaveResult()
+        settle()
     }
 
     private fun userTeam(): String = bundledLeague.groups().first().teamNames().first()

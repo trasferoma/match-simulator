@@ -28,7 +28,7 @@ class ManagementApprovalTest {
 
     @Test
     void theOpeningApprovalFollowsTheProfile() {
-        ApprovalScaleProfile scale = new ApprovalScaleProfile(300, 0, 1000, 100, List.of(200, 400, 600, 800), 6);
+        ApprovalScaleProfile scale = new ApprovalScaleProfile(300, 0, 1000, 100, List.of(200, 400, 600, 800), 6, 350);
         ManagementProfile customProfile = new ManagementProfile(scale, profile.matchImpact(),
                 profile.standingsImpact(), profile.streak(), profile.milestones());
 
@@ -192,7 +192,7 @@ class ManagementApprovalTest {
         ApprovalChange older = change(ApprovalReason.MATCH_WON, 27);
         ManagementApproval approval = approval(600, 0, 3, -20, List.of(closing), List.of(older));
 
-        ManagementApproval carried = approval.carriedToNextSeason();
+        ManagementApproval carried = approval.carriedToNextSeason(profile);
 
         assertThat(carried.winningStreak()).isZero();
         assertThat(carried.losingStreak()).isZero();
@@ -200,6 +200,82 @@ class ManagementApprovalTest {
         assertThat(carried.lastClosingAppliedTenths()).isEqualTo(-20);
         assertThat(carried.lastClosingChanges()).containsExactly(closing);
         assertThat(carried.recentChanges()).containsExactly(older);
+    }
+
+    @Test
+    void aValueBelowTheFloorIsRaisedToItWithAConfirmationThatBecomesTheLastClosing() {
+        ManagementApproval atTheEnd = approval(0, 0, 0, 0, List.of(), List.of());
+
+        ManagementApproval carried = atTheEnd.carriedToNextSeason(profile);
+
+        assertThat(carried.valueTenths()).isEqualTo(350);
+        assertThat(carried.lastClosingAppliedTenths()).isEqualTo(350);
+        assertThat(carried.lastClosingChanges()).containsExactly(confirmation(350, "35"));
+    }
+
+    @Test
+    void aValueOnePointBelowTheFloorIsRaisedByOneTenth() {
+        ManagementApproval atTheEnd = approval(349, 0, 0, 0, List.of(), List.of());
+
+        ManagementApproval carried = atTheEnd.carriedToNextSeason(profile);
+
+        assertThat(carried.valueTenths()).isEqualTo(350);
+        assertThat(carried.lastClosingChanges()).containsExactly(confirmation(1, "35"));
+    }
+
+    @Test
+    void aValueOnTheFloorOrAboveIsCarriedWithoutAConfirmation() {
+        ApprovalChange closing = change(ApprovalReason.MATCH_LOST, -20);
+        ApprovalChange older = change(ApprovalReason.MATCH_WON, 27);
+        ManagementApproval onTheFloor = approval(350, 0, 0, -20, List.of(closing), List.of(older));
+        ManagementApproval aboveTheFloor = approval(351, 0, 0, -20, List.of(closing), List.of(older));
+
+        ManagementApproval carriedFromTheFloor = onTheFloor.carriedToNextSeason(profile);
+        ManagementApproval carriedFromAbove = aboveTheFloor.carriedToNextSeason(profile);
+
+        assertThat(carriedFromTheFloor.valueTenths()).isEqualTo(350);
+        assertThat(carriedFromTheFloor.lastClosingChanges()).containsExactly(closing);
+        assertThat(carriedFromTheFloor.recentChanges()).containsExactly(older);
+        assertThat(carriedFromAbove.valueTenths()).isEqualTo(351);
+        assertThat(carriedFromAbove.lastClosingChanges()).containsExactly(closing);
+        assertThat(carriedFromAbove.recentChanges()).containsExactly(older);
+    }
+
+    @Test
+    void theConfirmationMovesThePreviousLastClosingAmongTheRecentChangesAndTrimsThem() {
+        ApprovalChange closing = change(ApprovalReason.RELEGATION, -150);
+        List<ApprovalChange> recent = sixChangesNamedByDelta();
+        ManagementApproval atTheEnd = approval(200, 0, 0, -150, List.of(closing), recent);
+
+        ManagementApproval carried = atTheEnd.carriedToNextSeason(profile);
+
+        assertThat(carried.lastClosingChanges()).containsExactly(confirmation(150, "35"));
+        assertThat(carried.recentChanges()).hasSize(6);
+        assertThat(carried.recentChanges()).endsWith(closing);
+        assertThat(carried.recentChanges()).doesNotContain(recent.get(0));
+    }
+
+    @Test
+    void theConfirmationResetsTheStreaks() {
+        ManagementApproval atTheEnd = approval(100, 0, 3, 0, List.of(), List.of());
+
+        ManagementApproval carried = atTheEnd.carriedToNextSeason(profile);
+
+        assertThat(carried.winningStreak()).isZero();
+        assertThat(carried.losingStreak()).isZero();
+    }
+
+    @Test
+    void aProfileWithAnotherFloorChangesTheConfirmation() {
+        ApprovalScaleProfile scale = new ApprovalScaleProfile(500, 0, 1000, 100, List.of(200, 400, 600, 800), 6, 500);
+        ManagementProfile higherFloor = new ManagementProfile(scale, profile.matchImpact(),
+                profile.standingsImpact(), profile.streak(), profile.milestones());
+        ManagementApproval atTheEnd = approval(400, 0, 0, 0, List.of(), List.of());
+
+        ManagementApproval carried = atTheEnd.carriedToNextSeason(higherFloor);
+
+        assertThat(carried.valueTenths()).isEqualTo(500);
+        assertThat(carried.lastClosingChanges()).containsExactly(confirmation(100, "50"));
     }
 
     @Test
@@ -265,6 +341,16 @@ class ManagementApprovalTest {
 
         assertThat(approval.lastClosingChanges()).hasSize(1);
         assertThat(approval.recentChanges()).hasSize(1);
+    }
+
+    private static ApprovalChange confirmation(int deltaTenths, String floorPoints) {
+        return new ApprovalChange(ApprovalReason.SEASON_CONFIRMATION, deltaTenths, List.of(floorPoints));
+    }
+
+    private static List<ApprovalChange> sixChangesNamedByDelta() {
+        return List.of(change(ApprovalReason.MATCH_WON, 11), change(ApprovalReason.MATCH_WON, 12),
+                change(ApprovalReason.MATCH_WON, 13), change(ApprovalReason.MATCH_WON, 14),
+                change(ApprovalReason.MATCH_WON, 15), change(ApprovalReason.MATCH_WON, 16));
     }
 
     private static ApprovalChange change(ApprovalReason reason, int deltaTenths) {

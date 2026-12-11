@@ -3,18 +3,16 @@ package org.tasktelemetry.matchsimulator.league.management;
 public record StandingsImpactProfile(
         int roundsBeforeJudging,
         int roundsToFullInfluence,
-        int neutralBandPositions,
-        int belowPaceTenths,
-        int onTargetPaceTenths,
-        int abovePaceTenths) {
+        int targetMarginPositions,
+        int missedPaceTenths,
+        int reachedPaceTenths) {
 
     public StandingsImpactProfile {
         requireNonNegative("rounds before judging", roundsBeforeJudging);
         requireAtLeastOneRound(roundsToFullInfluence);
-        requireNonNegative("neutral band positions", neutralBandPositions);
-        requireNegativeBelowPace(belowPaceTenths);
-        requireNonNegative("on target pace", onTargetPaceTenths);
-        requireAboveNotLowerThanOnTarget(abovePaceTenths, onTargetPaceTenths);
+        requireNonNegative("target margin positions", targetMarginPositions);
+        requireNegativeMissedPace(missedPaceTenths);
+        requireNonNegative("reached pace", reachedPaceTenths);
     }
 
     private static void requireNonNegative(String name, int value) {
@@ -30,16 +28,9 @@ public record StandingsImpactProfile(
         }
     }
 
-    private static void requireNegativeBelowPace(int belowPaceTenths) {
-        if (belowPaceTenths >= 0) {
-            throw new IllegalArgumentException("below pace must be negative, found " + belowPaceTenths);
-        }
-    }
-
-    private static void requireAboveNotLowerThanOnTarget(int abovePaceTenths, int onTargetPaceTenths) {
-        if (abovePaceTenths < onTargetPaceTenths) {
-            throw new IllegalArgumentException("above pace must not be lower than on target pace, found "
-                    + abovePaceTenths + " against " + onTargetPaceTenths);
+    private static void requireNegativeMissedPace(int missedPaceTenths) {
+        if (missedPaceTenths >= 0) {
+            throw new IllegalArgumentException("missed pace must be negative, found " + missedPaceTenths);
         }
     }
 }

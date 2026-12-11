@@ -26,6 +26,7 @@ class ManagementProfileTest {
         assertThat(scale.maxDropPerClosingTenths()).isEqualTo(100);
         assertThat(scale.bandLowerBoundsTenths()).containsExactly(200, 400, 600, 800);
         assertThat(scale.recentChangesKept()).isEqualTo(6);
+        assertThat(scale.confirmationFloorTenths()).isEqualTo(350);
     }
 
     @Test
@@ -51,10 +52,9 @@ class ManagementProfileTest {
 
         assertThat(standings.roundsBeforeJudging()).isEqualTo(5);
         assertThat(standings.roundsToFullInfluence()).isEqualTo(5);
-        assertThat(standings.neutralBandPositions()).isEqualTo(2);
-        assertThat(standings.belowPaceTenths()).isEqualTo(-10);
-        assertThat(standings.onTargetPaceTenths()).isEqualTo(3);
-        assertThat(standings.abovePaceTenths()).isEqualTo(8);
+        assertThat(standings.targetMarginPositions()).isEqualTo(2);
+        assertThat(standings.missedPaceTenths()).isEqualTo(-10);
+        assertThat(standings.reachedPaceTenths()).isEqualTo(3);
     }
 
     @Test
@@ -69,6 +69,16 @@ class ManagementProfileTest {
         assertThat(milestones.cupWonTenths()).isEqualTo(80);
         assertThat(milestones.promotionTenths()).isEqualTo(120);
         assertThat(milestones.relegationTenths()).isEqualTo(-150);
+    }
+
+    @Test
+    void theDefaultCupObjectiveIsTheOneOfTheSpecification() {
+        MilestoneProfile milestones = defaults.milestones();
+
+        assertThat(milestones.cupTargetAboveTenths()).isEqualTo(30);
+        assertThat(milestones.cupTargetOnTenths()).isEqualTo(2);
+        assertThat(milestones.cupTargetBelowTenths()).isEqualTo(-30);
+        assertThat(milestones.cupTargetMinReachProbability()).isEqualTo(0.5);
     }
 
     @Test
@@ -136,7 +146,7 @@ class ManagementProfileTest {
 
     @Test
     void aBoundOnTheMaximumIsAccepted() {
-        ApprovalScaleProfile scale = new ApprovalScaleProfile(500, 0, 1000, 100, List.of(200, 400, 600, 1000), 6);
+        ApprovalScaleProfile scale = new ApprovalScaleProfile(500, 0, 1000, 100, List.of(200, 400, 600, 1000), 6, 350);
 
         assertThat(scale.bandLowerBoundsTenths()).endsWith(1000);
     }
@@ -158,9 +168,24 @@ class ManagementProfileTest {
     }
 
     @Test
+    void aConfirmationFloorOutsideTheScaleIsRejected() {
+        assertFloorRejected(-1);
+        assertFloorRejected(1001);
+    }
+
+    @Test
+    void aConfirmationFloorOnTheEdgesOfTheScaleIsAccepted() {
+        ApprovalScaleProfile onTheMinimum = scaleWithFloor(0);
+        ApprovalScaleProfile onTheMaximum = scaleWithFloor(1000);
+
+        assertThat(onTheMinimum.confirmationFloorTenths()).isZero();
+        assertThat(onTheMaximum.confirmationFloorTenths()).isEqualTo(1000);
+    }
+
+    @Test
     void theBoundsAreCopied() {
         ArrayList<Integer> bounds = new ArrayList<>(BOUNDS);
-        ApprovalScaleProfile scale = new ApprovalScaleProfile(500, 0, 1000, 100, bounds, 6);
+        ApprovalScaleProfile scale = new ApprovalScaleProfile(500, 0, 1000, 100, bounds, 6, 350);
 
         bounds.set(0, 999);
 
@@ -189,23 +214,23 @@ class ManagementProfileTest {
 
     @Test
     void negativeRoundsOrPositionsInTheStandingsImpactAreRejected() {
-        assertStandingsRejected(-1, 5, 2, -10, 3, 8, "rounds before judging must not be negative");
-        assertStandingsRejected(5, 0, 2, -10, 3, 8, "rounds to full influence must be at least 1");
-        assertStandingsRejected(5, 5, -1, -10, 3, 8, "neutral band positions must not be negative");
+        assertStandingsRejected(-1, 5, 2, -10, 3, "rounds before judging must not be negative");
+        assertStandingsRejected(5, 0, 2, -10, 3, "rounds to full influence must be at least 1");
+        assertStandingsRejected(5, 5, -1, -10, 3, "target margin positions must not be negative");
     }
 
     @Test
     void paceWithTheWrongSignIsRejected() {
-        assertStandingsRejected(5, 5, 2, 0, 3, 8, "below pace must be negative");
-        assertStandingsRejected(5, 5, 2, -10, -1, 8, "on target pace must not be negative");
-        assertStandingsRejected(5, 5, 2, -10, 3, 2, "above pace must not be lower than on target pace");
+        assertStandingsRejected(5, 5, 2, 0, 3, "missed pace must be negative");
+        assertStandingsRejected(5, 5, 2, -10, -1, "reached pace must not be negative");
     }
 
     @Test
-    void anAbovePaceEqualToOnTargetPaceIsAccepted() {
-        StandingsImpactProfile standings = new StandingsImpactProfile(5, 5, 2, -10, 3, 3);
+    void aMarginOfZeroAndAReachedPaceOfZeroAreAccepted() {
+        StandingsImpactProfile standings = new StandingsImpactProfile(5, 5, 0, -10, 0);
 
-        assertThat(standings.abovePaceTenths()).isEqualTo(3);
+        assertThat(standings.targetMarginPositions()).isZero();
+        assertThat(standings.reachedPaceTenths()).isZero();
     }
 
     @Test
@@ -228,27 +253,73 @@ class ManagementProfileTest {
     @Test
     void cupMilestonesBelowZeroAreRejected() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(-1, 80, 120, -150))
+                .isThrownBy(() -> new MilestoneProfile(-1, 80, 120, -150, 30, 2, -30, 0.5))
                 .withMessageContaining("cup final reached bonus must not be negative");
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(50, -1, 120, -150))
+                .isThrownBy(() -> new MilestoneProfile(50, -1, 120, -150, 30, 2, -30, 0.5))
                 .withMessageContaining("cup won bonus must not be negative");
     }
 
     @Test
     void promotionAndRelegationWithTheWrongSignAreRejected() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(50, 80, 0, -150))
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 0, -150, 30, 2, -30, 0.5))
                 .withMessageContaining("promotion bonus must be positive");
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, 0))
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, 0, 30, 2, -30, 0.5))
                 .withMessageContaining("relegation penalty must be negative");
+    }
+
+    @Test
+    void cupObjectiveValuesWithTheWrongSignAreRejected() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 0, 2, -30, 0.5))
+                .withMessageContaining("cup target above bonus must be positive");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 30, -1, -30, 0.5))
+                .withMessageContaining("cup target on bonus must not be negative");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 30, 2, 0, 0.5))
+                .withMessageContaining("cup target below penalty must be negative");
+    }
+
+    @Test
+    void anInLineCupObjectiveWorthZeroIsAccepted() {
+        MilestoneProfile milestones = new MilestoneProfile(50, 80, 120, -150, 30, 0, -30, 0.5);
+
+        assertThat(milestones.cupTargetOnTenths()).isZero();
+    }
+
+    @Test
+    void aMinimumReachProbabilityNotFiniteOrOutsideZeroAndOneExcludedIsRejected() {
+        assertMinimumReachProbabilityRejected(0.0);
+        assertMinimumReachProbabilityRejected(1.0);
+        assertMinimumReachProbabilityRejected(-0.1);
+        assertMinimumReachProbabilityRejected(1.5);
+        assertMinimumReachProbabilityRejected(Double.NaN);
+        assertMinimumReachProbabilityRejected(Double.POSITIVE_INFINITY);
+    }
+
+    private static void assertMinimumReachProbabilityRejected(double probability) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 30, 2, -30, probability))
+                .withMessageContaining("cup target minimum reach probability");
+    }
+
+    private static ApprovalScaleProfile scaleWithFloor(int floorTenths) {
+        return new ApprovalScaleProfile(500, 0, 1000, 100, BOUNDS, 6, floorTenths);
+    }
+
+    private static void assertFloorRejected(int floorTenths) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> scaleWithFloor(floorTenths))
+                .withMessageContaining("confirmation floor must be within the scale");
     }
 
     private static void assertScaleRejected(int opening, int minimum, int maximum, int maxDrop, List<Integer> bounds,
             int kept, String message) {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new ApprovalScaleProfile(opening, minimum, maximum, maxDrop, bounds, kept))
+                .isThrownBy(() -> new ApprovalScaleProfile(opening, minimum, maximum, maxDrop, bounds, kept, 350))
                 .withMessageContaining(message);
     }
 
@@ -259,11 +330,10 @@ class ManagementProfileTest {
                 .withMessageContaining(message);
     }
 
-    private static void assertStandingsRejected(int roundsBefore, int roundsToFull, int neutral, int below,
-            int onTarget, int above, String message) {
+    private static void assertStandingsRejected(int roundsBefore, int roundsToFull, int margin, int missed,
+            int reached, String message) {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new StandingsImpactProfile(roundsBefore, roundsToFull, neutral, below, onTarget,
-                        above))
+                .isThrownBy(() -> new StandingsImpactProfile(roundsBefore, roundsToFull, margin, missed, reached))
                 .withMessageContaining(message);
     }
 }

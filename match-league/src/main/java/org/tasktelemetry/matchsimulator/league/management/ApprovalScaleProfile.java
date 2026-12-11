@@ -9,7 +9,8 @@ public record ApprovalScaleProfile(
         int maximumTenths,
         int maxDropPerClosingTenths,
         List<Integer> bandLowerBoundsTenths,
-        int recentChangesKept) {
+        int recentChangesKept,
+        int confirmationFloorTenths) {
 
     public ApprovalScaleProfile {
         Objects.requireNonNull(bandLowerBoundsTenths, "band lower bounds must not be null");
@@ -21,6 +22,7 @@ public record ApprovalScaleProfile(
         requireOpeningWithinScale(openingTenths, minimumTenths, maximumTenths);
         requirePositiveMaxDrop(maxDropPerClosingTenths);
         requireAtLeastOneRecentChangeKept(recentChangesKept);
+        requireConfirmationFloorWithinScale(confirmationFloorTenths, minimumTenths, maximumTenths);
     }
 
     private static void requireNonNegativeMinimum(int minimumTenths) {
@@ -71,6 +73,14 @@ public record ApprovalScaleProfile(
     private static void requireAtLeastOneRecentChangeKept(int recentChangesKept) {
         if (recentChangesKept < 1) {
             throw new IllegalArgumentException("recent changes kept must be at least 1, found " + recentChangesKept);
+        }
+    }
+
+    private static void requireConfirmationFloorWithinScale(
+            int confirmationFloorTenths, int minimumTenths, int maximumTenths) {
+        if (confirmationFloorTenths < minimumTenths || confirmationFloorTenths > maximumTenths) {
+            throw new IllegalArgumentException("confirmation floor must be within the scale, found "
+                    + confirmationFloorTenths);
         }
     }
 }

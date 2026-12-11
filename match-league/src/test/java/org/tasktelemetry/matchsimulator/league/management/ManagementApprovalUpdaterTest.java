@@ -32,6 +32,8 @@ class ManagementApprovalUpdaterTest {
     private static final int PROMOTION_TENTHS = 120;
     private static final int CUP_WON_TENTHS = 80;
     private static final int CUP_FINAL_REACHED_TENTHS = 50;
+    private static final int CUP_TARGET_ON_TENTHS = 2;
+    private static final int CUP_TARGET_BELOW_TENTHS = -30;
 
     private final List<String> alphaFirst = List.of(ALPHA, BRAVO, CHARLIE, DELTA);
     private final List<String> alphaLast = List.of(BRAVO, CHARLIE, DELTA, ALPHA);
@@ -53,7 +55,7 @@ class ManagementApprovalUpdaterTest {
         assertThat(changes.get(0).deltaTenths()).isPositive();
         assertThat(changes.get(1)).isEqualTo(new ApprovalChange(ApprovalReason.WIN_STREAK, 30, List.of("2")));
         assertThat(changes.get(2)).isEqualTo(new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 3,
-                List.of("1", "1")));
+                List.of("1", "2")));
         int total = totalOf(changes);
         assertThat(approval.lastClosingAppliedTenths()).isEqualTo(total);
         assertThat(approval.valueTenths()).isEqualTo(500 + total);
@@ -208,7 +210,7 @@ class ManagementApprovalUpdaterTest {
     }
 
     @Test
-    void aWonFinalGivesOnlyTheCupWonWithNoMatchChange() {
+    void aWonFinalGivesTheCupWonAndTheCupObjectiveWithNoMatchChange() {
         ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
         League league = ManagementSeasons.singleSeriesLeague(ALPHA);
         List<CupTurnResult> turns = List.of(ManagementSeasons.semifinals(ALPHA, BRAVO),
@@ -218,14 +220,16 @@ class ManagementApprovalUpdaterTest {
         ManagementApproval approval = updater.afterCupTurn(season);
 
         ApprovalChange cupWon = new ApprovalChange(ApprovalReason.CUP_WON, CUP_WON_TENTHS, List.of());
-        assertThat(approval.lastClosingChanges()).containsExactly(cupWon);
-        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(CUP_WON_TENTHS);
-        assertThat(approval.valueTenths()).isEqualTo(500 + CUP_WON_TENTHS);
+        ApprovalChange inLine = new ApprovalChange(ApprovalReason.CUP_TARGET_ON, CUP_TARGET_ON_TENTHS,
+                List.of("1", "1"));
+        assertThat(approval.lastClosingChanges()).containsExactly(cupWon, inLine);
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(CUP_WON_TENTHS + CUP_TARGET_ON_TENTHS);
+        assertThat(approval.valueTenths()).isEqualTo(500 + CUP_WON_TENTHS + CUP_TARGET_ON_TENTHS);
         assertThat(approval.winningStreak()).isEqualTo(1);
     }
 
     @Test
-    void aLostFinalGivesNothingButStillCountsForTheStreak() {
+    void aLostFinalGivesOnlyTheCupObjectiveBelowAndStillCountsForTheStreak() {
         ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
         League league = ManagementSeasons.singleSeriesLeague(ALPHA);
         List<CupTurnResult> turns = List.of(ManagementSeasons.semifinals(ALPHA, BRAVO),
@@ -234,10 +238,72 @@ class ManagementApprovalUpdaterTest {
 
         ManagementApproval approval = updater.afterCupTurn(season);
 
-        assertThat(approval.lastClosingChanges()).isEmpty();
-        assertThat(approval.lastClosingAppliedTenths()).isZero();
-        assertThat(approval.valueTenths()).isEqualTo(500);
+        ApprovalChange below = new ApprovalChange(ApprovalReason.CUP_TARGET_BELOW, CUP_TARGET_BELOW_TENTHS,
+                List.of("2", "1"));
+        assertThat(approval.lastClosingChanges()).containsExactly(below);
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(CUP_TARGET_BELOW_TENTHS);
+        assertThat(approval.valueTenths()).isEqualTo(500 + CUP_TARGET_BELOW_TENTHS);
         assertThat(approval.losingStreak()).isEqualTo(1);
+    }
+
+    @Test
+    void aLostFinalGivesTheCupObjectiveBelowFollowedByTheStreak() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval threeLossesInARow = ManagementApproval.opening().withStreaks(0, DEFAULT_STREAK - 1);
+        List<CupTurnResult> turns = List.of(ManagementSeasons.semifinals(ALPHA, BRAVO),
+                ManagementSeasons.cupFinal(ALPHA, BRAVO, BRAVO));
+        Season season = cupSeason(league, 5, turns, threeLossesInARow);
+
+        ManagementApproval approval = updater.afterCupTurn(season);
+
+        assertThat(approval.lastClosingChanges()).extracting(ApprovalChange::reason)
+                .containsExactly(ApprovalReason.CUP_TARGET_BELOW, ApprovalReason.LOSS_STREAK);
+    }
+
+    @Test
+    void theCupObjectiveComesAfterTheMilestoneAndBeforeTheStreak() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval threeWinsInARow = ManagementApproval.opening().withStreaks(DEFAULT_STREAK - 1, 0);
+        List<CupTurnResult> turns = List.of(ManagementSeasons.semifinals(ALPHA, BRAVO),
+                ManagementSeasons.cupFinal(ALPHA, BRAVO, ALPHA));
+        Season season = cupSeason(league, 5, turns, threeWinsInARow);
+
+        ManagementApproval approval = updater.afterCupTurn(season);
+
+        assertThat(approval.lastClosingChanges()).extracting(ApprovalChange::reason)
+                .containsExactly(ApprovalReason.CUP_WON, ApprovalReason.CUP_TARGET_ON, ApprovalReason.WIN_STREAK);
+    }
+
+    @Test
+    void theCupObjectiveComesAfterTheMatchChangeAndBeforeTheStreak() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval threeLossesInARow = ManagementApproval.opening().withStreaks(0, DEFAULT_STREAK - 1);
+        Season season = cupSeason(league, 2, List.of(ManagementSeasons.semifinals(DELTA, BRAVO)),
+                threeLossesInARow);
+
+        ManagementApproval approval = updater.afterCupTurn(season);
+
+        assertThat(approval.lastClosingChanges()).extracting(ApprovalChange::reason)
+                .containsExactly(ApprovalReason.CUP_TIE_LOST, ApprovalReason.CUP_TARGET_BELOW,
+                        ApprovalReason.LOSS_STREAK);
+    }
+
+    @Test
+    void theDropLimitAppliesToTheTotalOfTheClosingIncludingTheCupObjective() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        Season season = cupSeason(league, 2, List.of(ManagementSeasons.semifinals(DELTA, BRAVO)),
+                ManagementApproval.opening());
+
+        ManagementApproval approval = updater.afterCupTurn(season);
+
+        List<ApprovalChange> changes = approval.lastClosingChanges();
+        assertThat(totalOf(changes)).isLessThan(-DEFAULT_DROP_LIMIT);
+        assertThat(approval.lastClosingAppliedTenths()).isEqualTo(-DEFAULT_DROP_LIMIT);
+        assertThat(approval.valueTenths()).isEqualTo(500 - DEFAULT_DROP_LIMIT);
     }
 
     @Test
@@ -250,9 +316,10 @@ class ManagementApprovalUpdaterTest {
         ManagementApproval approval = updater.afterCupTurn(season);
 
         List<ApprovalChange> changes = approval.lastClosingChanges();
-        assertThat(changes).hasSize(1);
+        assertThat(changes).hasSize(2);
         assertThat(changes.getFirst().reason()).isEqualTo(ApprovalReason.CUP_TIE_LOST);
         assertThat(changes.getFirst().arguments()).containsExactly(DELTA);
+        assertThat(changes.getLast().reason()).isEqualTo(ApprovalReason.CUP_TARGET_BELOW);
         assertThat(approval.losingStreak()).isEqualTo(1);
     }
 
@@ -346,7 +413,7 @@ class ManagementApprovalUpdaterTest {
         MatchApprovalRule matchRule = matchRuleOf(profile);
         StandingsApprovalRule standingsRule = standingsRuleOf(profile);
         StreakApprovalRule streakRule = new StreakApprovalRule(profile.streak());
-        MilestoneApprovalRule milestoneRule = new MilestoneApprovalRule(profile.milestones());
+        MilestoneApprovalRule milestoneRule = milestoneRuleOf(profile);
         MovementPlanner planner = new MovementPlanner();
 
         assertThatNullPointerException().isThrownBy(() -> new ManagementApprovalUpdater(profile, null,
@@ -391,8 +458,8 @@ class ManagementApprovalUpdaterTest {
     private ManagementProfile profileWith(int dropLimitTenths, int recentChangesKept, int streakLength) {
         ManagementProfile defaults = ManagementProfile.defaults();
         ApprovalScaleProfile scale = new ApprovalScaleProfile(500, 0, 1000, dropLimitTenths,
-                List.of(200, 400, 600, 800), recentChangesKept);
-        StandingsImpactProfile standings = new StandingsImpactProfile(EARLY_JUDGING_ROUNDS, 1, 1, -10, 3, 8);
+                List.of(200, 400, 600, 800), recentChangesKept, 350);
+        StandingsImpactProfile standings = new StandingsImpactProfile(EARLY_JUDGING_ROUNDS, 1, 1, -10, 3);
         StreakProfile streak = new StreakProfile(streakLength, 30, -30);
         return new ManagementProfile(scale, defaults.matchImpact(), standings, streak, defaults.milestones());
     }
@@ -401,7 +468,7 @@ class ManagementApprovalUpdaterTest {
         MatchApprovalRule matchRule = matchRuleOf(profile);
         StandingsApprovalRule standingsRule = standingsRuleOf(profile);
         StreakApprovalRule streakRule = new StreakApprovalRule(profile.streak());
-        MilestoneApprovalRule milestoneRule = new MilestoneApprovalRule(profile.milestones());
+        MilestoneApprovalRule milestoneRule = milestoneRuleOf(profile);
         MovementPlanner planner = new MovementPlanner();
         return new ManagementApprovalUpdater(profile, matchRule, standingsRule, streakRule, milestoneRule,
                 planner);
@@ -413,9 +480,17 @@ class ManagementApprovalUpdaterTest {
         return new MatchApprovalRule(new SquadStrengthMeter(), expectedResultModel, matchImpact);
     }
 
+    private MilestoneApprovalRule milestoneRuleOf(ManagementProfile profile) {
+        ExpectedResultModel expectedResultModel = new ExpectedResultModel(profile.matchImpact());
+        CupObjectiveRule cupObjectiveRule = new CupObjectiveRule(new SquadStrengthMeter(), expectedResultModel,
+                profile.milestones());
+        return new MilestoneApprovalRule(profile.milestones(), cupObjectiveRule);
+    }
+
     private StandingsApprovalRule standingsRuleOf(ManagementProfile profile) {
-        ExpectedPositionRanker ranker = ExpectedPositionRanker.standard();
+        SeasonObjectiveRule objectiveRule = new SeasonObjectiveRule(ExpectedPositionRanker.standard(),
+                profile.standingsImpact());
         StandingsCalculator calculator = new StandingsCalculator();
-        return new StandingsApprovalRule(ranker, calculator, profile.standingsImpact());
+        return new StandingsApprovalRule(objectiveRule, calculator, profile.standingsImpact());
     }
 }

@@ -16,6 +16,7 @@ import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolver;
 import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.ReplacementPlayerGenerator;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
+import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
@@ -29,6 +30,7 @@ public final class NextSeasonStarter {
     private static final String NEXT_SEASON_STREAM = "next season";
     private static final String CALENDAR_STREAM = "calendar";
 
+    private final ManagementProfile managementProfile = ManagementProfile.defaults();
     private final MovementPlanner movementPlanner;
     private final CalendarBuilder calendarBuilder;
     private final RosterEvolver rosterEvolver;
@@ -69,7 +71,7 @@ public final class NextSeasonStarter {
         List<LeagueGroup> groups = composeGroups(previous, plan, rosters, seed);
         League next = new League(seed, groups, previous.userTeamName());
         int nextSeasonNumber = finished.seasonNumber() + 1;
-        ManagementApproval carriedApproval = finished.managementApproval().carriedToNextSeason();
+        ManagementApproval carriedApproval = finished.managementApproval().carriedToNextSeason(managementProfile);
         Season season = Season.started(next, nextSeasonNumber, carriedApproval);
         return evolutionOf(season, previous, rosters);
     }
