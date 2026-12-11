@@ -574,3 +574,15 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** `CUP_TURNS_TITLE` serve solo al selettore Tabellone/Turni; le otto classi `Cup*` della vista stanno in `league.presentation` piatto, come Squad e Standings, senza sottopackage.
 - **Alternative:** sottopackage `presentation.cup` (circa 10 file e import da spostare, `CupRoundName` compreso).
 - **Dal:** 2026-12-10.
+
+## Partita rapida: rigori
+
+### Panchina durante la serie dei rigori
+- **Oggi:** durante la messa in scena dei rigori il pulsante «Panchina» resta disponibile e, se richiesta, la panchina può aprirsi a metà serie, perché il motore interpella ancora i coach dopo ogni calcio finché la partita non finisce; il pulsante diventa «Partita finita» solo quando il motore termina.
+- **Alternative:** nascondere o disabilitare «Panchina» da `SHOOTOUT_START`; oppure lasciarla (in una serie decisa a rigori la panchina non cambia nulla di utile).
+- **Dal:** 2026-12-11.
+
+### Tabellone durante i rigori
+- **Oggi:** il punteggio nel tabellone resta quello dei tempi giocati (1-1); il punteggio della serie compare solo nelle righe di cronaca e, a fine partita, nel risultato («Ai rigori»).
+- **Alternative:** mostrare anche il punteggio della serie nel tabellone mentre si svolge.
+- **Dal:** 2026-12-11.

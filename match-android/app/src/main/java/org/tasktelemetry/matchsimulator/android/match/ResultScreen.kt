@@ -49,6 +49,7 @@ fun ResultScreen(
     val seedLabel = stringResource(R.string.seed_result_label)
     val seed = result.seed.toString()
     val officialScore = summary.officialScore()
+    val shootoutScore = summary.shootoutScore().orElse(null)
     val seedNotEnough = stringResource(R.string.seed_not_enough)
     val actionText = stringResource(actionLabel)
     val report = remember(summary, request) { reportOf(request, summary) }
@@ -57,6 +58,7 @@ fun ResultScreen(
             SuspendedResult(request, officialScore, fieldScoreLabel, fieldScore)
         } else {
             OfficialResult(request, officialScore, R.string.result_label)
+            shootoutScore?.let { ShootoutResult(it) }
         }
         MatchReport(report, Modifier.weight(1f))
         LabelledValue(seedLabel, seed)
@@ -151,6 +153,18 @@ private fun OfficialResult(request: MatchRequest, score: Score, @StringRes label
         TeamNames(request)
         RetroText(scoreText, style = MaterialTheme.typography.displayMedium)
     }
+}
+
+@Composable
+private fun ShootoutResult(score: Score) {
+    val text = stringResource(R.string.result_shootout, score.home(), score.away())
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        color = MatchTheme.colors.mutedText,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

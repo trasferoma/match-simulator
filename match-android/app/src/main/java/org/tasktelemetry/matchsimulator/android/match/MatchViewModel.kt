@@ -231,7 +231,7 @@ class MatchViewModel(
         control: HumanControl?,
     ): MatchSummary {
         val humanControl = requireNotNull(control) { QUICK_MODE_NEEDS_A_CONTROLLED_TEAM }
-        val listener = ChannelQuickStopListener(steps, decisions)
+        val listener = ChannelQuickStopListener(steps, decisions, config.eventLinePause())
         val dugoutPending = BooleanSupplier { pauseRequest.get() }
         return quickMatchGame.play(home, away, seed, selections, listener, humanControl, dugoutPending)
     }

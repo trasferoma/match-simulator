@@ -6,5 +6,9 @@ public interface QuickStopListener {
 
     void chronicleCaughtUp(QuickChronicle chronicle);
 
+    default void shootoutStepTold(QuickChronicle step) {
+        chronicleCaughtUp(step);
+    }
+
     void matchFinished();
 }

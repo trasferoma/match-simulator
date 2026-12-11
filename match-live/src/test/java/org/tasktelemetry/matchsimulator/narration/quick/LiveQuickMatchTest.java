@@ -71,6 +71,10 @@ class LiveQuickMatchTest {
         assertThat(summary.knockoutOutcome()).isNotNull();
         assertThat(listener.stopReasons()).isEqualTo(stopReasonsOf(observer.deliveries()));
         assertThat(listener.finishedCount()).isEqualTo(1);
+        assertThat(listener.shootoutSteps()).hasSize(countShootoutDeliveries(observer.deliveries()));
+        assertThat(listener.shootoutSteps()).isNotEmpty().allSatisfy(step -> assertThat(step.lines()).isNotEmpty());
+        assertThat(listener.calls()).containsSubsequence(RecordingQuickListener.SHOOTOUT_STEP,
+                RecordingQuickListener.FINISHED);
     }
 
     @Test
@@ -128,6 +132,12 @@ class LiveQuickMatchTest {
             detector.reasonOf(delivery).ifPresent(reasons::add);
         }
         return reasons;
+    }
+
+    private int countShootoutDeliveries(List<List<MatchEvent>> deliveries) {
+        return (int) deliveries.stream()
+                .filter(delivery -> delivery.stream().anyMatch(event -> event.type().isShootout()))
+                .count();
     }
 
     private int countClosingDeliveriesWithAStoppingEvent(List<List<MatchEvent>> deliveries) {

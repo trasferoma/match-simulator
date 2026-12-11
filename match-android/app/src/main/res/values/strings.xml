@@ -45,6 +45,7 @@
 
     <string name="result_label">Risultato</string>
     <string name="official_result_label">Risultato ufficiale (a tavolino)</string>
+    <string name="result_shootout">Ai rigori %1$d - %2$d</string>
     <string name="field_score_label">Punteggio sul campo</string>
     <string name="seed_result_label">Seme</string>
     <string name="seed_not_enough">Con un allenatore umano la partita non si rigioca dal solo seme: dipende anche da quando e cosa ha deciso l\'utente.</string>

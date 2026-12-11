@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
+import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.live.MatchObserver;
@@ -48,6 +49,10 @@ public final class QuickMatchView implements MatchObserver {
     @Override
     public void eventsHappened(List<MatchEvent> newEvents) {
         rememberHappened(newEvents);
+        if (hasShootoutEvent(newEvents)) {
+            tellShootoutStep(newEvents);
+            return;
+        }
         if (!detector.hasStoppingEvent(newEvents)) {
             return;
         }
@@ -74,6 +79,16 @@ public final class QuickMatchView implements MatchObserver {
         happenedEvents.addAll(newEvents);
     }
 
+    private boolean hasShootoutEvent(List<MatchEvent> delivery) {
+        return delivery.stream()
+                .anyMatch(this::isShootoutEvent);
+    }
+
+    private boolean isShootoutEvent(MatchEvent event) {
+        EventType type = event.type();
+        return type.isShootout();
+    }
+
     private Optional<QuickStopReason> findStoppingReason(List<MatchEvent> delivery) {
         return detector.reasonOf(delivery);
     }
@@ -90,6 +105,13 @@ public final class QuickMatchView implements MatchObserver {
         publishHeldBack();
         QuickStop stop = composeStop(reason, delivery);
         listener.stopped(stop);
+    }
+
+    private void tellShootoutStep(List<MatchEvent> delivery) {
+        publishHeldBack();
+        List<List<MatchEvent>> deliveries = List.of(delivery);
+        QuickChronicle step = composeChronicle(deliveries);
+        listener.shootoutStepTold(step);
     }
 
     private void publishHeldBack() {

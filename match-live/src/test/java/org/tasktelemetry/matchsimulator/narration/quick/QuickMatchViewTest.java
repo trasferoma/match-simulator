@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.AWAY_DEFENDER;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.AWAY_FORWARD;
+import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.AWAY_GOALKEEPER;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.HOME_BENCH;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.HOME_FORWARD;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.HOME_MIDFIELDER;
@@ -22,6 +23,7 @@ import org.tasktelemetry.matchsimulator.engine.event.GoalContext;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
+import org.tasktelemetry.matchsimulator.engine.knockout.ShootoutKickOutcome;
 import org.tasktelemetry.matchsimulator.engine.pitch.ZoneRole;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
@@ -237,6 +239,40 @@ class QuickMatchViewTest {
     }
 
     @Test
+    void aShootoutKickIsToldAloneAfterWhatWasHeldBackAndItIsNotAStop() {
+        MatchEvent goal = homeGoal(FIRST_GOAL_SECONDS, GoalContext.TAKES_THE_LEAD);
+        MatchEvent kick = shootoutKick(1, 0, 1);
+        QuickMatchView view = newView(MatchSide.HOME);
+        dugoutPending = true;
+        view.eventsHappened(List.of(goal));
+        dugoutPending = false;
+
+        view.eventsHappened(List.of(kick));
+
+        assertThat(listener.calls()).containsExactly(RecordingQuickListener.CHRONICLE,
+                RecordingQuickListener.SHOOTOUT_STEP);
+        assertThat(listener.chronicles().get(0).lines()).isEqualTo(linesOf(goal));
+        QuickChronicle step = listener.shootoutSteps().get(0);
+        assertThat(step.lines()).isEqualTo(linesOf(kick)).hasSize(1);
+        assertThat(step.view().score()).isEqualTo(new Score(1, 0));
+    }
+
+    @Test
+    void theLastKickWithTheEndOfTheMatchIsOneShootoutStepWithBothLinesBeforeTheEndIsAnnounced() {
+        MatchEvent kick = shootoutKick(3, 2, 5);
+        MatchEvent end = fixture.add(EventType.MATCH_END, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(),
+                EventDetail.none());
+        QuickMatchView view = newView(MatchSide.HOME);
+
+        view.eventsHappened(List.of(kick, end));
+        view.matchFinished();
+
+        assertThat(listener.calls()).containsExactly(RecordingQuickListener.SHOOTOUT_STEP,
+                RecordingQuickListener.FINISHED);
+        assertThat(listener.shootoutSteps().get(0).lines()).isEqualTo(linesOf(kick, end)).hasSize(2);
+    }
+
+    @Test
     void aDeliveryWithoutAStoppingEventHeldDuringTheRequestIsNotInTheChronicleButTheScoreCountsEverything() {
         MatchEvent corner = fixture.add(EventType.CORNER_KICK, MatchSide.HOME, HOME_MIDFIELDER);
         MatchEvent goal = homeGoal(FIRST_GOAL_SECONDS, GoalContext.TAKES_THE_LEAD);
@@ -358,6 +394,12 @@ class QuickMatchViewTest {
 
     private MatchEvent awayGoal(int seconds, GoalContext context) {
         return fixture.addGoal(NarrationEvents.firstHalf(seconds), MatchSide.AWAY, AWAY_FORWARD, context);
+    }
+
+    private MatchEvent shootoutKick(int homeScore, int awayScore, int kickNumber) {
+        Participants taker = Participants.of(HOME_FORWARD, MatchSide.HOME, AWAY_GOALKEEPER, MatchSide.AWAY);
+        EventDetail detail = EventDetail.shootoutKick(ShootoutKickOutcome.SCORED, homeScore, awayScore, kickNumber);
+        return fixture.add(EventType.SHOOTOUT_KICK, MatchSide.HOME, ZoneRole.OPPONENT_BOX, taker, detail);
     }
 
     private MatchEvent injuryReplacement() {

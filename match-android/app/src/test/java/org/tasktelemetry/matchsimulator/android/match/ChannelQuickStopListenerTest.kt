@@ -1,5 +1,6 @@
 package org.tasktelemetry.matchsimulator.android.match
 
+import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
@@ -10,6 +11,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.tasktelemetry.matchsimulator.narration.highlights.HighlightBeat
 import org.tasktelemetry.matchsimulator.narration.quick.QuickChronicle
 import org.tasktelemetry.matchsimulator.narration.quick.QuickDecision
 import org.tasktelemetry.matchsimulator.narration.quick.QuickStop
@@ -19,7 +21,7 @@ class ChannelQuickStopListenerTest {
 
     private val steps = Channel<MatchStep>(Channel.UNLIMITED)
     private val decisions = Channel<QuickDecision>(Channel.UNLIMITED)
-    private val listener = ChannelQuickStopListener(steps, decisions)
+    private val listener = ChannelQuickStopListener(steps, decisions, SHOOTOUT_PAUSE)
     private val engine = Executors.newSingleThreadExecutor()
     private val stop = QuickStop(QuickStopReason.GOAL, "Gol", ScriptedSegments.viewAt(1), listOf("Gol!"))
 
@@ -73,6 +75,19 @@ class ChannelQuickStopListenerTest {
     }
 
     @Test
+    fun aShootoutStepIsSentToTheScreenFollowedByThePauseOfTheEventLines() {
+        val step = QuickChronicle(ScriptedSegments.viewWithScore(1, 1), listOf("Rigore 1-0"))
+
+        listener.shootoutStepTold(step)
+
+        val told = steps.tryReceive().getOrNull()
+        val pause = steps.tryReceive().getOrNull()
+        assertThat(told).isEqualTo(MatchStep.Chronicle(step))
+        assertThat(pause).isEqualTo(MatchStep.Beat(HighlightBeat.Wait(SHOOTOUT_PAUSE)))
+        assertThat(steps.tryReceive().getOrNull()).isNull()
+    }
+
+    @Test
     fun theEndOfTheMatchSendsNothingToTheScreen() {
         listener.matchFinished()
 
@@ -82,5 +97,6 @@ class ChannelQuickStopListenerTest {
     private companion object {
 
         const val SAFETY_TIMEOUT_SECONDS = 10L
+        val SHOOTOUT_PAUSE: Duration = Duration.ofMillis(1500)
     }
 }

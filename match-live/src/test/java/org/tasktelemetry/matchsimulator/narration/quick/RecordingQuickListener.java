@@ -8,12 +8,14 @@ final class RecordingQuickListener implements QuickStopListener {
 
     static final String STOPPED = "stopped";
     static final String CHRONICLE = "chronicle";
+    static final String SHOOTOUT_STEP = "shootoutStep";
     static final String FINISHED = "finished";
 
     private final List<String> calls;
     private final Function<QuickStop, QuickDecision> answer;
     private final List<QuickStop> stops = new ArrayList<>();
     private final List<QuickChronicle> chronicles = new ArrayList<>();
+    private final List<QuickChronicle> shootoutSteps = new ArrayList<>();
 
     RecordingQuickListener() {
         this(new ArrayList<>(), stop -> QuickDecision.CONTINUE);
@@ -38,6 +40,12 @@ final class RecordingQuickListener implements QuickStopListener {
     }
 
     @Override
+    public void shootoutStepTold(QuickChronicle step) {
+        calls.add(SHOOTOUT_STEP);
+        shootoutSteps.add(step);
+    }
+
+    @Override
     public void matchFinished() {
         calls.add(FINISHED);
     }
@@ -52,6 +60,10 @@ final class RecordingQuickListener implements QuickStopListener {
 
     List<QuickChronicle> chronicles() {
         return chronicles;
+    }
+
+    List<QuickChronicle> shootoutSteps() {
+        return shootoutSteps;
     }
 
     List<QuickStopReason> stopReasons() {
