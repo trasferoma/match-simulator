@@ -94,9 +94,7 @@ public final class HighlightsNarrator {
     }
 
     private PitchView viewAt(MatchEvent positionEvent, MatchEvent scoreEvent, NarrationContext context) {
-        Score score = context.scoreAfter(scoreEvent);
-        MatchSetups setups = context.setupsAfter(scoreEvent);
-        return pitchDrawing.view(positionEvent, score, setups);
+        return pitchDrawing.view(positionEvent, scoreEvent, context);
     }
 
     private String drawFieldLine(PitchView view, NarrationContext context) {
@@ -165,9 +163,29 @@ public final class HighlightsNarrator {
             MatchNarration narration, MatchScenes scenes) {
         PitchScene sceneAfter = scenes.after(event);
         NarratedSegment.ReplayMovement movement = movementOf(event);
-        List<NarratedLine> lines = stop.isSilent(event) ? List.of()
-                : tellEvent(event, event, IN_A_CHANCE_STOP, narration);
-        return new NarratedSegment.ReplayStep(sceneAfter, movement, lines);
+        if (stop.isSilent(event)) {
+            return new NarratedSegment.ReplayStep(sceneAfter, movement, List.of());
+        }
+        NarrationContext context = narration.context();
+        PitchView viewAfter = viewAt(event, event, context);
+        PitchView viewShown = event.type() == EventType.GOAL ? viewBeforeGoal(event, context) : viewAfter;
+        List<NarratedLine> lines = tellEventShowing(event, viewShown, viewAfter, IN_A_CHANCE_STOP, narration);
+        if (event.type() != EventType.GOAL) {
+            return new NarratedSegment.ReplayStep(sceneAfter, movement, lines);
+        }
+        NarratedSegment.ScoreUpdate scoreUpdate = scoreUpdateOf(viewAfter, context);
+        return new NarratedSegment.ReplayStep(sceneAfter, movement, lines, scoreUpdate);
+    }
+
+    private PitchView viewBeforeGoal(MatchEvent goal, NarrationContext context) {
+        Score scoreBefore = context.scoreBefore(goal);
+        MatchSetups setups = context.setupsAfter(goal);
+        return pitchDrawing.view(goal, scoreBefore, setups);
+    }
+
+    private NarratedSegment.ScoreUpdate scoreUpdateOf(PitchView viewAfter, NarrationContext context) {
+        String fieldLine = drawFieldLine(viewAfter, context);
+        return new NarratedSegment.ScoreUpdate(fieldLine, viewAfter);
     }
 
     private NarratedSegment.ReplayMovement movementOf(MatchEvent event) {
@@ -198,13 +216,20 @@ public final class HighlightsNarrator {
             MatchNarration narration) {
         NarrationContext context = narration.context();
         PitchView view = viewAt(positionEvent, event, context);
-        String fieldLine = drawFieldLine(view, context);
+        return tellEventShowing(event, view, view, stopContainsChance, narration);
+    }
+
+    private List<NarratedLine> tellEventShowing(MatchEvent event, PitchView eventView, PitchView contextView,
+            boolean stopContainsChance, MatchNarration narration) {
+        NarrationContext context = narration.context();
+        String eventFieldLine = drawFieldLine(eventView, context);
+        String contextFieldLine = drawFieldLine(contextView, context);
         String text = narrator.narrateEventLine(event, context);
         String markedText = narration.markedLine(event, text);
         LinePause pause = pauseOfEventLine(event, stopContainsChance);
         boolean userInjuryGroup = narration.isInInjuryGroup(event);
-        NarratedLine eventLine = new NarratedLine(markedText, pause, fieldLine, view, userInjuryGroup);
-        Optional<NarratedLine> contextLine = tellGoalContext(event, fieldLine, view, context);
+        NarratedLine eventLine = new NarratedLine(markedText, pause, eventFieldLine, eventView, userInjuryGroup);
+        Optional<NarratedLine> contextLine = tellGoalContext(event, contextFieldLine, contextView, context);
         return contextLine
                 .map(goalContext -> List.of(eventLine, goalContext))
                 .orElse(List.of(eventLine));

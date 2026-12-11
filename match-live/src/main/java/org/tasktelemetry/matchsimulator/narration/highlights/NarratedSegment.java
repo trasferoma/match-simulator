@@ -57,13 +57,30 @@ public sealed interface NarratedSegment {
         }
     }
 
-    record ReplayStep(PitchScene scene, ReplayMovement movement, List<NarratedLine> lines) {
+    record ScoreUpdate(String fieldLine, PitchView view) {
+
+        public ScoreUpdate {
+            Objects.requireNonNull(fieldLine, "score update field line must not be null");
+            Objects.requireNonNull(view, "score update view must not be null");
+        }
+    }
+
+    record ReplayStep(PitchScene scene, ReplayMovement movement, List<NarratedLine> lines,
+            ScoreUpdate closingScoreUpdate) {
 
         public ReplayStep {
             Objects.requireNonNull(scene, "replay step scene must not be null");
             Objects.requireNonNull(movement, "replay step movement must not be null");
             Objects.requireNonNull(lines, "replay step lines must not be null");
             lines = List.copyOf(lines);
+        }
+
+        public ReplayStep(PitchScene scene, ReplayMovement movement, List<NarratedLine> lines) {
+            this(scene, movement, lines, null);
+        }
+
+        public boolean hasScoreUpdate() {
+            return closingScoreUpdate != null;
         }
 
         public boolean isNarrated() {

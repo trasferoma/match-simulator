@@ -262,6 +262,35 @@ class PitchDrawingTest {
         assertThat(line).endsWith("(1 - 1)");
     }
 
+    @Test
+    void theViewOfTheEndOfTheMatchAfterTheShootoutKeepsTheFinalShootoutScore() {
+        NarrationEvents fixture = new NarrationEvents();
+        EventDetail detail = EventDetail.shootoutKick(ShootoutKickOutcome.SCORED, 3, 2, 5);
+        fixture.add(EventType.SHOOTOUT_KICK, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(), detail);
+        MatchEvent end = fixture.add(EventType.MATCH_END, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(),
+                EventDetail.none());
+        NarrationContext context = new NarrationContext(fixture.list(), TEAM_NAMES, OPENING_SETUPS);
+
+        PitchView view = drawing.view(end, end, context);
+
+        assertThat(view.inShootout()).isTrue();
+        assertThat(view.shootoutScore()).isEqualTo(new Score(3, 2));
+    }
+
+    @Test
+    void theViewOfTheEndOfAMatchWithoutShootoutCarriesNoShootout() {
+        NarrationEvents fixture = new NarrationEvents();
+        fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(),
+                EventDetail.none());
+        MatchEvent end = fixture.add(EventType.MATCH_END, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(),
+                EventDetail.none());
+        NarrationContext context = new NarrationContext(fixture.list(), TEAM_NAMES, OPENING_SETUPS);
+
+        PitchView view = drawing.view(end, end, context);
+
+        assertThat(view.inShootout()).isFalse();
+    }
+
     private MatchEvent eventWithDetail(EventType type, EventDetail detail) {
         BallPosition ball = new BallPosition(MatchSide.HOME, ZoneRole.MIDFIELD);
         MatchTime time = new MatchTime(MatchPeriod.FIRST_HALF, 600);

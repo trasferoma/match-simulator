@@ -1,5 +1,7 @@
 package org.tasktelemetry.matchsimulator.narration;
 
+import java.util.Optional;
+
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.BallPosition;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
@@ -40,6 +42,14 @@ public final class PitchDrawing {
         String home = teamNames.home() + WORD_SEPARATOR + homeSetup;
         String away = awaySetup + WORD_SEPARATOR + teamNames.away();
         return INDENT + home + WORD_SEPARATOR + field + WORD_SEPARATOR + away + scoreText;
+    }
+
+    public PitchView view(MatchEvent positionEvent, MatchEvent scoreEvent, NarrationContext context) {
+        Score score = context.scoreAfter(scoreEvent);
+        MatchSetups setups = context.setupsAfter(scoreEvent);
+        PitchView view = view(positionEvent, score, setups);
+        Optional<Score> shootoutScore = context.shootoutScoreAtTheEndOf(positionEvent);
+        return shootoutScore.map(view::withShootoutScore).orElse(view);
     }
 
     public PitchView view(MatchEvent event, Score score, MatchSetups setups) {

@@ -25,6 +25,13 @@ public record Score(int home, int away) {
         return goalsOf(side) - goalsOf(side.opposite());
     }
 
+    public Score withoutGoalBy(MatchSide side) {
+        return switch (side) {
+            case HOME -> new Score(home - 1, away);
+            case AWAY -> new Score(home, away - 1);
+        };
+    }
+
     public Score withGoalBy(MatchSide side) {
         return switch (side) {
             case HOME -> new Score(home + 1, away);

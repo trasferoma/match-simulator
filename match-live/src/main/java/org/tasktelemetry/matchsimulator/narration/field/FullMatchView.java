@@ -11,7 +11,6 @@ import java.util.function.Function;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
-import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.live.MatchObserver;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 import org.tasktelemetry.matchsimulator.narration.MatchSetups;
@@ -202,9 +201,7 @@ public final class FullMatchView implements MatchObserver {
     }
 
     private PitchView findViewAfter(MatchEvent event, NarrationContext context) {
-        Score score = context.scoreAfter(event);
-        MatchSetups setups = context.setupsAfter(event);
-        return pitchDrawing.view(event, score, setups);
+        return pitchDrawing.view(event, event, context);
     }
 
     private String drawFieldLine(PitchView view) {

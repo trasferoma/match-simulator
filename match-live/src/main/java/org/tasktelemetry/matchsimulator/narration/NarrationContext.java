@@ -42,6 +42,14 @@ public final class NarrationContext {
         return Objects.requireNonNull(score, "the event must belong to the match: " + event);
     }
 
+    public Score scoreBefore(MatchEvent event) {
+        Score scoreAfter = scoreAfter(event);
+        if (event.type() != EventType.GOAL) {
+            return scoreAfter;
+        }
+        return scoreAfter.withoutGoalBy(event.side());
+    }
+
     public MatchSetups setupsAfter(MatchEvent event) {
         MatchSetups setups = setupsAfterEvent.get(event.order());
         return Objects.requireNonNull(setups, "the event must belong to the match: " + event);

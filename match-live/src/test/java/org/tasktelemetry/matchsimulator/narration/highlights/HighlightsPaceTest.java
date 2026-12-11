@@ -56,6 +56,8 @@ class HighlightsPaceTest {
     private static final TeamSetup SETUP = new TeamSetup(new Deployment(4, 4, 2), PlayStyle.BALANCED);
     private static final PitchView VIEW = new PitchView(2, BallMark.MOVING_RIGHT, Score.goalless(),
             new MatchSetups(SETUP, SETUP), new MatchTime(MatchPeriod.FIRST_HALF, 600));
+    private static final PitchView VIEW_AFTER_GOAL = new PitchView(2, BallMark.MOVING_RIGHT,
+            new Score(1, 0), new MatchSetups(SETUP, SETUP), new MatchTime(MatchPeriod.FIRST_HALF, 600));
 
     private final HighlightsPace pace = new HighlightsPace(configWithPauses());
     private final HighlightsPace replayPace = HighlightsPace.withReplays(configWithPauses(), FIELD_PACE);
@@ -221,6 +223,36 @@ class HighlightsPaceTest {
                 lineShow("goal"), new HighlightBeat.FieldMove(scene(2), MOVE),
                 lineShow("context"), new HighlightBeat.Wait(AFTER_GOAL),
                 new HighlightBeat.FieldHidden());
+    }
+
+    @Test
+    void aGoalStepInAReplayShowsTheNewScoreAfterTheMoveBeforeTheContextLineAndTheAfterGoalPause() {
+        NarratedSegment replay = replay(List.of(), 0, List.of(
+                step(1, NarratedSegment.ReplayMovement.PACED, chanceLine("pass")),
+                goalStep(2, line("goal", LinePause.GOAL_LINE), line("context", LinePause.GOAL_CONTEXT_LINE))),
+                List.of());
+
+        List<HighlightBeat> beats = replayPace.beatsOf(replay);
+
+        assertThat(beats).containsExactly(
+                new HighlightBeat.FieldShown(scene(0)), new HighlightBeat.Wait(OPENING),
+                lineShow("pass"), new HighlightBeat.FieldMove(scene(1), MOVE), new HighlightBeat.Wait(STEP),
+                lineShow("goal"), new HighlightBeat.FieldMove(scene(2), MOVE), scoreUpdateShow(),
+                lineShow("context"), new HighlightBeat.Wait(AFTER_GOAL),
+                new HighlightBeat.FieldHidden());
+    }
+
+    @Test
+    void aGoalStepInAReplayWithoutContextLineStillShowsTheNewScoreAfterTheMove() {
+        NarratedSegment replay = replay(List.of(), 0, List.of(
+                goalStep(1, line("goal", LinePause.GOAL_LINE))), List.of());
+
+        List<HighlightBeat> beats = replayPace.beatsOf(replay);
+
+        assertThat(beats).containsExactly(
+                new HighlightBeat.FieldShown(scene(0)), new HighlightBeat.Wait(OPENING),
+                lineShow("goal"), new HighlightBeat.FieldMove(scene(1), MOVE), scoreUpdateShow(),
+                new HighlightBeat.Wait(AFTER_GOAL), new HighlightBeat.FieldHidden());
     }
 
     @Test
@@ -436,6 +468,16 @@ class HighlightsPaceTest {
     private static NarratedSegment.ReplayStep step(int sceneIndex, NarratedSegment.ReplayMovement movement,
             NarratedLine... lines) {
         return new NarratedSegment.ReplayStep(scene(sceneIndex), movement, List.of(lines));
+    }
+
+    private static NarratedSegment.ReplayStep goalStep(int sceneIndex, NarratedLine... lines) {
+        NarratedSegment.ScoreUpdate scoreUpdate = new NarratedSegment.ScoreUpdate("score field", VIEW_AFTER_GOAL);
+        return new NarratedSegment.ReplayStep(scene(sceneIndex), NarratedSegment.ReplayMovement.PACED,
+                List.of(lines), scoreUpdate);
+    }
+
+    private static HighlightBeat scoreUpdateShow() {
+        return HighlightBeat.Show.field("score field", VIEW_AFTER_GOAL);
     }
 
     private static NarratedLine chanceLine(String text) {

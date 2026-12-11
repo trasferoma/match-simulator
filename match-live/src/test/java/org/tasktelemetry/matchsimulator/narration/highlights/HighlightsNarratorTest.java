@@ -386,6 +386,58 @@ class HighlightsNarratorTest {
     }
 
     @Test
+    void theGoalLineOfAReplayStepCarriesTheScoreBeforeTheGoalAndTheStepCarriesTheScoreAfterIt() {
+        MatchEvent goal = fixture.addGoal(firstHalf(600), MatchSide.HOME, HOME_FORWARD, GoalContext.TAKES_THE_LEAD);
+        fixture.add(EventType.KICK_OFF_AFTER_GOAL, MatchSide.AWAY, ZoneRole.MIDFIELD, Participants.nobody(),
+                EventDetail.none());
+        List<MatchEvent> events = fixture.list();
+        HighlightSegment replay = new HighlightSegment.ReplayStop(events, List.of(), 0, 1);
+
+        List<NarratedSegment> segments = narrator.narrate(List.of(replay), events, TEAM_NAMES, OPENING_SETUPS,
+                scenesOf(events));
+
+        NarratedSegment.ReplayStep goalStep = ((NarratedSegment.ReplayStop) segments.get(0)).steps().get(0);
+        PitchView viewBefore = homeViewAt(4, new Score(0, 0), goal);
+        PitchView viewAfter = homeViewAt(4, new Score(1, 0), goal);
+        assertThat(goalStep.lines()).isNotEmpty()
+                .allSatisfy(line -> assertThat(line.pause()).isIn(LinePause.GOAL_LINE, LinePause.GOAL_CONTEXT_LINE));
+        assertThat(goalStep.lines().get(0).view()).isEqualTo(viewBefore);
+        assertThat(goalStep.lines().get(0).fieldLine()).isEqualTo(drawn(viewBefore));
+        assertThat(goalStep.lines().get(1).view()).isEqualTo(viewAfter);
+        assertThat(goalStep.hasScoreUpdate()).isTrue();
+        assertThat(goalStep.closingScoreUpdate())
+                .isEqualTo(new NarratedSegment.ScoreUpdate(drawn(viewAfter), viewAfter));
+    }
+
+    @Test
+    void aReplayStepThatIsNotAGoalKeepsItsViewAndHasNoScoreUpdate() {
+        fixture.addGoal(firstHalf(600), MatchSide.HOME, HOME_FORWARD, GoalContext.TAKES_THE_LEAD);
+        MatchEvent pass = fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
+        List<MatchEvent> events = fixture.list();
+        HighlightSegment replay = new HighlightSegment.ReplayStop(events, List.of(), 0, 1);
+
+        List<NarratedSegment> segments = narrator.narrate(List.of(replay), events, TEAM_NAMES, OPENING_SETUPS,
+                scenesOf(events));
+
+        NarratedSegment.ReplayStep passStep = ((NarratedSegment.ReplayStop) segments.get(0)).steps().get(1);
+        assertThat(passStep.hasScoreUpdate()).isFalse();
+        assertThat(passStep.lines().get(0).view().score()).isEqualTo(new Score(1, 0));
+        assertThat(passStep.lines().get(0).view().time()).isEqualTo(pass.time());
+    }
+
+    @Test
+    void theGoalLinesOutsideAReplayStepKeepTheScoreAfterTheGoal() {
+        MatchEvent goal = fixture.addGoal(firstHalf(600), MatchSide.HOME, HOME_FORWARD, GoalContext.TAKES_THE_LEAD);
+        List<MatchEvent> events = fixture.list();
+        HighlightSegment stop = new HighlightSegment.Stop(events, true);
+
+        List<NarratedSegment> segments = narrator.narrate(List.of(stop), events, TEAM_NAMES, OPENING_SETUPS);
+
+        assertThat(stopLines(segments, 0)).isNotEmpty().allSatisfy(
+                line -> assertThat(line.view()).isEqualTo(homeViewAt(4, new Score(1, 0), goal)));
+    }
+
+    @Test
     void cardsSubstitutionsAndStateChangesInsideAReplayMoveInstantlyAndTheirLineIsToldAnyway() {
         fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
         fixture.add(EventType.YELLOW_CARD, MatchSide.AWAY, AWAY_DEFENDER);

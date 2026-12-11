@@ -174,6 +174,10 @@ public final class HighlightsPace {
             sequence.next();
             return beats;
         }
+        if (step.hasScoreUpdate()) {
+            HighlightBeat scoreUpdate = showOf(step.closingScoreUpdate());
+            beats.add(scoreUpdate);
+        }
         List<HighlightBeat> afterTheMove = beatsAfterTheMove(lines, pauseAfterEvent, sequence);
         beats.addAll(afterTheMove);
         return beats;
@@ -195,6 +199,10 @@ public final class HighlightsPace {
 
     private HighlightBeat showOf(NarratedLine line) {
         return new HighlightBeat.Show(line.fieldLine(), line.view(), line.text());
+    }
+
+    private HighlightBeat showOf(NarratedSegment.ScoreUpdate update) {
+        return HighlightBeat.Show.field(update.fieldLine(), update.view());
     }
 
     private Duration durationOf(NarratedSegment.ReplayMovement movement) {

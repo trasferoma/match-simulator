@@ -8,7 +8,6 @@ import java.util.function.BooleanSupplier;
 
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
-import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.live.MatchObserver;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 import org.tasktelemetry.matchsimulator.narration.ChronicleMode;
@@ -151,11 +150,7 @@ public final class QuickMatchView implements MatchObserver {
 
     private PitchView findViewAfterTheLastOf(List<MatchEvent> delivery, NarrationContext context) {
         MatchEvent last = lastOf(delivery);
-        Score score = context.scoreAfter(last);
-        MatchSetups setups = context.setupsAfter(last);
-        PitchView view = pitchDrawing.view(last, score, setups);
-        Optional<Score> shootoutScore = context.shootoutScoreAtTheEndOf(last);
-        return shootoutScore.map(view::withShootoutScore).orElse(view);
+        return pitchDrawing.view(last, last, context);
     }
 
     private <T> T lastOf(List<T> items) {
