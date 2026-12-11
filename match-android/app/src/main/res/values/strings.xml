@@ -20,6 +20,7 @@
 
     <string name="match_starting">Preparazione della partita…</string>
     <string name="score">%1$d - %2$d</string>
+    <string name="shootout_score">Rigori %1$d - %2$d</string>
     <string name="defends">difende %1$s</string>
     <string name="ball_moving_right">›</string>
     <string name="ball_moving_left">‹</string>

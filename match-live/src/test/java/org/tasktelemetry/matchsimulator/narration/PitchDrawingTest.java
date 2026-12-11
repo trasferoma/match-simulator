@@ -15,6 +15,7 @@ import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
+import org.tasktelemetry.matchsimulator.engine.knockout.ShootoutKickOutcome;
 import org.tasktelemetry.matchsimulator.engine.pitch.ZoneRole;
 import org.tasktelemetry.matchsimulator.engine.state.MatchPeriod;
 import org.tasktelemetry.matchsimulator.engine.state.PlayPhase;
@@ -217,6 +218,55 @@ class PitchDrawingTest {
         PitchView view = drawing.view(pass, score, OPENING_SETUPS);
 
         assertThat(drawing.draw(view, TEAM_NAMES)).isEqualTo(drawing.draw(pass, TEAM_NAMES, score, OPENING_SETUPS));
+    }
+
+    @Test
+    void theViewOfAShootoutKickCarriesTheShootoutScoreAfterThatKickBesideTheScoreOfThePlayedTime() {
+        EventDetail detail = EventDetail.shootoutKick(ShootoutKickOutcome.SCORED, 3, 2, 5);
+        MatchEvent kick = eventWithDetail(EventType.SHOOTOUT_KICK, detail);
+        Score playedTime = new Score(1, 1);
+
+        PitchView view = drawing.view(kick, playedTime, OPENING_SETUPS);
+
+        assertThat(view.score()).isEqualTo(playedTime);
+        assertThat(view.inShootout()).isTrue();
+        assertThat(view.shootoutScore()).isEqualTo(new Score(3, 2));
+    }
+
+    @Test
+    void theViewOfTheStartOfTheShootoutCarriesAGoallessShootoutScore() {
+        MatchEvent start = eventWithDetail(EventType.SHOOTOUT_START, EventDetail.none());
+
+        PitchView view = drawing.view(start, new Score(1, 1), OPENING_SETUPS);
+
+        assertThat(view.inShootout()).isTrue();
+        assertThat(view.shootoutScore()).isEqualTo(GOALLESS);
+    }
+
+    @Test
+    void theViewOfAnOrdinaryEventCarriesNoShootout() {
+        MatchEvent pass = eventWithBall(EventType.PASS_COMPLETED, MatchSide.HOME, MatchSide.HOME, ZoneRole.MIDFIELD);
+
+        PitchView view = drawing.view(pass, GOALLESS, OPENING_SETUPS);
+
+        assertThat(view.inShootout()).isFalse();
+    }
+
+    @Test
+    void theLineOfAShootoutKickStillShowsOnlyThePlayedTimeScore() {
+        EventDetail detail = EventDetail.shootoutKick(ShootoutKickOutcome.SCORED, 3, 2, 5);
+        MatchEvent kick = eventWithDetail(EventType.SHOOTOUT_KICK, detail);
+
+        String line = drawing.draw(kick, TEAM_NAMES, new Score(1, 1), OPENING_SETUPS);
+
+        assertThat(line).endsWith("(1 - 1)");
+    }
+
+    private MatchEvent eventWithDetail(EventType type, EventDetail detail) {
+        BallPosition ball = new BallPosition(MatchSide.HOME, ZoneRole.MIDFIELD);
+        MatchTime time = new MatchTime(MatchPeriod.FIRST_HALF, 600);
+        return new MatchEvent(1, time, type, MatchSide.HOME, ZoneRole.MIDFIELD, ball, PlayPhase.BUILD_UP,
+                Participants.nobody(), 0, detail);
     }
 
     private MatchEvent eventWithBall(EventType type, MatchSide side, MatchSide possession, ZoneRole zoneRole) {

@@ -33,6 +33,7 @@ import org.tasktelemetry.matchsimulator.narration.NarrationContext;
 import org.tasktelemetry.matchsimulator.narration.NarrationEvents;
 import org.tasktelemetry.matchsimulator.narration.Narrator;
 import org.tasktelemetry.matchsimulator.narration.PitchDrawing;
+import org.tasktelemetry.matchsimulator.narration.PitchView;
 
 class QuickMatchViewTest {
 
@@ -255,6 +256,22 @@ class QuickMatchViewTest {
         QuickChronicle step = listener.shootoutSteps().get(0);
         assertThat(step.lines()).isEqualTo(linesOf(kick)).hasSize(1);
         assertThat(step.view().score()).isEqualTo(new Score(1, 0));
+        assertThat(step.view().inShootout()).isTrue();
+        assertThat(step.view().shootoutScore()).isEqualTo(new Score(1, 0));
+    }
+
+    @Test
+    void theViewOfTheLastKickWithTheEndOfTheMatchKeepsTheFinalShootoutScore() {
+        MatchEvent kick = shootoutKick(3, 2, 5);
+        MatchEvent end = fixture.add(EventType.MATCH_END, MatchSide.HOME, ZoneRole.MIDFIELD, Participants.nobody(),
+                EventDetail.none());
+        QuickMatchView view = newView(MatchSide.HOME);
+
+        view.eventsHappened(List.of(kick, end));
+
+        PitchView stepView = listener.shootoutSteps().get(0).view();
+        assertThat(stepView.inShootout()).isTrue();
+        assertThat(stepView.shootoutScore()).isEqualTo(new Score(3, 2));
     }
 
     @Test

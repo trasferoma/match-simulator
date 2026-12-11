@@ -60,6 +60,21 @@ public final class NarrationContext {
         return previous.flatMap(this::sideAheadInTheShootoutAfter);
     }
 
+    public Optional<Score> shootoutScoreAtTheEndOf(MatchEvent matchEnd) {
+        if (matchEnd.type() != EventType.MATCH_END) {
+            return Optional.empty();
+        }
+        Optional<MatchEvent> previous = previousOf(matchEnd);
+        return previous.flatMap(this::shootoutScoreAfter);
+    }
+
+    private Optional<Score> shootoutScoreAfter(MatchEvent kick) {
+        if (kick.detail() instanceof EventDetail.ShootoutKick detail) {
+            return Optional.of(new Score(detail.homeScore(), detail.awayScore()));
+        }
+        return Optional.empty();
+    }
+
     private Optional<MatchSide> sideAheadInTheShootoutAfter(MatchEvent kick) {
         if (kick.detail() instanceof EventDetail.ShootoutKick detail && detail.homeScore() != detail.awayScore()) {
             MatchSide leading = detail.homeScore() > detail.awayScore() ? MatchSide.HOME : MatchSide.AWAY;

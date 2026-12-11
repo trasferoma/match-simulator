@@ -153,7 +153,9 @@ public final class QuickMatchView implements MatchObserver {
         MatchEvent last = lastOf(delivery);
         Score score = context.scoreAfter(last);
         MatchSetups setups = context.setupsAfter(last);
-        return pitchDrawing.view(last, score, setups);
+        PitchView view = pitchDrawing.view(last, score, setups);
+        Optional<Score> shootoutScore = context.shootoutScoreAtTheEndOf(last);
+        return shootoutScore.map(view::withShootoutScore).orElse(view);
     }
 
     private <T> T lastOf(List<T> items) {

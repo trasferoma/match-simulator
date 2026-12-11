@@ -205,8 +205,18 @@ private fun ScoreAndMinute(pitch: PitchView) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         RetroText(score, style = MaterialTheme.typography.headlineMedium)
+        if (pitch.inShootout()) {
+            ShootoutScore(pitch)
+        }
         Text(minute, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
     }
+}
+
+@Composable
+private fun ShootoutScore(pitch: PitchView) {
+    val shootoutScore = pitch.shootoutScore()
+    val text = stringResource(R.string.shootout_score, shootoutScore.home(), shootoutScore.away())
+    Text(text, style = MaterialTheme.typography.labelMedium)
 }
 
 @Composable

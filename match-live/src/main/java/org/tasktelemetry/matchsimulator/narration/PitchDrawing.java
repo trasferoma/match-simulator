@@ -2,6 +2,8 @@ package org.tasktelemetry.matchsimulator.narration;
 
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.BallPosition;
+import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
+import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -44,7 +46,19 @@ public final class PitchDrawing {
         BallDepiction depiction = BallDepiction.of(event.type());
         int ballColumn = columnOf(event.ball());
         BallMark ballMark = ballMarkOf(event, depiction);
-        return new PitchView(ballColumn, ballMark, score, setups, event.time());
+        PitchView view = new PitchView(ballColumn, ballMark, score, setups, event.time());
+        return withShootoutScoreOf(event, view);
+    }
+
+    private PitchView withShootoutScoreOf(MatchEvent event, PitchView view) {
+        if (event.detail() instanceof EventDetail.ShootoutKick kick) {
+            Score kickScore = new Score(kick.homeScore(), kick.awayScore());
+            return view.withShootoutScore(kickScore);
+        }
+        if (event.type() == EventType.SHOOTOUT_START) {
+            return view.withShootoutScore(Score.goalless());
+        }
+        return view;
     }
 
     private String renderField(int ballColumn, char ballCharacter) {
