@@ -5,8 +5,9 @@ import java.util.Objects;
 
 public record SeasonEvolutionView(
         String title,
-        String stayingTitle,
-        List<EvolvedLine> staying,
+        List<EvolvedGroup> stayingGroups,
+        String unchangedSummary,
+        int maxStars,
         String retiredTitle,
         List<String> retired,
         String arrivedTitle,
@@ -14,24 +15,44 @@ public record SeasonEvolutionView(
 
     public SeasonEvolutionView {
         Objects.requireNonNull(title, "evolution view title must not be null");
-        Objects.requireNonNull(stayingTitle, "evolution view staying title must not be null");
-        Objects.requireNonNull(staying, "evolution view staying lines must not be null");
+        Objects.requireNonNull(stayingGroups, "evolution view staying groups must not be null");
+        Objects.requireNonNull(unchangedSummary, "evolution view unchanged summary must not be null");
         Objects.requireNonNull(retiredTitle, "evolution view retired title must not be null");
         Objects.requireNonNull(retired, "evolution view retired lines must not be null");
         Objects.requireNonNull(arrivedTitle, "evolution view arrived title must not be null");
         Objects.requireNonNull(arrived, "evolution view arrived lines must not be null");
-        staying = List.copyOf(staying);
+        stayingGroups = List.copyOf(stayingGroups);
         retired = List.copyOf(retired);
         arrived = List.copyOf(arrived);
     }
 
-    public record EvolvedLine(String name, String ageText, String averageText, String starsText, String causeText) {
+    public record EvolvedGroup(String title, List<EvolvedLine> lines) {
+
+        public EvolvedGroup {
+            Objects.requireNonNull(title, "evolved group title must not be null");
+            Objects.requireNonNull(lines, "evolved group lines must not be null");
+            lines = List.copyOf(lines);
+        }
+
+        public boolean hasLines() {
+            return !lines.isEmpty();
+        }
+    }
+
+    public record EvolvedLine(
+            String name,
+            String ageText,
+            String averageText,
+            int starsBefore,
+            int starsAfter,
+            StarsTrend starsTrend,
+            String causeText) {
 
         public EvolvedLine {
             Objects.requireNonNull(name, "evolved line name must not be null");
             Objects.requireNonNull(ageText, "evolved line age text must not be null");
             Objects.requireNonNull(averageText, "evolved line average text must not be null");
-            Objects.requireNonNull(starsText, "evolved line stars text must not be null");
+            Objects.requireNonNull(starsTrend, "evolved line stars trend must not be null");
             Objects.requireNonNull(causeText, "evolved line cause text must not be null");
         }
     }

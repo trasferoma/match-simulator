@@ -1,8 +1,10 @@
 package org.tasktelemetry.matchsimulator.league.presentation;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.tasktelemetry.matchsimulator.dugout.RoleWording;
 import org.tasktelemetry.matchsimulator.dugout.Skill;
@@ -46,23 +48,88 @@ public final class SeasonEvolutionPresenter {
     public SeasonEvolutionView viewOf(RosterEvolution evolution) {
         Objects.requireNonNull(evolution, "roster evolution must not be null");
         String title = titleOf(LeagueText.EVOLUTION_TITLE);
-        String stayingTitle = titleOf(LeagueText.EVOLUTION_STAYING_TITLE);
-        List<SeasonEvolutionView.EvolvedLine> staying = describeStaying(evolution);
+        List<EvolutionDelta> deltas = measureDeltas(evolution);
+        List<SeasonEvolutionView.EvolvedGroup> stayingGroups = describeStayingGroups(deltas);
+        String unchangedSummary = describeUnchanged(deltas);
         String retiredTitle = titleOf(LeagueText.EVOLUTION_RETIRED_TITLE);
         List<String> retired = describeRetired(evolution);
         String arrivedTitle = titleOf(LeagueText.EVOLUTION_ARRIVED_TITLE);
         List<SeasonEvolutionView.ArrivedLine> arrived = describeArrived(evolution);
-        return new SeasonEvolutionView(title, stayingTitle, staying, retiredTitle, retired, arrivedTitle, arrived);
+        return new SeasonEvolutionView(title, stayingGroups, unchangedSummary, StarRater.MAX_STARS, retiredTitle,
+                retired, arrivedTitle, arrived);
     }
 
     private String titleOf(LeagueText title) {
         return messages.text(title);
     }
 
-    private List<SeasonEvolutionView.EvolvedLine> describeStaying(RosterEvolution evolution) {
+    private List<EvolutionDelta> measureDeltas(RosterEvolution evolution) {
         return evolution.evolved().stream()
+                .map(this::measureDelta)
+                .toList();
+    }
+
+    private EvolutionDelta measureDelta(PlayerEvolution evolution) {
+        Player before = evolution.before();
+        Player after = evolution.after();
+        int starsBefore = starRater.starsOf(before);
+        int starsAfter = starRater.starsOf(after);
+        int averageBefore = averageOfAllSkills(before);
+        int averageAfter = averageOfAllSkills(after);
+        return new EvolutionDelta(evolution, starsBefore, starsAfter, averageBefore, averageAfter);
+    }
+
+    private List<SeasonEvolutionView.EvolvedGroup> describeStayingGroups(List<EvolutionDelta> deltas) {
+        List<EvolutionDelta> starsGained = selectStarsTrend(deltas, StarsTrend.GAINED);
+        List<EvolutionDelta> starsLost = selectStarsTrend(deltas, StarsTrend.LOST);
+        List<EvolutionDelta> averageOnly = selectAverageChangeOnly(deltas);
+        SeasonEvolutionView.EvolvedGroup gainedGroup =
+                describeGroup(LeagueText.EVOLUTION_STARS_GAINED_TITLE, starsGained);
+        SeasonEvolutionView.EvolvedGroup lostGroup = describeGroup(LeagueText.EVOLUTION_STARS_LOST_TITLE, starsLost);
+        SeasonEvolutionView.EvolvedGroup averageGroup =
+                describeGroup(LeagueText.EVOLUTION_AVERAGE_CHANGED_TITLE, averageOnly);
+        return Stream.of(gainedGroup, lostGroup, averageGroup)
+                .filter(SeasonEvolutionView.EvolvedGroup::hasLines)
+                .toList();
+    }
+
+    private List<EvolutionDelta> selectStarsTrend(List<EvolutionDelta> deltas, StarsTrend trend) {
+        return deltas.stream()
+                .filter(delta -> delta.starsTrend() == trend)
+                .sorted(Comparator.comparingInt(EvolutionDelta::starsMagnitude)
+                        .thenComparingInt(EvolutionDelta::averageMagnitude)
+                        .reversed())
+                .toList();
+    }
+
+    private List<EvolutionDelta> selectAverageChangeOnly(List<EvolutionDelta> deltas) {
+        return deltas.stream()
+                .filter(EvolutionDelta::hasSteadyStars)
+                .filter(EvolutionDelta::hasChangedAverage)
+                .sorted(Comparator.comparingInt(EvolutionDelta::averageDifference).reversed())
+                .toList();
+    }
+
+    private SeasonEvolutionView.EvolvedGroup describeGroup(LeagueText title, List<EvolutionDelta> deltas) {
+        String groupTitle = titleOf(title);
+        List<SeasonEvolutionView.EvolvedLine> lines = deltas.stream()
                 .map(this::describeEvolved)
                 .toList();
+        return new SeasonEvolutionView.EvolvedGroup(groupTitle, lines);
+    }
+
+    private String describeUnchanged(List<EvolutionDelta> deltas) {
+        List<EvolutionDelta> unchanged = deltas.stream()
+                .filter(EvolutionDelta::isUnchanged)
+                .toList();
+        int count = unchanged.size();
+        if (count == 0) {
+            return "";
+        }
+        if (count == 1) {
+            return titleOf(LeagueText.EVOLUTION_UNCHANGED_ONE);
+        }
+        return messages.text(LeagueText.EVOLUTION_UNCHANGED_MANY, count);
     }
 
     private List<String> describeRetired(RosterEvolution evolution) {
@@ -77,14 +144,15 @@ public final class SeasonEvolutionPresenter {
                 .toList();
     }
 
-    private SeasonEvolutionView.EvolvedLine describeEvolved(PlayerEvolution evolution) {
+    private SeasonEvolutionView.EvolvedLine describeEvolved(EvolutionDelta delta) {
+        PlayerEvolution evolution = delta.evolution();
         Player before = evolution.before();
         Player after = evolution.after();
         String ageText = describeAgeChange(before, after);
-        String averageText = describeAverageChange(before, after);
-        String starsText = describeStarsChange(before, after);
+        String averageText = describeAverageChange(delta);
         String causeText = describeCause(evolution);
-        return new SeasonEvolutionView.EvolvedLine(after.name(), ageText, averageText, starsText, causeText);
+        return new SeasonEvolutionView.EvolvedLine(after.name(), ageText, averageText, delta.starsBefore(),
+                delta.starsAfter(), delta.starsTrend(), causeText);
     }
 
     private String describeAgeChange(Player before, Player after) {
@@ -93,18 +161,9 @@ public final class SeasonEvolutionPresenter {
         return messages.text(LeagueText.AGE_CHANGE, ageBefore, ageAfter);
     }
 
-    private String describeAverageChange(Player before, Player after) {
-        int averageBefore = averageOfAllSkills(before);
-        int averageAfter = averageOfAllSkills(after);
-        int difference = averageAfter - averageBefore;
-        String variation = describeVariation(difference);
-        return messages.text(LeagueText.AVERAGE_CHANGE, averageBefore, averageAfter, variation);
-    }
-
-    private String describeStarsChange(Player before, Player after) {
-        int starsBefore = starRater.starsOf(before);
-        int starsAfter = starRater.starsOf(after);
-        return messages.text(LeagueText.STARS_CHANGE, starsBefore, starsAfter);
+    private String describeAverageChange(EvolutionDelta delta) {
+        String variation = describeVariation(delta.averageDifference());
+        return messages.text(LeagueText.AVERAGE_CHANGE, delta.averageBefore(), delta.averageAfter(), variation);
     }
 
     private String describeCause(PlayerEvolution evolution) {

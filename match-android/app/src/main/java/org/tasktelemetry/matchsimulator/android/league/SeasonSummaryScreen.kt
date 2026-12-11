@@ -1,5 +1,6 @@
 package org.tasktelemetry.matchsimulator.android.league
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -22,6 +24,7 @@ import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
 import org.tasktelemetry.matchsimulator.league.presentation.MovementLineView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
+import org.tasktelemetry.matchsimulator.league.presentation.StarsTrend
 
 @Composable
 fun SeasonSummaryScreen(state: LeagueScreenState.SeasonSummary, controls: LeagueControls) {
@@ -71,24 +74,56 @@ private fun EvolutionSection(evolution: SeasonEvolutionView?) {
 
 @Composable
 private fun EvolvedLines(evolution: SeasonEvolutionView) {
-    if (evolution.staying().isEmpty()) {
-        return
-    }
-    SectionTitle(evolution.stayingTitle(), MaterialTheme.typography.titleSmall)
-    evolution.staying().forEach { line -> EvolvedPlayer(line) }
+    evolution.stayingGroups().forEach { group -> EvolvedGroup(group, evolution.maxStars()) }
+    UnchangedSummary(evolution.unchangedSummary())
 }
 
 @Composable
-private fun EvolvedPlayer(line: SeasonEvolutionView.EvolvedLine) {
-    val summary = stringResource(
-        R.string.league_evolution_evolved,
-        line.name(),
-        line.ageText(),
-        line.averageText(),
-        line.starsText(),
-    )
+private fun EvolvedGroup(group: SeasonEvolutionView.EvolvedGroup, maxStars: Int) {
+    SectionTitle(group.title(), MaterialTheme.typography.titleSmall)
+    group.lines().forEach { line -> EvolvedPlayer(line, maxStars) }
+}
+
+@Composable
+private fun EvolvedPlayer(line: SeasonEvolutionView.EvolvedLine, maxStars: Int) {
+    when (line.starsTrend()) {
+        StarsTrend.GAINED ->
+            StarsChangedPlayer(line, maxStars, R.string.league_evolution_stars_gained, MatchTheme.colors.positiveText)
+        StarsTrend.LOST ->
+            StarsChangedPlayer(line, maxStars, R.string.league_evolution_stars_lost, MatchTheme.colors.errorText)
+        StarsTrend.STEADY -> SteadyPlayer(line)
+    }
+}
+
+@Composable
+private fun StarsChangedPlayer(
+    line: SeasonEvolutionView.EvolvedLine,
+    maxStars: Int,
+    @StringRes summaryRes: Int,
+    color: Color,
+) {
+    val starsBefore = starsOf(line.starsBefore(), maxStars)
+    val starsAfter = starsOf(line.starsAfter(), maxStars)
+    val summary = stringResource(summaryRes, line.name(), starsBefore, starsAfter)
+    val detail = stringResource(R.string.league_evolution_detail, line.ageText(), line.averageText())
+    Text(summary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = color)
+    Text(detail, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
+    Text(line.causeText(), style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
+}
+
+@Composable
+private fun SteadyPlayer(line: SeasonEvolutionView.EvolvedLine) {
+    val summary = stringResource(R.string.league_evolution_evolved, line.name(), line.ageText(), line.averageText())
     Text(summary, style = MaterialTheme.typography.bodyMedium)
     Text(line.causeText(), style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
+}
+
+@Composable
+private fun UnchangedSummary(summary: String) {
+    if (summary.isBlank()) {
+        return
+    }
+    Text(summary, style = MaterialTheme.typography.bodyMedium, color = MatchTheme.colors.mutedText)
 }
 
 @Composable

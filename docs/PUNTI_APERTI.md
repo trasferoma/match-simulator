@@ -582,7 +582,24 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Alternative:** nascondere o disabilitare «Panchina» da `SHOOTOUT_START`; oppure lasciarla (in una serie decisa a rigori la panchina non cambia nulla di utile).
 - **Dal:** 2026-12-11.
 
-### Tabellone durante i rigori
-- **Oggi:** il punteggio nel tabellone resta quello dei tempi giocati (1-1); il punteggio della serie compare solo nelle righe di cronaca e, a fine partita, nel risultato («Ai rigori»).
-- **Alternative:** mostrare anche il punteggio della serie nel tabellone mentre si svolge.
+### Salto di layout del tabellone all'inizio dei rigori
+- **Oggi:** la riga «Rigori X - Y» compare al primo calcio e alza la testata di circa 16 dp, una volta sola, solo nelle partite di coppa; non provato sul telefono.
+- **Alternative:** riservare lo spazio fin dall'inizio per le partite a eliminazione (serve sapere dalla richiesta che la partita lo è); oppure mettere la serie sulla riga del minuto («45' · Rigori 3 - 2»), senza cambio di altezza.
+- **Dal:** 2026-12-11.
+
+## Riepilogo di fine campionato: evoluzione della rosa
+
+### Colori di guadagno e perdita scelti a occhio
+- **Oggi:** ▲ di chi guadagna una stella è verde (`positiveText`, nuovo in `MatchColors`) e ▼ di chi la perde è rosso (`errorText`, già esistente), scelti sullo sfondo nero retro senza vedere la schermata sul telefono.
+- **Da decidere:** vedere la schermata sul telefono; poi contrasto e tinte, anche per chi non distingue verde e rosso (oggi lo segnalano anche freccia e titolo di sezione).
+- **Dal:** 2026-12-11.
+
+### Ordine dentro i gruppi a parità di salto
+- **Oggi:** i gruppi «guadagnato» e «perso» una stella sono ordinati per salto di stelle, poi per variazione di media; a parità di entrambi resta l'ordine di rosa. Il gruppo «solo media» è ordinato per variazione di media. Un salto di due o più stelle sta nello stesso gruppo del salto di una, senza un segno in più (per esempio ▲▲).
+- **Alternative:** altro criterio a parità (ruolo, età, stelle di arrivo); un segnale distinto per i salti multipli.
+- **Dal:** 2026-12-11.
+
+### Stelle senza descrizione parlata
+- **Oggi:** le stelle ★/☆ del riepilogo sono disegnate con `starsOf` e non hanno una descrizione per TalkBack; lo stesso vale per rosa, dettaglio giocatore e panchina.
+- **Alternative:** una descrizione semantica comune («da 3 a 4 stelle su 5») con una stringa parametrica e un `semantics` in ogni punto che usa `starsOf`, da fare come lavoro a parte.
 - **Dal:** 2026-12-11.

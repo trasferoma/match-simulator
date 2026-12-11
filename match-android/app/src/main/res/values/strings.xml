@@ -134,7 +134,10 @@
     <string name="ratings_title">Pagelle</string>
     <string name="ratings_back">Indietro</string>
 
-    <string name="league_evolution_evolved">%1$s: %2$s, %3$s, %4$s</string>
+    <string name="league_evolution_evolved">%1$s: %2$s, %3$s</string>
+    <string name="league_evolution_stars_gained">▲ %1$s: %2$s → %3$s</string>
+    <string name="league_evolution_stars_lost">▼ %1$s: %2$s → %3$s</string>
+    <string name="league_evolution_detail">%1$s, %2$s</string>
     <string name="league_evolution_arrived">%1$s (%2$s, %3$s, %4$s)</string>
     <string name="league_evolution_traits">%1$s · %2$s</string>
 </resources>

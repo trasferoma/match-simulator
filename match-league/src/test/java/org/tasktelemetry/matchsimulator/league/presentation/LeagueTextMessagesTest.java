@@ -207,12 +207,15 @@ class LeagueTextMessagesTest {
         assertThat(italian.text(TraitLevel.MEDIUM)).isEqualTo("medio");
         assertThat(italian.text(TraitLevel.HIGH)).isEqualTo("alto");
         assertThat(italian.text(LeagueText.EVOLUTION_TITLE)).isEqualTo("Evoluzione della rosa");
-        assertThat(italian.text(LeagueText.EVOLUTION_STAYING_TITLE)).isEqualTo("Chi resta");
+        assertThat(italian.text(LeagueText.EVOLUTION_STARS_GAINED_TITLE)).isEqualTo("Chi ha guadagnato una stella");
+        assertThat(italian.text(LeagueText.EVOLUTION_STARS_LOST_TITLE)).isEqualTo("Chi ha perso una stella");
+        assertThat(italian.text(LeagueText.EVOLUTION_AVERAGE_CHANGED_TITLE)).isEqualTo("Chi è cambiato nella media");
+        assertThat(italian.text(LeagueText.EVOLUTION_UNCHANGED_ONE)).isEqualTo("Un altro giocatore senza variazioni");
+        assertThat(italian.text(LeagueText.EVOLUTION_UNCHANGED_MANY, 5)).isEqualTo("Altri 5 giocatori senza variazioni");
         assertThat(italian.text(LeagueText.EVOLUTION_RETIRED_TITLE)).isEqualTo("Ritirati");
         assertThat(italian.text(LeagueText.EVOLUTION_ARRIVED_TITLE)).isEqualTo("Nuovi arrivati");
         assertThat(italian.text(LeagueText.AGE_CHANGE, 31, 32)).isEqualTo("età 31 → 32");
         assertThat(italian.text(LeagueText.AVERAGE_CHANGE, 62, 63, "+1")).isEqualTo("media 62 → 63 (+1)");
-        assertThat(italian.text(LeagueText.STARS_CHANGE, 3, 4)).isEqualTo("stelle 3 → 4");
         assertThat(italian.text(LeagueText.CAUSE_LINE, "-1", "0", "0", "+1"))
                 .isEqualTo("età: fisico -1, tecnico 0, esperienza 0; pagelle +1");
         assertThat(italian.text(LeagueText.RETIRED_LINE, "Rossi", "difensore", 35))
