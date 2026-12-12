@@ -338,8 +338,13 @@ class ManagementPresenterTest {
                 change(ApprovalReason.SCORERS_WINNER, 10, "Rossi", "1", "18"),
                 change(ApprovalReason.SCORERS_PODIUM, 10, "Bianchi", "3", "12"),
                 change(ApprovalReason.GOALKEEPERS_WINNER, 10, "Verdi", "1", "72"),
-                change(ApprovalReason.GOALKEEPERS_PODIUM, 10, "Neri", "2", "105"));
-        ManagementApproval approval = new ManagementApproval(640, 0, 0, 210, changes, List.of());
+                change(ApprovalReason.GOALKEEPERS_PODIUM, 10, "Neri", "2", "105"),
+                change(ApprovalReason.WIDE_WIN, 20, "3"),
+                change(ApprovalReason.HEAVY_LOSS, -20, "4"),
+                change(ApprovalReason.WIN_AGAINST_HIGHER_RANKED_OPPONENT, 20, "Parma", "5"),
+                change(ApprovalReason.LOSS_AGAINST_LOWER_RANKED_OPPONENT, -20, "Sassuolo", "6"),
+                change(ApprovalReason.SEASON_OBJECTIVES_FLOOR, 30));
+        ManagementApproval approval = new ManagementApproval(640, 0, 0, 240, changes, List.of());
 
         ManagementView view = presenter.viewOf(seasonWith(approval));
 
@@ -368,8 +373,13 @@ class ManagementPresenterTest {
                 "Capocannoniere: Rossi (18 gol): +1,0",
                 "Podio dei cannonieri: Bianchi, 3° posto (12 gol): +1,0",
                 "Miglior portiere: Verdi (0,72 gol subiti ogni 90 minuti): +1,0",
-                "Podio dei portieri: Neri, 2° posto (1,05 gol subiti ogni 90 minuti): +1,0");
-        assertThat(view.lastClosingTitle()).isEqualTo("Ultime variazioni: +21,0 in totale");
+                "Podio dei portieri: Neri, 2° posto (1,05 gol subiti ogni 90 minuti): +1,0",
+                "Vittoria con 3 gol di scarto: +2,0",
+                "Sconfitta con 4 gol di scarto: -2,0",
+                "Vittoria contro Parma, 5 posizioni più in alto prima della partita: +2,0",
+                "Sconfitta contro Sassuolo, 6 posizioni più in basso prima della partita: -2,0",
+                "Obiettivi stagionali: gradimento finale rialzato: +3,0");
+        assertThat(view.lastClosingTitle()).isEqualTo("Ultime variazioni: +24,0 in totale");
     }
 
     @Test

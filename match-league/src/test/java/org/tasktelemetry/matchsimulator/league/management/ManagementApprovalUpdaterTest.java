@@ -17,10 +17,20 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
+import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.calendar.CalendarBuilder;
 import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
+import org.tasktelemetry.matchsimulator.league.model.Cup;
+import org.tasktelemetry.matchsimulator.league.model.CupDecision;
+import org.tasktelemetry.matchsimulator.league.model.CupSchedule;
+import org.tasktelemetry.matchsimulator.league.model.CupTie;
+import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
@@ -43,6 +53,117 @@ class ManagementApprovalUpdaterTest {
 
     private final List<String> alphaFirst = List.of(ALPHA, BRAVO, CHARLIE, DELTA);
     private final List<String> alphaLast = List.of(BRAVO, CHARLIE, DELTA, ALPHA);
+
+    @Test
+    void aWideWinAgainstTheLeaderAndAHeavyLossAgainstTheLastTeamBothCombineTheirChanges() {
+        List<String> ranking = ManagementSeasons.twoSeriesTableInRatingOrder().subList(0, 6);
+        String leader = ranking.getFirst();
+        String last = ranking.getLast();
+        Season resultForUnderdog = wideWinForTheBottomTeam(ranking, last);
+        Season resultForFavorite = wideWinForTheBottomTeam(ranking, leader);
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+
+        ManagementApproval underdogApproval = updater.afterRound(resultForUnderdog);
+        ManagementApproval favoriteApproval = updater.afterRound(resultForFavorite);
+
+        assertThat(underdogApproval.lastClosingChanges()).containsSubsequence(
+                new ApprovalChange(ApprovalReason.WIDE_WIN, 20, List.of("3")),
+                new ApprovalChange(ApprovalReason.WIN_AGAINST_HIGHER_RANKED_OPPONENT, 20, List.of(leader, "5")));
+        assertThat(favoriteApproval.lastClosingChanges()).containsSubsequence(
+                new ApprovalChange(ApprovalReason.HEAVY_LOSS, -20, List.of("3")),
+                new ApprovalChange(ApprovalReason.LOSS_AGAINST_LOWER_RANKED_OPPONENT, -20, List.of(last, "5")));
+    }
+
+    @Test
+    void actualGoalsAffectTheCupFinalButShootoutGoalsDoNotCountTowardsTheMargin() {
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        CupTurnResult semifinals = ManagementSeasons.semifinals(ALPHA, BRAVO);
+        CupTie wideWin = new CupTie(BRAVO, ALPHA, 1, 4, 0, 0, ALPHA, CupDecision.FULL_TIME);
+        CupTie shootoutWin = new CupTie(BRAVO, ALPHA, 0, 0, 0, 3, ALPHA, CupDecision.PENALTIES);
+        CupTurnResult wideFinal = new CupTurnResult(2, List.of(wideWin), List.of());
+        CupTurnResult tiedFinal = new CupTurnResult(2, List.of(shootoutWin), List.of());
+        ManagementApproval opening = ManagementApproval.opening();
+        Season wide = cupSeason(league, 5, List.of(semifinals, wideFinal), opening);
+        Season tied = cupSeason(league, 5, List.of(semifinals, tiedFinal), opening);
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+
+        ManagementApproval wideApproval = updater.afterCupTurn(wide);
+        ManagementApproval tiedApproval = updater.afterCupTurn(tied);
+
+        assertThat(wideApproval.lastClosingChanges())
+                .contains(new ApprovalChange(ApprovalReason.WIDE_WIN, 20, List.of("3")));
+        assertThat(tiedApproval.lastClosingChanges()).extracting(ApprovalChange::reason)
+                .doesNotContain(ApprovalReason.WIDE_WIN, ApprovalReason.HEAVY_LOSS);
+    }
+
+    @Test
+    void cupUpsetsUseTheStandingsOnlyAfterFiveRoundsAndWithinTheSameGroup() {
+        List<String> allTeams = ManagementSeasons.twoSeriesTableInRatingOrder();
+        List<String> ranking = allTeams.subList(0, 6);
+        String leader = ranking.getFirst();
+        String underdog = ranking.getLast();
+        League sameGroup = rankedSingleGroup(ranking, underdog);
+        CupTie upset = new CupTie(leader, underdog, 0, 1, 0, 0, underdog, CupDecision.FULL_TIME);
+        Season afterFive = withFirstCupTurn(sameGroup, ranking, upset, 5);
+        Season afterFour = withFirstCupTurn(sameGroup, ranking, upset, 4);
+        League differentGroups = ManagementSeasons.twoSeriesLeague(underdog);
+        Season intergroup = withFirstCupTurn(differentGroups, allTeams, upset, 5);
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+
+        assertThat(updater.afterCupTurn(afterFive).lastClosingChanges())
+                .contains(new ApprovalChange(ApprovalReason.WIN_AGAINST_HIGHER_RANKED_OPPONENT, 20,
+                        List.of(leader, "5")));
+        assertThat(updater.afterCupTurn(afterFour).lastClosingChanges()).extracting(ApprovalChange::reason)
+                .doesNotContain(ApprovalReason.WIN_AGAINST_HIGHER_RANKED_OPPONENT);
+        assertThat(updater.afterCupTurn(intergroup).lastClosingChanges()).extracting(ApprovalChange::reason)
+                .doesNotContain(ApprovalReason.WIN_AGAINST_HIGHER_RANKED_OPPONENT);
+    }
+
+    @Test
+    void seasonClosingRaisesApprovalAccordingToTheObjectivesReached() {
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval low = new ManagementApproval(30, 0, 0, 0, List.of(), List.of());
+        CupTurnResult semifinals = ManagementSeasons.semifinals(ALPHA, BRAVO);
+        CupTurnResult wonFinal = ManagementSeasons.cupFinal(ALPHA, BRAVO, ALPHA);
+        CupTurnResult lostFinal = ManagementSeasons.cupFinal(ALPHA, BRAVO, BRAVO);
+        Season noCup = roundsSeason(league, ROUNDS_OF_THE_SEASON, alphaFirst, low);
+        Season bothObjectives = cupSeason(league, ROUNDS_OF_THE_SEASON, List.of(semifinals, wonFinal), low);
+        Season onlyLeagueObjective = cupSeason(league, ROUNDS_OF_THE_SEASON, List.of(semifinals, lostFinal), low);
+        Season onlyCupObjective = ManagementSeasons.afterRoundsAndCupTurns(league, ROUNDS_OF_THE_SEASON,
+                alphaLast, List.of(semifinals, wonFinal));
+        onlyCupObjective.recordManagementApproval(low);
+        Season beforeSeasonEnd = roundsSeason(league, ROUNDS_OF_THE_SEASON - 1, alphaFirst, low);
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+
+        assertThat(updater.afterRound(noCup).valueTenths()).isEqualTo(450);
+        assertThat(updater.afterRound(bothObjectives).valueTenths()).isEqualTo(450);
+        ManagementApproval leagueObjectiveApproval = updater.afterRound(onlyLeagueObjective);
+        assertThat(leagueObjectiveApproval.valueTenths()).isEqualTo(250);
+        assertThat(leagueObjectiveApproval.lastClosingChanges().getLast().reason())
+                .isEqualTo(ApprovalReason.SEASON_OBJECTIVES_FLOOR);
+        assertThat(updater.afterRound(onlyCupObjective).valueTenths()).isLessThan(250);
+        assertThat(updater.afterRound(beforeSeasonEnd).valueTenths()).isLessThan(250);
+    }
+
+    @Test
+    void theObjectiveIncreaseUsesOnlyTheRemainingRoomOnTheApprovalScale() {
+        ManagementProfile defaults = ManagementProfile.defaults();
+        ApprovalScaleProfile scale = new ApprovalScaleProfile(300, 0, 400, 100,
+                List.of(80, 160, 240, 320), 6, 350);
+        ManagementProfile profile = new ManagementProfile(scale, defaults.matchImpact(), defaults.standingsImpact(),
+                defaults.streak(), defaults.milestones());
+        ManagementApprovalUpdater updater = updaterWith(profile);
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        ManagementApproval starting = ManagementApproval.opening(profile);
+        Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, alphaFirst, starting);
+
+        ManagementApproval approval = updater.afterRound(season);
+
+        assertThat(approval.valueTenths()).isEqualTo(400);
+        assertThat(approval.lastClosingChanges().getLast().reason())
+                .isEqualTo(ApprovalReason.SEASON_OBJECTIVES_FLOOR);
+        assertThat(totalOf(approval.lastClosingChanges())).isEqualTo(approval.lastClosingAppliedTenths());
+    }
 
     @Test
     void afterARoundItGathersMatchStreakAndStandingsAndKeepsThemAllWithTheTotal() {
@@ -141,8 +262,9 @@ class ManagementApprovalUpdaterTest {
         ManagementApprovalUpdater updater = updaterWith(profileWith(dropLimit, DEFAULT_RECENT_CHANGES_KEPT,
                 DEFAULT_STREAK));
         League league = ManagementSeasons.twoSeriesLeague(DELTA);
+        ManagementApproval starting = new ManagementApproval(700, 0, 0, 0, List.of(), List.of());
         Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, ManagementSeasons.twoSeriesTableInRatingOrder(),
-                ManagementApproval.opening());
+                starting);
 
         ManagementApproval approval = updater.afterRound(season);
 
@@ -153,7 +275,7 @@ class ManagementApprovalUpdaterTest {
         assertThat(totalOf(roundChanges)).isLessThan(-dropLimit);
         int expectedApplied = -dropLimit + RELEGATION_TENTHS;
         assertThat(approval.lastClosingAppliedTenths()).isEqualTo(expectedApplied);
-        assertThat(approval.valueTenths()).isEqualTo(500 + expectedApplied);
+        assertThat(approval.valueTenths()).isEqualTo(starting.valueTenths() + expectedApplied);
     }
 
     @Test
@@ -438,8 +560,9 @@ class ManagementApprovalUpdaterTest {
         ManagementApprovalUpdater updater = updaterWith(profileWith(dropLimit, DEFAULT_RECENT_CHANGES_KEPT,
                 DEFAULT_STREAK));
         League league = ManagementSeasons.twoSeriesLeague(DELTA);
+        ManagementApproval starting = new ManagementApproval(700, 0, 0, 0, List.of(), List.of());
         Season season = roundsSeason(league, ROUNDS_OF_THE_SEASON, ManagementSeasons.twoSeriesTableInRatingOrder(),
-                ManagementApproval.opening());
+                starting);
         recordLeaders(season, DELTA, ALPHA, BRAVO);
 
         ManagementApproval approval = updater.afterRound(season);
@@ -450,7 +573,7 @@ class ManagementApprovalUpdaterTest {
                         ApprovalReason.GOALKEEPERS_WINNER);
         int expectedApplied = -dropLimit + RELEGATION_TENTHS + 20 + 20;
         assertThat(approval.lastClosingAppliedTenths()).isEqualTo(expectedApplied);
-        assertThat(approval.valueTenths()).isEqualTo(500 + expectedApplied);
+        assertThat(approval.valueTenths()).isEqualTo(starting.valueTenths() + expectedApplied);
     }
 
     @Test
@@ -551,6 +674,71 @@ class ManagementApprovalUpdaterTest {
     private Season roundsSeason(League league, int closedRounds, List<String> table, ManagementApproval approval) {
         Season season = ManagementSeasons.afterRounds(league, closedRounds, table);
         return ManagementSeasons.withApproval(season, approval);
+    }
+
+    private Season wideWinForTheBottomTeam(List<String> ranking, String userTeam) {
+        League league = rankedSingleGroup(ranking, userTeam);
+        SeasonCalendar calendar = league.groups().getFirst().calendar();
+        String leader = ranking.getFirst();
+        String last = ranking.getLast();
+        int firstLegRounds = ranking.size() - 1;
+        int secondMeeting = firstLegRounds + 1;
+        while (calendar.fixturesOf(secondMeeting).stream()
+                .noneMatch(fixture -> isBetween(fixture.home(), fixture.away(), leader, last))) {
+            secondMeeting++;
+        }
+        Season baseline = ManagementSeasons.afterRounds(league, secondMeeting, ranking);
+        List<List<MatchResult>> rounds = new ArrayList<>(baseline.closedResults());
+        List<MatchResult> finalRound = rounds.getLast().stream()
+                .map(result -> withUnderdogWin(result, leader, last))
+                .toList();
+        rounds.set(rounds.size() - 1, finalRound);
+        return new Season(league, rounds);
+    }
+
+    private League rankedSingleGroup(List<String> ranking, String userTeam) {
+        League sourceLeague = ManagementSeasons.twoSeriesLeague(userTeam);
+        List<LeagueTeam> teams = ranking.stream()
+                .map(sourceLeague::teamNamed)
+                .toList();
+        long seed = sourceLeague.seed();
+        SeasonCalendar calendar = new CalendarBuilder().build(ranking, seed);
+        LeagueGroup group = new LeagueGroup("A", 1, teams, calendar);
+        return new League(seed, List.of(group), userTeam);
+    }
+
+    private Season withFirstCupTurn(League league, List<String> ranking, CupTie userTie, int closedRounds) {
+        List<String> otherTeams = ranking.stream()
+                .filter(team -> !team.equals(userTie.home()) && !team.equals(userTie.away()))
+                .toList();
+        int byesCount = 8 - ranking.size();
+        List<String> byes = otherTeams.subList(0, byesCount);
+        List<CupTie> ties = new ArrayList<>();
+        ties.add(userTie);
+        for (int index = byesCount; index < otherTeams.size(); index += 2) {
+            String home = otherTeams.get(index);
+            String away = otherTeams.get(index + 1);
+            ties.add(new CupTie(home, away, 1, 0, 0, 0, home, CupDecision.FULL_TIME));
+        }
+        CupTurnResult firstTurn = new CupTurnResult(1, ties, byes);
+        CupSchedule schedule = new CupSchedule(List.of(closedRounds, closedRounds + 1, closedRounds + 2));
+        Cup cup = new Cup(schedule, List.of(firstTurn));
+        Season beforeCup = ManagementSeasons.afterRounds(league, closedRounds, ranking);
+        return new Season(league, beforeCup.closedResults(), Absences.none(), cup);
+    }
+
+    private boolean isBetween(String home, String away, String leader, String last) {
+        return (home.equals(leader) && away.equals(last)) || (home.equals(last) && away.equals(leader));
+    }
+
+    private MatchResult withUnderdogWin(MatchResult result, String leader, String last) {
+        if (!isBetween(result.home(), result.away(), leader, last)) {
+            return result;
+        }
+        boolean lastAtHome = result.home().equals(last);
+        int homeGoals = lastAtHome ? 3 : 0;
+        int awayGoals = lastAtHome ? 0 : 3;
+        return new MatchResult(result.round(), result.home(), result.away(), homeGoals, awayGoals);
     }
 
     private Season cupSeason(League league, int closedRounds, List<CupTurnResult> turns,

@@ -66,6 +66,32 @@ public final class MatchApprovalRule {
         return userGoals == opponentGoals ? MatchOutcome.DRAWN : MatchOutcome.LOST;
     }
 
+    Optional<ApprovalChange> ofGoalMargin(MatchResult result, String userTeam) {
+        int scored = userGoalsOf(result, userTeam);
+        int conceded = opponentGoalsOf(result, userTeam);
+        return ofGoalMargin(scored - conceded);
+    }
+
+    Optional<ApprovalChange> ofGoalMargin(CupTie tie, String userTeam) {
+        int homeMargin = tie.homeGoals() - tie.awayGoals();
+        int userMargin = tie.home().equals(userTeam) ? homeMargin : -homeMargin;
+        return ofGoalMargin(userMargin);
+    }
+
+    private Optional<ApprovalChange> ofGoalMargin(int userMargin) {
+        int margin = Math.abs(userMargin);
+        if (margin < ManagementProfile.GOAL_MARGIN_THRESHOLD) {
+            return Optional.empty();
+        }
+        boolean won = userMargin > 0;
+        ApprovalReason reason = won ? ApprovalReason.WIDE_WIN : ApprovalReason.HEAVY_LOSS;
+        int impact = ManagementProfile.GOAL_MARGIN_IMPACT_TENTHS;
+        int delta = won ? impact : -impact;
+        String marginText = Integer.toString(margin);
+        List<String> arguments = List.of(marginText);
+        return changeOf(reason, delta, arguments);
+    }
+
     public MatchOutcome outcomeOf(CupTie tie, String userTeam) {
         Objects.requireNonNull(tie, "cup tie must not be null");
         requireUserPlays(tie.home(), tie.away(), userTeam);

@@ -29,8 +29,19 @@ public final class StandingsCalculator {
     public Standings calculate(Season season, LeagueGroup group) {
         Objects.requireNonNull(season, "season must not be null");
         List<MatchResult> results = season.resultsOf(group);
-        List<StandingsRow> unranked = buildRowsInGroupOrder(group, results);
         long seed = season.league().seed();
+        return calculate(group, results, seed);
+    }
+
+    public Standings calculateThroughRound(Season season, LeagueGroup group, int throughRound) {
+        Objects.requireNonNull(season, "season must not be null");
+        List<MatchResult> results = season.resultsOf(group, throughRound);
+        long seed = season.league().seed();
+        return calculate(group, results, seed);
+    }
+
+    private Standings calculate(LeagueGroup group, List<MatchResult> results, long seed) {
+        List<StandingsRow> unranked = buildRowsInGroupOrder(group, results);
         List<StandingsRow> ordered = tieBreaker.order(unranked, seed);
         List<StandingsRow> ranked = assignPositions(ordered);
         return new Standings(ranked);

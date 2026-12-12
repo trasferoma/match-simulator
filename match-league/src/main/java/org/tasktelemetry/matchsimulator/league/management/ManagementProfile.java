@@ -11,6 +11,14 @@ public record ManagementProfile(
         MilestoneProfile milestones,
         LeadersImpactProfile leadersImpact) {
 
+    static final int GOAL_MARGIN_THRESHOLD = 3;
+    static final int GOAL_MARGIN_IMPACT_TENTHS = 20;
+    static final int STANDINGS_SURPRISE_MIN_ROUNDS = 5;
+    static final int STANDINGS_SURPRISE_MIN_POSITIONS = 5;
+    static final int STANDINGS_SURPRISE_IMPACT_TENTHS = 20;
+    static final int LEAGUE_OBJECTIVE_FLOOR_TENTHS = 250;
+    static final int ALL_OBJECTIVES_FLOOR_TENTHS = 450;
+
     public ManagementProfile {
         Objects.requireNonNull(scale, "approval scale must not be null");
         Objects.requireNonNull(matchImpact, "match impact must not be null");

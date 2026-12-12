@@ -210,10 +210,21 @@ public final class Season {
     }
 
     public List<MatchResult> resultsOf(LeagueGroup group) {
+        int roundCount = closedRoundCount();
+        return resultsOf(group, roundCount);
+    }
+
+    public List<MatchResult> resultsOf(LeagueGroup group, int throughRound) {
         Objects.requireNonNull(group, "group must not be null");
         requireGroupOfTheSeason(group);
+        int roundCount = closedRoundCount();
+        if (throughRound < 0 || throughRound > roundCount) {
+            throw new IllegalArgumentException("standings round must be between 0 and " + roundCount
+                    + ", found " + throughRound);
+        }
         List<String> teamNames = group.teamNames();
         return closedRounds.stream()
+                .limit(throughRound)
                 .flatMap(List::stream)
                 .filter(result -> teamNames.contains(result.home()))
                 .toList();

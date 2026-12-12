@@ -86,7 +86,7 @@ public final class ManagementApprovalUpdater {
         MatchResult userResult = userResultOfLastRound(season, userTeam);
         MatchOutcome outcome = outcomeOfLeagueMatch(userResult, userTeam);
         StreakStep streakStep = advanceStreak(season, outcome);
-        List<ApprovalChange> changes = collectRoundChanges(season, userResult, streakStep, userTeam);
+        List<ApprovalChange> changes = collectRoundChanges(season, userResult, outcome, streakStep, userTeam);
         ManagementApproval afterClosing = applyClosing(season, changes, streakStep);
         return addSeasonEndChanges(season, afterClosing, userTeam);
     }
@@ -105,30 +105,44 @@ public final class ManagementApprovalUpdater {
             String userTeam) {
         MatchOutcome outcome = outcomeOfCupTie(userTie, userTeam);
         StreakStep streakStep = advanceStreak(season, outcome);
-        List<ApprovalChange> changes = collectCupChanges(season, turn, userTie, streakStep, userTeam);
+        List<ApprovalChange> changes = collectCupChanges(season, turn, userTie, outcome, streakStep, userTeam);
         return applyClosing(season, changes, streakStep);
     }
 
     private List<ApprovalChange> collectRoundChanges(Season season, MatchResult userResult,
-            StreakStep streakStep, String userTeam) {
+            MatchOutcome outcome, StreakStep streakStep, String userTeam) {
         League league = season.league();
         Stream<ApprovalChange> matchChange = matchRule.ofLeagueMatch(league, userResult, userTeam).stream();
+        Stream<ApprovalChange> marginChange = matchRule.ofGoalMargin(userResult, userTeam).stream();
+        String home = userResult.home();
+        String away = userResult.away();
+        String opponent = opponentOf(home, away, userTeam);
+        int previousRounds = season.closedRoundCount() - 1;
+        Stream<ApprovalChange> surpriseChange = standingsRule
+                .ofMatchSurprise(season, userTeam, opponent, outcome, previousRounds).stream();
         Stream<ApprovalChange> streakChanges = streakStep.changes().stream();
         Stream<ApprovalChange> standingsChange = standingsRule.ofStandings(season, userTeam).stream();
-        return Stream.of(matchChange, streakChanges, standingsChange)
+        return Stream.of(matchChange, marginChange, surpriseChange, streakChanges, standingsChange)
                 .flatMap(changes -> changes)
                 .toList();
     }
 
     private List<ApprovalChange> collectCupChanges(Season season, CupTurnResult turn, CupTie userTie,
-            StreakStep streakStep, String userTeam) {
+            MatchOutcome outcome, StreakStep streakStep, String userTeam) {
         Stream<ApprovalChange> tieChange = cupTieChangeOf(season, turn, userTie, userTeam);
+        Stream<ApprovalChange> marginChange = matchRule.ofGoalMargin(userTie, userTeam).stream();
+        String home = userTie.home();
+        String away = userTie.away();
+        String opponent = opponentOf(home, away, userTeam);
+        int previousRounds = season.closedRoundCount();
+        Stream<ApprovalChange> surpriseChange = standingsRule
+                .ofMatchSurprise(season, userTeam, opponent, outcome, previousRounds).stream();
         League league = season.league();
         Cup cup = season.cup();
         Stream<ApprovalChange> milestone = milestoneRule.ofCupTurn(cup, turn, userTeam).stream();
         Stream<ApprovalChange> cupObjective = milestoneRule.ofCupObjective(league, cup, turn, userTie, userTeam).stream();
         Stream<ApprovalChange> streakChanges = streakStep.changes().stream();
-        return Stream.of(tieChange, milestone, cupObjective, streakChanges)
+        return Stream.of(tieChange, marginChange, surpriseChange, milestone, cupObjective, streakChanges)
                 .flatMap(changes -> changes)
                 .toList();
     }
@@ -153,7 +167,32 @@ public final class ManagementApprovalUpdater {
             return approval;
         }
         ManagementApproval afterMilestone = addSeasonEndMilestone(season, approval, userTeam);
-        return addLeadersBonuses(season, afterMilestone, userTeam);
+        ManagementApproval afterLeaders = addLeadersBonuses(season, afterMilestone, userTeam);
+        return applySeasonObjectiveFloor(season, afterLeaders, userTeam);
+    }
+
+    private ManagementApproval applySeasonObjectiveFloor(Season season, ManagementApproval approval, String userTeam) {
+        if (!standingsRule.seasonObjectiveReached(season, userTeam)) {
+            return approval;
+        }
+        int floorTenths = seasonObjectiveFloorOf(season, userTeam);
+        int maximumTenths = profile.scale().maximumTenths();
+        int attainableFloorTenths = Math.min(floorTenths, maximumTenths);
+        int raiseTenths = attainableFloorTenths - approval.valueTenths();
+        if (raiseTenths <= 0) {
+            return approval;
+        }
+        List<String> arguments = List.of();
+        ApprovalChange change = new ApprovalChange(ApprovalReason.SEASON_OBJECTIVES_FLOOR, raiseTenths, arguments);
+        return approval.applyingSeasonEnd(change, profile);
+    }
+
+    private int seasonObjectiveFloorOf(Season season, String userTeam) {
+        League league = season.league();
+        Cup cup = season.cup();
+        boolean cupObjectiveSatisfied = milestoneRule.cupObjectiveSatisfied(league, cup, userTeam);
+        return cupObjectiveSatisfied ? ManagementProfile.ALL_OBJECTIVES_FLOOR_TENTHS
+                : ManagementProfile.LEAGUE_OBJECTIVE_FLOOR_TENTHS;
     }
 
     private ManagementApproval addSeasonEndMilestone(Season season, ManagementApproval approval,
@@ -243,5 +282,9 @@ public final class ManagementApprovalUpdater {
 
     private boolean isPlayedBy(MatchResult result, String team) {
         return result.home().equals(team) || result.away().equals(team);
+    }
+
+    private String opponentOf(String home, String away, String userTeam) {
+        return home.equals(userTeam) ? away : home;
     }
 }

@@ -62,6 +62,20 @@ public final class MilestoneApprovalRule {
         return movement.flatMap(this::changeOfMovement);
     }
 
+    boolean cupObjectiveSatisfied(League league, Cup cup, String userTeam) {
+        Optional<CupObjective> objective = cupObjectiveOf(league, cup, userTeam);
+        if (objective.isEmpty()) {
+            return true;
+        }
+        OptionalInt reachedTurn = cupObjectiveRule.reachedTurnOf(cup, userTeam);
+        if (reachedTurn.isEmpty()) {
+            return false;
+        }
+        CupObjective target = objective.get();
+        int reached = reachedTurn.getAsInt();
+        return target.verdictOf(reached) != ObjectiveVerdict.BELOW;
+    }
+
     private Optional<ApprovalChange> changeOfMovement(TeamMovement movement) {
         List<String> arrivalSeries = List.of(movement.toDivision());
         return switch (movement.kind()) {

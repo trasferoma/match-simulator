@@ -51,6 +51,46 @@ public final class StandingsApprovalRule {
         return Optional.of(change);
     }
 
+    boolean seasonObjectiveReached(Season season, String userTeam) {
+        League league = season.league();
+        SeasonObjective objective = objectiveRule.objectiveOf(league, userTeam);
+        int position = currentPositionOf(season, userTeam);
+        return objective.isReachedBy(position);
+    }
+
+    Optional<ApprovalChange> ofMatchSurprise(Season season, String userTeam, String opponent,
+            MatchOutcome outcome, int previousRounds) {
+        if (previousRounds < ManagementProfile.STANDINGS_SURPRISE_MIN_ROUNDS || outcome == MatchOutcome.DRAWN) {
+            return Optional.empty();
+        }
+        League league = season.league();
+        LeagueGroup group = groupOf(league, userTeam);
+        if (!group.teamNames().contains(opponent)) {
+            return Optional.empty();
+        }
+        Standings previousStandings = standingsCalculator.calculateThroughRound(season, group, previousRounds);
+        int userPosition = positionOf(previousStandings, userTeam);
+        int opponentPosition = positionOf(previousStandings, opponent);
+        int rankGap = userPosition - opponentPosition;
+        return surpriseChange(opponent, outcome, rankGap);
+    }
+
+    private Optional<ApprovalChange> surpriseChange(String opponent, MatchOutcome outcome, int rankGap) {
+        boolean won = outcome == MatchOutcome.WON;
+        int surprisingGap = won ? rankGap : -rankGap;
+        if (surprisingGap < ManagementProfile.STANDINGS_SURPRISE_MIN_POSITIONS) {
+            return Optional.empty();
+        }
+        ApprovalReason reason = won ? ApprovalReason.WIN_AGAINST_HIGHER_RANKED_OPPONENT
+                : ApprovalReason.LOSS_AGAINST_LOWER_RANKED_OPPONENT;
+        int impact = ManagementProfile.STANDINGS_SURPRISE_IMPACT_TENTHS;
+        int delta = won ? impact : -impact;
+        String gapText = Integer.toString(surprisingGap);
+        List<String> arguments = List.of(opponent, gapText);
+        ApprovalChange change = new ApprovalChange(reason, delta, arguments);
+        return Optional.of(change);
+    }
+
     private double influenceAfter(int closedRounds) {
         int roundsOfRamp = closedRounds - profile.roundsBeforeJudging();
         double rampProgress = (double) roundsOfRamp / profile.roundsToFullInfluence();
@@ -58,8 +98,13 @@ public final class StandingsApprovalRule {
     }
 
     private int currentPositionOf(Season season, String userTeam) {
-        LeagueGroup group = groupOf(season.league(), userTeam);
+        League league = season.league();
+        LeagueGroup group = groupOf(league, userTeam);
         Standings standings = standingsCalculator.calculate(season, group);
+        return positionOf(standings, userTeam);
+    }
+
+    private int positionOf(Standings standings, String userTeam) {
         return standings.rows().stream()
                 .filter(row -> row.teamName().equals(userTeam))
                 .mapToInt(StandingsRow::position)
