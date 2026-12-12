@@ -25,7 +25,7 @@ class FeasibleFormationTest {
 
     @Test
     void aRosterWithEnoughPlayersInEverySectorMakesEveryFormationFeasibleInCatalogOrder() {
-        assertThat(labelsFeasibleWith(2, 6, 6, 4)).containsExactly("5-3-2", "4-5-1", "4-4-2", "3-5-2", "4-3-3");
+        assertThat(labelsFeasibleWith(2, 6, 6, 5)).containsExactly("5-3-2", "4-5-1", "4-4-2", "3-5-2", "4-3-3", "4-2-4", "2-3-5", "3-4-3", "5-4-1");
     }
 
     @Test
@@ -45,7 +45,7 @@ class FeasibleFormationTest {
 
     @Test
     void tooFewForwardsExcludeTheFormationsThatNeedThem() {
-        assertThat(labelsFeasibleWith(1, 5, 5, 1)).containsExactly("4-5-1");
+        assertThat(labelsFeasibleWith(1, 5, 5, 1)).containsExactly("4-5-1", "5-4-1");
     }
 
     @Test
@@ -69,9 +69,9 @@ class FeasibleFormationTest {
         assertThatThrownBy(() -> feasible.requireAtLeastOne(players))
                 .isInstanceOfSatisfying(SquadRuleViolation.class, violation -> {
                     assertThat(violation.rule()).isEqualTo(SquadRule.NO_FEASIBLE_FORMATION);
-                    assertThat(violation.getMessage()).contains("5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3");
+                    assertThat(violation.getMessage()).contains("5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1");
                     assertThat(violation.arguments())
-                            .containsExactly(List.of("5-3-2", "4-5-1", "4-4-2", "3-5-2", "4-3-3"));
+                            .containsExactly(List.of("5-3-2", "4-5-1", "4-4-2", "3-5-2", "4-3-3", "4-2-4", "2-3-5", "3-4-3", "5-4-1"));
                 });
     }
 

@@ -40,9 +40,13 @@ class CoachConfigTest {
                 new Formation(4, 5, 1, -1),
                 new Formation(4, 4, 2, 0),
                 new Formation(3, 5, 2, 1),
-                new Formation(4, 3, 3, 2));
+                new Formation(4, 3, 3, 2),
+                new Formation(4, 2, 4, 3),
+                new Formation(2, 3, 5, 4),
+                new Formation(3, 4, 3, 2),
+                new Formation(5, 4, 1, -2));
         assertThat(defaults.formations().formations()).extracting(Formation::label)
-                .containsExactly("5-3-2", "4-5-1", "4-4-2", "3-5-2", "4-3-3");
+                .containsExactly("5-3-2", "4-5-1", "4-4-2", "3-5-2", "4-3-3", "4-2-4", "2-3-5", "3-4-3", "5-4-1");
     }
 
     @Test
@@ -273,11 +277,12 @@ class CoachConfigTest {
 
     @Test
     void theCatalogIsCopiedAndNotModifiable() {
-        List<Formation> formations = new ArrayList<>(defaults.formations().formations());
+        List<Formation> expected = defaults.formations().formations();
+        List<Formation> formations = new ArrayList<>(expected);
         FormationCatalog catalog = new FormationCatalog(formations);
         formations.clear();
 
-        assertThat(catalog.formations()).hasSize(5);
+        assertThat(catalog.formations()).containsExactlyElementsOf(expected);
         assertThatThrownBy(() -> catalog.formations().clear()).isInstanceOf(UnsupportedOperationException.class);
     }
 

@@ -28,7 +28,7 @@ import tools.jackson.databind.node.ObjectNode;
 class TeamFileReaderTest {
 
     private static final String ROLES = "portiere, difensore, centrocampista, attaccante";
-    private static final String CATALOG = "5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3";
+    private static final String CATALOG = "5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1";
     private static final String TACTICAL_READING = "coach.attributes.tacticalReading";
 
     @TempDir

@@ -31,10 +31,10 @@ class TacticalMatchPreparationTest {
     private final LiveMatch liveMatch = new LiveMatch(new MatchEngine(EngineConfig.defaults()));
 
     @Test
-    void thereAreNineVariantsAndTheReferenceAppearsOnlyOnceAndFirst() {
+    void thereAreThirteenVariantsAndTheReferenceAppearsOnlyOnceAndFirst() {
         List<TacticVariant> all = variants.all();
 
-        assertThat(all).hasSize(9).doesNotHaveDuplicates();
+        assertThat(all).hasSize(13).doesNotHaveDuplicates();
         assertThat(all.get(0)).isEqualTo(variants.reference());
         assertThat(variants.reference().style()).isEqualTo(PlayStyle.BALANCED);
         assertThat(variants.reference().formation().label()).isEqualTo("4-4-2");
@@ -66,6 +66,6 @@ class TacticalMatchPreparationTest {
     }
 
     private long playersIn(Team team, Role role) {
-        return team.starters().stream().filter(player -> player.role() == role).count();
+        return team.starters().stream().filter(player -> team.sectorOfStarter(player) == role).count();
     }
 }

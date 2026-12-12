@@ -53,7 +53,7 @@ class ConsoleDugoutTest {
         String formation = sheet.deployment().label();
         assertThat(screen).contains("Panchina di Lilliput Dragons (all. Giorgio Parodi) - 63' - Lilliput Dragons 0-1 Utopia Titans");
         assertThat(screen).contains("modulo " + formation + ", cambi 0 di " + sheet.maximumSubstitutions());
-        assertThat(screen).contains("Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3");
+        assertThat(screen).contains("Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1");
         assertThat(screen).contains("Mosse accettate: nessuna");
     }
 
@@ -245,7 +245,7 @@ class ConsoleDugoutTest {
     @Test
     void aFormationOutsideTheAvailableOnesIsReportedWithTheAvailableOnes() {
         assertReadingProblem("modulo 6-2-2",
-                "il modulo 6-2-2 non è fra quelli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3");
+                "il modulo 6-2-2 non è fra quelli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1");
     }
 
     @Test

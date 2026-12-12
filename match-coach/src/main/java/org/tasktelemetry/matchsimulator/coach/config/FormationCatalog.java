@@ -17,7 +17,13 @@ public record FormationCatalog(List<Formation> formations) {
         Formation fourFourTwo = new Formation(4, 4, 2, 0);
         Formation threeFiveTwo = new Formation(3, 5, 2, 1);
         Formation fourThreeThree = new Formation(4, 3, 3, 2);
-        List<Formation> formations = List.of(fiveThreeTwo, fourFiveOne, fourFourTwo, threeFiveTwo, fourThreeThree);
+        Formation fourTwoFour = new Formation(4, 2, 4, 3);
+        Formation twoThreeFive = new Formation(2, 3, 5, 4);
+        Formation threeFourThree = new Formation(3, 4, 3, 2);
+        Formation fiveFourOne = new Formation(5, 4, 1, -2);
+        List<Formation> formations = List.of(
+                fiveThreeTwo, fourFiveOne, fourFourTwo, threeFiveTwo, fourThreeThree,
+                fourTwoFour, twoThreeFive, threeFourThree, fiveFourOne);
         return new FormationCatalog(formations);
     }
 

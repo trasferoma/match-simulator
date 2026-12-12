@@ -11,7 +11,7 @@ import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 class TacticsBenchTest {
 
-    private static final int VARIANT_COUNT = 9;
+    private static final int VARIANT_COUNT = 13;
 
     private final TacticsConfig fewSamples = new TacticsConfig(4, 68, 42L);
 

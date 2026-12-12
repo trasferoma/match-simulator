@@ -17,23 +17,23 @@ class AvailableFormationsTest {
     void withTenOutfieldPlayersTheFormationsAreThoseOfTheCatalogInItsOrder() {
         List<Deployment> formations = available.forOutfieldPlayers(10);
 
-        assertThat(labels(formations)).containsExactly("5-3-2", "4-5-1", "4-4-2", "3-5-2", "4-3-3");
+        assertThat(labels(formations)).containsExactly("5-3-2", "4-5-1", "4-4-2", "3-5-2", "4-3-3", "4-2-4", "2-3-5", "3-4-3", "5-4-1");
     }
 
     @Test
-    void withNineOutfieldPlayersTheReducedCatalogHasTheNineFormationsInTheOrderOfTheSpecification() {
+    void withNineOutfieldPlayersTheReducedCatalogIsOrderedByDefendersThenMidfielders() {
         List<Deployment> formations = available.forOutfieldPlayers(9);
 
-        assertThat(labels(formations)).containsExactly("5-3-1", "5-2-2", "4-4-1", "4-3-2", "4-2-3", "3-5-1", "3-4-2",
-                "3-3-3", "2-5-2");
+        assertThat(labels(formations)).containsExactly("5-3-1", "5-2-2", "4-4-1", "4-3-2", "4-2-3", "4-1-4",
+                "3-5-1", "3-4-2", "3-3-3", "3-2-4", "2-5-2", "2-4-3", "2-3-4", "2-2-5", "1-3-5");
     }
 
     @Test
     void withEightOutfieldPlayersTwoMenAreTakenOffInEveryWayLeavingAtLeastOneForEverySector() {
         List<Deployment> formations = available.forOutfieldPlayers(8);
 
-        assertThat(labels(formations)).containsExactly("5-2-1", "5-1-2", "4-3-1", "4-2-2", "4-1-3", "3-4-1", "3-3-2",
-                "3-2-3", "2-5-1", "2-4-2", "2-3-3", "1-5-2");
+        assertThat(labels(formations)).containsExactly("5-2-1", "5-1-2", "4-3-1", "4-2-2", "4-1-3", "3-4-1",
+                "3-3-2", "3-2-3", "3-1-4", "2-5-1", "2-4-2", "2-3-3", "2-2-4", "2-1-5", "1-5-2", "1-4-3", "1-3-4", "1-2-5");
     }
 
     @Test

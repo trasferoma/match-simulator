@@ -50,10 +50,10 @@ class LineupPresenterTest {
         LineupView view = presenter.view(emptyDesk);
 
         assertThat(view.formations()).extracting(FormationOptionView::label)
-                .containsExactly("5-3-2", "4-5-1", "4-4-2", "3-5-2", "4-3-3");
+                .containsExactly("5-3-2", "4-5-1", "4-4-2", "3-5-2", "4-3-3", "4-2-4", "2-3-5", "3-4-3", "5-4-1");
         assertThat(view.formations()).extracting(FormationOptionView::selected)
-                .containsExactly(false, false, true, false, false);
-        assertThat(view.formations()).extracting(FormationOptionView::index).containsExactly(0, 1, 2, 3, 4);
+                .containsExactly(false, false, true, false, false, false, false, false, false);
+        assertThat(view.formations()).extracting(FormationOptionView::index).containsExactly(0, 1, 2, 3, 4, 5, 6, 7, 8);
         assertThat(view.buttons()).extracting(LineupButtonView::label)
                 .containsExactly("P 0/1", "D 0/4", "C 0/4", "A 0/2", "R 0/4");
         assertThat(view.buttons()).extracting(LineupButtonView::letter).containsExactly(LineupLetter.values());
@@ -269,7 +269,7 @@ class LineupPresenterTest {
         assertThat(view.buttons().get(1).enabled()).isFalse();
         assertThat(view.buttons().get(2).enabled()).isTrue();
         assertThat(view.formations()).extracting(FormationOptionView::selected)
-                .containsExactly(false, false, false, true, false);
+                .containsExactly(false, false, false, true, false, false, false, false, false);
         assertThat(view.confirmEnabled()).isFalse();
     }
 

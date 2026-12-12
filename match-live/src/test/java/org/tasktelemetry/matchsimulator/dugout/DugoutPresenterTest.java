@@ -40,7 +40,7 @@ class DugoutPresenterTest {
                 .isEqualTo("Panchina di Lilliput Dragons (all. Giorgio Parodi) - 63' - Lilliput Dragons 0-1 Utopia Titans");
         assertThat(view.header().get(1))
                 .endsWith("modulo " + sheet.deployment().label() + ", cambi 0 di " + sheet.maximumSubstitutions());
-        assertThat(view.header().get(2)).isEqualTo("Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3");
+        assertThat(view.header().get(2)).isEqualTo("Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1");
     }
 
     @Test

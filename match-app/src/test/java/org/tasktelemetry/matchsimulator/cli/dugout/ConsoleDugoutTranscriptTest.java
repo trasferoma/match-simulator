@@ -271,7 +271,7 @@ class ConsoleDugoutTranscriptTest {
     private static final String KICK_OFF_SHEET_TOP = """
             Panchina di Lilliput Dragons (all. Giorgio Parodi) - 0' - Lilliput Dragons 0-0 Utopia Titans
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
-            Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
+            Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1
             In campo
              1 Marco Bianchi      in porta (portiere)             ****-  fresco
              2 Luca Ferri         in difesa (difensore)           ****-  fresco
@@ -297,7 +297,7 @@ class ConsoleDugoutTranscriptTest {
     private static final String FULL_SHEET_SESSION = """
             Panchina di Lilliput Dragons (all. Giorgio Parodi) - 63' - Lilliput Dragons 0-1 Utopia Titans
             Gioco offensivo, modulo 3-3-4, cambi 1 di 5
-            Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
+            Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1
             In campo
              1 Marco Bianchi      in porta (portiere)             ****-  fresco
              2 Luca Ferri         in difesa (difensore)           ****-  stanco
@@ -334,7 +334,7 @@ class ConsoleDugoutTranscriptTest {
             > Accettato: gioco offensivo (modulo 4-3-3)
             > Panchina di Lilliput Dragons (all. Giorgio Parodi) - 0' - Lilliput Dragons 0-0 Utopia Titans
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
-            Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
+            Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1
             In campo
              1 Marco Bianchi      in porta (portiere)             ****-  fresco
              3 Paolo Greco        in difesa (difensore)           ****-  fresco
@@ -374,7 +374,7 @@ class ConsoleDugoutTranscriptTest {
             > Accettato: spostamenti: Daniele Costa in difesa (modulo 5-3-2)
             > Panchina di Lilliput Dragons (all. Giorgio Parodi) - 0' - Lilliput Dragons 0-0 Utopia Titans
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
-            Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
+            Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1
             In campo
              1 Marco Bianchi      in porta (portiere)             ****-  fresco
              2 Luca Ferri         in difesa (difensore)           ****-  fresco
@@ -421,7 +421,7 @@ class ConsoleDugoutTranscriptTest {
             > Mosse annullate.
             > Panchina di Lilliput Dragons (all. Giorgio Parodi) - 0' - Lilliput Dragons 0-0 Utopia Titans
             Gioco offensivo, modulo 4-3-3, cambi 0 di 5
-            Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
+            Moduli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1
             In campo
              1 Marco Bianchi      in porta (portiere)             ****-  fresco
              2 Luca Ferri         in difesa (difensore)           ****-  fresco
@@ -467,7 +467,7 @@ class ConsoleDugoutTranscriptTest {
             > il numero 99 non appartiene alla rosa (da 1 a 18)
             > stile sconosciuto "folle", stili ammessi: offensivo, difensivo, equilibrato, possesso, contropiede
             > "quattro" non è un modulo nella forma 4-4-2
-            > il modulo 6-2-2 non è fra quelli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3
+            > il modulo 6-2-2 non è fra quelli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1
             > il modulo 4-3-3 è già quello in campo
             >\s""";
 
