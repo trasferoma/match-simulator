@@ -60,8 +60,8 @@ public final class ReplacementPlayerGenerator {
         String name = drawFreeName(random, takenNames);
         int age = drawAge(random);
         int strength = estimateStrength(remaining);
-        int ageShift = calculateAgeShift(remaining, age);
-        PlayerAttributes attributes = generateAttributes(retired.role(), strength, ageShift, random);
+        int levelShift = calculateLevelShift(remaining, age);
+        PlayerAttributes attributes = generateAttributes(retired.role(), strength, levelShift, random);
         DevelopmentTraits traits = generateTraits(request, name);
         return new Player(name, retired.role(), age, attributes, traits);
     }
@@ -122,6 +122,11 @@ public final class ReplacementPlayerGenerator {
                 .sum();
     }
 
+    private int calculateLevelShift(List<Player> remaining, int age) {
+        int ageShift = calculateAgeShift(remaining, age);
+        return ageShift - profile.levelDiscount();
+    }
+
     private int calculateAgeShift(List<Player> remaining, int age) {
         AgeProfile ageProfile = profile.ageProfile();
         double meanPenalty = meanPenaltyOf(remaining);
@@ -146,25 +151,25 @@ public final class ReplacementPlayerGenerator {
                 .mapToInt(Player::age);
     }
 
-    private PlayerAttributes generateAttributes(Role role, int strength, int ageShift, MatchRandom random) {
+    private PlayerAttributes generateAttributes(Role role, int strength, int levelShift, MatchRandom random) {
         AttributeOffsets offsets = profiles.offsetsOf(role);
-        int passing = rate(strength, offsets.passing(), ageShift, random);
-        int dribbling = rate(strength, offsets.dribbling(), ageShift, random);
-        int shooting = rate(strength, offsets.shooting(), ageShift, random);
-        int tackling = rate(strength, offsets.tackling(), ageShift, random);
-        int positioning = rate(strength, offsets.positioning(), ageShift, random);
-        int pace = rate(strength, offsets.pace(), ageShift, random);
-        int aerial = rate(strength, offsets.aerial(), ageShift, random);
-        int goalkeeping = rate(strength, offsets.goalkeeping(), ageShift, random);
+        int passing = rate(strength, offsets.passing(), levelShift, random);
+        int dribbling = rate(strength, offsets.dribbling(), levelShift, random);
+        int shooting = rate(strength, offsets.shooting(), levelShift, random);
+        int tackling = rate(strength, offsets.tackling(), levelShift, random);
+        int positioning = rate(strength, offsets.positioning(), levelShift, random);
+        int pace = rate(strength, offsets.pace(), levelShift, random);
+        int aerial = rate(strength, offsets.aerial(), levelShift, random);
+        int goalkeeping = rate(strength, offsets.goalkeeping(), levelShift, random);
         int staminaOffset = profiles.staminaOffsetOf(role);
-        int stamina = clipToScale(strength + staminaOffset + ageShift);
+        int stamina = clipToScale(strength + staminaOffset + levelShift);
         return new PlayerAttributes(passing, dribbling, shooting, tackling, positioning, pace, aerial, goalkeeping,
                 stamina);
     }
 
-    private int rate(int strength, int offset, int ageShift, MatchRandom random) {
+    private int rate(int strength, int offset, int levelShift, MatchRandom random) {
         int variation = drawVariation(random);
-        return clipToScale(strength + offset + variation + ageShift);
+        return clipToScale(strength + offset + variation + levelShift);
     }
 
     private int drawVariation(MatchRandom random) {

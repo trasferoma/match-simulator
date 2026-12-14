@@ -22,6 +22,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.generation.DevelopmentTraitsGenerator;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
@@ -55,6 +56,7 @@ import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ClosedRoundEn
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupTieEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupTurnEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.EconomyEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.FixtureEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GoalkeeperEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GroupEntry;
@@ -105,11 +107,14 @@ class SeasonDocumentMapper {
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final CoachConfig coachConfig = CoachConfig.defaults();
     private final DevelopmentTraitsGenerator traitsGenerator = DevelopmentTraitsGenerator.standard();
+    private final OldSaveEconomyOpener oldSaveEconomyOpener = OldSaveEconomyOpener.standard();
+    private final EconomyDocumentMapper economyMapper;
 
     SeasonDocumentMapper(TeamFileWriter squadWriter, TeamFileReader squadReader, SaveFileErrors errors) {
         this.squadWriter = squadWriter;
         this.squadReader = squadReader;
         this.errors = errors;
+        this.economyMapper = new EconomyDocumentMapper(errors);
     }
 
     static SeasonDocumentMapper italian() {
@@ -133,9 +138,14 @@ class SeasonDocumentMapper {
         ManagementApprovalEntry management = toManagementApprovalEntryOfTheUser(season);
         List<SeasonRecordEntry> history = toHistoryEntries(season.history());
         List<TallyEntry> tallies = toTallyEntries(season.tallies());
+        EconomyEntry economy = toEconomyEntry(season);
         return new SeasonDocument(SeasonDocument.FORMAT_VERSION, league.seed(), league.userTeamName(), groups,
                 closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings, management, history,
-                tallies);
+                tallies, economy);
+    }
+
+    private EconomyEntry toEconomyEntry(Season season) {
+        return economyMapper.toEntry(season.economy());
     }
 
     Season toSeason(SeasonDocument document) {
@@ -143,7 +153,32 @@ class SeasonDocumentMapper {
         restoreManagementApproval(document, season);
         restoreHistory(document, season);
         restoreTallies(document, season);
+        restoreEconomy(document, season);
         return season;
+    }
+
+    private void restoreEconomy(SeasonDocument document, Season season) {
+        if (carriesEconomy(document)) {
+            restoreSavedEconomy(document.economy(), season);
+            return;
+        }
+        openEconomyOfTheOldSave(season);
+    }
+
+    private void restoreSavedEconomy(EconomyEntry entry, Season season) {
+        if (entry == null) {
+            return;
+        }
+        LeagueEconomy economy = economyMapper.toEconomy(entry);
+        economyMapper.record(season, economy);
+    }
+
+    private void openEconomyOfTheOldSave(Season season) {
+        if (season.league().userTeam().isEmpty()) {
+            return;
+        }
+        LeagueEconomy economy = oldSaveEconomyOpener.open(season);
+        economyMapper.record(season, economy);
     }
 
     private Season toSeasonWithTheOpeningApproval(SeasonDocument document) {
@@ -1123,6 +1158,10 @@ class SeasonDocumentMapper {
 
     private boolean carriesTallies(SeasonDocument document) {
         return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_TALLIES;
+    }
+
+    private boolean carriesEconomy(SeasonDocument document) {
+        return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_ECONOMY;
     }
 
     private boolean carriesTraits(SeasonDocument document) {

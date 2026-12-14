@@ -55,8 +55,10 @@ public final class SeasonEvolutionPresenter {
         List<String> retired = describeRetired(evolution);
         String arrivedTitle = titleOf(LeagueText.EVOLUTION_ARRIVED_TITLE);
         List<SeasonEvolutionView.ArrivedLine> arrived = describeArrived(evolution);
+        String releasedTitle = titleOf(LeagueText.EVOLUTION_RELEASED_TITLE);
+        List<String> released = describeReleased(evolution);
         return new SeasonEvolutionView(title, stayingGroups, unchangedSummary, StarRater.MAX_STARS, retiredTitle,
-                retired, arrivedTitle, arrived);
+                retired, arrivedTitle, arrived, releasedTitle, released);
     }
 
     private String titleOf(LeagueText title) {
@@ -134,7 +136,13 @@ public final class SeasonEvolutionPresenter {
 
     private List<String> describeRetired(RosterEvolution evolution) {
         return evolution.retired().stream()
-                .map(this::describeRetiredPlayer)
+                .map(this::describeLeavingPlayer)
+                .toList();
+    }
+
+    private List<String> describeReleased(RosterEvolution evolution) {
+        return evolution.released().stream()
+                .map(this::describeLeavingPlayer)
                 .toList();
     }
 
@@ -182,7 +190,7 @@ public final class SeasonEvolutionPresenter {
         return String.valueOf(variation);
     }
 
-    private String describeRetiredPlayer(Player player) {
+    private String describeLeavingPlayer(Player player) {
         String roleText = roleWording.describe(player.role());
         return messages.text(LeagueText.RETIRED_LINE, player.name(), roleText, player.age());
     }

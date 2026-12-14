@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.dugout.Skill;
+import org.tasktelemetry.matchsimulator.league.economy.DemandReason;
+import org.tasktelemetry.matchsimulator.league.economy.MovementCause;
+import org.tasktelemetry.matchsimulator.league.economy.RenewalOutcome;
 import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalBand;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
@@ -114,6 +117,27 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everyMovementCauseHasItsItalianMessage() {
+        for (MovementCause cause : MovementCause.values()) {
+            assertThat(italian.has(cause)).as(cause.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyDemandReasonHasItsItalianMessage() {
+        for (DemandReason reason : DemandReason.values()) {
+            assertThat(italian.has(reason)).as(reason.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyRenewalOutcomeHasItsItalianMessage() {
+        for (RenewalOutcome outcome : RenewalOutcome.values()) {
+            assertThat(italian.has(outcome)).as(outcome.name()).isTrue();
+        }
+    }
+
+    @Test
     void everyMessageIsFilledWithoutLeavingPlaceholders() {
         for (LeagueText text : LeagueText.values()) {
             assertThat(italian.text(text, FIVE_ARGUMENTS)).as(text.name()).doesNotContain("{");
@@ -127,9 +151,32 @@ class LeagueTextMessagesTest {
                 + CupResultKind.values().length + CupRoundName.values().length
                 + CupEliminationPlace.values().length + TraitLevel.values().length
                 + ApprovalReason.values().length + ApprovalBand.values().length
-                + ObjectiveVerdict.values().length;
+                + ObjectiveVerdict.values().length + MovementCause.values().length
+                + DemandReason.values().length + RenewalOutcome.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
+    }
+
+    @Test
+    void theEconomyTextsAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(LeagueText.MONEY_THOUSANDS, 850)).isEqualTo("850 mila");
+        assertThat(italian.text(LeagueText.MONEY_MILLIONS, "12,4")).isEqualTo("12,4 mln");
+        assertThat(italian.text(LeagueText.CONTRACT_LINE_MANY_YEARS, "420 mila", 2))
+                .isEqualTo("420 mila l'anno, ancora 2 anni");
+        assertThat(italian.text(LeagueText.CONTRACT_LINE_ONE_YEAR, "420 mila"))
+                .isEqualTo("420 mila l'anno, ancora 1 anno");
+        assertThat(italian.text(LeagueText.CONTRACT_MARK)).isEqualTo("C");
+        assertThat(italian.text(LeagueText.RENEWAL_BUTTON)).isEqualTo("Firma il rinnovo");
+        assertThat(italian.text(LeagueText.FINANCES_TITLE)).isEqualTo("Conti");
+        assertThat(italian.text(LeagueText.FINANCES_BAND_HEALTHY)).isEqualTo("Conti in attivo");
+        assertThat(italian.text(LeagueText.FINANCES_BAND_LOW)).isEqualTo("Conti bassi");
+        assertThat(italian.text(LeagueText.FINANCES_BAND_NEGATIVE)).isEqualTo("Conti in rosso");
+        assertThat(italian.text(DemandReason.RISING_TALENT, 8)).isEqualTo("Giovane promessa +8%");
+        assertThat(italian.text(DemandReason.LONG_DEAL_DISCOUNT, 4)).isEqualTo("Contratto lungo -4%");
+        assertThat(italian.text(ApprovalReason.FINANCES_LOW, 150, 400))
+                .isEqualTo("Conti bassi: saldo di 150 mila, soglia di 400 mila");
+        assertThat(italian.text(ApprovalReason.FINANCES_NEGATIVE, -120)).isEqualTo("Conti in rosso: saldo di -120 mila");
+        assertThat(italian.text(RenewalOutcome.SIGNED)).isEqualTo("Rinnovo firmato");
     }
 
     @Test

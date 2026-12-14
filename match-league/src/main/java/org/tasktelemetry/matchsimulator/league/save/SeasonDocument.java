@@ -24,9 +24,10 @@ record SeasonDocument(
         @JsonProperty("ratings") List<RatingEntry> ratings,
         @JsonProperty("managementApproval") ManagementApprovalEntry managementApproval,
         @JsonProperty("history") List<SeasonRecordEntry> history,
-        @JsonProperty("tallies") List<TallyEntry> tallies) {
+        @JsonProperty("tallies") List<TallyEntry> tallies,
+        @JsonProperty("economy") EconomyEntry economy) {
 
-    static final int FORMAT_VERSION = 7;
+    static final int FORMAT_VERSION = 8;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
@@ -34,6 +35,7 @@ record SeasonDocument(
     static final int FIRST_VERSION_WITH_MANAGEMENT = 5;
     static final int FIRST_VERSION_WITH_HISTORY = 6;
     static final int FIRST_VERSION_WITH_TALLIES = 7;
+    static final int FIRST_VERSION_WITH_ECONOMY = 8;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -261,6 +263,52 @@ record SeasonDocument(
 
         @JsonCreator
         GoalkeeperEntry {
+        }
+    }
+
+    record EconomyEntry(
+            @JsonProperty("contracts") List<ContractEntry> contracts,
+            @JsonProperty("accounts") List<AccountEntry> accounts) {
+
+        @JsonCreator
+        EconomyEntry {
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record ContractEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("player") String player,
+            @JsonProperty("salaryThousands") Integer salaryThousands,
+            @JsonProperty("yearsLeft") Integer yearsLeft,
+            @JsonProperty("renewalSalaryThousands") Integer renewalSalaryThousands,
+            @JsonProperty("renewalYears") Integer renewalYears) {
+
+        @JsonCreator
+        ContractEntry {
+        }
+    }
+
+    record AccountEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("size") String size,
+            @JsonProperty("balanceThousands") Integer balanceThousands,
+            @JsonProperty("movements") List<MovementEntry> movements) {
+
+        @JsonCreator
+        AccountEntry {
+        }
+    }
+
+    record MovementEntry(
+            @JsonProperty("cause") String cause,
+            @JsonProperty("amountThousands") Integer amountThousands,
+            @JsonProperty("balanceAfterThousands") Integer balanceAfterThousands,
+            @JsonProperty("closedRounds") Integer closedRounds,
+            @JsonProperty("arguments") List<String> arguments) {
+
+        @JsonCreator
+        MovementEntry {
         }
     }
 }

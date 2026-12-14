@@ -6,8 +6,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.tasktelemetry.matchsimulator.league.calendar.CalendarBuilder;
+import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.evolution.EvolutionProfile;
 import org.tasktelemetry.matchsimulator.league.evolution.PlayerEvolver;
 import org.tasktelemetry.matchsimulator.league.evolution.RetirementRule;
@@ -37,6 +39,7 @@ public final class NextSeasonStarter {
     private final CalendarBuilder calendarBuilder;
     private final RosterEvolver rosterEvolver;
     private final SeasonArchiver seasonArchiver;
+    private final SeasonEconomyTransition economyTransition;
 
     public NextSeasonStarter(
             MovementPlanner movementPlanner, CalendarBuilder calendarBuilder, RosterEvolver rosterEvolver) {
@@ -45,10 +48,16 @@ public final class NextSeasonStarter {
 
     public NextSeasonStarter(MovementPlanner movementPlanner, CalendarBuilder calendarBuilder,
             RosterEvolver rosterEvolver, SeasonArchiver seasonArchiver) {
+        this(movementPlanner, calendarBuilder, rosterEvolver, seasonArchiver, SeasonEconomyTransition.standard());
+    }
+
+    public NextSeasonStarter(MovementPlanner movementPlanner, CalendarBuilder calendarBuilder,
+            RosterEvolver rosterEvolver, SeasonArchiver seasonArchiver, SeasonEconomyTransition economyTransition) {
         this.movementPlanner = Objects.requireNonNull(movementPlanner, "movement planner must not be null");
         this.calendarBuilder = Objects.requireNonNull(calendarBuilder, "calendar builder must not be null");
         this.rosterEvolver = Objects.requireNonNull(rosterEvolver, "roster evolver must not be null");
         this.seasonArchiver = Objects.requireNonNull(seasonArchiver, "season archiver must not be null");
+        this.economyTransition = Objects.requireNonNull(economyTransition, "economy transition must not be null");
     }
 
     public static NextSeasonStarter standard() {
@@ -76,14 +85,42 @@ public final class NextSeasonStarter {
         League previous = finished.league();
         NewGroupsPlan plan = movementPlanner.planGroups(finished);
         long seed = deriveSeed(previous.seed());
-        Map<String, RosterEvolution> rosters = evolveRosters(previous, finished.ratings(), seed);
+        Map<String, Integer> nextSeriesRankByTeam = nextSeriesRankByTeam(previous, plan);
+        EvolvedRosters evolved = evolveRosters(finished, nextSeriesRankByTeam, seed);
+        Map<String, RosterEvolution> rosters = evolved.rosters();
         List<LeagueGroup> groups = composeGroups(previous, plan, rosters, seed);
         League next = new League(seed, groups, previous.userTeamName());
         int nextSeasonNumber = finished.seasonNumber() + 1;
         ManagementApproval carriedApproval = finished.managementApproval().carriedToNextSeason(managementProfile);
         SeasonHistory history = historyWithTheFinishedSeason(finished);
         Season season = Season.started(next, nextSeasonNumber, carriedApproval, history);
+        recordEconomyOfTheNextSeason(season, finished, evolved, nextSeriesRankByTeam, seed);
         return evolutionOf(season, previous, rosters);
+    }
+
+    private void recordEconomyOfTheNextSeason(Season season, Season finished, EvolvedRosters evolved,
+            Map<String, Integer> nextSeriesRankByTeam, long seed) {
+        if (!finished.economy().isOpen()) {
+            return;
+        }
+        LeagueEconomy economy = economyTransition.economyOfTheNextSeason(finished, evolved.economyWithRenewals(),
+                evolved.rosters(), nextSeriesRankByTeam, seed);
+        season.recordEconomy(economy);
+    }
+
+    private Map<String, Integer> nextSeriesRankByTeam(League previous, NewGroupsPlan plan) {
+        List<String> divisions = previous.groups().stream()
+                .map(LeagueGroup::division)
+                .distinct()
+                .toList();
+        Map<String, Integer> seriesRankByTeam = new LinkedHashMap<>();
+        for (PlannedGroup planned : plan.groups()) {
+            int seriesRank = divisions.indexOf(planned.division()) + 1;
+            for (PlannedTeam team : planned.teams()) {
+                seriesRankByTeam.put(team.teamName(), seriesRank);
+            }
+        }
+        return seriesRankByTeam;
     }
 
     private SeasonHistory historyWithTheFinishedSeason(Season finished) {
@@ -91,15 +128,27 @@ public final class NextSeasonStarter {
         return finished.history().with(finishedRecord);
     }
 
-    private Map<String, RosterEvolution> evolveRosters(League previous, RatingLedger ledger, long seed) {
+    private EvolvedRosters evolveRosters(Season finished, Map<String, Integer> nextSeriesRankByTeam, long seed) {
+        RatingLedger ledger = finished.ratings();
+        LeagueEconomy economy = finished.economy();
         Map<String, RosterEvolution> rosters = new LinkedHashMap<>();
-        for (LeagueGroup group : previous.groups()) {
+        for (LeagueGroup group : finished.league().groups()) {
             for (LeagueTeam team : group.teams()) {
-                RosterEvolution roster = rosterEvolver.evolve(team.squad(), ledger, seed);
-                rosters.put(team.name(), roster);
+                String teamName = team.name();
+                Set<String> retiredNames = rosterEvolver.retirementsOf(team.squad(), ledger, seed);
+                int nextSeriesRank = nextSeriesRankByTeam.get(teamName);
+                economy = economyTransition.renewedByTheComputer(economy, finished, teamName, nextSeriesRank,
+                        retiredNames);
+                Set<String> releasedNames = economyTransition.releasedNamesOf(economy, teamName, retiredNames);
+                RosterEvolution roster = rosterEvolver.evolve(team.squad(), ledger, seed, retiredNames,
+                        releasedNames);
+                rosters.put(teamName, roster);
             }
         }
-        return rosters;
+        return new EvolvedRosters(rosters, economy);
+    }
+
+    private record EvolvedRosters(Map<String, RosterEvolution> rosters, LeagueEconomy economyWithRenewals) {
     }
 
     private SeasonEvolution evolutionOf(Season season, League previous, Map<String, RosterEvolution> rosters) {

@@ -343,7 +343,9 @@ class ManagementPresenterTest {
                 change(ApprovalReason.HEAVY_LOSS, -20, "4"),
                 change(ApprovalReason.WIN_AGAINST_HIGHER_RANKED_OPPONENT, 20, "Parma", "5"),
                 change(ApprovalReason.LOSS_AGAINST_LOWER_RANKED_OPPONENT, -20, "Sassuolo", "6"),
-                change(ApprovalReason.SEASON_OBJECTIVES_FLOOR, 30));
+                change(ApprovalReason.SEASON_OBJECTIVES_FLOOR, 30),
+                change(ApprovalReason.FINANCES_LOW, -30, "150", "400"),
+                change(ApprovalReason.FINANCES_NEGATIVE, -80, "-120"));
         ManagementApproval approval = new ManagementApproval(640, 0, 0, 240, changes, List.of());
 
         ManagementView view = presenter.viewOf(seasonWith(approval));
@@ -378,7 +380,9 @@ class ManagementPresenterTest {
                 "Sconfitta con 4 gol di scarto: -2,0",
                 "Vittoria contro Parma, 5 posizioni più in alto prima della partita: +2,0",
                 "Sconfitta contro Sassuolo, 6 posizioni più in basso prima della partita: -2,0",
-                "Obiettivi stagionali: gradimento finale rialzato: +3,0");
+                "Obiettivi stagionali: gradimento finale rialzato: +3,0",
+                "Conti bassi: saldo di 150 mila, soglia di 400 mila: -3,0",
+                "Conti in rosso: saldo di -120 mila: -8,0");
         assertThat(view.lastClosingTitle()).isEqualTo("Ultime variazioni: +24,0 in totale");
     }
 

@@ -75,6 +75,53 @@ class ManagementApprovalUpdaterTest {
     }
 
     @Test
+    void aNegativeBalanceOnTheFifthRoundAddsTheFinancesChangeAfterTheOthersOutsideTheDropLimit() {
+        Season withoutEconomy = FinancesSeasons.afterRoundsWithoutEconomy(5);
+        Season negative = FinancesSeasons.afterRoundsWithBalance(5, -1);
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+
+        ManagementApproval reference = updater.afterRound(withoutEconomy);
+        ManagementApproval actual = updater.afterRound(negative);
+
+        List<ApprovalChange> actualChanges = actual.lastClosingChanges();
+        List<ApprovalChange> otherChanges = actualChanges.subList(0, actualChanges.size() - 1);
+        ApprovalChange financesChange = actualChanges.getLast();
+        assertThat(otherChanges).isEqualTo(reference.lastClosingChanges());
+        assertThat(financesChange.reason()).isEqualTo(ApprovalReason.FINANCES_NEGATIVE);
+        assertThat(financesChange.deltaTenths()).isEqualTo(-80);
+        assertThat(actual.valueTenths()).isEqualTo(reference.valueTenths() - 80);
+        assertThat(actual.lastClosingAppliedTenths()).isEqualTo(reference.lastClosingAppliedTenths() - 80);
+    }
+
+    @Test
+    void theFinancesChangeIsNotHeldBackByATightDropLimitOfTheClosing() {
+        int tightDropLimit = 10;
+        ManagementApprovalUpdater updater = updaterWith(profileWith(tightDropLimit, DEFAULT_RECENT_CHANGES_KEPT,
+                DEFAULT_STREAK));
+        Season withoutEconomy = FinancesSeasons.afterRoundsWithoutEconomy(5);
+        Season negative = FinancesSeasons.afterRoundsWithBalance(5, -1);
+
+        ManagementApproval reference = updater.afterRound(withoutEconomy);
+        ManagementApproval actual = updater.afterRound(negative);
+
+        assertThat(actual.valueTenths()).isEqualTo(reference.valueTenths() - 80);
+        assertThat(actual.lastClosingAppliedTenths()).isEqualTo(reference.lastClosingAppliedTenths() - 80);
+    }
+
+    @Test
+    void aHealthyBalanceOrARoundOutOfTheRhythmLeavesTheApprovalAsWithoutTheEconomy() {
+        ManagementApprovalUpdater updater = ManagementApprovalUpdater.standard();
+        ManagementApproval referenceOnFifth = updater.afterRound(FinancesSeasons.afterRoundsWithoutEconomy(5));
+        ManagementApproval referenceOnFourth = updater.afterRound(FinancesSeasons.afterRoundsWithoutEconomy(4));
+
+        ManagementApproval healthy = updater.afterRound(FinancesSeasons.afterRoundsWithBalance(5, 100_000));
+        ManagementApproval offRhythm = updater.afterRound(FinancesSeasons.afterRoundsWithBalance(4, -1));
+
+        assertThat(healthy).isEqualTo(referenceOnFifth);
+        assertThat(offRhythm).isEqualTo(referenceOnFourth);
+    }
+
+    @Test
     void actualGoalsAffectTheCupFinalButShootoutGoalsDoNotCountTowardsTheMargin() {
         League league = ManagementSeasons.singleSeriesLeague(ALPHA);
         CupTurnResult semifinals = ManagementSeasons.semifinals(ALPHA, BRAVO);

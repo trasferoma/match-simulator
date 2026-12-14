@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.league.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import java.util.List;
@@ -25,6 +26,7 @@ import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.cup.CupDraw;
 import org.tasktelemetry.matchsimulator.league.cup.CupDrawer;
+import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
@@ -800,6 +802,138 @@ class LeaguePresenterTest {
                 .findFirst()
                 .orElseThrow()
                 .position();
+    }
+
+    @Test
+    void theFinancesOfASeasonWithAnOpenEconomyAreComposedByTheFinancesPresenter() {
+        Season season = ContractSeasons.startedWithEconomy();
+
+        FinancesView view = presenter.finances(season);
+
+        assertThat(view.title()).isEqualTo("Conti");
+        assertThat(view.balanceLine()).startsWith("Saldo: ");
+    }
+
+    @Test
+    void theFinancesOfASeasonWithoutEconomyAreRefused() {
+        Season season = ContractSeasons.startedWithoutEconomy();
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> presenter.finances(season))
+                .withMessageContaining("no open economy");
+    }
+
+    @Test
+    void theSquadOfTheUserMarksOnlyTheExpiringContractsWithC() {
+        Season season = ContractSeasons.startedWithEconomy();
+        ContractSeasons.giveEveryUserPlayerAContract(season, 100, PlayerContract.MAX_YEARS);
+        ContractSeasons.giveUserPlayerAContract(season, 0, new PlayerContract(100, PlayerContract.EXPIRING_YEARS));
+        String expiringName = ContractSeasons.userPlayer(season, 0).name();
+
+        SquadView view = presenter.squad(season);
+
+        Map<String, String> marks = marksOf(view);
+        assertThat(marks.get(expiringName)).isEqualTo("C");
+        assertThat(marks.entrySet().stream().filter(entry -> !entry.getKey().equals(expiringName)))
+                .allSatisfy(entry -> assertThat(entry.getValue()).isEmpty());
+    }
+
+    @Test
+    void theSquadOfASeasonWithoutEconomyHasNoMarks() {
+        Season season = ContractSeasons.startedWithoutEconomy();
+
+        SquadView view = presenter.squad(season);
+
+        assertThat(marksOf(view).values()).allSatisfy(mark -> assertThat(mark).isEmpty());
+    }
+
+    @Test
+    void theSquadOfAnotherTeamNeverHasMarksEvenWithItsContractsExpiring() {
+        Season season = ContractSeasons.startedWithEconomy();
+
+        SquadView view = presenter.squadOf(season, ContractSeasons.OTHER);
+
+        assertThat(marksOf(view).values()).allSatisfy(mark -> assertThat(mark).isEmpty());
+    }
+
+    @Test
+    void thePlayerSheetOfTheUserHasTheContractAndThoseOfOthersDoNot() {
+        Season season = ContractSeasons.startedWithEconomy();
+        ContractSeasons.giveUserPlayerAContract(season, 0, new PlayerContract(420, 2));
+
+        PlayerDetailView ofTheUser = presenter.playerDetail(season, 0);
+        PlayerDetailView ofAnother = presenter.playerDetailOf(season, ContractSeasons.OTHER, 0);
+
+        assertThat(ofTheUser.contract().contractLine()).isEqualTo("420 mila l'anno, ancora 2 anni");
+        assertThat(ofAnother.contract()).isEqualTo(ContractView.none());
+    }
+
+    @Test
+    void thePlayerSheetOfASeasonWithoutEconomyHasNoContract() {
+        Season season = ContractSeasons.startedWithoutEconomy();
+
+        PlayerDetailView view = presenter.playerDetail(season, 0);
+
+        assertThat(view.contract()).isEqualTo(ContractView.none());
+    }
+
+    @Test
+    void signingARenewalChangesTheSheetAndNotTheAccountNorTheCurrentContract() {
+        Season season = ContractSeasons.startedWithEconomy();
+        ContractSeasons.giveUserPlayerAContract(season, 0, new PlayerContract(420, PlayerContract.EXPIRING_YEARS));
+        PlayerDetailView before = presenter.playerDetail(season, 0);
+        int balanceBefore = season.economy().account(ContractSeasons.USER).balanceThousands();
+        int payrollBefore = season.economy().contracts().payrollOf(ContractSeasons.USER);
+
+        RenewalResponseView response = presenter.renewContract(season, 0);
+
+        assertThat(before.contract().renewalOffered()).isTrue();
+        assertThat(response.text()).isEqualTo("Rinnovo firmato");
+        assertThat(response.player().contract().renewalOffered()).isFalse();
+        assertThat(response.player().contract().expiryLine()).startsWith("Rinnovo firmato: ");
+        assertThat(response.player().contract().contractLine()).isEqualTo(before.contract().contractLine());
+        assertThat(response.player().name()).isEqualTo(before.name());
+        assertThat(season.economy().account(ContractSeasons.USER).balanceThousands()).isEqualTo(balanceBefore);
+        assertThat(season.economy().contracts().payrollOf(ContractSeasons.USER)).isEqualTo(payrollBefore);
+    }
+
+    @Test
+    void aSecondSignatureAnswersThatTheRenewalIsAlreadySignedAndKeepsTheSheet() {
+        Season season = ContractSeasons.startedWithEconomy();
+        ContractSeasons.giveUserPlayerAContract(season, 0, new PlayerContract(420, PlayerContract.EXPIRING_YEARS));
+        RenewalResponseView first = presenter.renewContract(season, 0);
+
+        RenewalResponseView second = presenter.renewContract(season, 0);
+
+        assertThat(second.text()).isEqualTo("Il rinnovo è già stato firmato");
+        assertThat(second.player()).isEqualTo(first.player());
+    }
+
+    @Test
+    void signingWithoutAnOpenEconomyAnswersThatTheAccountsAreClosedAndShowsNoContract() {
+        Season season = ContractSeasons.startedWithoutEconomy();
+
+        RenewalResponseView response = presenter.renewContract(season, 0);
+
+        assertThat(response.text()).isEqualTo("In questa lega i conti non sono aperti");
+        assertThat(response.player().contract()).isEqualTo(ContractView.none());
+    }
+
+    @Test
+    void signingForAnIndexOutsideTheRosterIsRefused() {
+        Season season = ContractSeasons.startedWithEconomy();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.renewContract(season, 99));
+    }
+
+    private static Map<String, String> marksOf(SquadView view) {
+        Map<String, String> marks = new TreeMap<>();
+        for (SquadGroupView group : view.groups()) {
+            for (SquadPlayerView player : group.players()) {
+                marks.put(player.name(), player.contractMark());
+            }
+        }
+        return marks;
     }
 
     private static String tierText(TeamTier tier) {

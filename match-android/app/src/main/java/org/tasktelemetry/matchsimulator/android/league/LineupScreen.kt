@@ -199,6 +199,8 @@ internal fun SquadGroupTitle(title: String) {
 internal fun PlayerNameCell(player: SquadPlayerView, textColor: Color, modifier: Modifier) {
     val outOfPositionDescription = stringResource(R.string.dugout_out_of_position)
     val outOfPositionModifier = Modifier.semantics { contentDescription = outOfPositionDescription }
+    val contractDescription = stringResource(R.string.league_contract_expiring_description)
+    val contractModifier = Modifier.semantics { contentDescription = contractDescription }
     val letterModifier = Modifier.width(LETTER_CELL_WIDTH)
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -224,6 +226,14 @@ internal fun PlayerNameCell(player: SquadPlayerView, textColor: Color, modifier:
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.error,
                     modifier = outOfPositionModifier,
+                )
+            }
+            if (player.contractMark().isNotBlank()) {
+                Text(
+                    " ${player.contractMark()}",
+                    fontWeight = FontWeight.Bold,
+                    color = MatchTheme.colors.mutedText,
+                    modifier = contractModifier,
                 )
             }
         }

@@ -163,6 +163,54 @@ class ManagementApprovalTest {
     }
 
     @Test
+    void aChangeBeyondTheDropLimitFallsBelowTheLimitOfTheClosingAndJoinsItsChanges() {
+        ApprovalChange heavyLoss = change(ApprovalReason.MATCH_LOST, -250);
+        ApprovalChange lowFinances = change(ApprovalReason.FINANCES_NEGATIVE, -80);
+        ManagementApproval afterClosing = ManagementApproval.opening().applying(List.of(heavyLoss), profile);
+
+        ManagementApproval afterFinances = afterClosing.applyingBeyondDropLimit(lowFinances, profile);
+
+        assertThat(afterClosing.valueTenths()).isEqualTo(400);
+        assertThat(afterFinances.valueTenths()).isEqualTo(320);
+        assertThat(afterFinances.lastClosingAppliedTenths()).isEqualTo(-180);
+        assertThat(afterFinances.lastClosingChanges()).containsExactly(heavyLoss, lowFinances);
+        assertThat(afterFinances.recentChanges()).isEqualTo(afterClosing.recentChanges());
+    }
+
+    @Test
+    void aChangeBeyondTheDropLimitAloneIsNotLimitedToTheDropOfAClosing() {
+        ApprovalChange bigDrop = change(ApprovalReason.FINANCES_NEGATIVE, -300);
+
+        ManagementApproval applied = ManagementApproval.opening().applyingBeyondDropLimit(bigDrop, profile);
+
+        assertThat(applied.valueTenths()).isEqualTo(200);
+        assertThat(applied.lastClosingAppliedTenths()).isEqualTo(-300);
+    }
+
+    @Test
+    void aChangeBeyondTheDropLimitStaysBetweenZeroAndOneHundred() {
+        ApprovalChange lowFinances = change(ApprovalReason.FINANCES_LOW, -30);
+        ManagementApproval nearTheBottom = approval(20, 0, 0, 0, List.of(), List.of());
+
+        ManagementApproval applied = nearTheBottom.applyingBeyondDropLimit(lowFinances, profile);
+
+        assertThat(applied.valueTenths()).isZero();
+        assertThat(applied.lastClosingAppliedTenths()).isEqualTo(-20);
+        assertThat(applied.lastClosingChanges()).containsExactly(lowFinances);
+    }
+
+    @Test
+    void theSeasonEndAndTheChangeBeyondTheDropLimitAreTheSameOperation() {
+        ApprovalChange relegation = change(ApprovalReason.RELEGATION, -150);
+        ManagementApproval start = approval(700, 1, 0, 0, List.of(), List.of());
+
+        ManagementApproval atSeasonEnd = start.applyingSeasonEnd(relegation, profile);
+        ManagementApproval beyondTheLimit = start.applyingBeyondDropLimit(relegation, profile);
+
+        assertThat(beyondTheLimit).isEqualTo(atSeasonEnd);
+    }
+
+    @Test
     void withStreaksChangesOnlyTheCounters() {
         ApprovalChange recent = change(ApprovalReason.MATCH_WON, 27);
         ManagementApproval approval = approval(600, 0, 0, 27, List.of(recent), List.of(recent));

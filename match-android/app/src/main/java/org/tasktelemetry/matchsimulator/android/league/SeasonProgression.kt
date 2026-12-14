@@ -4,9 +4,11 @@ import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResult
 import org.tasktelemetry.matchsimulator.league.cup.CupTieReader
 import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult
+import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
+import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter
 import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter
 
 class SeasonProgression(
@@ -14,6 +16,7 @@ class SeasonProgression(
     val closeCupTurn: (Season, UserMatch, KnockoutResult) -> Unit,
     val startNextSeason: (Season) -> Season,
     val evolveNextSeason: (Season) -> SeasonEvolution = { finished -> SeasonEvolution(startNextSeason(finished)) },
+    val startFirstSeason: (League) -> Season = Season::started,
 ) {
 
     companion object {
@@ -22,12 +25,14 @@ class SeasonProgression(
             val simulator = LeagueSimulator.standard()
             val cupTies = CupTieReader.standard()
             val starter = NextSeasonStarter.standard()
+            val firstSeasonStarter = FirstSeasonStarter.standard()
             val closeCupTurn = cupTurnClosing(simulator, cupTies)
             return SeasonProgression(
                 simulator::playRound,
                 closeCupTurn,
                 starter::startNextSeason,
                 starter::startNextSeasonWithEvolution,
+                firstSeasonStarter::start,
             )
         }
 

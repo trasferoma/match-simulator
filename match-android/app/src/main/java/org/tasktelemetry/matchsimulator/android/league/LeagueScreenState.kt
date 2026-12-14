@@ -5,6 +5,7 @@ import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
 import org.tasktelemetry.matchsimulator.league.presentation.CoachView
 import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
+import org.tasktelemetry.matchsimulator.league.presentation.FinancesView
 import org.tasktelemetry.matchsimulator.league.presentation.LeadersBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
 import org.tasktelemetry.matchsimulator.league.presentation.LineupView
@@ -83,6 +84,8 @@ sealed interface LeagueScreenState {
 
     data class Management(val view: ManagementView) : LeagueScreenState
 
+    data class Finances(val view: FinancesView) : LeagueScreenState
+
     data class Coach(val view: CoachView) : LeagueScreenState
 
     data class History(val view: SeasonHistoryView) : LeagueScreenState
@@ -98,7 +101,12 @@ sealed interface LeagueScreenState {
         val canChooseTeam: Boolean get() = returnTo is ChoosingTeam
     }
 
-    data class PlayerSheet(val player: PlayerDetailView, val returnTo: LeagueScreenState) : LeagueScreenState
+    data class PlayerSheet(
+        val player: PlayerDetailView,
+        val returnTo: LeagueScreenState,
+        val rosterIndex: Int? = null,
+        val renewalResponse: String = "",
+    ) : LeagueScreenState
 
     data class NextMatch(val home: LeagueHomeView, val viewMode: MatchViewMode) : LeagueScreenState
 

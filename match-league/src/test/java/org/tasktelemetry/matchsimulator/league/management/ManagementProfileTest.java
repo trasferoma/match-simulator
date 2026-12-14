@@ -112,6 +112,33 @@ class ManagementProfileTest {
     }
 
     @Test
+    void theDefaultFinancesImpactIsTheOneOfTheSpecification() {
+        FinancesImpactProfile financesImpact = defaults.financesImpact();
+
+        assertThat(financesImpact.everyRounds()).isEqualTo(5);
+        assertThat(financesImpact.lowThresholdPercentOfPayroll()).isEqualTo(10);
+        assertThat(financesImpact.lowTenths()).isEqualTo(-30);
+        assertThat(financesImpact.negativeTenths()).isEqualTo(-80);
+    }
+
+    @Test
+    void theFormWithoutTheFinancesImpactUsesTheDefaultOne() {
+        ManagementProfile withoutFinances = new ManagementProfile(defaults.scale(), defaults.matchImpact(),
+                defaults.standingsImpact(), defaults.streak(), defaults.milestones(), defaults.leadersImpact());
+
+        assertThat(withoutFinances).isEqualTo(defaults);
+    }
+
+    @Test
+    void aNullFinancesImpactIsRejected() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ManagementProfile(defaults.scale(), defaults.matchImpact(),
+                        defaults.standingsImpact(), defaults.streak(), defaults.milestones(),
+                        defaults.leadersImpact(), null))
+                .withMessageContaining("finances impact");
+    }
+
+    @Test
     void aNullLeadersImpactIsRejected() {
         assertThatNullPointerException()
                 .isThrownBy(() -> new ManagementProfile(defaults.scale(), defaults.matchImpact(),

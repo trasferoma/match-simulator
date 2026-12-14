@@ -9,7 +9,8 @@ public record ManagementProfile(
         StandingsImpactProfile standingsImpact,
         StreakProfile streak,
         MilestoneProfile milestones,
-        LeadersImpactProfile leadersImpact) {
+        LeadersImpactProfile leadersImpact,
+        FinancesImpactProfile financesImpact) {
 
     static final int GOAL_MARGIN_THRESHOLD = 3;
     static final int GOAL_MARGIN_IMPACT_TENTHS = 20;
@@ -19,6 +20,8 @@ public record ManagementProfile(
     static final int LEAGUE_OBJECTIVE_FLOOR_TENTHS = 250;
     static final int ALL_OBJECTIVES_FLOOR_TENTHS = 450;
 
+    private static final FinancesImpactProfile DEFAULT_FINANCES_IMPACT = defaultFinancesImpact();
+
     public ManagementProfile {
         Objects.requireNonNull(scale, "approval scale must not be null");
         Objects.requireNonNull(matchImpact, "match impact must not be null");
@@ -26,11 +29,18 @@ public record ManagementProfile(
         Objects.requireNonNull(streak, "streak must not be null");
         Objects.requireNonNull(milestones, "milestones must not be null");
         Objects.requireNonNull(leadersImpact, "leaders impact must not be null");
+        Objects.requireNonNull(financesImpact, "finances impact must not be null");
     }
 
     public ManagementProfile(ApprovalScaleProfile scale, MatchImpactProfile matchImpact,
             StandingsImpactProfile standingsImpact, StreakProfile streak, MilestoneProfile milestones) {
         this(scale, matchImpact, standingsImpact, streak, milestones, defaultLeadersImpact());
+    }
+
+    public ManagementProfile(ApprovalScaleProfile scale, MatchImpactProfile matchImpact,
+            StandingsImpactProfile standingsImpact, StreakProfile streak, MilestoneProfile milestones,
+            LeadersImpactProfile leadersImpact) {
+        this(scale, matchImpact, standingsImpact, streak, milestones, leadersImpact, DEFAULT_FINANCES_IMPACT);
     }
 
     public static ManagementProfile defaults() {
@@ -40,7 +50,8 @@ public record ManagementProfile(
         StreakProfile streak = defaultStreak();
         MilestoneProfile milestones = defaultMilestones();
         LeadersImpactProfile leadersImpact = defaultLeadersImpact();
-        return new ManagementProfile(scale, matchImpact, standingsImpact, streak, milestones, leadersImpact);
+        return new ManagementProfile(scale, matchImpact, standingsImpact, streak, milestones, leadersImpact,
+                DEFAULT_FINANCES_IMPACT);
     }
 
     public ApprovalBand bandOf(int valueTenths) {
@@ -106,5 +117,13 @@ public record ManagementProfile(
         List<Integer> scorerBonusTenths = List.of(20, 10, 5);
         List<Integer> goalkeeperBonusTenths = List.of(20, 10, 5);
         return new LeadersImpactProfile(scorerBonusTenths, goalkeeperBonusTenths);
+    }
+
+    private static FinancesImpactProfile defaultFinancesImpact() {
+        int everyRounds = 5;
+        int lowThresholdPercentOfPayroll = 10;
+        int lowTenths = -30;
+        int negativeTenths = -80;
+        return new FinancesImpactProfile(everyRounds, lowThresholdPercentOfPayroll, lowTenths, negativeTenths);
     }
 }

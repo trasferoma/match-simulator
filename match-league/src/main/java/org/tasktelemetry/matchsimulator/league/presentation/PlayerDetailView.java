@@ -17,10 +17,31 @@ public record PlayerDetailView(
         String ratingLine,
         String growthLine,
         String resilienceLine,
-        PastRatingsView pastRatings) {
+        PastRatingsView pastRatings,
+        ContractView contract) {
 
     private static final String NO_TEXT = "";
     private static final PastRatingsView NO_PAST_RATINGS = PastRatingsView.none();
+    private static final ContractView NO_CONTRACT = ContractView.none();
+
+    public PlayerDetailView(
+            String name,
+            String roleLabel,
+            String ageLine,
+            int stars,
+            int maxStars,
+            String keySkillsTitle,
+            List<PlayerSkillView> keySkills,
+            String otherSkillsTitle,
+            List<PlayerSkillView> otherSkills,
+            String statusLine,
+            String ratingLine,
+            String growthLine,
+            String resilienceLine,
+            PastRatingsView pastRatings) {
+        this(name, roleLabel, ageLine, stars, maxStars, keySkillsTitle, keySkills, otherSkillsTitle, otherSkills,
+                statusLine, ratingLine, growthLine, resilienceLine, pastRatings, NO_CONTRACT);
+    }
 
     public PlayerDetailView(
             String name,
@@ -63,6 +84,7 @@ public record PlayerDetailView(
         Objects.requireNonNull(growthLine, "player detail growth line must not be null");
         Objects.requireNonNull(resilienceLine, "player detail resilience line must not be null");
         Objects.requireNonNull(pastRatings, "player detail past ratings must not be null");
+        Objects.requireNonNull(contract, "player detail contract must not be null");
         keySkills = List.copyOf(keySkills);
         otherSkills = List.copyOf(otherSkills);
         requireStarsWithinMaxStars(name, stars, maxStars);

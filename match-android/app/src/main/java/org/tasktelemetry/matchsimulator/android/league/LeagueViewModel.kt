@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Coach
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.CupBoard
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Finances
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.History
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Leaders
@@ -155,6 +156,10 @@ class LeagueViewModel(
     override fun selectLeadersKind(kind: LeadersKind) = enqueue { selectLeadersKindOf(kind) }
 
     override fun openManagement() = enqueue(::openManagementScreen)
+
+    override fun openFinances() = enqueue(::openFinancesScreen)
+
+    override fun renewContract() = enqueue(::renewSheetPlayerContract)
 
     override fun openCoach() = enqueue(::openCoachScreen)
 
@@ -357,7 +362,7 @@ class LeagueViewModel(
         val teamName = current.selectedTeam ?: return
         val league = requirePendingLeague()
         val leagueWithUserTeam = league.withUserTeam(teamName)
-        season = Season.started(leagueWithUserTeam)
+        season = progression.startFirstSeason(leagueWithUserTeam)
         pendingLeague = null
         saveSeason()
         showHome()
@@ -644,6 +649,27 @@ class LeagueViewModel(
         screen.value = Management(view)
     }
 
+    private fun openFinancesScreen() {
+        if (screen.value !is Home) {
+            return
+        }
+        val currentSeason = requireSeason()
+        if (!currentSeason.economy().isOpen) {
+            return
+        }
+        val view = presenter.finances(currentSeason)
+        screen.value = Finances(view)
+    }
+
+    private fun renewSheetPlayerContract() {
+        val current = screen.value as? PlayerSheet ?: return
+        val rosterIndex = current.rosterIndex ?: return
+        val currentSeason = requireSeason()
+        val response = presenter.renewContract(currentSeason, rosterIndex)
+        saveSeason()
+        screen.value = PlayerSheet(response.player(), current.returnTo, rosterIndex, response.text())
+    }
+
     private fun openCoachScreen() {
         if (screen.value !is Home) {
             return
@@ -702,8 +728,9 @@ class LeagueViewModel(
         if (!offersRosterPlayer(current.squad.groups(), index)) {
             return
         }
-        val player = playerDetailOfTeam(current.squad.teamName(), index)
-        screen.value = PlayerSheet(player, current)
+        val teamName = current.squad.teamName()
+        val player = playerDetailOfTeam(teamName, index)
+        screen.value = playerSheetOf(player, current, teamName, index)
     }
 
     private fun openRatedPlayerScreen(teamName: String, playerName: String) {
@@ -717,7 +744,7 @@ class LeagueViewModel(
             return
         }
         val player = playerDetailOfTeam(teamName, rosterIndex.asInt)
-        screen.value = PlayerSheet(player, current)
+        screen.value = playerSheetOf(player, current, teamName, rosterIndex.asInt)
     }
 
     private fun isInspectable(sheet: MatchRatingsSheet, teamName: String, playerName: String): Boolean =
@@ -730,8 +757,22 @@ class LeagueViewModel(
         }
         val currentSeason = requireSeason()
         val player = presenter.playerDetail(currentSeason, index)
-        screen.value = PlayerSheet(player, current)
+        screen.value = PlayerSheet(player, current, index)
     }
+
+    private fun playerSheetOf(
+        player: PlayerDetailView,
+        returnTo: LeagueScreenState,
+        teamName: String,
+        index: Int,
+    ): PlayerSheet {
+        if (isUserTeam(teamName)) {
+            return PlayerSheet(player, returnTo, index)
+        }
+        return PlayerSheet(player, returnTo)
+    }
+
+    private fun isUserTeam(teamName: String): Boolean = season?.league()?.userTeamName() == teamName
 
     private fun leaveWithoutSaving() {
         val current = screen.value as? Home ?: return
@@ -759,7 +800,7 @@ class LeagueViewModel(
             is PlayerSheet -> screen.value = current.returnTo
             is TeamSheet -> screen.value = current.returnTo
             is Lineup -> parkLineupAndShowNextMatch(current)
-            is Standings, is Leaders, is Management, is Coach, is History, is CupBoard, is NextMatch,
+            is Standings, is Leaders, is Management, is Finances, is Coach, is History, is CupBoard, is NextMatch,
             is RoundAvailability, is RoundFailed, is SeasonSummary -> showHome()
         }
     }

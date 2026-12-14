@@ -240,6 +240,39 @@ class SeasonEvolutionPresenterTest {
     }
 
     @Test
+    void thePlayersWhoseContractIsNotRenewedAreListedLikeTheRetiredOnes() {
+        Player released = player("Scaduto", Role.MIDFIELDER, 31, 50);
+
+        SeasonEvolutionView view = presenter.viewOf(evolutionWithReleased(List.of(released)));
+
+        assertThat(view.releasedTitle()).isEqualTo("Lasciano la rosa a contratto scaduto");
+        assertThat(view.released()).containsExactly("Scaduto, centrocampista, 31 anni");
+        assertThat(view.retired()).isEmpty();
+    }
+
+    @Test
+    void withoutReleasedPlayersTheListIsEmptyButTheTitleIsThere() {
+        SeasonEvolutionView view = presenter.viewOf(evolutionOf(List.of(), List.of(), List.of()));
+
+        assertThat(view.released()).isEmpty();
+        assertThat(view.releasedTitle()).isEqualTo("Lasciano la rosa a contratto scaduto");
+    }
+
+    @Test
+    void theReleasedAndTheRetiredStayInTheirOwnLists() {
+        Player retired = player("Vecchi", Role.DEFENDER, 35, 50);
+        Player released = player("Scaduto", Role.FORWARD, 29, 50);
+        Squad squad = TestSquads.squad("a1");
+        RosterEvolution evolution = new RosterEvolution("a1", squad, List.of(), List.of(retired),
+                List.of(released), List.of());
+
+        SeasonEvolutionView view = presenter.viewOf(evolution);
+
+        assertThat(view.retired()).containsExactly("Vecchi, difensore, 35 anni");
+        assertThat(view.released()).containsExactly("Scaduto, attaccante, 29 anni");
+    }
+
+    @Test
     void anArrivedPlayerShowsRoleAgeStarsAndTheTraitLevels() {
         Player arrived = new Player("Giovani", Role.FORWARD, 17, uniform(40), new DevelopmentTraits(90, 10));
 
@@ -282,6 +315,11 @@ class SeasonEvolutionPresenterTest {
 
     private SeasonEvolutionView.EvolvedLine firstLineOf(SeasonEvolutionView view) {
         return view.stayingGroups().get(0).lines().get(0);
+    }
+
+    private RosterEvolution evolutionWithReleased(List<Player> released) {
+        Squad squad = TestSquads.squad("a1");
+        return new RosterEvolution("a1", squad, List.of(), List.of(), released, List.of());
     }
 
     private RosterEvolution evolutionOf(List<PlayerEvolution> evolved, List<Player> retired, List<Player> arrived) {

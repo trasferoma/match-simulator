@@ -190,9 +190,35 @@ class FileSeasonRepositoryTest {
     }
 
     @Test
+    fun aSeasonWithTheEconomyIsSavedInFormatEightAndReadsBackWithContractsAndAccounts() {
+        val repository = FileSeasonRepository(saveDirectory)
+        val season = seasonWithEconomyInProgress()
+
+        repository.save(season)
+        val loaded = repository.load()
+
+        assertThat(saveFile.readText()).contains("\"formatVersion\":8")
+        assertThat(loaded.economy().isOpen).isTrue()
+        assertThat(loaded.economy()).isEqualTo(season.economy())
+        assertThat(bytesOf(loaded)).isEqualTo(bytesOf(season))
+    }
+
+    @Test
+    fun aSeasonWithoutTheEconomyReadsBackWithoutIt() {
+        val repository = FileSeasonRepository(saveDirectory)
+        val season = seasonWithoutEconomy()
+
+        repository.save(season)
+        val loaded = repository.load()
+
+        assertThat(loaded.economy().isOpen).isFalse()
+        assertThat(bytesOf(loaded)).isEqualTo(bytesOf(season))
+    }
+
+    @Test
     fun anUnknownFormatVersionIsRefusedAndLeftIdentical() {
         val saved = savedText()
-        val content = saved.replace("\"formatVersion\":7", "\"formatVersion\":8").toByteArray()
+        val content = saved.replace("\"formatVersion\":8", "\"formatVersion\":9").toByteArray()
 
         val problem = problemOfLoadingTheFileWith(content)
 

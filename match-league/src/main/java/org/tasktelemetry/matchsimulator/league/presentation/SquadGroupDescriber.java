@@ -36,7 +36,12 @@ final class SquadGroupDescriber {
     }
 
     List<SquadGroupView> byDecreasingStars(LineupDesk desk, Function<Player, String> unavailableStatusOf) {
-        List<SquadEntry> entries = describeEntries(desk, unavailableStatusOf);
+        return byDecreasingStars(desk, unavailableStatusOf, player -> NO_TEXT);
+    }
+
+    List<SquadGroupView> byDecreasingStars(
+            LineupDesk desk, Function<Player, String> unavailableStatusOf, Function<Player, String> contractMarkOf) {
+        List<SquadEntry> entries = describeEntries(desk, unavailableStatusOf, contractMarkOf);
         return groupByDecreasingStars(entries);
     }
 
@@ -49,10 +54,11 @@ final class SquadGroupDescriber {
         return liveMessages.text(letter);
     }
 
-    private List<SquadEntry> describeEntries(LineupDesk desk, Function<Player, String> unavailableStatusOf) {
+    private List<SquadEntry> describeEntries(
+            LineupDesk desk, Function<Player, String> unavailableStatusOf, Function<Player, String> contractMarkOf) {
         int playerCount = desk.matchSquad().squad().players().size();
         return IntStream.range(0, playerCount)
-                .mapToObj(index -> describeEntryAt(desk, index, unavailableStatusOf))
+                .mapToObj(index -> describeEntryAt(desk, index, unavailableStatusOf, contractMarkOf))
                 .toList();
     }
 
@@ -79,7 +85,9 @@ final class SquadGroupDescriber {
         return groupByRole(sorted);
     }
 
-    private SquadEntry describeEntryAt(LineupDesk desk, int index, Function<Player, String> unavailableStatusOf) {
+    private SquadEntry describeEntryAt(
+            LineupDesk desk, int index, Function<Player, String> unavailableStatusOf,
+            Function<Player, String> contractMarkOf) {
         Player player = desk.playerAt(index);
         LineupDraft draft = desk.draft();
         String roleLabel = roleWording.describe(player.role());
@@ -89,8 +97,9 @@ final class SquadGroupDescriber {
         boolean unavailable = desk.isUnavailable(player);
         boolean youth = desk.isYouth(player);
         String statusLabel = describeStatus(player, unavailable, youth, unavailableStatusOf);
+        String contractMark = contractMarkOf.apply(player);
         SquadPlayerView view = new SquadPlayerView(index, player.name(), roleLabel, stars, letter, outOfPosition,
-                statusLabel, !unavailable, youth);
+                statusLabel, !unavailable, youth, contractMark);
         return new SquadEntry(player.role(), view);
     }
 

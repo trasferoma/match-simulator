@@ -10,18 +10,21 @@ public record ReplacementProfile(
         int minimumAge,
         int maximumAge,
         int individualVariation,
+        int levelDiscount,
         AgeProfile ageProfile) {
 
     private static final int DEFAULT_FALLBACK_STRENGTH = 50;
     private static final int DEFAULT_MINIMUM_AGE = 16;
     private static final int DEFAULT_MAXIMUM_AGE = 19;
     private static final int DEFAULT_INDIVIDUAL_VARIATION = 3;
+    private static final int DEFAULT_LEVEL_DISCOUNT = 8;
 
     public ReplacementProfile {
         Objects.requireNonNull(ageProfile, "age profile must not be null");
         requireStrengthInScale(fallbackStrength);
         requireAgesAllowedForPlayers(minimumAge, maximumAge);
-        requireNotNegative(individualVariation);
+        requireNotNegative("individual variation", individualVariation);
+        requireNotNegative("level discount", levelDiscount);
     }
 
     public static ReplacementProfile defaults() {
@@ -31,6 +34,7 @@ public record ReplacementProfile(
                 DEFAULT_MINIMUM_AGE,
                 DEFAULT_MAXIMUM_AGE,
                 DEFAULT_INDIVIDUAL_VARIATION,
+                DEFAULT_LEVEL_DISCOUNT,
                 ageProfile);
     }
 
@@ -51,10 +55,9 @@ public record ReplacementProfile(
         }
     }
 
-    private static void requireNotNegative(int individualVariation) {
-        if (individualVariation < 0) {
-            throw new IllegalArgumentException(
-                    "individual variation must not be negative, was " + individualVariation);
+    private static void requireNotNegative(String name, int value) {
+        if (value < 0) {
+            throw new IllegalArgumentException(name + " must not be negative, was " + value);
         }
     }
 }

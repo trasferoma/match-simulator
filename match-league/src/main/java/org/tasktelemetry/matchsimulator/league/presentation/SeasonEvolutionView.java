@@ -11,7 +11,25 @@ public record SeasonEvolutionView(
         String retiredTitle,
         List<String> retired,
         String arrivedTitle,
-        List<ArrivedLine> arrived) {
+        List<ArrivedLine> arrived,
+        String releasedTitle,
+        List<String> released) {
+
+    private static final String NO_TEXT = "";
+    private static final List<String> NO_RELEASED = List.of();
+
+    public SeasonEvolutionView(
+            String title,
+            List<EvolvedGroup> stayingGroups,
+            String unchangedSummary,
+            int maxStars,
+            String retiredTitle,
+            List<String> retired,
+            String arrivedTitle,
+            List<ArrivedLine> arrived) {
+        this(title, stayingGroups, unchangedSummary, maxStars, retiredTitle, retired, arrivedTitle, arrived,
+                NO_TEXT, NO_RELEASED);
+    }
 
     public SeasonEvolutionView {
         Objects.requireNonNull(title, "evolution view title must not be null");
@@ -21,9 +39,12 @@ public record SeasonEvolutionView(
         Objects.requireNonNull(retired, "evolution view retired lines must not be null");
         Objects.requireNonNull(arrivedTitle, "evolution view arrived title must not be null");
         Objects.requireNonNull(arrived, "evolution view arrived lines must not be null");
+        Objects.requireNonNull(releasedTitle, "evolution view released title must not be null");
+        Objects.requireNonNull(released, "evolution view released lines must not be null");
         stayingGroups = List.copyOf(stayingGroups);
         retired = List.copyOf(retired);
         arrived = List.copyOf(arrived);
+        released = List.copyOf(released);
     }
 
     public record EvolvedGroup(String title, List<EvolvedLine> lines) {

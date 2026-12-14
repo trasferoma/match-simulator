@@ -27,6 +27,7 @@ class ReplacementPlayerGeneratorTest {
     private static final double LEVEL_TOLERANCE = 1.5;
     private static final int PEAK_AGE = 28;
     private static final int TEAM_STRENGTH = 65;
+    private static final int LEVEL_DISCOUNT = 4;
 
     private final ReplacementProfile profile = ReplacementProfile.defaults();
     private final RoleProfiles roleProfiles = RoleProfiles.defaults();
@@ -115,7 +116,7 @@ class ReplacementPlayerGeneratorTest {
             attributeAverageSum += (int) Math.round(attributeAverageOf(replacement));
         }
 
-        double expectedMean = profile.fallbackStrength() + (double) ageShiftSum / SEEDS;
+        double expectedMean = profile.fallbackStrength() - profile.levelDiscount() + (double) ageShiftSum / SEEDS;
         double actualMean = (double) attributeAverageSum / SEEDS;
         assertThat(actualMean).isCloseTo(expectedMean, within(LEVEL_TOLERANCE));
     }
@@ -130,7 +131,7 @@ class ReplacementPlayerGeneratorTest {
             Player replacement = generator.replace(retired, remaining, List.of(), request(seed));
             int ageShift = ageShiftAgainstPeakRoster(replacement.age());
             assertThat(ageShift).isNegative();
-            expectedSum += TEAM_STRENGTH + ageShift;
+            expectedSum += TEAM_STRENGTH + ageShift - profile.levelDiscount();
             attributeAverageSum += attributeAverageOf(replacement);
         }
 
@@ -187,7 +188,38 @@ class ReplacementPlayerGeneratorTest {
         AgeProfile ageProfile = AgeProfile.defaults();
 
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new ReplacementProfile(50, 19, 16, 3, ageProfile));
+                .isThrownBy(() -> new ReplacementProfile(50, 19, 16, 3, 0, ageProfile));
+    }
+
+    @Test
+    void aLevelDiscountLowersEveryAttributeByItsAmountAndLeavesTheOtherDrawsOfTheSeedUntouched() {
+        ReplacementPlayerGenerator neutral = generatorWithDiscount(0);
+        ReplacementPlayerGenerator discounted = generatorWithDiscount(LEVEL_DISCOUNT);
+        Player retired = playerOf("Retired Player", Role.MIDFIELDER, 35);
+        List<Player> remaining = rosterOf(TEAM_STRENGTH, 8);
+
+        for (long seed = 0; seed < SEEDS; seed++) {
+            Player undiscounted = neutral.replace(retired, remaining, List.of(), request(seed));
+            Player lowered = discounted.replace(retired, remaining, List.of(), request(seed));
+
+            List<Integer> expectedValues = attributeValuesOf(undiscounted).stream()
+                    .map(value -> Math.max(value - LEVEL_DISCOUNT, PlayerAttributes.MIN_VALUE))
+                    .toList();
+            assertThat(lowered.name()).isEqualTo(undiscounted.name());
+            assertThat(lowered.age()).isEqualTo(undiscounted.age());
+            assertThat(lowered.traits()).isEqualTo(undiscounted.traits());
+            assertThat(attributeValuesOf(lowered)).isEqualTo(expectedValues);
+        }
+    }
+
+    @Test
+    void aNegativeLevelDiscountIsRejected() {
+        AgeProfile ageProfile = AgeProfile.defaults();
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new ReplacementProfile(50, 16, 19, 3, -1, ageProfile))
+                .withMessageContaining("level discount must not be negative")
+                .withMessageContaining("was -1");
     }
 
     @Test
@@ -209,6 +241,14 @@ class ReplacementPlayerGeneratorTest {
     private ReplacementPlayerGenerator generatorWith(NameCatalog catalog) {
         NameSelector selector = new NameSelector(catalog, new MatchRandom(1L));
         return new ReplacementPlayerGenerator(profile, roleProfiles, traitsGenerator, selector);
+    }
+
+    private ReplacementPlayerGenerator generatorWithDiscount(int levelDiscount) {
+        ReplacementProfile discountedProfile = new ReplacementProfile(profile.fallbackStrength(),
+                profile.minimumAge(), profile.maximumAge(), profile.individualVariation(), levelDiscount,
+                profile.ageProfile());
+        NameSelector selector = new NameSelector(standardCatalog, new MatchRandom(1L));
+        return new ReplacementPlayerGenerator(discountedProfile, roleProfiles, traitsGenerator, selector);
     }
 
     private ReplacementRequest request(long seed) {

@@ -50,6 +50,7 @@ public final class LeaguePresenter {
 
     private static final String PRESENTATION_RESOURCE = "/league/message/presentation_it.properties";
     private static final String NO_TEXT = "";
+    private static final ContractView NO_CONTRACT = ContractView.none();
     private static final int TENTHS_PER_POINT = 10;
     private static final TraitLevelProfile DEFAULT_TRAIT_LEVELS = TraitLevelProfile.defaults();
 
@@ -70,6 +71,8 @@ public final class LeaguePresenter {
     private final PastRatingsPresenter pastRatingsPresenter;
     private final SeasonHistoryPresenter historyPresenter;
     private final RoundAvailabilityPresenter roundAvailabilityPresenter;
+    private final FinancesPresenter financesPresenter;
+    private final ContractPresenter contractPresenter;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
@@ -110,6 +113,8 @@ public final class LeaguePresenter {
         this.pastRatingsPresenter = new PastRatingsPresenter(leagueMessages);
         this.historyPresenter = new SeasonHistoryPresenter(leagueMessages, progress);
         this.roundAvailabilityPresenter = RoundAvailabilityPresenter.standard(leagueMessages);
+        this.financesPresenter = FinancesPresenter.standard(leagueMessages);
+        this.contractPresenter = ContractPresenter.standard(leagueMessages);
     }
 
     public static LeaguePresenter italian() {
@@ -183,6 +188,16 @@ public final class LeaguePresenter {
         return managementPresenter.viewOf(season);
     }
 
+    public FinancesView finances(Season season) {
+        return financesPresenter.viewOf(season);
+    }
+
+    public RenewalResponseView renewContract(Season season, int playerIndex) {
+        String text = contractPresenter.renew(season, playerIndex);
+        PlayerDetailView player = playerDetail(season, playerIndex);
+        return new RenewalResponseView(text, player);
+    }
+
     public CoachView coach(Season season) {
         return coachPresenter.viewOf(season);
     }
@@ -234,7 +249,8 @@ public final class LeaguePresenter {
     public SquadView squad(Season season) {
         String userTeamName = userTeamNameOf(season);
         LeagueTeam team = season.league().teamNamed(userTeamName);
-        List<SquadGroupView> groups = lineupPresenter.squadGroups(season);
+        List<SquadGroupView> groups = lineupPresenter.squadGroups(season,
+                player -> contractPresenter.contractMarkOf(season, player));
         return describeSquad(season.league(), team, groups);
     }
 
@@ -259,14 +275,15 @@ public final class LeaguePresenter {
         String absenceLine = lineupPresenter.absenceLine(season, userTeamName, player);
         String ratingLine = describeSeasonRating(season, userTeamName, player);
         PastRatingsView pastRatings = describePastRatings(season, userTeamName, player);
-        return describePlayer(player, absenceLine, ratingLine, pastRatings);
+        ContractView contract = contractPresenter.viewOf(season, player);
+        return describePlayer(player, absenceLine, ratingLine, pastRatings, contract);
     }
 
     public PlayerDetailView playerDetailOf(League league, String teamName, int playerIndex) {
         LeagueTeam team = teamOf(league, teamName);
         Player player = playerAt(team, playerIndex);
         PastRatingsView noPastRatings = PastRatingsView.none();
-        return describePlayer(player, NO_TEXT, NO_TEXT, noPastRatings);
+        return describePlayer(player, NO_TEXT, NO_TEXT, noPastRatings, NO_CONTRACT);
     }
 
     public PlayerDetailView playerDetailOf(Season season, String teamName, int playerIndex) {
@@ -278,7 +295,7 @@ public final class LeaguePresenter {
         Player player = playerAt(team, playerIndex);
         String ratingLine = describeRatingIfAny(season, teamName, player);
         PastRatingsView pastRatings = describePastRatings(season, teamName, player);
-        return describePlayer(player, NO_TEXT, ratingLine, pastRatings);
+        return describePlayer(player, NO_TEXT, ratingLine, pastRatings, NO_CONTRACT);
     }
 
     public OptionalInt rosterIndexOf(League league, String teamName, String playerName) {
@@ -371,7 +388,7 @@ public final class LeaguePresenter {
     }
 
     private PlayerDetailView describePlayer(Player player, String statusLine, String ratingLine,
-            PastRatingsView pastRatings) {
+            PastRatingsView pastRatings, ContractView contract) {
         String roleLabel = roleWording.describe(player.role());
         String ageLine = messages.text(LeagueText.AGE_LINE, player.age());
         int stars = starRater.starsOf(player);
@@ -383,7 +400,7 @@ public final class LeaguePresenter {
         String resilienceLine = traitWording.resilienceLineOf(player);
         return new PlayerDetailView(player.name(), roleLabel, ageLine, stars, StarRater.MAX_STARS,
                 keySkillsTitle, keySkills, otherSkillsTitle, otherSkills, statusLine, ratingLine, growthLine,
-                resilienceLine, pastRatings);
+                resilienceLine, pastRatings, contract);
     }
 
     private LeagueTeam teamOf(League league, String teamName) {

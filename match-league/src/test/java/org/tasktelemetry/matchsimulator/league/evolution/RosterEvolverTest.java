@@ -2,10 +2,13 @@ package org.tasktelemetry.matchsimulator.league.evolution;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -207,6 +210,155 @@ class RosterEvolverTest {
                 .withMessageContaining("squad");
         assertThatNullPointerException().isThrownBy(() -> evolver.evolve(squad, null, 1L))
                 .withMessageContaining("ledger");
+    }
+
+    @Test
+    void theRetirementsDecidedApartAreTheOnesOfTheEvolutionOnManySeeds() {
+        List<Integer> ages = IntStream.range(0, ROSTER_SIZE)
+                .mapToObj(position -> position % 3 == 0 ? CERTAIN_RETIREMENT_AGE : STABLE_AGE)
+                .toList();
+        Squad squad = squadOfAges(ages);
+
+        for (long seed = 0; seed < SEEDS; seed++) {
+            Set<String> decided = evolver.retirementsOf(squad, RatingLedger.EMPTY, seed);
+            RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, seed);
+
+            assertThat(decided).containsExactlyElementsOf(namesOf(evolution.retired()));
+        }
+    }
+
+    @Test
+    void theRetirementsDecidedApartFollowTheRosterOrder() {
+        Squad squad = squadOfAges(ROSTER_SIZE, CERTAIN_RETIREMENT_AGE);
+
+        Set<String> decided = evolver.retirementsOf(squad, RatingLedger.EMPTY, SEASON_SEED);
+
+        assertThat(decided).containsExactlyElementsOf(namesOf(squad.players()));
+    }
+
+    @Test
+    void aSquadWithoutVeteransHasNoRetirementsDecidedApart() {
+        Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
+
+        assertThat(evolver.retirementsOf(squad, RatingLedger.EMPTY, SEASON_SEED)).isEmpty();
+    }
+
+    @Test
+    void releasedPlayersAreReplacedInTheSamePositionAndRoleAndDoNotEvolve() {
+        Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
+        Set<String> released = namesInOrder("P9", "P3");
+
+        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, released);
+
+        List<Player> before = squad.players();
+        List<Player> after = evolution.squad().players();
+        assertThat(evolution.retired()).isEmpty();
+        assertThat(evolution.released()).containsExactly(before.get(3), before.get(9));
+        assertThat(evolution.arrived()).containsExactly(after.get(3), after.get(9));
+        assertThat(after.get(3).role()).isEqualTo(before.get(3).role());
+        assertThat(after.get(9).role()).isEqualTo(before.get(9).role());
+        assertThat(evolution.evolved()).hasSize(ROSTER_SIZE - 2);
+        assertThat(namesOf(after)).doesNotHaveDuplicates();
+        assertThat(namesOf(evolution.evolved().stream().map(PlayerEvolution::before).toList()))
+                .doesNotContain("P3", "P9");
+    }
+
+    @Test
+    void theSurvivorsOfAReleaseKeepTheirPositions() {
+        Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
+        Set<String> released = namesInOrder("P5");
+
+        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, released);
+
+        for (int position = 0; position < ROSTER_SIZE; position++) {
+            if (position != 5) {
+                String before = squad.players().get(position).name();
+                assertThat(evolution.squad().players().get(position).name()).isEqualTo(before);
+            }
+        }
+    }
+
+    @Test
+    void aNameBothRetiredAndReleasedStaysRetiredOnly() {
+        Squad squad = squadWithOneVeteranAt(5);
+        Set<String> released = namesInOrder("P5", "P2");
+
+        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, released);
+
+        assertThat(namesOf(evolution.retired())).containsExactly("P5");
+        assertThat(namesOf(evolution.released())).containsExactly("P2");
+        assertThat(evolution.arrived()).hasSize(2);
+        assertThat(evolution.evolved()).hasSize(ROSTER_SIZE - 2);
+    }
+
+    @Test
+    void anUnknownReleasedNameIsRejected() {
+        Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
+        Set<String> released = namesInOrder("Nobody");
+
+        assertThatThrownBy(() -> evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, released))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("released")
+                .hasMessageContaining("Nobody");
+    }
+
+    @Test
+    void anUnknownRetiredNameIsRejected() {
+        Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
+        Set<String> retired = namesInOrder("Nobody");
+        Set<String> released = namesInOrder();
+
+        assertThatThrownBy(() -> evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, retired, released))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("retired")
+                .hasMessageContaining("Nobody");
+    }
+
+    @Test
+    void retirementsAlreadyDecidedAreUsedAsGivenAndNotDecidedAgain() {
+        Squad squad = squadWithOneVeteranAt(5);
+        Set<String> retired = namesInOrder("P2");
+        Set<String> released = namesInOrder();
+
+        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, retired, released);
+
+        assertThat(namesOf(evolution.retired())).containsExactly("P2");
+        assertThat(namesOf(evolution.evolved().stream().map(PlayerEvolution::before).toList())).contains("P5");
+        assertThat(evolution.arrived()).hasSize(1);
+    }
+
+    @Test
+    void withoutReleasesTheEvolutionIsTheSameWhicheverOverloadIsUsed() {
+        Squad squad = squadWithOneVeteranAt(5);
+        Set<String> noNames = namesInOrder();
+        Set<String> decided = evolver.retirementsOf(squad, RatingLedger.EMPTY, SEASON_SEED);
+
+        RosterEvolution plain = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+        RosterEvolution withNoReleases = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, noNames);
+        RosterEvolution withDecided = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, decided, noNames);
+
+        assertThat(plain.released()).isEmpty();
+        assertThat(withNoReleases).isEqualTo(plain);
+        assertThat(withDecided).isEqualTo(plain);
+    }
+
+    @Test
+    void theNullNamesOfTheLongerOverloadsAreRejected() {
+        Squad squad = squadOfAges(4, STABLE_AGE);
+        Set<String> noNames = namesInOrder();
+
+        assertThatNullPointerException()
+                .isThrownBy(() -> evolver.evolve(squad, RatingLedger.EMPTY, 1L, null, noNames))
+                .withMessageContaining("retired");
+        assertThatNullPointerException()
+                .isThrownBy(() -> evolver.evolve(squad, RatingLedger.EMPTY, 1L, noNames, null))
+                .withMessageContaining("released");
+        assertThatNullPointerException().isThrownBy(() -> evolver.retirementsOf(null, RatingLedger.EMPTY, 1L))
+                .withMessageContaining("squad");
+    }
+
+    private static Set<String> namesInOrder(String... names) {
+        return new LinkedHashSet<>(List.of(names));
     }
 
     private RatingLedger ledgerWithRatings(Squad squad, int firstTenths, int secondTenths) {

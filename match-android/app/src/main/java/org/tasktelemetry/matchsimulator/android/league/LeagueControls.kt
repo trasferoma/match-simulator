@@ -64,6 +64,10 @@ interface LeagueControls : LineupControls {
 
     fun openManagement()
 
+    fun openFinances()
+
+    fun renewContract()
+
     fun openCoach()
 
     fun openHistory()

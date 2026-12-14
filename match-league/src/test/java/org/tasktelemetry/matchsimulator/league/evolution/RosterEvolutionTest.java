@@ -19,7 +19,8 @@ class RosterEvolutionTest {
     private static final PlayerAttributes ATTRIBUTES = new PlayerAttributes(50, 50, 50, 50, 50, 50, 50, 50, 50);
     private static final Squad SQUAD = TestSquads.squad("Reds");
     private static final Player RETIRED = new Player("Vecchi", Role.FORWARD, 35, ATTRIBUTES);
-    private static final Player ARRIVED = new Player("Giovani", Role.FORWARD, 17, ATTRIBUTES);
+    private static final Player RELEASED = new Player("Scaduti", Role.DEFENDER, 29, ATTRIBUTES);
+    private static final Player ARRIVED =new Player("Giovani", Role.FORWARD, 17, ATTRIBUTES);
     private static final PlayerEvolution EVOLVED = new PlayerEvolution(
             new Player("Rossi", Role.DEFENDER, 30, ATTRIBUTES),
             new Player("Rossi", Role.DEFENDER, 31, ATTRIBUTES),
@@ -49,6 +50,35 @@ class RosterEvolutionTest {
         assertThatThrownBy(() -> evolution.retired().clear()).isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> evolution.evolved().clear()).isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> evolution.arrived().clear()).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void theReleasedPlayersAreKeptCopiedAndNotModifiable() {
+        List<Player> released = new ArrayList<>(List.of(RELEASED));
+        RosterEvolution evolution = new RosterEvolution("Reds", SQUAD, List.of(EVOLVED), List.of(RETIRED), released,
+                List.of(ARRIVED));
+
+        released.clear();
+
+        assertThat(evolution.released()).containsExactly(RELEASED);
+        assertThatThrownBy(() -> evolution.released().clear()).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void theFiveComponentFormLeavesTheReleasedPlayersEmpty() {
+        RosterEvolution evolution = new RosterEvolution("Reds", SQUAD, List.of(EVOLVED), List.of(RETIRED),
+                List.of(ARRIVED));
+
+        assertThat(evolution.released()).isEmpty();
+        assertThat(evolution).isEqualTo(new RosterEvolution("Reds", SQUAD, List.of(EVOLVED), List.of(RETIRED),
+                List.of(), List.of(ARRIVED)));
+    }
+
+    @Test
+    void missingReleasedPlayersAreRejected() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new RosterEvolution("Reds", SQUAD, List.of(), List.of(), null, List.of()))
+                .withMessageContaining("released");
     }
 
     @Test

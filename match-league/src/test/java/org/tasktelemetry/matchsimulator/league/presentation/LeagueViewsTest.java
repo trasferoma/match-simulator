@@ -274,6 +274,90 @@ class LeagueViewsTest {
         assertThatNullPointerException().isThrownBy(() -> new CupTieView("a", "b", 1, 0, null, "a", false));
     }
 
+    @Test
+    void aSquadPlayerBuiltWithoutTheContractMarkHasAnEmptyOne() {
+        SquadPlayerView view = new SquadPlayerView(0, "Bianchi", "Portiere", 3, "", false, "", true, false);
+
+        assertThat(view.contractMark()).isEmpty();
+    }
+
+    @Test
+    void aSquadPlayerKeepsItsContractMarkAndRefusesAMissingOne() {
+        SquadPlayerView view = new SquadPlayerView(0, "Bianchi", "Portiere", 3, "", false, "", true, false, "C");
+
+        assertThat(view.contractMark()).isEqualTo("C");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SquadPlayerView(0, "Bianchi", "Portiere", 3, "", false, "", true, false, null))
+                .withMessageContaining("contract mark");
+    }
+
+    @Test
+    void aPlayerDetailBuiltWithoutAContractHasNoContractView() {
+        PlayerSkillView skill = new PlayerSkillView("Parate", 70, 100);
+        PastRatingsView noPastRatings = PastRatingsView.none();
+
+        PlayerDetailView view = new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                List.of(skill), "Altre", List.of(), "", "", "", "", noPastRatings);
+
+        assertThat(view.contract()).isEqualTo(ContractView.none());
+    }
+
+    @Test
+    void aPlayerDetailKeepsItsContractViewAndRefusesAMissingOne() {
+        PlayerSkillView skill = new PlayerSkillView("Parate", 70, 100);
+        PastRatingsView noPastRatings = PastRatingsView.none();
+        ContractView contract = new ContractView("420 mila l'anno, ancora 1 anno", "In scadenza", "", "", List.of(),
+                false, "");
+
+        PlayerDetailView view = new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                List.of(skill), "Altre", List.of(), "", "", "", "", noPastRatings, contract);
+
+        assertThat(view.contract()).isSameAs(contract);
+        assertThatNullPointerException()
+                .isThrownBy(() -> new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                        List.of(skill), "Altre", List.of(), "", "", "", "", noPastRatings, null))
+                .withMessageContaining("contract");
+    }
+
+    @Test
+    void aSeasonEvolutionBuiltWithoutReleasedPlayersHasNone() {
+        SeasonEvolutionView view = new SeasonEvolutionView("Evoluzione", List.of(), "", 5, "Ritirati", List.of(),
+                "Arrivati", List.of());
+
+        assertThat(view.releasedTitle()).isEmpty();
+        assertThat(view.released()).isEmpty();
+    }
+
+    @Test
+    void aSeasonEvolutionCopiesItsReleasedLinesAndRefusesMissingOnes() {
+        List<String> released = new ArrayList<>(List.of("Vecchi, difensore, 31 anni"));
+
+        SeasonEvolutionView view = new SeasonEvolutionView("Evoluzione", List.of(), "", 5, "Ritirati", List.of(),
+                "Arrivati", List.of(), "Lasciano", released);
+        released.clear();
+
+        assertThat(view.releasedTitle()).isEqualTo("Lasciano");
+        assertThat(view.released()).containsExactly("Vecchi, difensore, 31 anni");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SeasonEvolutionView("Evoluzione", List.of(), "", 5, "Ritirati", List.of(),
+                        "Arrivati", List.of(), null, List.of()))
+                .withMessageContaining("released title");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SeasonEvolutionView("Evoluzione", List.of(), "", 5, "Ritirati", List.of(),
+                        "Arrivati", List.of(), "Lasciano", null))
+                .withMessageContaining("released lines");
+    }
+
+    @Test
+    void aRenewalResponseRefusesMissingParts() {
+        PlayerSkillView skill = new PlayerSkillView("Parate", 70, 100);
+        PlayerDetailView player = new PlayerDetailView("Rossi", "portiere", 3, 5, "Chiave", List.of(skill), "Altre",
+                List.of());
+
+        assertThatNullPointerException().isThrownBy(() -> new RenewalResponseView(null, player));
+        assertThatNullPointerException().isThrownBy(() -> new RenewalResponseView("Rinnovo firmato", null));
+    }
+
     private static CupTurnView cupTurn(String name) {
         return new CupTurnView(name, List.of(), "", List.of(), false);
     }

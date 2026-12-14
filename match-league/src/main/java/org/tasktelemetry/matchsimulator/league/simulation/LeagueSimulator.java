@@ -20,6 +20,9 @@ import org.tasktelemetry.matchsimulator.league.availability.TeamIncident;
 import org.tasktelemetry.matchsimulator.league.cup.CupDraw;
 import org.tasktelemetry.matchsimulator.league.cup.CupDrawer;
 import org.tasktelemetry.matchsimulator.league.cup.CupTieReader;
+import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
+import org.tasktelemetry.matchsimulator.league.economy.EconomyUpdater;
+import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApprovalUpdater;
 import org.tasktelemetry.matchsimulator.league.model.CupTie;
@@ -32,6 +35,7 @@ import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.UserMatchMissingException;
 import org.tasktelemetry.matchsimulator.league.seed.MatchSeedDeriver;
+import org.tasktelemetry.matchsimulator.league.transition.MovementProfile;
 import org.tasktelemetry.matchsimulator.live.LiveMatch;
 import org.tasktelemetry.matchsimulator.live.MatchObserver;
 import org.tasktelemetry.matchsimulator.live.MatchPreparation;
@@ -56,6 +60,7 @@ public final class LeagueSimulator {
     private final CupTieReader cupTieReader = CupTieReader.standard();
     private final IncidentAttributor incidentAttributor = new IncidentAttributor();
     private final ManagementApprovalUpdater approvalUpdater = ManagementApprovalUpdater.standard();
+    private final EconomyUpdater economyUpdater = standardEconomyUpdater();
 
     public LeagueSimulator(
             MatchPreparation preparation,
@@ -89,6 +94,13 @@ public final class LeagueSimulator {
         AbsenceRecorder absenceRecorder = new AbsenceRecorder(availabilityProfile);
         return new LeagueSimulator(preparation, liveMatch, summaryCalculator, seedDeriver, sidesAssembler,
                 absenceRecorder);
+    }
+
+    private static EconomyUpdater standardEconomyUpdater() {
+        EconomyProfile economyProfile = EconomyProfile.defaults();
+        MovementProfile movementProfile = MovementProfile.defaults();
+        int promotedPerBoundary = movementProfile.promotedPerBoundary();
+        return EconomyUpdater.of(economyProfile, promotedPerBoundary);
     }
 
     public MatchResult simulateFixture(League league, int round, Fixture fixture) {
@@ -175,6 +187,7 @@ public final class LeagueSimulator {
         List<MatchTallies> tallies = talliesOf(played);
         Absences updatedAbsences = recordAbsences(season, round, incidents);
         closeRoundWith(season, results, updatedAbsences, ratings, tallies);
+        updateEconomyAfterRound(season);
         updateApprovalAfterRound(season);
     }
 
@@ -300,6 +313,14 @@ public final class LeagueSimulator {
     private void closeRoundWith(Season season, List<MatchResult> results, Absences absences,
             List<MatchRatings> ratings, List<MatchTallies> tallies) {
         season.closeRound(results, absences, ratings, tallies);
+    }
+
+    private void updateEconomyAfterRound(Season season) {
+        if (!season.economy().isOpen()) {
+            return;
+        }
+        LeagueEconomy economy = economyUpdater.afterRound(season);
+        season.recordEconomy(economy);
     }
 
     private void updateApprovalAfterRound(Season season) {

@@ -12,6 +12,8 @@ import java.util.Set;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.economy.EconomyRosterValidator;
+import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
@@ -35,6 +37,7 @@ public final class Season {
     private static final List<MatchRatings> NO_RATINGS = List.of();
     private static final List<MatchTallies> NO_TALLIES = List.of();
     private static final int FIRST_SEASON_NUMBER = 1;
+    private static final EconomyRosterValidator ECONOMY_VALIDATOR = new EconomyRosterValidator();
 
     private final League league;
     private final List<List<MatchResult>> closedRounds = new ArrayList<>();
@@ -46,6 +49,7 @@ public final class Season {
     private TallyLedger tallies = TallyLedger.EMPTY;
     private ManagementApproval managementApproval = ManagementApproval.opening();
     private SeasonHistory history = SeasonHistory.empty();
+    private LeagueEconomy economy = LeagueEconomy.none();
 
     public Season(League league) {
         this(league, NO_CLOSED_ROUNDS);
@@ -170,6 +174,10 @@ public final class Season {
         return history;
     }
 
+    public LeagueEconomy economy() {
+        return economy;
+    }
+
     public OptionalInt pendingCupTurn() {
         OptionalInt nextTurn = cup.nextTurn();
         if (nextTurn.isEmpty()) {
@@ -249,6 +257,11 @@ public final class Season {
         Objects.requireNonNull(history, "season history must not be null");
         requireHistoryOfTheLeague(history);
         this.history = history;
+    }
+
+    public void recordEconomy(LeagueEconomy economy) {
+        ECONOMY_VALIDATOR.requireCoherent(league, economy);
+        this.economy = economy;
     }
 
     public void closeRound(List<MatchResult> results) {

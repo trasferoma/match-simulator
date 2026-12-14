@@ -46,6 +46,10 @@ public record ManagementApproval(
     }
 
     public ManagementApproval applyingSeasonEnd(ApprovalChange change, ManagementProfile profile) {
+        return applyingBeyondDropLimit(change, profile);
+    }
+
+    public ManagementApproval applyingBeyondDropLimit(ApprovalChange change, ManagementProfile profile) {
         int requestedValueTenths = valueTenths + change.deltaTenths();
         int newValueTenths = clampToScale(requestedValueTenths, profile);
         int appliedByTheChange = newValueTenths - valueTenths;

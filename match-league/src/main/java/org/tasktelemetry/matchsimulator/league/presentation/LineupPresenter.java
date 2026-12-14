@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -90,9 +91,14 @@ public final class LineupPresenter {
     }
 
     public List<SquadGroupView> squadGroups(Season season) {
+        return squadGroups(season, player -> NO_TEXT);
+    }
+
+    public List<SquadGroupView> squadGroups(Season season, Function<Player, String> contractMarkOf) {
         LineupDesk desk = opener.open(season);
         String teamName = desk.matchSquad().squad().name();
-        return groupDescriber.byDecreasingStars(desk, player -> describeAbsence(season, teamName, player));
+        return groupDescriber.byDecreasingStars(desk, player -> describeAbsence(season, teamName, player),
+                contractMarkOf);
     }
 
     public List<SquadGroupView> squadGroups(Squad squad) {

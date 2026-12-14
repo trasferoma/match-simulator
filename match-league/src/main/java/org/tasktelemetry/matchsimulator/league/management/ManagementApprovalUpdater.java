@@ -28,6 +28,7 @@ public final class ManagementApprovalUpdater {
     private final MovementPlanner movementPlanner;
     private final PodiumSelector podiumSelector;
     private final LeadersApprovalRule leadersRule;
+    private final FinancesApprovalRule financesRule;
 
     public ManagementApprovalUpdater(ManagementProfile profile, MatchApprovalRule matchRule,
             StandingsApprovalRule standingsRule, StreakApprovalRule streakRule,
@@ -48,6 +49,7 @@ public final class ManagementApprovalUpdater {
         this.movementPlanner = Objects.requireNonNull(movementPlanner, "movement planner must not be null");
         this.podiumSelector = Objects.requireNonNull(podiumSelector, "podium selector must not be null");
         this.leadersRule = Objects.requireNonNull(leadersRule, "leaders approval rule must not be null");
+        this.financesRule = financesRuleOf(this.profile);
     }
 
     public static ManagementApprovalUpdater standard() {
@@ -79,6 +81,11 @@ public final class ManagementApprovalUpdater {
         return new LeadersApprovalRule(leadersImpact);
     }
 
+    private static FinancesApprovalRule financesRuleOf(ManagementProfile profile) {
+        FinancesImpactProfile financesImpact = profile.financesImpact();
+        return new FinancesApprovalRule(financesImpact);
+    }
+
     public ManagementApproval afterRound(Season season) {
         Objects.requireNonNull(season, "season must not be null");
         String userTeam = userTeamOf(season);
@@ -88,7 +95,8 @@ public final class ManagementApprovalUpdater {
         StreakStep streakStep = advanceStreak(season, outcome);
         List<ApprovalChange> changes = collectRoundChanges(season, userResult, outcome, streakStep, userTeam);
         ManagementApproval afterClosing = applyClosing(season, changes, streakStep);
-        return addSeasonEndChanges(season, afterClosing, userTeam);
+        ManagementApproval afterFinances = addFinancesChanges(season, afterClosing, userTeam);
+        return addSeasonEndChanges(season, afterFinances, userTeam);
     }
 
     public ManagementApproval afterCupTurn(Season season) {
@@ -159,6 +167,15 @@ public final class ManagementApprovalUpdater {
         ManagementApproval current = season.managementApproval();
         ManagementApproval applied = current.applying(changes, profile);
         return applied.withStreaks(streakStep.winningStreak(), streakStep.losingStreak());
+    }
+
+    private ManagementApproval addFinancesChanges(Season season, ManagementApproval approval, String userTeam) {
+        List<ApprovalChange> changes = financesRule.ofFinances(season, userTeam);
+        ManagementApproval updated = approval;
+        for (ApprovalChange change : changes) {
+            updated = updated.applyingBeyondDropLimit(change, profile);
+        }
+        return updated;
     }
 
     private ManagementApproval addSeasonEndChanges(Season season, ManagementApproval approval,

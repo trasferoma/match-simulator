@@ -29,6 +29,7 @@ import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
+import org.tasktelemetry.matchsimulator.league.presentation.ContractView
 import org.tasktelemetry.matchsimulator.league.presentation.PastRatingsView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerSkillView
@@ -36,7 +37,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.PlayerSkillView
 private data class SkillColors(val text: Color, val bar: Color)
 
 @Composable
-fun PlayerDetailScreen(player: PlayerDetailView, controls: LeagueControls) {
+fun PlayerDetailScreen(player: PlayerDetailView, controls: LeagueControls, renewalResponse: String = "") {
     val doneLabel = stringResource(R.string.league_done)
     val starsDescription = stringResource(R.string.dugout_stars_description, player.stars(), player.maxStars())
     val starsText = starsOf(player.stars(), player.maxStars())
@@ -59,6 +60,7 @@ fun PlayerDetailScreen(player: PlayerDetailView, controls: LeagueControls) {
         PastRatings(player.pastRatings())
         DetailLine(player.growthLine())
         DetailLine(player.resilienceLine())
+        ContractLines(player.contract(), renewalResponse)
         RetroBoard(modifier = boardModifier) {
             val scrollModifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
             Column(modifier = scrollModifier) {
@@ -66,6 +68,7 @@ fun PlayerDetailScreen(player: PlayerDetailView, controls: LeagueControls) {
                 SkillGroup(player.otherSkillsTitle(), player.otherSkills(), otherColors)
             }
         }
+        RenewalTile(player.contract(), controls)
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
     }
 }
@@ -168,4 +171,22 @@ private fun fillFractionOf(skill: PlayerSkillView): Float {
     }
     val fraction = skill.value().toFloat() / skill.maxValue()
     return fraction.coerceIn(0f, 1f)
+}
+
+@Composable
+private fun ContractLines(contract: ContractView, renewalResponse: String) {
+    DetailLine(contract.contractLine())
+    DetailLine(contract.expiryLine())
+    DetailLine(contract.demandLine())
+    DetailLine(contract.yearsLine())
+    contract.motiveLines().forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium) }
+    DetailLine(renewalResponse)
+}
+
+@Composable
+private fun RenewalTile(contract: ContractView, controls: LeagueControls) {
+    if (!contract.renewalOffered()) {
+        return
+    }
+    RetroTile(contract.renewalLabel(), controls::renewContract, Modifier.fillMaxWidth())
 }
