@@ -9,13 +9,23 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.tasktelemetry.matchsimulator.league.calendar.CalendarBuilder;
+import org.tasktelemetry.matchsimulator.dugout.StarScale;
+import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.league.economy.ContractBook;
+import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
+import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.AttachmentBook;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.AttachmentMeter;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.NegotiationProfile;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.SeasonNegotiations;
 import org.tasktelemetry.matchsimulator.league.evolution.EvolutionProfile;
 import org.tasktelemetry.matchsimulator.league.evolution.PlayerEvolver;
 import org.tasktelemetry.matchsimulator.league.evolution.RetirementRule;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolver;
 import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution;
+import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.ReplacementPlayerGenerator;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
@@ -26,6 +36,7 @@ import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
+import org.tasktelemetry.matchsimulator.league.presentation.StarScaleDeriver;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.seed.SeedMixer;
 
@@ -40,6 +51,7 @@ public final class NextSeasonStarter {
     private final RosterEvolver rosterEvolver;
     private final SeasonArchiver seasonArchiver;
     private final SeasonEconomyTransition economyTransition;
+    private final AttachmentMeter attachmentMeter;
 
     public NextSeasonStarter(
             MovementPlanner movementPlanner, CalendarBuilder calendarBuilder, RosterEvolver rosterEvolver) {
@@ -53,11 +65,19 @@ public final class NextSeasonStarter {
 
     public NextSeasonStarter(MovementPlanner movementPlanner, CalendarBuilder calendarBuilder,
             RosterEvolver rosterEvolver, SeasonArchiver seasonArchiver, SeasonEconomyTransition economyTransition) {
+        this(movementPlanner, calendarBuilder, rosterEvolver, seasonArchiver, economyTransition,
+                standardAttachmentMeter());
+    }
+
+    public NextSeasonStarter(MovementPlanner movementPlanner, CalendarBuilder calendarBuilder,
+            RosterEvolver rosterEvolver, SeasonArchiver seasonArchiver, SeasonEconomyTransition economyTransition,
+            AttachmentMeter attachmentMeter) {
         this.movementPlanner = Objects.requireNonNull(movementPlanner, "movement planner must not be null");
         this.calendarBuilder = Objects.requireNonNull(calendarBuilder, "calendar builder must not be null");
         this.rosterEvolver = Objects.requireNonNull(rosterEvolver, "roster evolver must not be null");
         this.seasonArchiver = Objects.requireNonNull(seasonArchiver, "season archiver must not be null");
         this.economyTransition = Objects.requireNonNull(economyTransition, "economy transition must not be null");
+        this.attachmentMeter = Objects.requireNonNull(attachmentMeter, "attachment meter must not be null");
     }
 
     public static NextSeasonStarter standard() {
@@ -65,6 +85,26 @@ public final class NextSeasonStarter {
         CalendarBuilder calendarBuilder = new CalendarBuilder();
         RosterEvolver rosterEvolver = standardRosterEvolver();
         return new NextSeasonStarter(movementPlanner, calendarBuilder, rosterEvolver);
+    }
+
+    public static NextSeasonStarter standard(AttachmentMeter attachmentMeter) {
+        MovementPlanner movementPlanner = new MovementPlanner();
+        CalendarBuilder calendarBuilder = new CalendarBuilder();
+        RosterEvolver rosterEvolver = standardRosterEvolver();
+        SeasonArchiver seasonArchiver = SeasonArchiver.standard();
+        SeasonEconomyTransition economyTransition = SeasonEconomyTransition.standard();
+        return new NextSeasonStarter(movementPlanner, calendarBuilder, rosterEvolver, seasonArchiver,
+                economyTransition, attachmentMeter);
+    }
+
+    private static AttachmentMeter standardAttachmentMeter() {
+        EconomyProfile economyProfile = EconomyProfile.defaults();
+        NegotiationProfile negotiationProfile = NegotiationProfile.defaults();
+        StarScaleDeriver scaleDeriver = StarScaleDeriver.standard();
+        LeagueProfile leagueProfile = LeagueProfile.defaults();
+        StarScale scale = scaleDeriver.derive(leagueProfile);
+        PlayerValuer valuer = PlayerValuer.of(economyProfile.value(), scale);
+        return AttachmentMeter.of(negotiationProfile.attachment(), valuer);
     }
 
     private static RosterEvolver standardRosterEvolver() {
@@ -95,6 +135,7 @@ public final class NextSeasonStarter {
         SeasonHistory history = historyWithTheFinishedSeason(finished);
         Season season = Season.started(next, nextSeasonNumber, carriedApproval, history);
         recordEconomyOfTheNextSeason(season, finished, evolved, nextSeriesRankByTeam, seed);
+        recordAttachmentsOfTheNextSeason(season, finished, evolved);
         return evolutionOf(season, previous, rosters);
     }
 
@@ -106,6 +147,22 @@ public final class NextSeasonStarter {
         LeagueEconomy economy = economyTransition.economyOfTheNextSeason(finished, evolved.economyWithRenewals(),
                 evolved.rosters(), nextSeriesRankByTeam, seed);
         season.recordEconomy(economy);
+    }
+
+    private void recordAttachmentsOfTheNextSeason(Season season, Season finished, EvolvedRosters evolved) {
+        Optional<String> userTeamName = finished.league().userTeam();
+        if (!finished.economy().isOpen() || userTeamName.isEmpty()) {
+            return;
+        }
+        String userTeam = userTeamName.get();
+        RosterEvolution userEvolution = evolved.rosters().get(userTeam);
+        List<Player> userRoster = userEvolution.squad().players();
+        ContractBook nextContracts = season.economy().contracts();
+        int closedRounds = finished.closedRoundCount();
+        AttachmentBook attachments = attachmentMeter.measure(finished.ratings(), finished.missedRounds(),
+                closedRounds, userTeam, userRoster, nextContracts);
+        SeasonNegotiations negotiations = SeasonNegotiations.none().withAttachments(attachments);
+        season.recordNegotiations(negotiations);
     }
 
     private Map<String, Integer> nextSeriesRankByTeam(League previous, NewGroupsPlan plan) {

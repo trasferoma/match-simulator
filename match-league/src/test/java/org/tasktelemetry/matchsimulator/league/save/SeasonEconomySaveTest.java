@@ -546,6 +546,7 @@ class SeasonEconomySaveTest {
         ObjectNode save = saveOf(season);
         save.put("formatVersion", version);
         save.remove(ECONOMY_FIELD);
+        save.remove("negotiation");
         return save;
     }
 

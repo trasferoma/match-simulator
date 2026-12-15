@@ -64,6 +64,7 @@ import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GroupPodiumEn
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.LetterEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.LineupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ManagementApprovalEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.NegotiationEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.RatingEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ResultEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ScorerEntry;
@@ -109,12 +110,14 @@ class SeasonDocumentMapper {
     private final DevelopmentTraitsGenerator traitsGenerator = DevelopmentTraitsGenerator.standard();
     private final OldSaveEconomyOpener oldSaveEconomyOpener = OldSaveEconomyOpener.standard();
     private final EconomyDocumentMapper economyMapper;
+    private final NegotiationDocumentMapper negotiationMapper;
 
     SeasonDocumentMapper(TeamFileWriter squadWriter, TeamFileReader squadReader, SaveFileErrors errors) {
         this.squadWriter = squadWriter;
         this.squadReader = squadReader;
         this.errors = errors;
         this.economyMapper = new EconomyDocumentMapper(errors);
+        this.negotiationMapper = new NegotiationDocumentMapper(errors);
     }
 
     static SeasonDocumentMapper italian() {
@@ -139,9 +142,10 @@ class SeasonDocumentMapper {
         List<SeasonRecordEntry> history = toHistoryEntries(season.history());
         List<TallyEntry> tallies = toTallyEntries(season.tallies());
         EconomyEntry economy = toEconomyEntry(season);
+        NegotiationEntry negotiation = negotiationMapper.toEntry(season);
         return new SeasonDocument(SeasonDocument.FORMAT_VERSION, league.seed(), league.userTeamName(), groups,
                 closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings, management, history,
-                tallies, economy);
+                tallies, economy, negotiation);
     }
 
     private EconomyEntry toEconomyEntry(Season season) {
@@ -154,6 +158,7 @@ class SeasonDocumentMapper {
         restoreHistory(document, season);
         restoreTallies(document, season);
         restoreEconomy(document, season);
+        negotiationMapper.restore(document, season);
         return season;
     }
 

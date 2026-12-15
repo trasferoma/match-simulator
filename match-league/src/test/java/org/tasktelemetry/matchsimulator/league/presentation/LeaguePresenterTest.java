@@ -26,7 +26,14 @@ import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.cup.CupDraw;
 import org.tasktelemetry.matchsimulator.league.cup.CupDrawer;
+import org.tasktelemetry.matchsimulator.league.economy.DemandMotive;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.NegotiationPhase;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.RenewalPrices;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.RenewalTalks;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.SeasonNegotiations;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.TalksBook;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.TermPrice;
 import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
@@ -887,7 +894,8 @@ class LeaguePresenterTest {
 
         RenewalResponseView response = presenter.renewContract(season, 0);
 
-        assertThat(before.contract().renewalOffered()).isTrue();
+        assertThat(before.contract().renewalOffered()).isFalse();
+        assertThat(before.negotiation().offerEnabled()).isTrue();
         assertThat(response.text()).isEqualTo("Rinnovo firmato");
         assertThat(response.player().contract().renewalOffered()).isFalse();
         assertThat(response.player().contract().expiryLine()).startsWith("Rinnovo firmato: ");
@@ -924,6 +932,187 @@ class LeaguePresenterTest {
         Season season = ContractSeasons.startedWithEconomy();
 
         assertThatIllegalArgumentException().isThrownBy(() -> presenter.renewContract(season, 99));
+    }
+
+    @Test
+    void anOfferUnderTheRequestLowersItAndTheSheetShowsTheNewRequestAndTheMood() {
+        Season season = seasonWithTalks(openTalks(3, 0));
+
+        RenewalResponseView response = presenter.offerRenewal(season, 0, 2, 910);
+
+        assertThat(response.text()).isEqualTo("Il giocatore scende a 974 mila l'anno");
+        assertThat(response.player().negotiation().requestLine()).isEqualTo("Chiede 974 mila l'anno");
+        assertThat(response.player().negotiation().moodLine()).isEqualTo("Spazientito");
+        assertThat(response.player().negotiation().selectedYears()).isEqualTo(2);
+        assertThat(response.player().contract().renewalOffered()).isFalse();
+    }
+
+    @Test
+    void anOfferAtTheRequestSignsTheRenewalAndTheSheetHasNoNegotiationAnymore() {
+        Season season = seasonWithTalks(openTalks(3, 0));
+        int balanceBefore = season.economy().account(ContractSeasons.USER).balanceThousands();
+        int payrollBefore = season.economy().contracts().payrollOf(ContractSeasons.USER);
+
+        RenewalResponseView response = presenter.offerRenewal(season, 0, 2, 1008);
+
+        assertThat(response.text()).isEqualTo("Accordo raggiunto: rinnovo firmato a 1,0 mln l'anno");
+        assertThat(response.player().contract().expiryLine())
+                .isEqualTo("Rinnovo firmato: 1,0 mln l'anno per 2 anni dalla prossima stagione");
+        assertThat(response.player().negotiation()).isEqualTo(NegotiationView.none());
+        assertThat(season.negotiations().talks().entries()).isEmpty();
+        assertThat(season.economy().account(ContractSeasons.USER).balanceThousands()).isEqualTo(balanceBefore);
+        assertThat(season.economy().contracts().payrollOf(ContractSeasons.USER)).isEqualTo(payrollBefore);
+    }
+
+    @Test
+    void anOffensiveOfferLeavesTheRequestWhereItWas() {
+        Season season = seasonWithTalks(openTalks(3, 0));
+
+        RenewalResponseView response = presenter.offerRenewal(season, 0, 2, 500);
+
+        assertThat(response.text()).isEqualTo("Il giocatore non si muove: la richiesta resta a 1,0 mln l'anno");
+        assertThat(response.player().negotiation().requestLine()).isEqualTo("Chiede 1,0 mln l'anno");
+        assertThat(response.player().negotiation().moodLine()).startsWith("Stanco di trattare");
+    }
+
+    @Test
+    void anOfferThatEndsThePatienceBreaksTheTalkAndTheSheetTellsWhenItCanBeReopened() {
+        Season season = seasonWithTalks(openTalks(1, 0));
+
+        RenewalResponseView response = presenter.offerRenewal(season, 0, 2, 910);
+        NegotiationView negotiation = response.player().negotiation();
+
+        assertThat(response.text()).isEqualTo("Offerta rifiutata: il giocatore rompe la trattativa");
+        assertThat(negotiation.reopenLine()).isEqualTo("Trattativa rotta: riapribile dopo la giornata 4");
+        assertThat(negotiation.offerEnabled()).isFalse();
+        assertThat(negotiation.requestLine()).isEmpty();
+    }
+
+    @Test
+    void theThirdBreakClosesTheTalkAndTheSheetSaysThePlayerWillLeave() {
+        Season season = seasonWithTalks(openTalks(1, 2));
+
+        RenewalResponseView response = presenter.offerRenewal(season, 0, 2, 1000);
+
+        assertThat(response.text())
+                .isEqualTo("Il giocatore chiude la trattativa: non rinnoverà e lascerà la squadra a fine stagione");
+        assertThat(response.player().negotiation().reopenLine()).startsWith("Trattativa chiusa");
+    }
+
+    @Test
+    void reopeningABrokenTalkReopenableNowAnswersAndShowsTheOpenTalkAgain() {
+        Season season = seasonWithTalks(brokenTalks(2));
+        closeRoundsWhereTheUserLoses(season, 2);
+
+        RenewalResponseView response = presenter.reopenTalks(season, 0);
+
+        assertThat(response.text()).isEqualTo("La trattativa è riaperta");
+        assertThat(response.player().negotiation().offerEnabled()).isTrue();
+        assertThat(response.player().negotiation().reopenEnabled()).isFalse();
+        assertThat(response.player().negotiation().motiveLines()).contains("Trattativa rotta +10%");
+    }
+
+    @Test
+    void everyRefusalToOfferOrToReopenHasItsText() {
+        Season mustReopen = seasonWithTalks(brokenTalks(2));
+        closeRoundsWhereTheUserLoses(mustReopen, 2);
+        Season waiting = seasonWithTalks(brokenTalks(4));
+        closeRoundsWhereTheUserLoses(waiting, 2);
+        Season neverAgain = seasonWithTalks(brokenTalks(ContractSeasons.ROUNDS_OF_A_GROUP_OF_FOUR));
+        closeRoundsWhereTheUserLoses(neverAgain, 2);
+        Season notBroken = seasonWithTalks(openTalks(3, 0));
+        Season closed = seasonWithTalks(closedTalks());
+
+        assertThat(presenter.offerRenewal(mustReopen, 0, 2, 900).text())
+                .isEqualTo("La trattativa è rotta: riaprila prima di fare un'offerta");
+        assertThat(presenter.reopenTalks(waiting, 0).text())
+                .isEqualTo("La trattativa è rotta: attendi ancora qualche giornata prima di riaprirla");
+        assertThat(presenter.reopenTalks(neverAgain, 0).text())
+                .isEqualTo("La trattativa non è più riapribile in questa stagione");
+        assertThat(presenter.reopenTalks(notBroken, 0).text()).isEqualTo("La trattativa non è rotta");
+        assertThat(presenter.offerRenewal(closed, 0, 2, 900).text())
+                .isEqualTo("La trattativa è chiusa: il giocatore non rinnoverà");
+    }
+
+    @Test
+    void theRefusalsOfTheContractHaveTheirTextAndAnEmptyNegotiation() {
+        Season lasting = ContractSeasons.startedWithEconomy();
+        ContractSeasons.giveUserPlayerAContract(lasting, 0, new PlayerContract(420, 2));
+        Season renewed = seasonWithTalks(openTalks(3, 0));
+        presenter.offerRenewal(renewed, 0, 2, 1008);
+        Season withoutEconomy = ContractSeasons.startedWithoutEconomy();
+
+        assertThat(presenter.offerRenewal(lasting, 0, 2, 900).text()).isEqualTo("Il contratto non è in scadenza");
+        assertThat(presenter.offerRenewal(renewed, 0, 2, 900).text()).isEqualTo("Il rinnovo è già stato firmato");
+        assertThat(presenter.reopenTalks(withoutEconomy, 0).text())
+                .isEqualTo("In questa lega i conti non sono aperti");
+        assertThat(presenter.offerRenewal(lasting, 0, 2, 900).player().negotiation())
+                .isEqualTo(NegotiationView.none());
+    }
+
+    @Test
+    void theSheetOfTheUserWithAnExpiringContractHasTheNegotiationAndThoseOfOthersDoNot() {
+        Season season = seasonWithTalks(openTalks(3, 0));
+
+        PlayerDetailView ofTheUser = presenter.playerDetail(season, 0);
+        PlayerDetailView ofAnother = presenter.playerDetailOf(season, ContractSeasons.OTHER, 0);
+
+        assertThat(ofTheUser.negotiation().offerEnabled()).isTrue();
+        assertThat(ofTheUser.contract().renewalOffered()).isFalse();
+        assertThat(ofAnother.negotiation()).isEqualTo(NegotiationView.none());
+    }
+
+    @Test
+    void theSheetWithAChosenTermShowsThatTermWithoutChangingTheSeason() {
+        Season season = seasonWithTalks(openTalks(3, 0));
+
+        PlayerDetailView chosen = presenter.playerDetail(season, 0, 3);
+        PlayerDetailView standard = presenter.playerDetail(season, 0);
+
+        assertThat(chosen.negotiation().selectedYears()).isEqualTo(3);
+        assertThat(chosen.negotiation().requestLine()).isEqualTo("Chiede 1,1 mln l'anno");
+        assertThat(standard.negotiation().selectedYears()).isEqualTo(2);
+        assertThat(season.negotiations().talks().entries()).hasSize(1);
+    }
+
+    @Test
+    void anOfferForAnIndexOutsideTheRosterIsRefused() {
+        Season season = ContractSeasons.startedWithEconomy();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.offerRenewal(season, 99, 2, 900));
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.reopenTalks(season, 99));
+    }
+
+    private static Season seasonWithTalks(RenewalTalks talks) {
+        Season season = ContractSeasons.startedWithEconomy();
+        ContractSeasons.giveUserPlayerAContract(season, 0, new PlayerContract(420, PlayerContract.EXPIRING_YEARS));
+        PlayerKey key = ContractSeasons.userKey(season, 0);
+        SeasonNegotiations negotiations = season.negotiations();
+        TalksBook book = negotiations.talks().with(key, talks);
+        season.recordNegotiations(negotiations.withTalks(book));
+        return season;
+    }
+
+    private static RenewalTalks openTalks(int patience, int breaks) {
+        return new RenewalTalks(NegotiationPhase.OPEN, talksPrices(), RenewalTalks.FULL_GAP_PERMILLE, patience, 3,
+                breaks, 0, 2);
+    }
+
+    private static RenewalTalks brokenTalks(int reopenAfterRounds) {
+        return new RenewalTalks(NegotiationPhase.BROKEN, talksPrices(), RenewalTalks.FULL_GAP_PERMILLE, 0, 3, 1,
+                reopenAfterRounds, 2);
+    }
+
+    private static RenewalTalks closedTalks() {
+        return new RenewalTalks(NegotiationPhase.CLOSED, talksPrices(), RenewalTalks.FULL_GAP_PERMILLE, 0, 3, 2, 0,
+                2);
+    }
+
+    private static RenewalPrices talksPrices() {
+        List<DemandMotive> noMotives = List.of();
+        List<TermPrice> terms = List.of(new TermPrice(1, 950, 1104), new TermPrice(2, 940, 1008),
+                new TermPrice(3, 950, 1104));
+        return new RenewalPrices(2, noMotives, terms);
     }
 
     private static Map<String, String> marksOf(SquadView view) {

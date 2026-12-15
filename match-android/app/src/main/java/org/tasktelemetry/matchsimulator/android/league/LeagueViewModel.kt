@@ -159,7 +159,12 @@ class LeagueViewModel(
 
     override fun openFinances() = enqueue(::openFinancesScreen)
 
-    override fun renewContract() = enqueue(::renewSheetPlayerContract)
+    override fun selectTerm(years: Int) = enqueue { selectSheetPlayerTerm(years) }
+
+    override fun offerRenewal(years: Int, amountThousands: Int) =
+        enqueue { offerSheetPlayerRenewal(years, amountThousands) }
+
+    override fun reopenTalks() = enqueue(::reopenSheetPlayerTalks)
 
     override fun openCoach() = enqueue(::openCoachScreen)
 
@@ -661,11 +666,28 @@ class LeagueViewModel(
         screen.value = Finances(view)
     }
 
-    private fun renewSheetPlayerContract() {
+    private fun selectSheetPlayerTerm(years: Int) {
         val current = screen.value as? PlayerSheet ?: return
         val rosterIndex = current.rosterIndex ?: return
         val currentSeason = requireSeason()
-        val response = presenter.renewContract(currentSeason, rosterIndex)
+        val player = presenter.playerDetail(currentSeason, rosterIndex, years)
+        screen.value = current.copy(player = player, years = years)
+    }
+
+    private fun offerSheetPlayerRenewal(years: Int, amountThousands: Int) {
+        val current = screen.value as? PlayerSheet ?: return
+        val rosterIndex = current.rosterIndex ?: return
+        val currentSeason = requireSeason()
+        val response = presenter.offerRenewal(currentSeason, rosterIndex, years, amountThousands)
+        saveSeason()
+        screen.value = PlayerSheet(response.player(), current.returnTo, rosterIndex, response.text(), years)
+    }
+
+    private fun reopenSheetPlayerTalks() {
+        val current = screen.value as? PlayerSheet ?: return
+        val rosterIndex = current.rosterIndex ?: return
+        val currentSeason = requireSeason()
+        val response = presenter.reopenTalks(currentSeason, rosterIndex)
         saveSeason()
         screen.value = PlayerSheet(response.player(), current.returnTo, rosterIndex, response.text())
     }

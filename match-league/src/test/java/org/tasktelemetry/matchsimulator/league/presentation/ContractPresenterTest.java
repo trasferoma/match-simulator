@@ -38,7 +38,6 @@ class ContractPresenterTest {
     private static final PlayerAttributes PLAIN = new PlayerAttributes(50, 50, 50, 50, 50, 50, 50, 50, 50);
 
     private final UserMessages messages = LeaguePresenter.italianMessages();
-    private final MoneyFormatter money = new MoneyFormatter(messages);
     private final ContractPresenter presenter = ContractPresenter.standard(messages);
     private final EconomyProfile profile = EconomyProfile.defaults();
     private final PlayerValuer valuer = PlayerValuer.of(profile.value(), leagueScale());
@@ -70,87 +69,35 @@ class ContractPresenterTest {
     }
 
     @Test
-    void anExpiringContractTellsItIsLastingOneMoreYearAndShowsTheDemandOfThePlayer() {
+    void anExpiringContractTellsItIsLastingOneMoreYearAndLeavesTheDemandToTheNegotiation() {
         Season season = seasonWithContractOfFirstPlayer(new PlayerContract(SALARY, 1));
-        Player player = userPlayer(season, FIRST_PLAYER);
-        ContractDemand demand = demandOf(season, player);
 
-        ContractView view = presenter.viewOf(season, player);
+        ContractView view = presenter.viewOf(season, userPlayer(season, FIRST_PLAYER));
 
         assertThat(view.contractLine()).isEqualTo("420 mila l'anno, ancora 1 anno");
         assertThat(view.expiryLine()).isEqualTo("Contratto in scadenza a fine stagione");
-        assertThat(view.demandLine()).isEqualTo("Chiede " + money.format(demand.requestThousands()) + " l'anno");
-        assertThat(view.renewalOffered()).isTrue();
-        assertThat(view.renewalLabel()).isEqualTo("Firma il rinnovo");
+        assertThat(view.demandLine()).isEmpty();
+        assertThat(view.yearsLine()).isEmpty();
+        assertThat(view.renewalOffered()).isFalse();
+        assertThat(view.renewalLabel()).isEmpty();
     }
 
     @Test
-    void thePreferredYearsAreThoseOfThePreferredTermRule() {
-        Season season = seasonWithContractOfFirstPlayer(new PlayerContract(SALARY, 1));
-        Player player = userPlayer(season, FIRST_PLAYER);
-        int years = termRule.yearsFor(player);
+    void theRequestTheYearsAndTheMotivesOfAnExpiringContractAreNotInTheContractView() {
+        Season rising = seasonWithContractOfRisingPlayer();
+        Season veteran = seasonWithContractOfVeteranPlayer();
+        Player risingPlayer = userPlayer(rising, RISING_INDEX);
+        Player veteranPlayer = userPlayer(veteran, VETERAN_INDEX);
 
-        ContractView view = presenter.viewOf(season, player);
+        ContractView risingView = presenter.viewOf(rising, risingPlayer);
+        ContractView veteranView = presenter.viewOf(veteran, veteranPlayer);
 
-        String expected = years == 1
-                ? "Preferisce un contratto di 1 anno"
-                : "Preferisce un contratto di " + years + " anni";
-        assertThat(view.yearsLine()).isEqualTo(expected);
-    }
-
-    @Test
-    void theMinimumOfThePlayerIsNeverShown() {
-        Season season = seasonWithContractOfFirstPlayer(new PlayerContract(SALARY, 1));
-        Player player = userPlayer(season, FIRST_PLAYER);
-        ContractDemand demand = demandOf(season, player);
-        String minimumText = money.format(demand.minimumThousands());
-        String requestText = money.format(demand.requestThousands());
-
-        ContractView view = presenter.viewOf(season, player);
-
-        List<String> shownTexts = new java.util.ArrayList<>(view.motiveLines());
-        shownTexts.add(view.contractLine());
-        shownTexts.add(view.expiryLine());
-        shownTexts.add(view.demandLine());
-        shownTexts.add(view.yearsLine());
-        shownTexts.add(view.renewalLabel());
-        assertThat(minimumText).isNotEqualTo(requestText);
-        assertThat(shownTexts).noneMatch(text -> text.contains(minimumText));
-    }
-
-    @Test
-    void aRisingTalentGivesItsMotiveWithTheSignedPercent() {
-        Season season = seasonWithContractOfRisingPlayer();
-        Player rising = userPlayer(season, RISING_INDEX);
-        DemandMotive motive = motiveOf(demandOf(season, rising), DemandReason.RISING_TALENT);
-
-        ContractView view = presenter.viewOf(season, rising);
-
-        assertThat(motive.percent()).isPositive();
-        assertThat(view.motiveLines()).contains("Giovane promessa +" + motive.percent() + "%");
-    }
-
-    @Test
-    void aNegativeMotiveIsWrittenWithItsMinusAndTheMagnitudeOnce() {
-        Season season = seasonWithContractOfVeteranPlayer();
-        Player veteran = userPlayer(season, VETERAN_INDEX);
-        DemandMotive motive = motiveOf(demandOf(season, veteran), DemandReason.VETERAN_CALM);
-
-        ContractView view = presenter.viewOf(season, veteran);
-
-        assertThat(motive.percent()).isNegative();
-        assertThat(view.motiveLines()).contains("Fine carriera -" + Math.abs(motive.percent()) + "%");
-    }
-
-    @Test
-    void aPlayerWithoutMotivesHasNoMotiveLines() {
-        Season season = seasonWithContractOfFirstPlayer(new PlayerContract(SALARY, 1));
-        Player player = userPlayer(season, FIRST_PLAYER);
-
-        ContractView view = presenter.viewOf(season, player);
-
-        assertThat(demandOf(season, player).motives()).isEmpty();
-        assertThat(view.motiveLines()).isEmpty();
+        assertThat(motiveOf(demandOf(rising, risingPlayer), DemandReason.RISING_TALENT).percent()).isPositive();
+        assertThat(motiveOf(demandOf(veteran, veteranPlayer), DemandReason.VETERAN_CALM).percent()).isNegative();
+        assertThat(risingView.motiveLines()).isEmpty();
+        assertThat(veteranView.motiveLines()).isEmpty();
+        assertThat(risingView.demandLine()).isEmpty();
+        assertThat(veteranView.yearsLine()).isEmpty();
     }
 
     @Test

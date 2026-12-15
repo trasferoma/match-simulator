@@ -8,6 +8,8 @@ import org.tasktelemetry.matchsimulator.dugout.Skill;
 import org.tasktelemetry.matchsimulator.league.economy.DemandReason;
 import org.tasktelemetry.matchsimulator.league.economy.MovementCause;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalOutcome;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.TalksMood;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.TalksOutcome;
 import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalBand;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
@@ -138,6 +140,20 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everyTalksMoodHasItsItalianMessage() {
+        for (TalksMood mood : TalksMood.values()) {
+            assertThat(italian.has(mood)).as(mood.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyTalksOutcomeHasItsItalianMessage() {
+        for (TalksOutcome outcome : TalksOutcome.values()) {
+            assertThat(italian.has(outcome)).as(outcome.name()).isTrue();
+        }
+    }
+
+    @Test
     void everyMessageIsFilledWithoutLeavingPlaceholders() {
         for (LeagueText text : LeagueText.values()) {
             assertThat(italian.text(text, FIVE_ARGUMENTS)).as(text.name()).doesNotContain("{");
@@ -152,7 +168,8 @@ class LeagueTextMessagesTest {
                 + CupEliminationPlace.values().length + TraitLevel.values().length
                 + ApprovalReason.values().length + ApprovalBand.values().length
                 + ObjectiveVerdict.values().length + MovementCause.values().length
-                + DemandReason.values().length + RenewalOutcome.values().length;
+                + DemandReason.values().length + RenewalOutcome.values().length
+                + TalksMood.values().length + TalksOutcome.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
     }
@@ -177,6 +194,36 @@ class LeagueTextMessagesTest {
                 .isEqualTo("Conti bassi: saldo di 150 mila, soglia di 400 mila");
         assertThat(italian.text(ApprovalReason.FINANCES_NEGATIVE, -120)).isEqualTo("Conti in rosso: saldo di -120 mila");
         assertThat(italian.text(RenewalOutcome.SIGNED)).isEqualTo("Rinnovo firmato");
+    }
+
+    @Test
+    void theNegotiationTextsAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(LeagueText.NEGOTIATION_TERM_ONE_YEAR, "1104 mila"))
+                .isEqualTo("1 anno: 1104 mila");
+        assertThat(italian.text(LeagueText.NEGOTIATION_TERM_MANY_YEARS, 2, "1008 mila"))
+                .isEqualTo("2 anni: 1008 mila");
+        assertThat(italian.text(LeagueText.NEGOTIATION_OFFER_ACCEPT, "1008 mila")).isEqualTo("Accetta: 1008 mila");
+        assertThat(italian.text(LeagueText.NEGOTIATION_OFFER_PERCENT, 90, "907 mila"))
+                .isEqualTo("Offri 907 mila (90%)");
+        assertThat(italian.text(LeagueText.NEGOTIATION_BREAK_LINE, 10)).isEqualTo("Trattativa rotta +10%");
+        assertThat(italian.text(LeagueText.NEGOTIATION_REOPEN_AFTER_ROUND, 14))
+                .isEqualTo("Trattativa rotta: riapribile dopo la giornata 14");
+        assertThat(italian.text(LeagueText.NEGOTIATION_NOT_REOPENABLE_LINE))
+                .isEqualTo("Trattativa rotta: non più riapribile in questa stagione");
+        assertThat(italian.text(LeagueText.NEGOTIATION_REOPEN_BUTTON)).isEqualTo("Riapri la trattativa");
+        assertThat(italian.text(DemandReason.UNWANTED_TERM, 8))
+                .isEqualTo("Durata lontana da quella che preferisce +8%");
+        assertThat(italian.text(DemandReason.REGULAR_STARTER, 5)).isEqualTo("Ha giocato quasi sempre -5%");
+        assertThat(italian.text(DemandReason.LITTLE_PLAYING_TIME, 5))
+                .isEqualTo("Ha giocato poco: vuole di più +5%");
+        assertThat(italian.text(DemandReason.COMFORTABLE_IN_TEAM, 5)).isEqualTo("Si trova bene in squadra -5%");
+        assertThat(italian.text(DemandReason.OUTGROWN_TEAM, 5))
+                .isEqualTo("Si sente più forte della squadra +5%");
+        assertThat(italian.text(TalksMood.AVAILABLE)).isEqualTo("Disponibile a trattare");
+        assertThat(italian.text(TalksMood.IMPATIENT)).isEqualTo("Spazientito");
+        assertThat(italian.text(TalksOutcome.REQUEST_LOWERED, "974 mila")).isEqualTo("Il giocatore scende a 974 mila l'anno");
+        assertThat(italian.text(TalksOutcome.SIGNED, "957 mila"))
+                .isEqualTo("Accordo raggiunto: rinnovo firmato a 957 mila l'anno");
     }
 
     @Test

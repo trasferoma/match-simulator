@@ -25,9 +25,10 @@ record SeasonDocument(
         @JsonProperty("managementApproval") ManagementApprovalEntry managementApproval,
         @JsonProperty("history") List<SeasonRecordEntry> history,
         @JsonProperty("tallies") List<TallyEntry> tallies,
-        @JsonProperty("economy") EconomyEntry economy) {
+        @JsonProperty("economy") EconomyEntry economy,
+        @JsonProperty("negotiation") NegotiationEntry negotiation) {
 
-    static final int FORMAT_VERSION = 8;
+    static final int FORMAT_VERSION = 9;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
@@ -36,6 +37,7 @@ record SeasonDocument(
     static final int FIRST_VERSION_WITH_HISTORY = 6;
     static final int FIRST_VERSION_WITH_TALLIES = 7;
     static final int FIRST_VERSION_WITH_ECONOMY = 8;
+    static final int FIRST_VERSION_WITH_NEGOTIATION = 9;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -309,6 +311,75 @@ record SeasonDocument(
 
         @JsonCreator
         MovementEntry {
+        }
+    }
+
+    record NegotiationEntry(
+            @JsonProperty("talks") List<TalksEntry> talks,
+            @JsonProperty("attachments") List<AttachmentEntry> attachments,
+            @JsonProperty("missedRounds") List<MissedRoundsEntry> missedRounds) {
+
+        @JsonCreator
+        NegotiationEntry {
+        }
+    }
+
+    record TalksEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("player") String player,
+            @JsonProperty("phase") String phase,
+            @JsonProperty("preferredYears") Integer preferredYears,
+            @JsonProperty("motives") List<MotiveEntry> motives,
+            @JsonProperty("terms") List<TermEntry> terms,
+            @JsonProperty("remainingGapPermille") Integer remainingGapPermille,
+            @JsonProperty("patience") Integer patience,
+            @JsonProperty("startPatience") Integer startPatience,
+            @JsonProperty("breaks") Integer breaks,
+            @JsonProperty("reopenAfterRounds") Integer reopenAfterRounds,
+            @JsonProperty("lastYears") Integer lastYears) {
+
+        @JsonCreator
+        TalksEntry {
+        }
+    }
+
+    record MotiveEntry(
+            @JsonProperty("reason") String reason,
+            @JsonProperty("percent") Integer percent) {
+
+        @JsonCreator
+        MotiveEntry {
+        }
+    }
+
+    record TermEntry(
+            @JsonProperty("years") Integer years,
+            @JsonProperty("minimumThousands") Integer minimumThousands,
+            @JsonProperty("openingRequestThousands") Integer openingRequestThousands) {
+
+        @JsonCreator
+        TermEntry {
+        }
+    }
+
+    record AttachmentEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("player") String player,
+            @JsonProperty("playedPercent") Integer playedPercent,
+            @JsonProperty("levelGapPercent") Integer levelGapPercent) {
+
+        @JsonCreator
+        AttachmentEntry {
+        }
+    }
+
+    record MissedRoundsEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("player") String player,
+            @JsonProperty("rounds") Integer rounds) {
+
+        @JsonCreator
+        MissedRoundsEntry {
         }
     }
 }

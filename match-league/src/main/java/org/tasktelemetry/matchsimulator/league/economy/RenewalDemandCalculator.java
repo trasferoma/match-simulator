@@ -1,5 +1,6 @@
 package org.tasktelemetry.matchsimulator.league.economy;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -34,18 +35,29 @@ public final class RenewalDemandCalculator {
 
     public ContractDemand demandFor(Player player, PlayerContract contract, int years, SeasonPodiums podiums,
             String teamName) {
+        List<DemandMotive> noCappedMotives = List.of();
+        List<DemandMotive> noUncappedMotives = List.of();
+        return demandFor(player, contract, years, podiums, teamName, noCappedMotives, noUncappedMotives);
+    }
+
+    public ContractDemand demandFor(Player player, PlayerContract contract, int years, SeasonPodiums podiums,
+            String teamName, List<DemandMotive> cappedAdditionalMotives, List<DemandMotive> uncappedMotives) {
         Objects.requireNonNull(player, "player must not be null");
         Objects.requireNonNull(contract, "contract must not be null");
         Objects.requireNonNull(podiums, "season podiums must not be null");
         Objects.requireNonNull(teamName, "team name must not be null");
+        Objects.requireNonNull(cappedAdditionalMotives, "capped additional motives must not be null");
+        Objects.requireNonNull(uncappedMotives, "uncapped motives must not be null");
         int value = referenceValueOf(player);
-        List<DemandMotive> motives = collectMotives(player, years, podiums, teamName);
-        double reference = referenceOf(value, motives);
+        List<DemandMotive> ownMotives = collectMotives(player, years, podiums, teamName);
+        List<DemandMotive> cappedMotives = joined(ownMotives, cappedAdditionalMotives);
+        double reference = referenceOf(value, cappedMotives, uncappedMotives);
         double salary = contract.salaryThousands();
         double excess = excessOver(reference, salary);
         int minimum = minimumOf(salary, excess, reference);
         int request = requestOf(salary, excess);
-        return new ContractDemand(value, motives, minimum, request, years);
+        List<DemandMotive> allMotives = inReasonOrder(cappedMotives, uncappedMotives);
+        return new ContractDemand(value, allMotives, minimum, request, years);
     }
 
     private int referenceValueOf(Player player) {
@@ -128,14 +140,38 @@ public final class RenewalDemandCalculator {
         return Optional.of(motive);
     }
 
-    private double referenceOf(int value, List<DemandMotive> motives) {
-        int motivesPercent = motives.stream()
-                .mapToInt(DemandMotive::percent)
-                .sum();
+    private List<DemandMotive> joined(List<DemandMotive> first, List<DemandMotive> second) {
+        Stream<DemandMotive> firstMotives = first.stream();
+        Stream<DemandMotive> secondMotives = second.stream();
+        return Stream.concat(firstMotives, secondMotives)
+                .toList();
+    }
+
+    private List<DemandMotive> inReasonOrder(List<DemandMotive> first, List<DemandMotive> second) {
+        Comparator<DemandMotive> byReason = Comparator.comparing(DemandMotive::reason);
+        List<DemandMotive> allMotives = joined(first, second);
+        return allMotives.stream()
+                .sorted(byReason)
+                .toList();
+    }
+
+    private double referenceOf(int value, List<DemandMotive> cappedMotives, List<DemandMotive> uncappedMotives) {
+        int cappedPercent = cappedPercentOf(cappedMotives);
+        int uncappedPercent = percentOf(uncappedMotives);
+        return value * (1 + cappedPercent / PERCENT_DIVISOR + uncappedPercent / PERCENT_DIVISOR);
+    }
+
+    private int cappedPercentOf(List<DemandMotive> motives) {
+        int motivesPercent = percentOf(motives);
         int cap = profile.motiveCapPercent();
         int atMostCap = Math.min(cap, motivesPercent);
-        int cappedPercent = Math.max(-cap, atMostCap);
-        return value * (1 + cappedPercent / PERCENT_DIVISOR);
+        return Math.max(-cap, atMostCap);
+    }
+
+    private int percentOf(List<DemandMotive> motives) {
+        return motives.stream()
+                .mapToInt(DemandMotive::percent)
+                .sum();
     }
 
     private double excessOver(double reference, double salary) {

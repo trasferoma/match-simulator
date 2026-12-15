@@ -106,6 +106,7 @@ sealed interface LeagueScreenState {
         val returnTo: LeagueScreenState,
         val rosterIndex: Int? = null,
         val renewalResponse: String = "",
+        val years: Int = 0,
     ) : LeagueScreenState
 
     data class NextMatch(val home: LeagueHomeView, val viewMode: MatchViewMode) : LeagueScreenState

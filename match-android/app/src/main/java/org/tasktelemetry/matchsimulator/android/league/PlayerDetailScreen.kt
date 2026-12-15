@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,10 +27,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
+import org.tasktelemetry.matchsimulator.android.theme.RetroTab
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
 import org.tasktelemetry.matchsimulator.league.presentation.ContractView
+import org.tasktelemetry.matchsimulator.league.presentation.NegotiationView
 import org.tasktelemetry.matchsimulator.league.presentation.PastRatingsView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerSkillView
@@ -64,11 +67,11 @@ fun PlayerDetailScreen(player: PlayerDetailView, controls: LeagueControls, renew
         RetroBoard(modifier = boardModifier) {
             val scrollModifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
             Column(modifier = scrollModifier) {
+                NegotiationSection(player.negotiation(), controls)
                 SkillGroup(player.keySkillsTitle(), player.keySkills(), keyColors)
                 SkillGroup(player.otherSkillsTitle(), player.otherSkills(), otherColors)
             }
         }
-        RenewalTile(player.contract(), controls)
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
     }
 }
@@ -177,16 +180,69 @@ private fun fillFractionOf(skill: PlayerSkillView): Float {
 private fun ContractLines(contract: ContractView, renewalResponse: String) {
     DetailLine(contract.contractLine())
     DetailLine(contract.expiryLine())
-    DetailLine(contract.demandLine())
-    DetailLine(contract.yearsLine())
-    contract.motiveLines().forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium) }
     DetailLine(renewalResponse)
 }
 
 @Composable
-private fun RenewalTile(contract: ContractView, controls: LeagueControls) {
-    if (!contract.renewalOffered()) {
+private fun NegotiationSection(negotiation: NegotiationView, controls: LeagueControls) {
+    if (!hasTalksToShow(negotiation)) {
         return
     }
-    RetroTile(contract.renewalLabel(), controls::renewContract, Modifier.fillMaxWidth())
+    val spacing = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = spacing) {
+        val title = stringResource(R.string.league_negotiation_title)
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        DetailLine(negotiation.moodLine())
+        DetailLine(negotiation.requestLine())
+        TermTabs(negotiation, controls)
+        OfferTiles(negotiation, controls)
+        negotiation.motiveLines().forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium) }
+        DetailLine(negotiation.reopenLine())
+        ReopenTile(negotiation, controls)
+    }
+}
+
+private fun hasTalksToShow(negotiation: NegotiationView): Boolean =
+    negotiation.moodLine().isNotBlank() || negotiation.reopenLine().isNotBlank()
+
+@Composable
+private fun TermTabs(negotiation: NegotiationView, controls: LeagueControls) {
+    val options = negotiation.termOptions()
+    if (options.isEmpty()) {
+        return
+    }
+    val arrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = arrangement) {
+        val tabModifier = Modifier.weight(1f)
+        options.forEach { option ->
+            RetroTab(
+                option.label(),
+                option.selected(),
+                { controls.selectTerm(option.years()) },
+                tabModifier,
+                negotiation.offerEnabled(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OfferTiles(negotiation: NegotiationView, controls: LeagueControls) {
+    val years = negotiation.selectedYears()
+    negotiation.offerOptions().forEach { offer ->
+        RetroTile(
+            offer.label(),
+            { controls.offerRenewal(years, offer.amountThousands()) },
+            Modifier.fillMaxWidth(),
+            negotiation.offerEnabled(),
+        )
+    }
+}
+
+@Composable
+private fun ReopenTile(negotiation: NegotiationView, controls: LeagueControls) {
+    if (!negotiation.reopenEnabled()) {
+        return
+    }
+    RetroTile(negotiation.reopenLabel(), controls::reopenTalks, Modifier.fillMaxWidth())
 }

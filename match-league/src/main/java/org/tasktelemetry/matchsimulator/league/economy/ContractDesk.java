@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.league.economy;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
@@ -31,35 +32,43 @@ public final class ContractDesk {
     }
 
     public RenewalOutcome renew(Season season, int playerIndex) {
+        Optional<RenewalOutcome> refusal = refusalOf(season, playerIndex);
+        if (refusal.isPresent()) {
+            return refusal.get();
+        }
+        AgreedRenewal renewal = demandedRenewalOf(season, playerIndex);
+        return recordSignature(season, playerIndex, renewal);
+    }
+
+    public RenewalOutcome renewAt(Season season, int playerIndex, AgreedRenewal renewal) {
+        Objects.requireNonNull(renewal, "agreed renewal must not be null");
+        Optional<RenewalOutcome> refusal = refusalOf(season, playerIndex);
+        if (refusal.isPresent()) {
+            return refusal.get();
+        }
+        return recordSignature(season, playerIndex, renewal);
+    }
+
+    public Optional<RenewalOutcome> refusalOf(Season season, int playerIndex) {
         Objects.requireNonNull(season, "season must not be null");
         if (!hasUserEconomy(season)) {
-            return RenewalOutcome.NO_ECONOMY;
+            return Optional.of(RenewalOutcome.NO_ECONOMY);
         }
         if (season.isOver()) {
-            return RenewalOutcome.SEASON_OVER;
+            return Optional.of(RenewalOutcome.SEASON_OVER);
         }
-        String teamName = season.league().userTeamName();
-        Player player = userPlayerAt(season, teamName, playerIndex);
-        PlayerKey key = new PlayerKey(teamName, player.name());
-        PlayerContract contract = contractOf(season, key);
+        PlayerContract contract = contractOfUserPlayerAt(season, playerIndex);
         if (!contract.isExpiring()) {
-            return RenewalOutcome.NOT_EXPIRING;
+            return Optional.of(RenewalOutcome.NOT_EXPIRING);
         }
         if (contract.hasRenewal()) {
-            return RenewalOutcome.ALREADY_RENEWED;
+            return Optional.of(RenewalOutcome.ALREADY_RENEWED);
         }
-        AgreedRenewal renewal = agreedRenewalOf(season, teamName, player, contract);
-        recordRenewal(season, key, renewal);
-        return RenewalOutcome.SIGNED;
+        return Optional.empty();
     }
 
-    private boolean hasUserEconomy(Season season) {
-        boolean economyIsOpen = season.economy().isOpen();
-        boolean hasUserTeam = season.league().userTeam().isPresent();
-        return economyIsOpen && hasUserTeam;
-    }
-
-    private Player userPlayerAt(Season season, String teamName, int playerIndex) {
+    public Player userPlayerAt(Season season, int playerIndex) {
+        String teamName = season.league().userTeamName();
         List<Player> roster = season.league().teamNamed(teamName).squad().players();
         boolean indexInRoster = playerIndex >= 0 && playerIndex < roster.size();
         if (!indexInRoster) {
@@ -69,9 +78,38 @@ public final class ContractDesk {
         return roster.get(playerIndex);
     }
 
-    private PlayerContract contractOf(Season season, PlayerKey key) {
+    public PlayerContract contractOf(Season season, PlayerKey key) {
         return season.economy().contracts().contractOf(key)
                 .orElseThrow(() -> new IllegalStateException("the open economy has no contract for " + key));
+    }
+
+    public SeasonPodiums podiumsOf(Season season) {
+        return podiumSelector.select(season.league(), season.tallies(), season.closedRoundCount());
+    }
+
+    private boolean hasUserEconomy(Season season) {
+        boolean economyIsOpen = season.economy().isOpen();
+        boolean hasUserTeam = season.league().userTeam().isPresent();
+        return economyIsOpen && hasUserTeam;
+    }
+
+    private PlayerContract contractOfUserPlayerAt(Season season, int playerIndex) {
+        PlayerKey key = keyOfUserPlayerAt(season, playerIndex);
+        return contractOf(season, key);
+    }
+
+    private PlayerKey keyOfUserPlayerAt(Season season, int playerIndex) {
+        Player player = userPlayerAt(season, playerIndex);
+        String teamName = season.league().userTeamName();
+        return new PlayerKey(teamName, player.name());
+    }
+
+    private AgreedRenewal demandedRenewalOf(Season season, int playerIndex) {
+        String teamName = season.league().userTeamName();
+        Player player = userPlayerAt(season, playerIndex);
+        PlayerKey key = new PlayerKey(teamName, player.name());
+        PlayerContract contract = contractOf(season, key);
+        return agreedRenewalOf(season, teamName, player, contract);
     }
 
     private AgreedRenewal agreedRenewalOf(Season season, String teamName, Player player, PlayerContract contract) {
@@ -81,8 +119,10 @@ public final class ContractDesk {
         return new AgreedRenewal(demand.requestThousands(), demand.years());
     }
 
-    private SeasonPodiums podiumsOf(Season season) {
-        return podiumSelector.select(season.league(), season.tallies(), season.closedRoundCount());
+    private RenewalOutcome recordSignature(Season season, int playerIndex, AgreedRenewal renewal) {
+        PlayerKey key = keyOfUserPlayerAt(season, playerIndex);
+        recordRenewal(season, key, renewal);
+        return RenewalOutcome.SIGNED;
     }
 
     private void recordRenewal(Season season, PlayerKey key, AgreedRenewal renewal) {

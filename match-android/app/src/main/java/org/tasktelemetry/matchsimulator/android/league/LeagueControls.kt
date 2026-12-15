@@ -66,7 +66,11 @@ interface LeagueControls : LineupControls {
 
     fun openFinances()
 
-    fun renewContract()
+    fun selectTerm(years: Int)
+
+    fun offerRenewal(years: Int, amountThousands: Int)
+
+    fun reopenTalks()
 
     fun openCoach()
 

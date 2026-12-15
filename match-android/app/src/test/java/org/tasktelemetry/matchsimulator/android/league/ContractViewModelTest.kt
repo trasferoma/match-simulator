@@ -18,6 +18,8 @@ import org.tasktelemetry.matchsimulator.engine.team.Role
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
+import org.tasktelemetry.matchsimulator.league.presentation.NegotiationView
+import org.tasktelemetry.matchsimulator.league.presentation.RenewalResponseView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
@@ -29,6 +31,8 @@ private const val RATING_TENTHS = 65
 private const val SETTLE_SECONDS = 20L
 private const val WORKER_NAME = "contract-test-worker"
 private const val SEED = 12345L
+private const val ANY_YEARS = 1
+private const val ANY_AMOUNT_THOUSANDS = 1000
 
 @Timeout(120)
 class ContractViewModelTest {
@@ -51,13 +55,13 @@ class ContractViewModelTest {
         val expectedAnswer = answerOfSigningOnACopyOfTheSavedSeason(index)
         val sheetBefore = openSheetOf(index)
 
-        model.renewContract()
+        signAtTheRequestOfTheOpenSheet()
         settle()
         val sheetAfter = stateAs<PlayerSheet>()
 
-        assertThat(sheetBefore.player.contract().renewalOffered()).isTrue()
+        assertThat(sheetBefore.player.negotiation().offerEnabled()).isTrue()
         assertThat(sheetAfter.renewalResponse).isEqualTo(expectedAnswer)
-        assertThat(sheetAfter.player.contract().renewalOffered()).isFalse()
+        assertThat(sheetAfter.player.negotiation()).isEqualTo(NegotiationView.none())
         assertThat(sheetAfter.player.contract().expiryLine()).isNotEqualTo(sheetBefore.player.contract().expiryLine())
         assertThat(sheetAfter.returnTo).isEqualTo(sheetBefore.returnTo)
         assertThat(sheetAfter.rosterIndex).isEqualTo(index)
@@ -71,7 +75,7 @@ class ContractViewModelTest {
         val index = indexOfAPlayerWith(expiringContract = true)
         val sheetBefore = openSheetOf(index)
 
-        model.renewContract()
+        signAtTheRequestOfTheOpenSheet()
         settle()
         val sheetAfter = stateAs<PlayerSheet>()
 
@@ -82,13 +86,15 @@ class ContractViewModelTest {
     fun anAlreadyRenewedPlayerGetsTheAnswerWithoutChangingTheContract() {
         openHome(seasonWithEconomyInProgress())
         val index = indexOfAPlayerWith(expiringContract = true)
-        openSheetOf(index)
-        model.renewContract()
+        val negotiation = openSheetOf(index).player.negotiation()
+        val years = negotiation.selectedYears()
+        val request = requestOf(negotiation)
+        signAtTheRequestOfTheOpenSheet()
         settle()
         val signed = stateAs<PlayerSheet>()
-        val expectedAnswer = answerOfSigningTwiceOnACopyOfTheSavedSeason(index)
+        val expectedAnswer = answerOfSigningTwiceOnACopyOfTheSavedSeason(index, years, request)
 
-        model.renewContract()
+        model.offerRenewal(years, request)
         settle()
         val again = stateAs<PlayerSheet>()
 
@@ -101,14 +107,15 @@ class ContractViewModelTest {
     fun aPlayerWhoseContractIsNotExpiringGetsTheAnswerAndNoRenewal() {
         openHome(seasonWithEconomyInProgress())
         val index = indexOfAPlayerWith(expiringContract = false)
-        val expectedAnswer = answerOfSigningOnACopyOfTheSavedSeason(index)
+        val saved = repository.savedSeason()
+        val expectedAnswer = presenter.offerRenewal(saved, index, ANY_YEARS, ANY_AMOUNT_THOUSANDS).text()
         val sheetBefore = openSheetOf(index)
 
-        model.renewContract()
+        model.offerRenewal(ANY_YEARS, ANY_AMOUNT_THOUSANDS)
         settle()
         val sheetAfter = stateAs<PlayerSheet>()
 
-        assertThat(sheetBefore.player.contract().renewalOffered()).isFalse()
+        assertThat(sheetBefore.player.negotiation()).isEqualTo(NegotiationView.none())
         assertThat(sheetAfter.renewalResponse).isEqualTo(expectedAnswer)
         assertThat(sheetAfter.player).isEqualTo(sheetBefore.player)
         assertThat(agreedRenewalOf(repository.savedSeason(), sheetAfter.player.name())).isFalse()
@@ -125,7 +132,7 @@ class ContractViewModelTest {
         settle()
         val sheet = stateAs<PlayerSheet>()
 
-        model.renewContract()
+        model.offerRenewal(ANY_YEARS, ANY_AMOUNT_THOUSANDS)
         settle()
 
         assertThat(sheet.rosterIndex).isNull()
@@ -137,7 +144,7 @@ class ContractViewModelTest {
     fun outsideThePlayerSheetTheCommandIsIgnored() {
         val home = openHome(seasonWithEconomyInProgress())
 
-        model.renewContract()
+        model.offerRenewal(ANY_YEARS, ANY_AMOUNT_THOUSANDS)
         settle()
 
         assertThat(state()).isSameAs(home)
@@ -183,12 +190,13 @@ class ContractViewModelTest {
     fun theCommandsGoThroughTheSingleExecutorInTheOrderTheyArrive() {
         openHome(seasonWithEconomyInProgress())
         val index = indexOfAPlayerWith(expiringContract = true)
-        val expectedAnswer = answerOfSigningTwiceOnACopyOfTheSavedSeason(index)
+        val negotiation = openSheetOf(index).player.negotiation()
+        val years = negotiation.selectedYears()
+        val request = requestOf(negotiation)
+        val expectedAnswer = answerOfSigningTwiceOnACopyOfTheSavedSeason(index, years, request)
 
-        model.openSquad()
-        model.openPlayer(index)
-        model.renewContract()
-        model.renewContract()
+        model.offerRenewal(years, request)
+        model.offerRenewal(years, request)
         settle()
 
         assertThat(stateAs<PlayerSheet>().renewalResponse).isEqualTo(expectedAnswer)
@@ -208,7 +216,7 @@ class ContractViewModelTest {
         model.openLineupPlayer(index)
         settle()
         val sheet = stateAs<PlayerSheet>()
-        model.renewContract()
+        signAtTheRequestOfTheOpenSheet()
         settle()
 
         assertThat(sheet.rosterIndex).isEqualTo(index)
@@ -226,7 +234,7 @@ class ContractViewModelTest {
         model.openRatedPlayer(userTeamOfTheBundledLeague(), expectedName)
         settle()
         val sheet = stateAs<PlayerSheet>()
-        model.renewContract()
+        signAtTheRequestOfTheOpenSheet()
         settle()
 
         assertThat(sheet.rosterIndex).isEqualTo(index)
@@ -290,14 +298,27 @@ class ContractViewModelTest {
         return !player.youth() && marked == expiringContract
     }
 
-    private fun answerOfSigningOnACopyOfTheSavedSeason(index: Int): String =
-        presenter.renewContract(repository.savedSeason(), index).text()
-
-    private fun answerOfSigningTwiceOnACopyOfTheSavedSeason(index: Int): String {
-        val copy = repository.savedSeason()
-        presenter.renewContract(copy, index)
-        return presenter.renewContract(copy, index).text()
+    private fun signAtTheRequestOfTheOpenSheet() {
+        val negotiation = stateAs<PlayerSheet>().player.negotiation()
+        model.offerRenewal(negotiation.selectedYears(), requestOf(negotiation))
     }
+
+    private fun requestOf(negotiation: NegotiationView): Int = negotiation.offerOptions().first().amountThousands()
+
+    private fun answerOfSigningOnACopyOfTheSavedSeason(index: Int): String {
+        val copy = repository.savedSeason()
+        val negotiation = presenter.playerDetail(copy, index).negotiation()
+        return offerAtTheRequest(copy, index, negotiation).text()
+    }
+
+    private fun answerOfSigningTwiceOnACopyOfTheSavedSeason(index: Int, years: Int, request: Int): String {
+        val copy = repository.savedSeason()
+        presenter.offerRenewal(copy, index, years, request)
+        return presenter.offerRenewal(copy, index, years, request).text()
+    }
+
+    private fun offerAtTheRequest(season: Season, index: Int, negotiation: NegotiationView): RenewalResponseView =
+        presenter.offerRenewal(season, index, negotiation.selectedYears(), requestOf(negotiation))
 
     private fun agreedRenewalOf(season: Season, playerName: String): Boolean {
         val key = PlayerKey(userTeamOfTheBundledLeague(), playerName)

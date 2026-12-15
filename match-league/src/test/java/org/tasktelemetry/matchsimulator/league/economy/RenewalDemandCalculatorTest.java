@@ -357,6 +357,104 @@ class RenewalDemandCalculatorTest {
         assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, contract, 1, podiums, null));
     }
 
+    @Test
+    void theCappedAdditionalMotivesAreAddedToTheOnesOfTheDemandInTheOrderOfTheReasons() {
+        Player player = playerOf(22, 80);
+        SeasonPodiums podiums = podiumsWithScorer(1, TEAM, PLAYER_NAME);
+        DemandMotive outgrown = new DemandMotive(DemandReason.OUTGROWN_TEAM, 3);
+        DemandMotive littlePlayingTime = new DemandMotive(DemandReason.LITTLE_PLAYING_TIME, 2);
+
+        ContractDemand demand = demandWithExtras(player, 700, 1, podiums, List.of(outgrown, littlePlayingTime),
+                List.of());
+
+        assertThat(demand.motives()).containsExactly(
+                new DemandMotive(DemandReason.RISING_TALENT, 8),
+                new DemandMotive(DemandReason.SEASON_WINNER, 8),
+                new DemandMotive(DemandReason.LITTLE_PLAYING_TIME, 2),
+                new DemandMotive(DemandReason.OUTGROWN_TEAM, 3));
+    }
+
+    @Test
+    void theCappedAdditionalMotivesRaiseTheReferenceValue() {
+        Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
+        DemandMotive littlePlayingTime = new DemandMotive(DemandReason.LITTLE_PLAYING_TIME, 5);
+
+        ContractDemand demand = demandWithExtras(player, 700, 2, SeasonPodiums.none(), List.of(littlePlayingTime),
+                List.of());
+
+        assertThat(demand.minimumThousands()).isEqualTo(762);
+        assertThat(demand.requestThousands()).isEqualTo(774);
+    }
+
+    @Test
+    void theCappedAdditionalMotivesAreLimitedByTheCapTogetherWithTheOnesOfTheDemand() {
+        Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
+        DemandMotive outgrown = new DemandMotive(DemandReason.OUTGROWN_TEAM, 20);
+        DemandMotive littlePlayingTime = new DemandMotive(DemandReason.LITTLE_PLAYING_TIME, 20);
+
+        ContractDemand demand = demandWithExtras(player, 700, 2, SeasonPodiums.none(),
+                List.of(littlePlayingTime, outgrown), List.of());
+
+        assertThat(demand.motives()).containsExactly(littlePlayingTime, outgrown);
+        assertThat(demand.minimumThousands()).isEqualTo(920);
+        assertThat(demand.requestThousands()).isEqualTo(964);
+    }
+
+    @Test
+    void theUncappedMotivesAreAddedAfterTheCap() {
+        Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
+        DemandMotive outgrown = new DemandMotive(DemandReason.OUTGROWN_TEAM, 20);
+        DemandMotive littlePlayingTime = new DemandMotive(DemandReason.LITTLE_PLAYING_TIME, 20);
+        DemandMotive unwantedTerm = new DemandMotive(DemandReason.UNWANTED_TERM, 16);
+
+        ContractDemand demand = demandWithExtras(player, 700, 2, SeasonPodiums.none(),
+                List.of(littlePlayingTime, outgrown), List.of(unwantedTerm));
+
+        assertThat(demand.motives()).containsExactly(unwantedTerm, littlePlayingTime, outgrown);
+        assertThat(demand.minimumThousands()).isEqualTo(1047);
+        assertThat(demand.requestThousands()).isEqualTo(1116);
+    }
+
+    @Test
+    void anUncappedMotiveAloneIsNotLimitedByTheCap() {
+        Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
+        DemandMotive bigTerm = new DemandMotive(DemandReason.UNWANTED_TERM, 40);
+
+        ContractDemand demand = demandWithExtras(player, 700, 2, SeasonPodiums.none(), List.of(), List.of(bigTerm));
+
+        assertThat(demand.requestThousands()).isEqualTo(1107);
+    }
+
+    @Test
+    void withoutAdditionalMotivesTheOverloadGivesTheSameDemandAsTheFiveParametersMethod() {
+        Player player = playerOf(22, 80);
+        SeasonPodiums podiums = podiumsWithScorer(1, TEAM, PLAYER_NAME);
+        PlayerContract contract = new PlayerContract(700, 1);
+
+        ContractDemand fiveParameters = calculator.demandFor(player, contract, 2, podiums, TEAM);
+        ContractDemand overload = calculator.demandFor(player, contract, 2, podiums, TEAM, List.of(), List.of());
+
+        assertThat(overload).isEqualTo(fiveParameters);
+    }
+
+    @Test
+    void theNullAdditionalMotivesAreRefused() {
+        Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
+        PlayerContract contract = new PlayerContract(700, 1);
+        SeasonPodiums podiums = SeasonPodiums.none();
+
+        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, contract, 1, podiums, TEAM,
+                null, List.of()));
+        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, contract, 1, podiums, TEAM,
+                List.of(), null));
+    }
+
+    private ContractDemand demandWithExtras(Player player, int salaryThousands, int years, SeasonPodiums podiums,
+            List<DemandMotive> cappedMotives, List<DemandMotive> uncappedMotives) {
+        PlayerContract contract = new PlayerContract(salaryThousands, 1);
+        return calculator.demandFor(player, contract, years, podiums, TEAM, cappedMotives, uncappedMotives);
+    }
+
     private ContractDemand demandAtSalary(Player player, int salaryThousands, int years) {
         return demandWith(player, salaryThousands, years, SeasonPodiums.none());
     }

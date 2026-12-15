@@ -4,6 +4,7 @@ import org.tasktelemetry.matchsimulator.android.NaturalLineups
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.model.Season
+import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter
 
@@ -30,4 +31,20 @@ internal fun finishedSeasonWithEconomy(): Season {
 internal fun seasonWithoutEconomy(): Season {
     val leagueWithUser = bundledLeague.withUserTeam(userTeamOfTheBundledLeague())
     return Season.started(leagueWithUser)
+}
+
+internal fun indexOfAnExpiringPlayerOf(season: Season): Int {
+    val squad = LeaguePresenter.italian().squad(season)
+    val players = squad.groups().flatMap { group -> group.players() }
+    return players.first { player -> !player.youth() && player.contractMark().isNotBlank() }.index()
+}
+
+internal fun seasonWithTalksInProgress(): Season {
+    val season = seasonWithEconomyInProgress()
+    val presenter = LeaguePresenter.italian()
+    val index = indexOfAnExpiringPlayerOf(season)
+    val negotiation = presenter.playerDetail(season, index).negotiation()
+    val lowestOffer = negotiation.offerOptions().last().amountThousands()
+    presenter.offerRenewal(season, index, negotiation.selectedYears(), lowestOffer)
+    return season
 }

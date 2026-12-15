@@ -146,5 +146,6 @@
     <string name="league_evolution_detail">%1$s, %2$s</string>
     <string name="league_evolution_arrived">%1$s (%2$s, %3$s, %4$s)</string>
     <string name="league_evolution_traits">%1$s · %2$s</string>
+    <string name="league_negotiation_title">Rinnovo del contratto</string>
     <string name="league_contract_expiring_description">Contratto in scadenza</string>
 </resources>

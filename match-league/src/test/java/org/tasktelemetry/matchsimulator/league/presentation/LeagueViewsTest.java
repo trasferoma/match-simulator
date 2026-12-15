@@ -320,6 +320,39 @@ class LeagueViewsTest {
     }
 
     @Test
+    void aPlayerDetailBuiltWithoutANegotiationHasNoNegotiationView() {
+        PlayerSkillView skill = new PlayerSkillView("Parate", 70, 100);
+        PastRatingsView noPastRatings = PastRatingsView.none();
+        ContractView contract = ContractView.none();
+
+        PlayerDetailView withContract = new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                List.of(skill), "Altre", List.of(), "", "", "", "", noPastRatings, contract);
+        PlayerDetailView withoutContract = new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                List.of(skill), "Altre", List.of(), "", "", "", "", noPastRatings);
+
+        assertThat(withContract.negotiation()).isEqualTo(NegotiationView.none());
+        assertThat(withoutContract.negotiation()).isEqualTo(NegotiationView.none());
+    }
+
+    @Test
+    void aPlayerDetailKeepsItsNegotiationViewAndRefusesAMissingOne() {
+        PlayerSkillView skill = new PlayerSkillView("Parate", 70, 100);
+        PastRatingsView noPastRatings = PastRatingsView.none();
+        ContractView contract = ContractView.none();
+        NegotiationView negotiation = new NegotiationView("Spazientito", "Chiede 900 mila l'anno", 2, List.of(),
+                List.of(), List.of(), "", true, false, "");
+
+        PlayerDetailView view = new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                List.of(skill), "Altre", List.of(), "", "", "", "", noPastRatings, contract, negotiation);
+
+        assertThat(view.negotiation()).isSameAs(negotiation);
+        assertThatNullPointerException()
+                .isThrownBy(() -> new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                        List.of(skill), "Altre", List.of(), "", "", "", "", noPastRatings, contract, null))
+                .withMessageContaining("negotiation");
+    }
+
+    @Test
     void aSeasonEvolutionBuiltWithoutReleasedPlayersHasNone() {
         SeasonEvolutionView view = new SeasonEvolutionView("Evoluzione", List.of(), "", 5, "Ritirati", List.of(),
                 "Arrivati", List.of());
