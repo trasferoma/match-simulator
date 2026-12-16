@@ -1,8 +1,10 @@
 package org.tasktelemetry.matchsimulator.league.management;
 
+import java.util.Objects;
+
 public record MilestoneProfile(int cupFinalReachedTenths, int cupWonTenths, int promotionTenths,
         int relegationTenths, int cupTargetAboveTenths, int cupTargetOnTenths, int cupTargetBelowTenths,
-        double cupTargetMinReachProbability) {
+        double cupTargetMinReachProbability, SurpriseProfile surprise) {
 
     public MilestoneProfile {
         requireNonNegative("cup final reached bonus", cupFinalReachedTenths);
@@ -13,6 +15,7 @@ public record MilestoneProfile(int cupFinalReachedTenths, int cupWonTenths, int 
         requireNonNegative("cup target on bonus", cupTargetOnTenths);
         requireNegativeCupTargetBelow(cupTargetBelowTenths);
         requireProbabilityBetweenZeroAndOneExcluded(cupTargetMinReachProbability);
+        Objects.requireNonNull(surprise, "surprise profile must not be null");
     }
 
     private static void requireNonNegative(String name, int value) {

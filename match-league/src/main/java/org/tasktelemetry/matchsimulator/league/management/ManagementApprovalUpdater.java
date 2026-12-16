@@ -69,7 +69,10 @@ public final class ManagementApprovalUpdater {
         StreakApprovalRule streakRule = new StreakApprovalRule(profile.streak());
         MilestoneProfile milestones = profile.milestones();
         CupObjectiveRule cupObjectiveRule = new CupObjectiveRule(strengthMeter, expectedResultModel, milestones);
-        MilestoneApprovalRule milestoneRule = new MilestoneApprovalRule(milestones, cupObjectiveRule);
+        MilestoneSurpriseCalculator surpriseCalculator = new MilestoneSurpriseCalculator(positionRanker,
+                movementProfile, milestones.surprise());
+        MilestoneApprovalRule milestoneRule = new MilestoneApprovalRule(milestones, cupObjectiveRule,
+                surpriseCalculator);
         MovementPlanner movementPlanner = new MovementPlanner();
         PodiumSelector podiumSelector = PodiumSelector.standard();
         LeadersApprovalRule leadersRule = leadersRuleOf(profile);
@@ -149,7 +152,7 @@ public final class ManagementApprovalUpdater {
                 .ofMatchSurprise(season, userTeam, opponent, outcome, previousRounds).stream();
         League league = season.league();
         Cup cup = season.cup();
-        Stream<ApprovalChange> milestone = milestoneRule.ofCupTurn(cup, turn, userTeam).stream();
+        Stream<ApprovalChange> milestone = milestoneRule.ofCupTurn(league, cup, turn, userTeam).stream();
         Stream<ApprovalChange> cupObjective = milestoneRule.ofCupObjective(league, cup, turn, userTie, userTeam).stream();
         Stream<ApprovalChange> streakChanges = streakStep.changes().stream();
         return Stream.of(tieChange, marginChange, surpriseChange, milestone, cupObjective, streakChanges)
@@ -220,7 +223,8 @@ public final class ManagementApprovalUpdater {
             return approval;
         }
         SeasonMovements movements = movementPlanner.plan(season);
-        Optional<ApprovalChange> milestone = milestoneRule.ofSeasonEnd(movements, userTeam);
+        League league = season.league();
+        Optional<ApprovalChange> milestone = milestoneRule.ofSeasonEnd(league, movements, userTeam);
         return milestone.map(change -> approval.applyingSeasonEnd(change, profile))
                 .orElse(approval);
     }

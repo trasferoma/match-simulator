@@ -19,6 +19,8 @@ public record ManagementProfile(
     static final int STANDINGS_SURPRISE_IMPACT_TENTHS = 20;
     static final int LEAGUE_OBJECTIVE_FLOOR_TENTHS = 250;
     static final int ALL_OBJECTIVES_FLOOR_TENTHS = 450;
+    static final double SURPRISE_MIN_FACTOR = 0.5;
+    static final double SURPRISE_MAX_FACTOR = 2.0;
 
     private static final FinancesImpactProfile DEFAULT_FINANCES_IMPACT = defaultFinancesImpact();
 
@@ -109,8 +111,14 @@ public record ManagementProfile(
         int cupTargetOnTenths = 2;
         int cupTargetBelowTenths = -30;
         double cupTargetMinReachProbability = 0.5;
+        SurpriseProfile surprise = defaultSurprise();
         return new MilestoneProfile(cupFinalReachedTenths, cupWonTenths, promotionTenths, relegationTenths,
-                cupTargetAboveTenths, cupTargetOnTenths, cupTargetBelowTenths, cupTargetMinReachProbability);
+                cupTargetAboveTenths, cupTargetOnTenths, cupTargetBelowTenths, cupTargetMinReachProbability,
+                surprise);
+    }
+
+    static SurpriseProfile defaultSurprise() {
+        return new SurpriseProfile(SURPRISE_MIN_FACTOR, SURPRISE_MAX_FACTOR);
     }
 
     private static LeadersImpactProfile defaultLeadersImpact() {

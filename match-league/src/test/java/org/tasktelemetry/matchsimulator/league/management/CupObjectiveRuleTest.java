@@ -269,7 +269,7 @@ class CupObjectiveRuleTest {
         MilestoneProfile withProbability = new MilestoneProfile(defaults.cupFinalReachedTenths(),
                 defaults.cupWonTenths(), defaults.promotionTenths(), defaults.relegationTenths(),
                 defaults.cupTargetAboveTenths(), defaults.cupTargetOnTenths(), defaults.cupTargetBelowTenths(),
-                minReachProbability);
+                minReachProbability, defaults.surprise());
         SquadStrengthMeter strengthMeter = new SquadStrengthMeter();
         ExpectedResultModel expectedResultModel = ExpectedResultModel.standard();
         return new CupObjectiveRule(strengthMeter, expectedResultModel, withProbability);

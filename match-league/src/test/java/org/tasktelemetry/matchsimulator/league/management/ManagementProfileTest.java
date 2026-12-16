@@ -12,6 +12,8 @@ import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 
 class ManagementProfileTest {
 
+    private static final SurpriseProfile SURPRISE = ManagementProfile.defaultSurprise();
+
     private static final List<Integer> BOUNDS = List.of(200, 400, 600, 800);
 
     private final ManagementProfile defaults = ManagementProfile.defaults();
@@ -69,6 +71,20 @@ class ManagementProfileTest {
         assertThat(milestones.cupWonTenths()).isEqualTo(80);
         assertThat(milestones.promotionTenths()).isEqualTo(120);
         assertThat(milestones.relegationTenths()).isEqualTo(-150);
+        assertThat(milestones.surprise()).isEqualTo(new SurpriseProfile(0.5, 2.0));
+    }
+
+    @Test
+    void surpriseFactorsThatAreNotFinitePositiveOrDoNotEncloseTheNeutralFactorAreRejected() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new SurpriseProfile(0.0, 2.0))
+                .withMessageContaining("surprise minimum factor must be finite and positive");
+        assertThatIllegalArgumentException().isThrownBy(() -> new SurpriseProfile(0.5, Double.NaN))
+                .withMessageContaining("surprise maximum factor must be finite and positive");
+        assertThatIllegalArgumentException().isThrownBy(() -> new SurpriseProfile(1.1, 2.0))
+                .withMessageContaining("must enclose the neutral factor 1");
+        assertThatIllegalArgumentException().isThrownBy(() -> new SurpriseProfile(0.5, 0.9))
+                .withMessageContaining("must enclose the neutral factor 1");
+        assertThat(new SurpriseProfile(1.0, 1.0).minFactor()).isEqualTo(1.0);
     }
 
     @Test
@@ -304,39 +320,39 @@ class ManagementProfileTest {
     @Test
     void cupMilestonesBelowZeroAreRejected() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(-1, 80, 120, -150, 30, 2, -30, 0.5))
+                .isThrownBy(() -> new MilestoneProfile(-1, 80, 120, -150, 30, 2, -30, 0.5, SURPRISE))
                 .withMessageContaining("cup final reached bonus must not be negative");
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(50, -1, 120, -150, 30, 2, -30, 0.5))
+                .isThrownBy(() -> new MilestoneProfile(50, -1, 120, -150, 30, 2, -30, 0.5, SURPRISE))
                 .withMessageContaining("cup won bonus must not be negative");
     }
 
     @Test
     void promotionAndRelegationWithTheWrongSignAreRejected() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(50, 80, 0, -150, 30, 2, -30, 0.5))
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 0, -150, 30, 2, -30, 0.5, SURPRISE))
                 .withMessageContaining("promotion bonus must be positive");
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, 0, 30, 2, -30, 0.5))
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, 0, 30, 2, -30, 0.5, SURPRISE))
                 .withMessageContaining("relegation penalty must be negative");
     }
 
     @Test
     void cupObjectiveValuesWithTheWrongSignAreRejected() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 0, 2, -30, 0.5))
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 0, 2, -30, 0.5, SURPRISE))
                 .withMessageContaining("cup target above bonus must be positive");
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 30, -1, -30, 0.5))
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 30, -1, -30, 0.5, SURPRISE))
                 .withMessageContaining("cup target on bonus must not be negative");
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 30, 2, 0, 0.5))
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 30, 2, 0, 0.5, SURPRISE))
                 .withMessageContaining("cup target below penalty must be negative");
     }
 
     @Test
     void anInLineCupObjectiveWorthZeroIsAccepted() {
-        MilestoneProfile milestones = new MilestoneProfile(50, 80, 120, -150, 30, 0, -30, 0.5);
+        MilestoneProfile milestones = new MilestoneProfile(50, 80, 120, -150, 30, 0, -30, 0.5, SURPRISE);
 
         assertThat(milestones.cupTargetOnTenths()).isZero();
     }
@@ -353,7 +369,7 @@ class ManagementProfileTest {
 
     private static void assertMinimumReachProbabilityRejected(double probability) {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 30, 2, -30, probability))
+                .isThrownBy(() -> new MilestoneProfile(50, 80, 120, -150, 30, 2, -30, probability, SURPRISE))
                 .withMessageContaining("cup target minimum reach probability");
     }
 

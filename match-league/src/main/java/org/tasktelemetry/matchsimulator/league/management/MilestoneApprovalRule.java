@@ -18,13 +18,18 @@ public final class MilestoneApprovalRule {
 
     private final MilestoneProfile profile;
     private final CupObjectiveRule cupObjectiveRule;
+    private final MilestoneSurpriseCalculator surpriseCalculator;
 
-    public MilestoneApprovalRule(MilestoneProfile profile, CupObjectiveRule cupObjectiveRule) {
+    public MilestoneApprovalRule(MilestoneProfile profile, CupObjectiveRule cupObjectiveRule,
+            MilestoneSurpriseCalculator surpriseCalculator) {
         this.profile = Objects.requireNonNull(profile, "milestone profile must not be null");
         this.cupObjectiveRule = Objects.requireNonNull(cupObjectiveRule, "cup objective rule must not be null");
+        this.surpriseCalculator = Objects.requireNonNull(surpriseCalculator,
+                "milestone surprise calculator must not be null");
     }
 
-    public Optional<ApprovalChange> ofCupTurn(Cup cup, CupTurnResult turn, String userTeam) {
+    public Optional<ApprovalChange> ofCupTurn(League league, Cup cup, CupTurnResult turn, String userTeam) {
+        Objects.requireNonNull(league, "league must not be null");
         Objects.requireNonNull(cup, "cup must not be null");
         Objects.requireNonNull(turn, "cup turn must not be null");
         Objects.requireNonNull(userTeam, "user team must not be null");
@@ -33,10 +38,16 @@ public final class MilestoneApprovalRule {
             return Optional.empty();
         }
         if (turn.turn() == cup.turnCount()) {
-            return changeOf(ApprovalReason.CUP_WON, profile.cupWonTenths(), NO_ARGUMENTS);
+            int turnAfterTheFinal = cup.turnCount() + 1;
+            int cupWonTenths = profile.cupWonTenths();
+            return changeOfCupMilestone(league, cup, userTeam, ApprovalReason.CUP_WON, cupWonTenths,
+                    turnAfterTheFinal);
         }
         if (turn.turn() == cup.turnCount() - 1) {
-            return changeOf(ApprovalReason.CUP_FINAL_REACHED, profile.cupFinalReachedTenths(), NO_ARGUMENTS);
+            int finalTurn = cup.turnCount();
+            int cupFinalReachedTenths = profile.cupFinalReachedTenths();
+            return changeOfCupMilestone(league, cup, userTeam, ApprovalReason.CUP_FINAL_REACHED,
+                    cupFinalReachedTenths, finalTurn);
         }
         return Optional.empty();
     }
@@ -55,11 +66,12 @@ public final class MilestoneApprovalRule {
         return changeOfCupObjective(presentObjective, presentReachedTurn);
     }
 
-    public Optional<ApprovalChange> ofSeasonEnd(SeasonMovements movements, String userTeam) {
+    public Optional<ApprovalChange> ofSeasonEnd(League league, SeasonMovements movements, String userTeam) {
+        Objects.requireNonNull(league, "league must not be null");
         Objects.requireNonNull(movements, "season movements must not be null");
         Objects.requireNonNull(userTeam, "user team must not be null");
         Optional<TeamMovement> movement = movements.movementOf(userTeam);
-        return movement.flatMap(this::changeOfMovement);
+        return movement.flatMap(teamMovement -> changeOfMovement(league, teamMovement));
     }
 
     boolean cupObjectiveSatisfied(League league, Cup cup, String userTeam) {
@@ -76,13 +88,38 @@ public final class MilestoneApprovalRule {
         return target.verdictOf(reached) != ObjectiveVerdict.BELOW;
     }
 
-    private Optional<ApprovalChange> changeOfMovement(TeamMovement movement) {
-        List<String> arrivalSeries = List.of(movement.toDivision());
+    private Optional<ApprovalChange> changeOfMovement(League league, TeamMovement movement) {
         return switch (movement.kind()) {
-            case PROMOTED -> changeOf(ApprovalReason.PROMOTION, profile.promotionTenths(), arrivalSeries);
-            case RELEGATED -> changeOf(ApprovalReason.RELEGATION, profile.relegationTenths(), arrivalSeries);
+            case PROMOTED -> changeOfPromotion(league, movement);
+            case RELEGATED -> changeOfRelegation(league, movement);
             case STAYED -> Optional.empty();
         };
+    }
+
+    private Optional<ApprovalChange> changeOfPromotion(League league, TeamMovement movement) {
+        double factor = surpriseCalculator.promotionFactorOf(league, movement.teamName());
+        int deltaTenths = scaledTenths(profile.promotionTenths(), factor);
+        List<String> arrivalSeries = List.of(movement.toDivision());
+        return changeOf(ApprovalReason.PROMOTION, deltaTenths, arrivalSeries);
+    }
+
+    private Optional<ApprovalChange> changeOfRelegation(League league, TeamMovement movement) {
+        double factor = surpriseCalculator.relegationFactorOf(league, movement.teamName());
+        int deltaTenths = scaledTenths(profile.relegationTenths(), factor);
+        List<String> arrivalSeries = List.of(movement.toDivision());
+        return changeOf(ApprovalReason.RELEGATION, deltaTenths, arrivalSeries);
+    }
+
+    private Optional<ApprovalChange> changeOfCupMilestone(League league, Cup cup, String userTeam,
+            ApprovalReason reason, int baseTenths, int reachedTurn) {
+        double reachProbability = cupObjectiveRule.reachProbabilityOf(league, cup, userTeam, reachedTurn);
+        double factor = surpriseCalculator.cupReachFactorOf(reachProbability);
+        int deltaTenths = scaledTenths(baseTenths, factor);
+        return changeOf(reason, deltaTenths, NO_ARGUMENTS);
+    }
+
+    private int scaledTenths(int baseTenths, double factor) {
+        return (int) Math.round(baseTenths * factor);
     }
 
     private Optional<CupObjective> cupObjectiveOf(League league, Cup cup, String userTeam) {

@@ -50,14 +50,25 @@ public final class CupObjectiveRule {
         if (!cup.isScheduled()) {
             return Optional.empty();
         }
-        double userStrength = strengthOf(userSquad);
-        List<Double> opponentStrengths = opponentStrengthsStrongestFirst(league, userTeam);
         int teamCount = teamCountOf(league);
         int turnCount = turnCountOf(cup);
-        List<Double> winProbabilities = winProbabilitiesOf(userStrength, opponentStrengths, teamCount, turnCount);
-        List<Double> reachProbabilities = reachProbabilitiesOf(winProbabilities);
+        List<Double> reachProbabilities = reachProbabilitiesOfTheUser(league, userSquad, userTeam, teamCount,
+                turnCount);
         CupObjective objective = objectiveReachingTheThreshold(teamCount, turnCount, reachProbabilities);
         return Optional.of(objective);
+    }
+
+    public double reachProbabilityOf(League league, Cup cup, String userTeam, int turn) {
+        Objects.requireNonNull(league, "league must not be null");
+        Objects.requireNonNull(cup, "cup must not be null");
+        Objects.requireNonNull(userTeam, "user team must not be null");
+        Squad userSquad = squadOf(league, userTeam);
+        requireTurnOfAScheduledCupOrTheOneAfterTheFinal(cup, turn);
+        int teamCount = teamCountOf(league);
+        int turnCount = turnCountOf(cup);
+        List<Double> reachProbabilities = reachProbabilitiesOfTheUser(league, userSquad, userTeam, teamCount,
+                turnCount);
+        return reachProbabilities.get(turn - FIRST_TURN);
     }
 
     public OptionalInt reachedTurnOf(Cup cup, String userTeam) {
@@ -72,6 +83,22 @@ public final class CupObjectiveRule {
                 .isPresent();
         int turnAfterTheFinal = cup.turnCount() + 1;
         return userWonTheCup ? OptionalInt.of(turnAfterTheFinal) : OptionalInt.empty();
+    }
+
+    private void requireTurnOfAScheduledCupOrTheOneAfterTheFinal(Cup cup, int turn) {
+        int turnAfterTheFinal = cup.turnCount() + 1;
+        if (!cup.isScheduled() || turn < FIRST_TURN || turn > turnAfterTheFinal) {
+            throw new IllegalArgumentException("turn " + turn + " is not a turn of a scheduled cup of "
+                    + cup.turnCount() + " turns, nor the one after the final");
+        }
+    }
+
+    private List<Double> reachProbabilitiesOfTheUser(League league, Squad userSquad, String userTeam,
+            int teamCount, int turnCount) {
+        double userStrength = strengthOf(userSquad);
+        List<Double> opponentStrengths = opponentStrengthsStrongestFirst(league, userTeam);
+        List<Double> winProbabilities = winProbabilitiesOf(userStrength, opponentStrengths, teamCount, turnCount);
+        return reachProbabilitiesOf(winProbabilities);
     }
 
     private boolean isOnlyTakingPart(CupObjective objective) {

@@ -45,10 +45,10 @@ class ManagementApprovalUpdaterTest {
     private static final int DEFAULT_STREAK = 4;
     private static final int DEFAULT_DROP_LIMIT = 100;
     private static final int DEFAULT_RECENT_CHANGES_KEPT = 6;
-    private static final int RELEGATION_TENTHS = -150;
-    private static final int PROMOTION_TENTHS = 120;
-    private static final int CUP_WON_TENTHS = 80;
-    private static final int CUP_FINAL_REACHED_TENTHS = 50;
+    private static final int RELEGATION_TENTHS = -75;
+    private static final int PROMOTION_TENTHS = 60;
+    private static final int CUP_WON_TENTHS = 73;
+    private static final int CUP_FINAL_REACHED_TENTHS = 33;
     private static final int CUP_TARGET_ON_TENTHS = 2;
     private static final int CUP_TARGET_BELOW_TENTHS = -30;
 
@@ -836,7 +836,9 @@ class ManagementApprovalUpdaterTest {
         ExpectedResultModel expectedResultModel = new ExpectedResultModel(profile.matchImpact());
         CupObjectiveRule cupObjectiveRule = new CupObjectiveRule(new SquadStrengthMeter(), expectedResultModel,
                 profile.milestones());
-        return new MilestoneApprovalRule(profile.milestones(), cupObjectiveRule);
+        MilestoneSurpriseCalculator surpriseCalculator = new MilestoneSurpriseCalculator(
+                ExpectedPositionRanker.standard(), MovementProfile.defaults(), profile.milestones().surprise());
+        return new MilestoneApprovalRule(profile.milestones(), cupObjectiveRule, surpriseCalculator);
     }
 
     private StandingsApprovalRule standingsRuleOf(ManagementProfile profile) {
