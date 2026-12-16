@@ -46,7 +46,7 @@ private const val EMPTY_STAR = "☆"
 private const val OUT_OF_POSITION_MARK = "!"
 
 @Composable
-fun DugoutScreen(dugout: DugoutState, controls: DugoutControls) {
+fun DugoutScreen(dugout: DugoutState, scoreLine: String, controls: DugoutControls) {
     var leavingNumber by rememberSaveable { mutableStateOf<Int?>(null) }
     val tapRow = { kind: RosterKind, number: Int ->
         val step = SubstitutionPick(leavingNumber).tapped(kind, number)
@@ -65,6 +65,7 @@ fun DugoutScreen(dugout: DugoutState, controls: DugoutControls) {
     val lastReply = dugout.lastReply
     ScreenColumn {
         Header(dugout.view.header())
+        InfoBar(scoreLine)
         if (lastReply != null) {
             LastReply(lastReply)
         }

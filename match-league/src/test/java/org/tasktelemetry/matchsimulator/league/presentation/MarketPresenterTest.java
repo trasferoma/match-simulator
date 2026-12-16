@@ -157,6 +157,8 @@ class MarketPresenterTest {
         assertThat(line.stars()).isEqualTo(starRater.starsOf(player));
         assertThat(line.maxStars()).isEqualTo(StarRater.MAX_STARS);
         assertThat(line.saleMark()).isEmpty();
+        assertThat(line.priceLabel()).isNotBlank();
+        assertThat(line.roleSymbol()).isEqualTo(roleWording.symbolOf(player.role())).hasSize(1);
     }
 
     @Test

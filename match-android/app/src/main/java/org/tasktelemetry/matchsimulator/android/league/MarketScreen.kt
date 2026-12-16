@@ -19,7 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.InfoBar
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
@@ -30,6 +32,9 @@ import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
 import org.tasktelemetry.matchsimulator.league.presentation.MarketLineView
 import org.tasktelemetry.matchsimulator.league.presentation.MarketView
+
+private val ROLE_SYMBOL_CELL_WIDTH = 32.dp
+private val PRICE_CELL_WIDTH = 80.dp
 
 @Composable
 fun MarketScreen(state: LeagueScreenState.Market, controls: LeagueControls) {
@@ -92,14 +97,23 @@ private fun MarketRow(line: MarketLineView, controls: LeagueControls) {
         .padding(vertical = dimensions.smallSpacing)
     Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
         val nameModifier = Modifier.weight(1f)
-        val roleModifier = Modifier.width(dimensions.squadRoleWidth)
+        val roleModifier = Modifier.width(ROLE_SYMBOL_CELL_WIDTH)
+        val priceModifier = Modifier.width(PRICE_CELL_WIDTH)
         MarketNameCell(line, boardText, nameModifier)
         Text(
-            line.roleLabel(),
+            line.roleSymbol(),
             style = MaterialTheme.typography.bodyMedium,
             color = boardText,
             maxLines = 1,
             modifier = roleModifier,
+        )
+        Text(
+            line.priceLabel(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            textAlign = TextAlign.End,
+            modifier = priceModifier,
         )
         RatingStarsCell(line.stars(), line.maxStars())
     }

@@ -9,13 +9,31 @@ public record MarketLineView(
         String detailLine,
         int stars,
         int maxStars,
-        String saleMark) {
+        String saleMark,
+        String priceLabel,
+        String roleSymbol) {
+
+    private static final String NO_PRICE = "";
+    private static final String NO_SYMBOL = "";
+
+    public MarketLineView(
+            int playerId,
+            String name,
+            String roleLabel,
+            String detailLine,
+            int stars,
+            int maxStars,
+            String saleMark) {
+        this(playerId, name, roleLabel, detailLine, stars, maxStars, saleMark, NO_PRICE, NO_SYMBOL);
+    }
 
     public MarketLineView {
         Objects.requireNonNull(name, "market line name must not be null");
         Objects.requireNonNull(roleLabel, "market line role label must not be null");
         Objects.requireNonNull(detailLine, "market line detail line must not be null");
         Objects.requireNonNull(saleMark, "market line sale mark must not be null");
+        Objects.requireNonNull(priceLabel, "market line price label must not be null");
+        Objects.requireNonNull(roleSymbol, "market line role symbol must not be null");
         requirePositivePlayerId(playerId);
         requireStarsWithinMaxStars(name, stars, maxStars);
     }

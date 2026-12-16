@@ -6,7 +6,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
+import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutScreen
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
@@ -33,13 +35,27 @@ fun MatchRoute(
             viewModel::requestDugout,
         )
         is MatchScreenState.AtStop -> StoppedMatchScreen(request, current, setupDescription, viewModel)
-        is MatchScreenState.InDugout -> DugoutScreen(current.dugout, viewModel)
+        is MatchScreenState.InDugout -> DugoutScreen(current.dugout, currentScoreLine(request, current), viewModel)
         is MatchScreenState.Finished -> FinishedMatch(request, current.result, exit, viewModel)
         is MatchScreenState.Failed -> FailureScreen(
             current.failure,
             exit.failureActionLabel,
         ) { leaveAfterFailure(viewModel, exit) }
     }
+}
+
+@Composable
+private fun currentScoreLine(request: MatchRequest, inDugout: MatchScreenState.InDugout): String {
+    val score = inDugout.pitch.score()
+    val minute = inDugout.pitch.time().display()
+    return stringResource(
+        R.string.dugout_score_line,
+        request.home.name(),
+        score.home(),
+        score.away(),
+        request.away.name(),
+        minute,
+    )
 }
 
 @Composable

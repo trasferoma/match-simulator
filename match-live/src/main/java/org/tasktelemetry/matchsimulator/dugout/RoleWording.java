@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.dugout;
 
 import java.util.Objects;
 
+import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
@@ -11,6 +12,11 @@ public final class RoleWording {
 
     public RoleWording(UserMessages messages) {
         this.messages = Objects.requireNonNull(messages, "messages must not be null");
+    }
+
+    public String symbolOf(Role role) {
+        LineupLetter letter = LineupLetter.of(role);
+        return messages.text(letter);
     }
 
     public String describe(Role role) {

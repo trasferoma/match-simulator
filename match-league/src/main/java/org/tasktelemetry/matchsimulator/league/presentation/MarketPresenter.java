@@ -189,7 +189,10 @@ public final class MarketPresenter {
         String name = player.name();
         String saleMark = offer.saleMark();
         String detailLine = messages.text(LeagueText.MARKET_DETAIL_LINE, ageLine, offer.seriesLabel());
-        return new MarketLineView(playerId, name, roleLabel, detailLine, stars, StarRater.MAX_STARS, saleMark);
+        String priceLabel = moneyFormatter.formatPlayerAmount(offer.priceThousands());
+        String roleSymbol = roleWording.symbolOf(role);
+        return new MarketLineView(playerId, name, roleLabel, detailLine, stars, StarRater.MAX_STARS, saleMark,
+                priceLabel, roleSymbol);
     }
 
     private List<String> describeBands() {
