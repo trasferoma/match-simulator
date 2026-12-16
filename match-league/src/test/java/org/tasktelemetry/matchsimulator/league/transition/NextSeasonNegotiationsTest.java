@@ -29,8 +29,8 @@ import org.tasktelemetry.matchsimulator.league.economy.negotiation.TermPrice;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
@@ -47,15 +47,16 @@ class NextSeasonNegotiationsTest {
     private static final int ROUNDS_MISSED = 2;
     private static final int SEASONS = 3;
 
-    private static final PlayerKey KEEPER = key(USER_TEAM, "a4 goalkeeper");
-    private static final PlayerKey DEFENDER = key(USER_TEAM, "a4 defender");
-    private static final PlayerKey MIDFIELDER = key(USER_TEAM, "a4 midfielder");
-    private static final PlayerKey FORWARD = key(USER_TEAM, "a4 forward");
-    private static final PlayerKey COMPUTER_KEEPER = key(COMPUTER_TEAM, "a3 goalkeeper");
+    private static final League LEAGUE = FinishedSeasons.twoSeriesLeague(USER_TEAM);
+    private static final PlayerId KEEPER = key(USER_TEAM, "a4 goalkeeper");
+    private static final PlayerId DEFENDER = key(USER_TEAM, "a4 defender");
+    private static final PlayerId MIDFIELDER = key(USER_TEAM, "a4 midfielder");
+    private static final PlayerId FORWARD = key(USER_TEAM, "a4 forward");
+    private static final PlayerId COMPUTER_KEEPER = key(COMPUTER_TEAM, "a3 goalkeeper");
 
     private final LeagueSimulator simulator = LeagueSimulator.standard();
     private final NextSeasonStarter starter = NextSeasonStarter.standard();
-    private final FirstSeasonStarter firstSeasonStarter = FirstSeasonStarter.standard();
+    private final FirstSeasonStarter firstSeasonStarter = FirstSeasonStarter.standardWithoutMarket();
 
     @Test
     void theNextSeasonHasTheAttachmentOnlyOfTheUserPlayersWithAnExpiringContractAndMinutes() {
@@ -104,8 +105,8 @@ class NextSeasonNegotiationsTest {
                 .toList();
         assertThat(replacements).isNotEmpty();
         for (String replacement : replacements) {
-            PlayerKey replacementKey = key(USER_TEAM, replacement);
-            assertThat(next.negotiations().attachments().attachmentOf(replacementKey)).isEmpty();
+            PlayerId replacementId = next.league().idOf(USER_TEAM, replacement);
+            assertThat(next.negotiations().attachments().attachmentOf(replacementId)).isEmpty();
         }
     }
 
@@ -117,7 +118,8 @@ class NextSeasonNegotiationsTest {
 
         AttachmentBook attachments = next.negotiations().attachments();
         assertThat(attachments.attachmentOf(COMPUTER_KEEPER)).isEmpty();
-        assertThat(attachments.entries().keySet()).allMatch(key -> key.teamName().equals(USER_TEAM));
+        assertThat(attachments.entries().keySet())
+                .allMatch(id -> next.league().teamNameOf(id).orElseThrow().equals(USER_TEAM));
     }
 
     @Test
@@ -196,9 +198,9 @@ class NextSeasonNegotiationsTest {
         assertThat(next.negotiations().talks().entries()).isEmpty();
         assertThat(next.missedRounds().entries()).isEmpty();
         String userTeam = finished.league().userTeamName();
-        for (PlayerKey key : next.negotiations().attachments().entries().keySet()) {
+        for (PlayerId key : next.negotiations().attachments().entries().keySet()) {
             PlayerContract contract = next.economy().contracts().contractOf(key).orElseThrow();
-            assertThat(key.teamName()).isEqualTo(userTeam);
+            assertThat(next.league().teamNameOf(key).orElseThrow()).isEqualTo(userTeam);
             assertThat(contract.isExpiring()).as(key.toString()).isTrue();
             assertThat(finished.ratings().performanceOf(key)).as(key.toString()).isPresent();
         }
@@ -216,7 +218,7 @@ class NextSeasonNegotiationsTest {
     }
 
     private Season finishedSeason(MissedRoundsLedger missedRounds) {
-        League league = FinishedSeasons.twoSeriesLeague(USER_TEAM);
+        League league = LEAGUE;
         Season closed = FinishedSeasons.withoutCup(league);
         RatingLedger ratings = ratingsOfTheScenario();
         Season finished = new Season(league, closed.closedResults(), Absences.none(), Cup.none(), 1, ratings);
@@ -237,7 +239,7 @@ class NextSeasonNegotiationsTest {
     }
 
     private RatingLedger ratingsOfTheScenario() {
-        Map<PlayerKey, SeasonPerformance> entries = new LinkedHashMap<>();
+        Map<PlayerId, SeasonPerformance> entries = new LinkedHashMap<>();
         entries.put(KEEPER, performanceOf(HALF_SEASON_MINUTES));
         entries.put(DEFENDER, performanceOf(FULL_SEASON_MINUTES));
         entries.put(MIDFIELDER, performanceOf(FULL_SEASON_MINUTES));
@@ -263,8 +265,8 @@ class NextSeasonNegotiationsTest {
         return new SeasonPerformance(1, minutes, ratingMinutes);
     }
 
-    private static MissedRoundsLedger missedRoundsOf(PlayerKey key, int rounds) {
-        Map<PlayerKey, Integer> entries = new LinkedHashMap<>();
+    private static MissedRoundsLedger missedRoundsOf(PlayerId key, int rounds) {
+        Map<PlayerId, Integer> entries = new LinkedHashMap<>();
         entries.put(key, rounds);
         return MissedRoundsLedger.of(entries);
     }
@@ -278,7 +280,7 @@ class NextSeasonNegotiationsTest {
         return names;
     }
 
-    private static PlayerKey key(String teamName, String playerName) {
-        return new PlayerKey(teamName, playerName);
+    private static PlayerId key(String teamName, String playerName) {
+        return LEAGUE.idOf(teamName, playerName);
     }
 }

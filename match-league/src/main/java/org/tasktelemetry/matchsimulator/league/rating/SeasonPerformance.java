@@ -10,6 +10,11 @@ public record SeasonPerformance(int matches, int minutes, long ratingMinutesSum)
         requireSumOfRatingsInScale(minutes, ratingMinutesSum);
     }
 
+    public static SeasonPerformance ofMatch(PlayerRating rating) {
+        long ratingMinutes = (long) rating.ratingTenths() * rating.minutes();
+        return new SeasonPerformance(1, rating.minutes(), ratingMinutes);
+    }
+
     public int averageTenths() {
         long twiceTheSumPlusMinutes = 2 * ratingMinutesSum + minutes;
         long twiceTheMinutes = 2L * minutes;

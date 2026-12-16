@@ -7,27 +7,27 @@ import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 public final class AttachmentBook {
 
     public static final AttachmentBook EMPTY = withoutEntries();
 
-    private final SortedMap<PlayerKey, Attachment> attachments;
+    private final SortedMap<PlayerId, Attachment> attachments;
 
-    private AttachmentBook(SortedMap<PlayerKey, Attachment> attachments) {
+    private AttachmentBook(SortedMap<PlayerId, Attachment> attachments) {
         this.attachments = Collections.unmodifiableSortedMap(attachments);
     }
 
     private static AttachmentBook withoutEntries() {
-        SortedMap<PlayerKey, Attachment> noEntries = new TreeMap<>();
+        SortedMap<PlayerId, Attachment> noEntries = new TreeMap<>();
         return new AttachmentBook(noEntries);
     }
 
-    public static AttachmentBook of(Map<PlayerKey, Attachment> entries) {
+    public static AttachmentBook of(Map<PlayerId, Attachment> entries) {
         Objects.requireNonNull(entries, "attachment entries must not be null");
-        SortedMap<PlayerKey, Attachment> sorted = new TreeMap<>();
-        for (Map.Entry<PlayerKey, Attachment> entry : entries.entrySet()) {
+        SortedMap<PlayerId, Attachment> sorted = new TreeMap<>();
+        for (Map.Entry<PlayerId, Attachment> entry : entries.entrySet()) {
             Objects.requireNonNull(entry.getKey(), "attachment entries must not contain a null key");
             Objects.requireNonNull(entry.getValue(), "attachment entries must not contain a null value");
             sorted.put(entry.getKey(), entry.getValue());
@@ -35,21 +35,21 @@ public final class AttachmentBook {
         return new AttachmentBook(sorted);
     }
 
-    public Optional<Attachment> attachmentOf(PlayerKey key) {
-        Objects.requireNonNull(key, "player key must not be null");
-        Attachment found = attachments.get(key);
+    public Optional<Attachment> attachmentOf(PlayerId id) {
+        Objects.requireNonNull(id, "player id must not be null");
+        Attachment found = attachments.get(id);
         return Optional.ofNullable(found);
     }
 
-    public AttachmentBook with(PlayerKey key, Attachment newAttachment) {
-        Objects.requireNonNull(key, "player key must not be null");
+    public AttachmentBook with(PlayerId id, Attachment newAttachment) {
+        Objects.requireNonNull(id, "player id must not be null");
         Objects.requireNonNull(newAttachment, "attachment must not be null");
-        SortedMap<PlayerKey, Attachment> updated = new TreeMap<>(attachments);
-        updated.put(key, newAttachment);
+        SortedMap<PlayerId, Attachment> updated = new TreeMap<>(attachments);
+        updated.put(id, newAttachment);
         return new AttachmentBook(updated);
     }
 
-    public SortedMap<PlayerKey, Attachment> entries() {
+    public SortedMap<PlayerId, Attachment> entries() {
         return attachments;
     }
 

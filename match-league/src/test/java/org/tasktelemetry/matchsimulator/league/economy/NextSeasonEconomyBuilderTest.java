@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -20,9 +21,10 @@ import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolver;
 import org.tasktelemetry.matchsimulator.league.generation.ReplacementPlayerGenerator;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 
 class NextSeasonEconomyBuilderTest {
@@ -36,11 +38,14 @@ class NextSeasonEconomyBuilderTest {
     private static final int UPPER_SERIES = 1;
     private static final int LOWER_SERIES = 2;
 
-    private static final PlayerKey EXPIRING = key(USER_TEAM, "goalkeeper");
-    private static final PlayerKey RENEWED = key(USER_TEAM, "defender");
-    private static final PlayerKey TWO_YEARS = key(USER_TEAM, "midfielder");
-    private static final PlayerKey THREE_YEARS = key(USER_TEAM, "forward");
-    private static final PlayerKey RETIRING = key(RETIRING_TEAM, "goalkeeper");
+    private static final League LEAGUE = EconomySeasons.twoSeries(USER_TEAM);
+    private static final String EXPIRING_NAME = USER_TEAM + " goalkeeper";
+    private static final String RETIRING_NAME = RETIRING_TEAM + " goalkeeper";
+    private static final PlayerId EXPIRING = idOf(USER_TEAM, "goalkeeper");
+    private static final PlayerId RENEWED = idOf(USER_TEAM, "defender");
+    private static final PlayerId TWO_YEARS = idOf(USER_TEAM, "midfielder");
+    private static final PlayerId THREE_YEARS = idOf(USER_TEAM, "forward");
+    private static final PlayerId RETIRING = idOf(RETIRING_TEAM, "goalkeeper");
 
     private final NextSeasonEconomyBuilder builder = NextSeasonEconomyBuilder.of(PROFILE,
             FirstSeasonEconomies.generator());
@@ -55,9 +60,9 @@ class NextSeasonEconomyBuilderTest {
 
         assertThat(next.contracts().contractOf(EXPIRING)).isEmpty();
         assertThat(next.contracts().contractOf(RETIRING)).isEmpty();
-        assertThat(next.contracts().entries().keySet()).containsExactlyInAnyOrderElementsOf(scenario.rosterKeys());
+        assertThat(next.contracts().entries().keySet()).containsExactlyInAnyOrderElementsOf(scenario.rosterIds());
         for (Player newcomer : scenario.newcomers()) {
-            assertThat(next.contracts().contractOf(key(newcomer.name(), scenario))).isPresent();
+            assertThat(next.contracts().contractOf(scenario.idInNextLeague(newcomer.name()))).isPresent();
         }
     }
 
@@ -69,8 +74,8 @@ class NextSeasonEconomyBuilderTest {
 
         for (RosterEvolution roster : scenario.rosters().values()) {
             for (Player newcomer : roster.arrived()) {
-                PlayerContract contract = next.contracts().contractOf(new PlayerKey(roster.teamName(),
-                        newcomer.name())).orElseThrow();
+                PlayerId newcomerId = scenario.nextLeague().idOf(roster.teamName(), newcomer.name());
+                PlayerContract contract = next.contracts().contractOf(newcomerId).orElseThrow();
                 long value = valuer.valueOf(newcomer);
                 long lowest = Math.round(value * (100 - variationPercent) / 100.0);
                 long highest = Math.round(value * (100 + variationPercent) / 100.0);
@@ -105,7 +110,7 @@ class NextSeasonEconomyBuilderTest {
             ClubAccount before = scenario.economy().account(team.name());
             int seriesRank = scenario.seriesRanks().get(team.name());
             int income = clubs.seriesIncomeOf(seriesRank, before.size());
-            int payroll = next.contracts().payrollOf(team.name());
+            int payroll = next.contracts().payrollOf(scenario.nextLeague().teamNamed(team.name()).playerIds());
             assertThat(next.account(team.name()).balanceThousands())
                     .as(team.name())
                     .isEqualTo(before.balanceThousands() + income - payroll);
@@ -120,7 +125,7 @@ class NextSeasonEconomyBuilderTest {
         ClubAccount before = scenario.economy().account(PROMOTED_TEAM);
         ClubAccount after = next.account(PROMOTED_TEAM);
         int incomeOfTheUpperSeries = clubs.seriesIncomeOf(UPPER_SERIES, before.size());
-        int payroll = next.contracts().payrollOf(PROMOTED_TEAM);
+        int payroll = next.contracts().payrollOf(scenario.nextLeague().teamNamed(PROMOTED_TEAM).playerIds());
         assertThat(after.size()).isEqualTo(before.size());
         assertThat(after.balanceThousands())
                 .isEqualTo(before.balanceThousands() + incomeOfTheUpperSeries - payroll);
@@ -133,7 +138,7 @@ class NextSeasonEconomyBuilderTest {
 
         ClubAccount user = next.account(USER_TEAM);
         List<FinancialMovement> movements = user.movements();
-        int payroll = next.contracts().payrollOf(USER_TEAM);
+        int payroll = next.contracts().payrollOf(scenario.nextLeague().teamNamed(USER_TEAM).playerIds());
         assertThat(movements).extracting(FinancialMovement::cause)
                 .containsExactly(MovementCause.OPENING_BUDGET, MovementCause.SALARIES, MovementCause.SERIES_SHARE,
                         MovementCause.SALARIES);
@@ -154,6 +159,92 @@ class NextSeasonEconomyBuilderTest {
     }
 
     @Test
+    void buildingInTwoStepsGivesTheSameEconomyAsBuildingInOne() {
+        Scenario scenario = scenario();
+
+        LeagueEconomy beforeSalaries = scenario.economyBeforeSalaries();
+        LeagueEconomy paid = builder.paySalaries(beforeSalaries, scenario.nextLeague());
+
+        assertThat(paid).isEqualTo(scenario.nextEconomy());
+    }
+
+    @Test
+    void theStepBeforeTheSalariesCreditsTheShareAndPaysNoSalary() {
+        Scenario scenario = scenario();
+
+        LeagueEconomy beforeSalaries = scenario.economyBeforeSalaries();
+
+        for (LeagueTeam team : FirstSeasonEconomies.teamsOf(scenario.league())) {
+            ClubAccount before = scenario.economy().account(team.name());
+            int seriesRank = scenario.seriesRanks().get(team.name());
+            int income = clubs.seriesIncomeOf(seriesRank, before.size());
+            assertThat(beforeSalaries.account(team.name()).balanceThousands())
+                    .as(team.name())
+                    .isEqualTo(before.balanceThousands() + income);
+        }
+        assertThat(beforeSalaries.contracts()).isEqualTo(scenario.nextEconomy().contracts());
+    }
+
+    @Test
+    void thePaymentOfTheSalariesDeductsThePayrollOfTheCurrentRosterOfEveryClub() {
+        Scenario scenario = scenario();
+        LeagueEconomy beforeSalaries = scenario.economyBeforeSalaries();
+
+        LeagueEconomy paid = builder.paySalaries(beforeSalaries, scenario.nextLeague());
+
+        for (LeagueTeam team : FirstSeasonEconomies.teamsOf(scenario.league())) {
+            List<PlayerId> playerIds = scenario.nextLeague().teamNamed(team.name()).playerIds();
+            int payroll = beforeSalaries.contracts().payrollOf(playerIds);
+            assertThat(paid.account(team.name()).balanceThousands())
+                    .as(team.name())
+                    .isEqualTo(beforeSalaries.account(team.name()).balanceThousands() - payroll);
+        }
+        assertThat(paid.contracts()).isEqualTo(beforeSalaries.contracts());
+    }
+
+    @Test
+    void theNewcomersOfATeamGetTheContractTheBuildingWouldHaveGivenThem() {
+        Scenario scenario = scenario();
+        LeagueEconomy full = scenario.nextEconomy();
+        RosterEvolution roster = scenario.rosters().values().stream()
+                .filter(candidate -> !candidate.arrived().isEmpty())
+                .findFirst()
+                .orElseThrow();
+
+        LeagueEconomy withContracts = builder.withContractsOfTheNewcomers(scenario.economyBeforeSalaries(),
+                scenario.nextLeague(), roster.teamName(), roster.arrived(), NEXT_SEED);
+
+        for (Player newcomer : roster.arrived()) {
+            PlayerId id = scenario.nextLeague().idOf(roster.teamName(), newcomer.name());
+            assertThat(withContracts.contracts().contractOf(id)).isEqualTo(full.contracts().contractOf(id));
+        }
+    }
+
+    @Test
+    void thePaymentOfTheSalariesOfAnEconomyThatIsNotOpenBuildsNothing() {
+        Scenario scenario = scenario();
+
+        LeagueEconomy paid = builder.paySalaries(LeagueEconomy.none(), scenario.nextLeague());
+
+        assertThat(paid).isEqualTo(LeagueEconomy.none());
+    }
+
+    @Test
+    void missingPartsOfTheTwoStepsAreRejected() {
+        Scenario scenario = scenario();
+        LeagueEconomy economy = scenario.economy();
+
+        assertThatNullPointerException().isThrownBy(() -> builder.paySalaries(null, scenario.nextLeague()));
+        assertThatNullPointerException().isThrownBy(() -> builder.paySalaries(economy, null));
+        assertThatNullPointerException().isThrownBy(
+                () -> builder.buildBeforeSalaries(null, economy, scenario.nextLeague(), scenario.rosters(),
+                        scenario.seriesRanks(), NEXT_SEED));
+        assertThatNullPointerException().isThrownBy(
+                () -> builder.withContractsOfTheNewcomers(null, scenario.nextLeague(), USER_TEAM, List.of(),
+                        NEXT_SEED));
+    }
+
+    @Test
     void aDifferentSeedGivesDifferentContractsToTheNewcomers() {
         Scenario scenario = scenario();
 
@@ -167,7 +258,7 @@ class NextSeasonEconomyBuilderTest {
     void anEconomyThatIsNotOpenBuildsNothing() {
         Scenario scenario = scenario();
 
-        LeagueEconomy next = builder.build(scenario.finished(), LeagueEconomy.none(), scenario.rosters(),
+        LeagueEconomy next = builder.build(scenario.finished(), LeagueEconomy.none(), scenario.nextLeague(), scenario.rosters(),
                 scenario.seriesRanks(), NEXT_SEED);
 
         assertThat(next.isOpen()).isFalse();
@@ -178,12 +269,13 @@ class NextSeasonEconomyBuilderTest {
     void aPlayerWhoStaysWithAnExpiringContractAndNoRenewalIsRefused() {
         Scenario scenario = scenario();
         Map<String, RosterEvolution> rostersWithoutTheRelease = evolveAll(scenario.league(), Set.of());
+        League leagueWithoutTheRelease = nextLeagueOf(scenario.league(), rostersWithoutTheRelease);
 
         assertThatIllegalStateException()
-                .isThrownBy(() -> builder.build(scenario.finished(), scenario.economy(), rostersWithoutTheRelease,
+                .isThrownBy(() -> builder.build(scenario.finished(), scenario.economy(), leagueWithoutTheRelease, rostersWithoutTheRelease,
                         scenario.seriesRanks(), NEXT_SEED))
                 .withMessageContaining("expires without a renewal")
-                .withMessageContaining(EXPIRING.playerName());
+                .withMessageContaining(String.valueOf(EXPIRING.value()));
     }
 
     @Test
@@ -193,8 +285,8 @@ class NextSeasonEconomyBuilderTest {
         withoutTheUserTeam.remove(USER_TEAM);
 
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> builder.build(scenario.finished(), scenario.economy(), scenario.rosters(),
-                        withoutTheUserTeam, NEXT_SEED))
+                .isThrownBy(() -> builder.build(scenario.finished(), scenario.economy(), scenario.nextLeague(),
+                        scenario.rosters(), withoutTheUserTeam, NEXT_SEED))
                 .withMessageContaining("no series rank")
                 .withMessageContaining(USER_TEAM);
     }
@@ -206,20 +298,26 @@ class NextSeasonEconomyBuilderTest {
         LeagueEconomy economy = scenario.economy();
 
         assertThatNullPointerException().isThrownBy(
-                () -> builder.build(null, economy, scenario.rosters(), scenario.seriesRanks(), NEXT_SEED));
+                () -> builder.build(null, economy, scenario.nextLeague(), scenario.rosters(), scenario.seriesRanks(),
+                        NEXT_SEED));
         assertThatNullPointerException().isThrownBy(
-                () -> builder.build(finished, null, scenario.rosters(), scenario.seriesRanks(), NEXT_SEED));
+                () -> builder.build(finished, null, scenario.nextLeague(), scenario.rosters(), scenario.seriesRanks(),
+                        NEXT_SEED));
         assertThatNullPointerException().isThrownBy(
-                () -> builder.build(finished, economy, null, scenario.seriesRanks(), NEXT_SEED));
+                () -> builder.build(finished, economy, null, scenario.rosters(), scenario.seriesRanks(),
+                        NEXT_SEED));
         assertThatNullPointerException().isThrownBy(
-                () -> builder.build(finished, economy, scenario.rosters(), null, NEXT_SEED));
+                () -> builder.build(finished, economy, scenario.nextLeague(), null, scenario.seriesRanks(),
+                        NEXT_SEED));
+        assertThatNullPointerException().isThrownBy(
+                () -> builder.build(finished, economy, scenario.nextLeague(), scenario.rosters(), null, NEXT_SEED));
         assertThatNullPointerException().isThrownBy(
                 () -> NextSeasonEconomyBuilder.of(null, FirstSeasonEconomies.generator()));
         assertThatNullPointerException().isThrownBy(() -> NextSeasonEconomyBuilder.of(PROFILE, null));
     }
 
     private Scenario scenario() {
-        League league = EconomySeasons.twoSeries(USER_TEAM);
+        League league = LEAGUE;
         LeagueEconomy opened = FirstSeasonEconomies.builder().build(league, LEAGUE_SEED, 1);
         ContractBook contracts = opened.contracts()
                 .with(EXPIRING, new PlayerContract(300, 1))
@@ -228,11 +326,12 @@ class NextSeasonEconomyBuilderTest {
                 .with(THREE_YEARS, new PlayerContract(150, 3))
                 .with(RETIRING, new PlayerContract(999, 1));
         LeagueEconomy economy = opened.withContracts(contracts);
-        Set<String> released = Set.of(EXPIRING.playerName());
+        Set<String> released = Set.of(EXPIRING_NAME);
         Map<String, RosterEvolution> rosters = evolveAll(league, released);
         Map<String, Integer> seriesRanks = seriesRanksOf(league);
         Season finished = new Season(league);
-        return new Scenario(league, finished, economy, rosters, seriesRanks);
+        League next = nextLeagueOf(league, rosters);
+        return new Scenario(league, next, finished, economy, rosters, seriesRanks);
     }
 
     private Map<String, RosterEvolution> evolveAll(League league, Set<String> releasedOfTheUserTeam) {
@@ -243,7 +342,7 @@ class NextSeasonEconomyBuilderTest {
         for (LeagueTeam team : FirstSeasonEconomies.teamsOf(league)) {
             Set<String> retiredNames = retiredNamesOf(team);
             Set<String> releasedNames = releasedNamesOf(team, releasedOfTheUserTeam);
-            RosterEvolution roster = evolver.evolve(team.squad(), RatingLedger.EMPTY, NEXT_SEED, retiredNames,
+            RosterEvolution roster = evolver.evolve(team, RatingLedger.EMPTY, NEXT_SEED, retiredNames,
                     releasedNames);
             rosters.put(team.name(), roster);
         }
@@ -253,7 +352,7 @@ class NextSeasonEconomyBuilderTest {
     private Set<String> retiredNamesOf(LeagueTeam team) {
         Set<String> names = new LinkedHashSet<>();
         if (team.name().equals(RETIRING_TEAM)) {
-            names.add(RETIRING.playerName());
+            names.add(RETIRING_NAME);
         }
         return names;
     }
@@ -278,32 +377,49 @@ class NextSeasonEconomyBuilderTest {
         return ranks;
     }
 
-    private static PlayerKey key(String teamName, String role) {
-        return new PlayerKey(teamName, teamName + " " + role);
+    private static PlayerId idOf(String teamName, String role) {
+        return LEAGUE.idOf(teamName, teamName + " " + role);
     }
 
-    private static PlayerKey key(String playerName, Scenario scenario) {
-        for (RosterEvolution roster : scenario.rosters().values()) {
-            boolean isInTheRoster = roster.squad().players().stream()
-                    .anyMatch(player -> player.name().equals(playerName));
-            if (isInTheRoster) {
-                return new PlayerKey(roster.teamName(), playerName);
+    private League nextLeagueOf(League previous, Map<String, RosterEvolution> rosters) {
+        int nextId = previous.nextPlayerId();
+        List<LeagueGroup> groups = new ArrayList<>();
+        for (LeagueGroup group : previous.groups()) {
+            List<LeagueTeam> teams = new ArrayList<>();
+            for (LeagueTeam team : group.teams()) {
+                RosterEvolution roster = rosters.get(team.name());
+                List<String> arrivedNames = roster.arrived().stream()
+                        .map(Player::name)
+                        .toList();
+                List<PlayerId> ids = new ArrayList<>();
+                for (Player player : roster.squad().players()) {
+                    if (arrivedNames.contains(player.name())) {
+                        ids.add(PlayerId.of(nextId));
+                        nextId++;
+                    } else {
+                        ids.add(team.idOf(player.name()));
+                    }
+                }
+                teams.add(new LeagueTeam(roster.squad(), team.tier(), ids));
             }
+            groups.add(new LeagueGroup(group.division(), group.index(), teams, group.calendar()));
         }
-        throw new IllegalStateException("no roster has " + playerName);
+        return new League(previous.seed(), groups, previous.userTeamName(), nextId);
     }
 
     private final class Scenario {
 
         private final League league;
+        private final League nextLeague;
         private final Season finished;
         private final LeagueEconomy economy;
         private final Map<String, RosterEvolution> rosters;
         private final Map<String, Integer> seriesRanks;
 
-        private Scenario(League league, Season finished, LeagueEconomy economy,
+        private Scenario(League league, League nextLeague, Season finished, LeagueEconomy economy,
                 Map<String, RosterEvolution> rosters, Map<String, Integer> seriesRanks) {
             this.league = league;
+            this.nextLeague = nextLeague;
             this.finished = finished;
             this.economy = economy;
             this.rosters = rosters;
@@ -312,6 +428,10 @@ class NextSeasonEconomyBuilderTest {
 
         League league() {
             return league;
+        }
+
+        League nextLeague() {
+            return nextLeague;
         }
 
         Season finished() {
@@ -335,14 +455,29 @@ class NextSeasonEconomyBuilderTest {
         }
 
         LeagueEconomy nextEconomy(long seed) {
-            return builder.build(finished, economy, rosters, seriesRanks, seed);
+            return builder.build(finished, economy, nextLeague, rosters, seriesRanks, seed);
         }
 
-        List<PlayerKey> rosterKeys() {
+        LeagueEconomy economyBeforeSalaries() {
+            return builder.buildBeforeSalaries(finished, economy, nextLeague, rosters, seriesRanks, NEXT_SEED);
+        }
+
+        List<PlayerId> rosterIds() {
             return rosters.values().stream()
                     .flatMap(roster -> roster.squad().players().stream()
-                            .map(player -> new PlayerKey(roster.teamName(), player.name())))
+                            .map(player -> nextLeague.idOf(roster.teamName(), player.name())))
                     .toList();
+        }
+
+        PlayerId idInNextLeague(String playerName) {
+            for (RosterEvolution roster : rosters.values()) {
+                boolean isInTheRoster = roster.squad().players().stream()
+                        .anyMatch(player -> player.name().equals(playerName));
+                if (isInTheRoster) {
+                    return nextLeague.idOf(roster.teamName(), playerName);
+                }
+            }
+            throw new IllegalStateException("no roster has " + playerName);
         }
 
         List<Player> newcomers() {

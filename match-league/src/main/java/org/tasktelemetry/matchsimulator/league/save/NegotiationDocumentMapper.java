@@ -21,6 +21,8 @@ import org.tasktelemetry.matchsimulator.league.economy.negotiation.RenewalTalks;
 import org.tasktelemetry.matchsimulator.league.economy.negotiation.SeasonNegotiations;
 import org.tasktelemetry.matchsimulator.league.economy.negotiation.TalksBook;
 import org.tasktelemetry.matchsimulator.league.economy.negotiation.TermPrice;
+import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.AttachmentEntry;
@@ -49,9 +51,10 @@ final class NegotiationDocumentMapper {
             return null;
         }
         SeasonNegotiations negotiations = season.negotiations();
-        List<TalksEntry> talks = toTalksEntries(negotiations.talks());
-        List<AttachmentEntry> attachments = toAttachmentEntries(negotiations.attachments());
-        List<MissedRoundsEntry> missedRounds = toMissedRoundsEntries(season.missedRounds());
+        PlayerKeyMapper keys = new PlayerKeyMapper(season.league());
+        List<TalksEntry> talks = toTalksEntries(negotiations.talks(), keys);
+        List<AttachmentEntry> attachments = toAttachmentEntries(negotiations.attachments(), keys);
+        List<MissedRoundsEntry> missedRounds = toMissedRoundsEntries(season.missedRounds(), keys);
         return new NegotiationEntry(talks, attachments, missedRounds);
     }
 
@@ -61,14 +64,15 @@ final class NegotiationDocumentMapper {
             return;
         }
         requireFormatWithNegotiation(document.formatVersion());
-        SeasonNegotiations negotiations = toNegotiations(entry);
-        MissedRoundsLedger missedRounds = toMissedRounds(entry);
+        League league = season.league();
+        SeasonNegotiations negotiations = toNegotiations(entry, league);
+        MissedRoundsLedger missedRounds = toMissedRounds(entry, league);
         accept(NEGOTIATION_FIELD, season::recordNegotiations, negotiations);
         accept(MISSED_ROUNDS_FIELD, season::recordMissedRounds, missedRounds);
     }
 
-    private List<TalksEntry> toTalksEntries(TalksBook book) {
-        return book.entries().entrySet().stream()
+    private List<TalksEntry> toTalksEntries(TalksBook book, PlayerKeyMapper keys) {
+        return keys.entriesInSavedOrder(book.entries()).stream()
                 .map(this::toTalksEntry)
                 .toList();
     }
@@ -98,8 +102,8 @@ final class NegotiationDocumentMapper {
         return new TermEntry(term.years(), term.minimumThousands(), term.openingRequestThousands());
     }
 
-    private List<AttachmentEntry> toAttachmentEntries(AttachmentBook book) {
-        return book.entries().entrySet().stream()
+    private List<AttachmentEntry> toAttachmentEntries(AttachmentBook book, PlayerKeyMapper keys) {
+        return keys.entriesInSavedOrder(book.entries()).stream()
                 .map(this::toAttachmentEntry)
                 .toList();
     }
@@ -111,8 +115,8 @@ final class NegotiationDocumentMapper {
                 attachment.levelGapPercent());
     }
 
-    private List<MissedRoundsEntry> toMissedRoundsEntries(MissedRoundsLedger ledger) {
-        return ledger.entries().entrySet().stream()
+    private List<MissedRoundsEntry> toMissedRoundsEntries(MissedRoundsLedger ledger, PlayerKeyMapper keys) {
+        return keys.entriesInSavedOrder(ledger.entries()).stream()
                 .map(this::toMissedRoundsEntry)
                 .toList();
     }
@@ -130,34 +134,37 @@ final class NegotiationDocumentMapper {
         }
     }
 
-    private SeasonNegotiations toNegotiations(NegotiationEntry entry) {
-        TalksBook talks = toTalksBook(entry);
-        AttachmentBook attachments = toAttachmentBook(entry);
+    private SeasonNegotiations toNegotiations(NegotiationEntry entry, League league) {
+        TalksBook talks = toTalksBook(entry, league);
+        AttachmentBook attachments = toAttachmentBook(entry, league);
         return new SeasonNegotiations(talks, attachments);
     }
 
-    private TalksBook toTalksBook(NegotiationEntry entry) {
+    private TalksBook toTalksBook(NegotiationEntry entry, League league) {
         List<TalksEntry> talksEntries = requirePresent(entry.talks(), TALKS_FIELD);
         List<Map.Entry<PlayerKey, RenewalTalks>> talks = translateEach(talksEntries, TALKS_FIELD, this::toTalks);
         Map<PlayerKey, RenewalTalks> onePerPlayer = collectOnePerPlayer(talks, TALKS_FIELD, "talks");
-        return TalksBook.of(onePerPlayer);
+        Map<PlayerId, RenewalTalks> byId = rosterIdsOf(onePerPlayer, TALKS_FIELD, league);
+        return TalksBook.of(byId);
     }
 
-    private AttachmentBook toAttachmentBook(NegotiationEntry entry) {
+    private AttachmentBook toAttachmentBook(NegotiationEntry entry, League league) {
         List<AttachmentEntry> attachmentEntries = requirePresent(entry.attachments(), ATTACHMENTS_FIELD);
         List<Map.Entry<PlayerKey, Attachment>> attachments = translateEach(attachmentEntries, ATTACHMENTS_FIELD,
                 this::toAttachment);
         Map<PlayerKey, Attachment> onePerPlayer = collectOnePerPlayer(attachments, ATTACHMENTS_FIELD,
                 "attachment");
-        return AttachmentBook.of(onePerPlayer);
+        Map<PlayerId, Attachment> byId = rosterIdsOf(onePerPlayer, ATTACHMENTS_FIELD, league);
+        return AttachmentBook.of(byId);
     }
 
-    private MissedRoundsLedger toMissedRounds(NegotiationEntry entry) {
+    private MissedRoundsLedger toMissedRounds(NegotiationEntry entry, League league) {
         List<MissedRoundsEntry> missedEntries = requirePresent(entry.missedRounds(), MISSED_ROUNDS_FIELD);
         List<Map.Entry<PlayerKey, Integer>> missed = translateEach(missedEntries, MISSED_ROUNDS_FIELD,
                 this::toMissedRoundsOfPlayer);
         Map<PlayerKey, Integer> onePerPlayer = collectOnePerPlayer(missed, MISSED_ROUNDS_FIELD, "missed rounds");
-        return construct(MISSED_ROUNDS_FIELD, () -> MissedRoundsLedger.of(onePerPlayer));
+        Map<PlayerId, Integer> byId = rosterIdsOf(onePerPlayer, MISSED_ROUNDS_FIELD, league);
+        return construct(MISSED_ROUNDS_FIELD, () -> MissedRoundsLedger.of(byId));
     }
 
     private Map.Entry<PlayerKey, RenewalTalks> toTalks(TalksEntry entry, String field) {
@@ -232,6 +239,16 @@ final class NegotiationDocumentMapper {
         String team = requireMember(teamValue, field, "team");
         String player = requireMember(playerValue, field, "player");
         return construct(field, () -> new PlayerKey(team, player));
+    }
+
+    private <V> Map<PlayerId, V> rosterIdsOf(Map<PlayerKey, V> entries, String field, League league) {
+        Map<PlayerId, V> byId = new LinkedHashMap<>();
+        for (Map.Entry<PlayerKey, V> entry : entries.entrySet()) {
+            PlayerKey key = entry.getKey();
+            PlayerId id = construct(field, () -> league.idOf(key.teamName(), key.playerName()));
+            byId.put(id, entry.getValue());
+        }
+        return byId;
     }
 
     private <V> Map<PlayerKey, V> collectOnePerPlayer(List<Map.Entry<PlayerKey, V>> entries, String field,

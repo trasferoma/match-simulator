@@ -11,8 +11,8 @@ import org.tasktelemetry.matchsimulator.league.economy.DemandReason;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalOutcome;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 public final class RenewalTalksDesk {
 
@@ -121,14 +121,14 @@ public final class RenewalTalksDesk {
     private Subject subjectAt(Season season, int playerIndex) {
         Player player = contractDesk.userPlayerAt(season, playerIndex);
         String teamName = season.league().userTeamName();
-        PlayerKey key = new PlayerKey(teamName, player.name());
-        PlayerContract contract = contractDesk.contractOf(season, key);
-        return new Subject(playerIndex, key, player, contract);
+        PlayerId id = season.league().idOf(teamName, player.name());
+        PlayerContract contract = contractDesk.contractOf(season, id);
+        return new Subject(playerIndex, id, player, contract);
     }
 
     private Optional<RenewalTalks> registeredTalksOf(Season season, Subject subject) {
         TalksBook book = season.negotiations().talks();
-        return book.talksOf(subject.key());
+        return book.talksOf(subject.id());
     }
 
     private RenewalTalks registeredOrProspectiveTalksOf(Season season, Subject subject) {
@@ -145,10 +145,8 @@ public final class RenewalTalksDesk {
 
     private RenewalPrices frozenPricesOf(Season season, Subject subject) {
         SeasonPodiums podiums = contractDesk.podiumsOf(season);
-        String teamName = season.league().userTeamName();
         AttachmentBook attachments = season.negotiations().attachments();
-        return pricesBuilder.build(subject.player(), subject.contract(), podiums, teamName, attachments,
-                subject.key());
+        return pricesBuilder.build(subject.player(), subject.contract(), podiums, attachments, subject.id());
     }
 
     private int initialPatienceOf(RenewalPrices prices) {
@@ -247,18 +245,18 @@ public final class RenewalTalksDesk {
 
     private void recordTalks(Season season, Subject subject, RenewalTalks talks) {
         SeasonNegotiations negotiations = season.negotiations();
-        TalksBook updatedBook = negotiations.talks().with(subject.key(), talks);
+        TalksBook updatedBook = negotiations.talks().with(subject.id(), talks);
         SeasonNegotiations updated = negotiations.withTalks(updatedBook);
         season.recordNegotiations(updated);
     }
 
     private void forgetTalks(Season season, Subject subject) {
         SeasonNegotiations negotiations = season.negotiations();
-        TalksBook updatedBook = negotiations.talks().without(subject.key());
+        TalksBook updatedBook = negotiations.talks().without(subject.id());
         SeasonNegotiations updated = negotiations.withTalks(updatedBook);
         season.recordNegotiations(updated);
     }
 
-    private record Subject(int index, PlayerKey key, Player player, PlayerContract contract) {
+    private record Subject(int index, PlayerId id, Player player, PlayerContract contract) {
     }
 }

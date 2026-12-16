@@ -10,11 +10,11 @@ import org.junit.jupiter.api.Timeout
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
+import org.tasktelemetry.matchsimulator.league.model.PlayerId
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.presentation.NegotiationView
 import org.tasktelemetry.matchsimulator.league.presentation.RenewalResponseView
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
 
@@ -309,19 +309,19 @@ class TalksViewModelTest {
     }
 
     private fun talksOf(season: Season, index: Int): Boolean {
-        val key = keyOf(season, index)
-        return season.negotiations().talks().talksOf(key).isPresent
+        val id = idOf(season, index)
+        return season.negotiations().talks().talksOf(id).isPresent
     }
 
     private fun agreedRenewalOf(season: Season, index: Int): Boolean {
-        val key = keyOf(season, index)
-        val contract = season.economy().contracts().contractOf(key).orElseThrow()
+        val id = idOf(season, index)
+        val contract = season.economy().contracts().contractOf(id).orElseThrow()
         return contract.hasRenewal()
     }
 
-    private fun keyOf(season: Season, index: Int): PlayerKey {
+    private fun idOf(season: Season, index: Int): PlayerId {
         val playerName = presenter.playerDetail(season, index).name()
-        return PlayerKey(userTeamOfTheBundledLeague(), playerName)
+        return season.league().idOf(userTeamOfTheBundledLeague(), playerName)
     }
 
     private fun openSheetOf(index: Int): PlayerSheet {

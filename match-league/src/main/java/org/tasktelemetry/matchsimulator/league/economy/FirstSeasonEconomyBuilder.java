@@ -9,7 +9,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.seed.SeedMixer;
 
 public final class FirstSeasonEconomyBuilder {
@@ -43,19 +43,19 @@ public final class FirstSeasonEconomyBuilder {
     }
 
     private ContractBook contractsOf(League league, long contractSeed) {
-        Map<PlayerKey, PlayerContract> contracts = new LinkedHashMap<>();
+        Map<PlayerId, PlayerContract> contracts = new LinkedHashMap<>();
         for (LeagueTeam team : teamsOf(league)) {
             addContractsOf(team, contractSeed, contracts);
         }
         return ContractBook.of(contracts);
     }
 
-    private void addContractsOf(LeagueTeam team, long contractSeed, Map<PlayerKey, PlayerContract> contracts) {
+    private void addContractsOf(LeagueTeam team, long contractSeed, Map<PlayerId, PlayerContract> contracts) {
         String teamName = team.name();
         for (Player player : team.squad().players()) {
-            PlayerKey key = new PlayerKey(teamName, player.name());
+            PlayerId id = team.idOf(player.name());
             PlayerContract contract = contractGenerator.contractOf(player, teamName, contractSeed);
-            contracts.put(key, contract);
+            contracts.put(id, contract);
         }
     }
 
@@ -63,7 +63,7 @@ public final class FirstSeasonEconomyBuilder {
         Map<String, ClubAccount> accounts = new LinkedHashMap<>();
         for (LeagueTeam team : teamsOf(league)) {
             String teamName = team.name();
-            int payroll = contracts.payrollOf(teamName);
+            int payroll = contracts.payrollOf(team.playerIds());
             ClubAccount opened = openedAccount(team, payroll);
             ClubAccount account = loggedOnlyForUser(opened, teamName, league);
             accounts.put(teamName, account);

@@ -18,9 +18,9 @@ import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
 import org.tasktelemetry.matchsimulator.summary.PlayerTally;
@@ -189,8 +189,9 @@ class TalliesFlowTest {
     private Map<String, Integer> ledgerTotalsByTeam(Season season, ToIntFunction<SeasonTally> counter,
             Map<String, Integer> outsideTheRoster) {
         Map<String, Integer> totals = new TreeMap<>(outsideTheRoster);
-        for (Map.Entry<PlayerKey, SeasonTally> entry : season.tallies().entries().entrySet()) {
-            totals.merge(entry.getKey().teamName(), counter.applyAsInt(entry.getValue()), Integer::sum);
+        for (Map.Entry<PlayerId, SeasonTally> entry : season.tallies().entries().entrySet()) {
+            String teamName = season.league().teamNameOf(entry.getKey()).orElseThrow();
+            totals.merge(teamName, counter.applyAsInt(entry.getValue()), Integer::sum);
         }
         return totals;
     }

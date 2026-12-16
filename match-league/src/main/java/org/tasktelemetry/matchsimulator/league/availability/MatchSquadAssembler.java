@@ -13,6 +13,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.engine.team.Team;
 import org.tasktelemetry.matchsimulator.league.generation.PrimaveraGenerator;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.seed.MatchSeedDeriver;
 
 public final class MatchSquadAssembler {
@@ -32,10 +33,10 @@ public final class MatchSquadAssembler {
         this.config = Objects.requireNonNull(config, "coach configuration must not be null");
     }
 
-    public MatchSquad assemble(Squad roster, Absences absences, int round, long matchSeed) {
-        Objects.requireNonNull(roster, "roster must not be null");
-        Objects.requireNonNull(absences, "absences must not be null");
-        List<Player> unavailable = findUnavailable(roster, absences, round);
+    public MatchSquad assemble(LeagueTeam team, Absences absences, int round, long matchSeed) {
+        Objects.requireNonNull(team, "team must not be null");
+        Squad roster = team.squad();
+        List<Player> unavailable = findUnavailable(team, absences, round);
         List<Player> available = availablePlayers(roster, unavailable);
         int missingPlayers = countMissingPlayers(available);
         if (missingPlayers <= 0) {
@@ -47,8 +48,8 @@ public final class MatchSquadAssembler {
         return new MatchSquad(squadWithYouth, unavailable, youth);
     }
 
-    private List<Player> findUnavailable(Squad roster, Absences absences, int round) {
-        return rules.unavailableOf(roster, absences, round);
+    private List<Player> findUnavailable(LeagueTeam team, Absences absences, int round) {
+        return rules.unavailableOf(team, absences, round);
     }
 
     private List<Player> availablePlayers(Squad roster, List<Player> unavailable) {

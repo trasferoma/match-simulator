@@ -9,35 +9,34 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 
 class PodiumSelectorTest {
 
     private static final int CLOSED_ROUNDS = 6;
-    private static final LeagueGroup FIRST_GROUP = TestSquads.groupOfFour("Serie A", 1, "Reds", "Blues", "Greens",
+    private static final LeagueGroup FIRST_GROUP = LeaderGroups.groupOfFour("Serie A", 1, "Reds", "Blues", "Greens",
             "Yellows");
-    private static final LeagueGroup SECOND_GROUP = TestSquads.groupOfFour("Serie A", 2, "Cyans", "Magentas",
+    private static final LeagueGroup SECOND_GROUP = LeaderGroups.groupOfFour("Serie A", 2, "Cyans", "Magentas",
             "Oranges", "Purples");
-    private static final LeagueGroup THIRD_GROUP = TestSquads.groupOfFour("Serie B", 1, "Golds", "Silvers",
+    private static final LeagueGroup THIRD_GROUP = LeaderGroups.groupOfFour("Serie B", 1, "Golds", "Silvers",
             "Bronzes", "Irons");
     private static final League LEAGUE = new League(1L, List.of(FIRST_GROUP, SECOND_GROUP, THIRD_GROUP), null);
 
     private final PodiumSelector selector = PodiumSelector.standard();
-    private final Map<PlayerKey, SeasonTally> entries = new TreeMap<>();
+    private final Map<PlayerId, SeasonTally> entries = new TreeMap<>();
 
     private void score(String team, String player, int goals) {
         SeasonTally tally = new SeasonTally(6, 540, goals, 0, 0);
-        entries.put(new PlayerKey(team, player), tally);
+        entries.put(LeaderGroups.idOf(team, player), tally);
     }
 
     private void keep(String team, String player, int goalsConceded) {
         SeasonTally tally = new SeasonTally(6, 540, 0, 540, goalsConceded);
-        entries.put(new PlayerKey(team, player), tally);
+        entries.put(LeaderGroups.idOf(team, player), tally);
     }
 
     private SeasonPodiums select() {

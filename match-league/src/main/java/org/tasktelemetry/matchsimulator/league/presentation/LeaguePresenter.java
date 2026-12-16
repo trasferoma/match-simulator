@@ -23,10 +23,12 @@ import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.cup.UserCupMatch;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
+import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
 import org.tasktelemetry.matchsimulator.league.management.AmbitionClassifier;
 import org.tasktelemetry.matchsimulator.league.management.DepartmentGrader;
+import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
@@ -34,6 +36,7 @@ import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
@@ -52,6 +55,8 @@ public final class LeaguePresenter {
     private static final String NO_TEXT = "";
     private static final ContractView NO_CONTRACT = ContractView.none();
     private static final NegotiationView NO_NEGOTIATION = NegotiationView.none();
+    private static final TransferSectionView NO_TRANSFER = TransferSectionView.none();
+    private static final SaleSectionView NO_SALE = SaleSectionView.none();
     private static final int NO_CHOSEN_YEARS = 0;
     private static final int TENTHS_PER_POINT = 10;
     private static final TraitLevelProfile DEFAULT_TRAIT_LEVELS = TraitLevelProfile.defaults();
@@ -76,6 +81,8 @@ public final class LeaguePresenter {
     private final FinancesPresenter financesPresenter;
     private final ContractPresenter contractPresenter;
     private final NegotiationPresenter negotiationPresenter;
+    private final MarketPresenter marketPresenter;
+    private final TransferPresenter transferPresenter;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
@@ -119,6 +126,8 @@ public final class LeaguePresenter {
         this.financesPresenter = FinancesPresenter.standard(leagueMessages);
         this.contractPresenter = ContractPresenter.standard(leagueMessages);
         this.negotiationPresenter = NegotiationPresenter.standard(leagueMessages);
+        this.marketPresenter = MarketPresenter.standard(leagueMessages, roleWording, stars);
+        this.transferPresenter = TransferPresenter.standard(leagueMessages, roleWording);
     }
 
     public static LeaguePresenter italian() {
@@ -214,6 +223,46 @@ public final class LeaguePresenter {
         return new RenewalResponseView(text, player);
     }
 
+    public MarketView market(Season season, MarketFilterView filter) {
+        return marketPresenter.viewOf(season, filter);
+    }
+
+    public PlayerDetailView marketPlayerDetail(Season season, PlayerId id) {
+        Objects.requireNonNull(id, "player id must not be null");
+        String userTeamName = userTeamNameOf(season);
+        LeagueTeam userTeam = season.league().teamNamed(userTeamName);
+        int rosterIndex = userTeam.playerIds().indexOf(id);
+        if (rosterIndex >= 0) {
+            return playerDetail(season, rosterIndex);
+        }
+        Player player = marketPlayerOf(season, id);
+        String ratingLine = describeRatingIfAny(season, id);
+        PastRatingsView pastRatings = pastRatingsPresenter.viewOf(season.history(), id);
+        TransferSectionView transfer = transferPresenter.transferOf(season, id);
+        return describePlayer(player, NO_TEXT, ratingLine, pastRatings, NO_CONTRACT, NO_NEGOTIATION, transfer,
+                NO_SALE);
+    }
+
+    public TransferResponseView buyPlayer(Season season, PlayerId id) {
+        String text = transferPresenter.buy(season, id);
+        PlayerDetailView detail = marketPlayerDetail(season, id);
+        return new TransferResponseView(text, detail);
+    }
+
+    public TransferResponseView listPlayer(Season season, int playerIndex, int percent) {
+        PlayerId id = userPlayerIdAt(season, playerIndex);
+        String text = transferPresenter.list(season, id, percent);
+        PlayerDetailView detail = playerDetail(season, playerIndex);
+        return new TransferResponseView(text, detail);
+    }
+
+    public TransferResponseView withdrawPlayer(Season season, int playerIndex) {
+        PlayerId id = userPlayerIdAt(season, playerIndex);
+        String text = transferPresenter.withdraw(season, id);
+        PlayerDetailView detail = playerDetail(season, playerIndex);
+        return new TransferResponseView(text, detail);
+    }
+
     public CoachView coach(Season season) {
         return coachPresenter.viewOf(season);
     }
@@ -267,7 +316,8 @@ public final class LeaguePresenter {
         LeagueTeam team = season.league().teamNamed(userTeamName);
         List<SquadGroupView> groups = lineupPresenter.squadGroups(season,
                 player -> contractPresenter.contractMarkOf(season, player));
-        return describeSquad(season.league(), team, groups);
+        List<SquadGroupView> markedGroups = markPlayersOnSale(season, team, groups);
+        return describeSquad(season.league(), team, markedGroups);
     }
 
     public SquadView squadOf(League league, String teamName) {
@@ -297,14 +347,17 @@ public final class LeaguePresenter {
         PastRatingsView pastRatings = describePastRatings(season, userTeamName, player);
         ContractView contract = contractPresenter.viewOf(season, player);
         NegotiationView negotiation = negotiationPresenter.viewOf(season, playerIndex, years);
-        return describePlayer(player, absenceLine, ratingLine, pastRatings, contract, negotiation);
+        SaleSectionView sale = describeSale(season, team, player);
+        return describePlayer(player, absenceLine, ratingLine, pastRatings, contract, negotiation, NO_TRANSFER,
+                sale);
     }
 
     public PlayerDetailView playerDetailOf(League league, String teamName, int playerIndex) {
         LeagueTeam team = teamOf(league, teamName);
         Player player = playerAt(team, playerIndex);
         PastRatingsView noPastRatings = PastRatingsView.none();
-        return describePlayer(player, NO_TEXT, NO_TEXT, noPastRatings, NO_CONTRACT, NO_NEGOTIATION);
+        return describePlayer(player, NO_TEXT, NO_TEXT, noPastRatings, NO_CONTRACT, NO_NEGOTIATION, NO_TRANSFER,
+                NO_SALE);
     }
 
     public PlayerDetailView playerDetailOf(Season season, String teamName, int playerIndex) {
@@ -316,7 +369,8 @@ public final class LeaguePresenter {
         Player player = playerAt(team, playerIndex);
         String ratingLine = describeRatingIfAny(season, teamName, player);
         PastRatingsView pastRatings = describePastRatings(season, teamName, player);
-        return describePlayer(player, NO_TEXT, ratingLine, pastRatings, NO_CONTRACT, NO_NEGOTIATION);
+        return describePlayer(player, NO_TEXT, ratingLine, pastRatings, NO_CONTRACT, NO_NEGOTIATION, NO_TRANSFER,
+                NO_SALE);
     }
 
     public OptionalInt rosterIndexOf(League league, String teamName, String playerName) {
@@ -346,6 +400,64 @@ public final class LeaguePresenter {
         return evolutionPresenter.viewOf(evolution);
     }
 
+    public SeasonEvolutionView seasonEvolution(SeasonEvolution evolution) {
+        return evolutionPresenter.viewOfSeasonEvolution(evolution);
+    }
+
+    private List<SquadGroupView> markPlayersOnSale(Season season, LeagueTeam team, List<SquadGroupView> groups) {
+        if (!season.market().isOpen()) {
+            return groups;
+        }
+        return groups.stream()
+                .map(group -> markGroupOnSale(season, team, group))
+                .toList();
+    }
+
+    private SquadGroupView markGroupOnSale(Season season, LeagueTeam team, SquadGroupView group) {
+        List<SquadPlayerView> marked = group.players().stream()
+                .map(player -> markIfOnSale(season, team, player))
+                .toList();
+        return new SquadGroupView(group.title(), marked);
+    }
+
+    private SquadPlayerView markIfOnSale(Season season, LeagueTeam team, SquadPlayerView player) {
+        Optional<PlayerId> id = team.findIdOf(player.name());
+        String saleMark = id
+                .map(rostered -> transferPresenter.saleMarkOf(season, rostered))
+                .orElse(NO_TEXT);
+        return player.withSaleMark(saleMark);
+    }
+
+    private SaleSectionView describeSale(Season season, LeagueTeam team, Player player) {
+        Optional<PlayerId> id = team.findIdOf(player.name());
+        return id
+                .map(rostered -> transferPresenter.saleOf(season, rostered))
+                .orElse(NO_SALE);
+    }
+
+    private PlayerId userPlayerIdAt(Season season, int playerIndex) {
+        String userTeamName = userTeamNameOf(season);
+        LeagueTeam userTeam = season.league().teamNamed(userTeamName);
+        Player player = playerAt(userTeam, playerIndex);
+        return userTeam.idOf(player.name());
+    }
+
+    private Player marketPlayerOf(Season season, PlayerId id) {
+        Optional<Player> rostered = season.league().playerOf(id);
+        Optional<Player> freeAgent = season.market().freeAgentOf(id).map(FreeAgent::player);
+        return rostered
+                .or(() -> freeAgent)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "player " + id.value() + " is neither in a roster nor a free agent"));
+    }
+
+    private String describeRatingIfAny(Season season, PlayerId id) {
+        Optional<SeasonPerformance> performance = season.ratings().performanceOf(id);
+        return performance
+                .map(this::describePerformance)
+                .orElse(NO_TEXT);
+    }
+
     private SquadView describeSquad(League league, LeagueTeam team, List<SquadGroupView> groups) {
         Squad squad = team.squad();
         String coachName = squad.coach().name();
@@ -354,17 +466,20 @@ public final class LeaguePresenter {
         return new SquadView(squad.name(), coachLine, ambitionLabel, StarRater.MAX_STARS, groups);
     }
 
+    private Optional<SeasonPerformance> seasonPerformanceOf(Season season, String teamName, Player player) {
+        Optional<PlayerId> id = season.league().findIdOf(teamName, player.name());
+        return id.flatMap(season.ratings()::performanceOf);
+    }
+
     private String describeSeasonRating(Season season, String teamName, Player player) {
-        PlayerKey key = new PlayerKey(teamName, player.name());
-        Optional<SeasonPerformance> performance = season.ratings().performanceOf(key);
+        Optional<SeasonPerformance> performance = seasonPerformanceOf(season, teamName, player);
         return performance
                 .map(this::describePerformance)
                 .orElseGet(() -> messages.text(LeagueText.NO_RATING_LINE));
     }
 
     private String describeRatingIfAny(Season season, String teamName, Player player) {
-        PlayerKey key = new PlayerKey(teamName, player.name());
-        Optional<SeasonPerformance> performance = season.ratings().performanceOf(key);
+        Optional<SeasonPerformance> performance = seasonPerformanceOf(season, teamName, player);
         return performance
                 .map(this::describePerformance)
                 .orElse(NO_TEXT);
@@ -372,8 +487,9 @@ public final class LeaguePresenter {
 
     private PastRatingsView describePastRatings(Season season, String teamName, Player player) {
         SeasonHistory history = season.history();
-        String playerName = player.name();
-        return pastRatingsPresenter.viewOf(history, teamName, playerName);
+        Optional<PlayerId> id = season.league().findIdOf(teamName, player.name());
+        return id.map(rostered -> pastRatingsPresenter.viewOf(history, rostered))
+                .orElseGet(PastRatingsView::none);
     }
 
     private PlayerKey keyOf(PlayerRating rating) {
@@ -409,7 +525,8 @@ public final class LeaguePresenter {
     }
 
     private PlayerDetailView describePlayer(Player player, String statusLine, String ratingLine,
-            PastRatingsView pastRatings, ContractView contract, NegotiationView negotiation) {
+            PastRatingsView pastRatings, ContractView contract, NegotiationView negotiation,
+            TransferSectionView transfer, SaleSectionView sale) {
         String roleLabel = roleWording.describe(player.role());
         String ageLine = messages.text(LeagueText.AGE_LINE, player.age());
         int stars = starRater.starsOf(player);
@@ -421,7 +538,7 @@ public final class LeaguePresenter {
         String resilienceLine = traitWording.resilienceLineOf(player);
         return new PlayerDetailView(player.name(), roleLabel, ageLine, stars, StarRater.MAX_STARS,
                 keySkillsTitle, keySkills, otherSkillsTitle, otherSkills, statusLine, ratingLine, growthLine,
-                resilienceLine, pastRatings, contract, negotiation);
+                resilienceLine, pastRatings, contract, negotiation, transfer, sale);
     }
 
     private LeagueTeam teamOf(League league, String teamName) {

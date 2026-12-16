@@ -7,7 +7,6 @@ import java.util.Optional;
 import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection;
-import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
@@ -19,7 +18,6 @@ import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.PrimaveraGenerator;
 import org.tasktelemetry.matchsimulator.league.generation.PrimaveraProfile;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
-import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.presentation.StarScaleDeriver;
@@ -56,15 +54,15 @@ public final class FixtureSidesAssembler {
     }
 
     private FixtureSide assembleSide(Season season, int round, long matchSeed, String teamName) {
-        Squad roster = rosterOf(season.league(), teamName);
-        MatchSquad matchSquad = assembleMatchSquad(season, roster, round, matchSeed);
+        LeagueTeam team = season.league().teamNamed(teamName);
+        MatchSquad matchSquad = assembleMatchSquad(season, team, round, matchSeed);
         SideSelection selection = selectionOf(season, teamName, matchSquad);
         return new FixtureSide(matchSquad, selection);
     }
 
-    private MatchSquad assembleMatchSquad(Season season, Squad roster, int round, long matchSeed) {
+    private MatchSquad assembleMatchSquad(Season season, LeagueTeam team, int round, long matchSeed) {
         Absences absences = season.absences();
-        return squadAssembler.assemble(roster, absences, round, matchSeed);
+        return squadAssembler.assemble(team, absences, round, matchSeed);
     }
 
     private SideSelection selectionOf(Season season, String teamName, MatchSquad matchSquad) {
@@ -81,10 +79,5 @@ public final class FixtureSidesAssembler {
     private LineupDraft playableLineupOf(Season season, MatchSquad matchSquad) {
         Optional<LineupDraft> playable = readiness.playableLineupOf(season, matchSquad);
         return playable.orElseThrow();
-    }
-
-    private Squad rosterOf(League league, String teamName) {
-        LeagueTeam team = league.teamNamed(teamName);
-        return team.squad();
     }
 }

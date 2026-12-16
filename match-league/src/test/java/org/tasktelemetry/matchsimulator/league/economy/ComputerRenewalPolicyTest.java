@@ -21,10 +21,10 @@ import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 class ComputerRenewalPolicyTest {
 
@@ -46,6 +46,7 @@ class ComputerRenewalPolicyTest {
     private final PlayerValuer valuer = FirstSeasonEconomies.valuer();
     private final PreferredTermRule termRule = PreferredTermRule.of(PROFILE.term(), valuer);
     private final RenewalDemandCalculator calculator = RenewalDemandCalculator.of(PROFILE.demand(), valuer);
+    private League league;
     private final ComputerRenewalPolicy policy = ComputerRenewalPolicy.of(PROFILE, valuer, termRule, calculator,
             PodiumSelector.standard());
 
@@ -78,7 +79,7 @@ class ComputerRenewalPolicyTest {
         assertThat(renewed.yearsLeft()).isEqualTo(1);
         assertThat(after.accounts()).isEqualTo(before.accounts());
         assertThat(renewedPlayersOf(after, season)).containsExactly(best.name());
-        ContractBook withoutTheRenewal = after.contracts().with(keyOf(best), contractOf(before, best));
+        ContractBook withoutTheRenewal = after.contracts().with(idOf(best), contractOf(before, best));
         assertThat(withoutTheRenewal).isEqualTo(before.contracts());
     }
 
@@ -249,7 +250,7 @@ class ComputerRenewalPolicyTest {
         Season season = seasonWithAges(Map.of());
         LeagueEconomy before = economyOf(season, PLENTY, expiringContracts(season, 18));
         Player userPlayer = rosterOfTeam(season, ALPHA).getFirst();
-        ContractBook withExpiringUser = before.contracts().with(new PlayerKey(ALPHA, userPlayer.name()),
+        ContractBook withExpiringUser = before.contracts().with(league.idOf(ALPHA, userPlayer.name()),
                 new PlayerContract(LOW_SALARY, 1));
         LeagueEconomy withUser = before.withContracts(withExpiringUser);
 
@@ -258,9 +259,9 @@ class ComputerRenewalPolicyTest {
 
         assertThat(afterUser).isEqualTo(withUser);
         assertThat(renewedPlayersOf(afterComputer, season)).hasSize(1);
-        assertThat(afterComputer.contracts().expiringWithoutRenewal(ALPHA)).hasSize(1);
-        assertThat(afterComputer.contracts().expiringWithoutRenewal(BRAVO)).isEqualTo(
-                withUser.contracts().expiringWithoutRenewal(BRAVO));
+        assertThat(afterComputer.contracts().expiringWithoutRenewal(idsOf(ALPHA))).hasSize(1);
+        assertThat(afterComputer.contracts().expiringWithoutRenewal(idsOf(BRAVO))).isEqualTo(
+                withUser.contracts().expiringWithoutRenewal(idsOf(BRAVO)));
     }
 
     @Test
@@ -302,7 +303,7 @@ class ComputerRenewalPolicyTest {
                 TestSquads.team(DELTA, TeamTier.MEDIUM));
         SeasonCalendar calendar = TestSquads.doubleRoundRobinOfFour(ALPHA, BRAVO, CHARLIE, DELTA);
         LeagueGroup group = new LeagueGroup("A", 1, teams, calendar);
-        League league = new League(21L, List.of(group), ALPHA);
+        league = new League(21L, List.of(group), ALPHA);
         return SeasonScript.of(league).buildWithEconomy();
     }
 
@@ -342,8 +343,12 @@ class ComputerRenewalPolicyTest {
         return rosterOf(season).get(number - 1);
     }
 
-    private PlayerKey keyOf(Player player) {
-        return new PlayerKey(CHARLIE, player.name());
+    private PlayerId idOf(Player player) {
+        return league.idOf(CHARLIE, player.name());
+    }
+
+    private List<PlayerId> idsOf(String teamName) {
+        return league.teamNamed(teamName).playerIds();
     }
 
     private PlayerContract expiringAtTwiceTheValueOf(Player player) {
@@ -364,7 +369,7 @@ class ComputerRenewalPolicyTest {
         ContractBook contracts = base.contracts();
         for (int number = 1; number <= ROSTER_SIZE; number++) {
             PlayerContract contract = overrides.getOrDefault(number, STAYING);
-            contracts = contracts.with(keyOf(playerNumber(season, number)), contract);
+            contracts = contracts.with(idOf(playerNumber(season, number)), contract);
         }
         int seriesIncome = PROFILE.clubs().seriesIncomeOf(NEXT_SERIES_RANK, ClubSize.MEDIUM);
         List<FinancialMovement> noMovements = List.of();
@@ -383,7 +388,7 @@ class ComputerRenewalPolicyTest {
     }
 
     private PlayerContract contractOf(LeagueEconomy economy, Player player) {
-        return economy.contracts().contractOf(keyOf(player)).orElseThrow();
+        return economy.contracts().contractOf(idOf(player)).orElseThrow();
     }
 
     private List<String> renewedPlayersOf(LeagueEconomy economy, Season season) {

@@ -14,7 +14,7 @@ import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
 import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
 import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 public final class RenewalDemandCalculator {
 
@@ -34,22 +34,22 @@ public final class RenewalDemandCalculator {
     }
 
     public ContractDemand demandFor(Player player, PlayerContract contract, int years, SeasonPodiums podiums,
-            String teamName) {
+            PlayerId playerId) {
         List<DemandMotive> noCappedMotives = List.of();
         List<DemandMotive> noUncappedMotives = List.of();
-        return demandFor(player, contract, years, podiums, teamName, noCappedMotives, noUncappedMotives);
+        return demandFor(player, contract, years, podiums, playerId, noCappedMotives, noUncappedMotives);
     }
 
     public ContractDemand demandFor(Player player, PlayerContract contract, int years, SeasonPodiums podiums,
-            String teamName, List<DemandMotive> cappedAdditionalMotives, List<DemandMotive> uncappedMotives) {
+            PlayerId playerId, List<DemandMotive> cappedAdditionalMotives, List<DemandMotive> uncappedMotives) {
         Objects.requireNonNull(player, "player must not be null");
         Objects.requireNonNull(contract, "contract must not be null");
         Objects.requireNonNull(podiums, "season podiums must not be null");
-        Objects.requireNonNull(teamName, "team name must not be null");
+        Objects.requireNonNull(playerId, "player id must not be null");
         Objects.requireNonNull(cappedAdditionalMotives, "capped additional motives must not be null");
         Objects.requireNonNull(uncappedMotives, "uncapped motives must not be null");
         int value = referenceValueOf(player);
-        List<DemandMotive> ownMotives = collectMotives(player, years, podiums, teamName);
+        List<DemandMotive> ownMotives = collectMotives(player, years, podiums, playerId);
         List<DemandMotive> cappedMotives = joined(ownMotives, cappedAdditionalMotives);
         double reference = referenceOf(value, cappedMotives, uncappedMotives);
         double salary = contract.salaryThousands();
@@ -64,9 +64,10 @@ public final class RenewalDemandCalculator {
         return valuer.valueOf(player);
     }
 
-    private List<DemandMotive> collectMotives(Player player, int years, SeasonPodiums podiums, String teamName) {
+    private List<DemandMotive> collectMotives(Player player, int years, SeasonPodiums podiums,
+            PlayerId playerId) {
         Optional<DemandMotive> risingTalent = risingTalentMotiveOf(player);
-        Optional<DemandMotive> classification = classificationMotiveOf(player, podiums, teamName);
+        Optional<DemandMotive> classification = classificationMotiveOf(player, podiums, playerId);
         Optional<DemandMotive> longDeal = longDealMotiveOf(player, years);
         Optional<DemandMotive> veteran = veteranMotiveOf(player);
         return Stream.of(risingTalent, classification, longDeal, veteran)
@@ -91,10 +92,9 @@ public final class RenewalDemandCalculator {
         return Optional.of(motive);
     }
 
-    private Optional<DemandMotive> classificationMotiveOf(Player player, SeasonPodiums podiums, String teamName) {
-        String playerName = player.name();
-        PlayerKey key = new PlayerKey(teamName, playerName);
-        OptionalInt bestPosition = bestPodiumPositionOf(key, podiums);
+    private Optional<DemandMotive> classificationMotiveOf(Player player, SeasonPodiums podiums,
+            PlayerId playerId) {
+        OptionalInt bestPosition = bestPodiumPositionOf(playerId, podiums);
         if (bestPosition.isEmpty()) {
             return Optional.empty();
         }
@@ -105,16 +105,16 @@ public final class RenewalDemandCalculator {
         return Optional.of(motive);
     }
 
-    private OptionalInt bestPodiumPositionOf(PlayerKey key, SeasonPodiums podiums) {
+    private OptionalInt bestPodiumPositionOf(PlayerId playerId, SeasonPodiums podiums) {
         IntStream scorerPositions = podiums.groups().stream()
                 .map(GroupPodium::scorers)
                 .flatMap(List::stream)
-                .filter(row -> row.player().equals(key))
+                .filter(row -> row.playerId().equals(playerId))
                 .mapToInt(ScorerRow::position);
         IntStream goalkeeperPositions = podiums.groups().stream()
                 .map(GroupPodium::goalkeepers)
                 .flatMap(List::stream)
-                .filter(row -> row.player().equals(key))
+                .filter(row -> row.playerId().equals(playerId))
                 .mapToInt(GoalkeeperRow::position);
         return IntStream.concat(scorerPositions, goalkeeperPositions).min();
     }

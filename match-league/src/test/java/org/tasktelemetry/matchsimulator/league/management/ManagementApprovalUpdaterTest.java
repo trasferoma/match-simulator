@@ -31,7 +31,7 @@ import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
@@ -686,10 +686,10 @@ class ManagementApprovalUpdaterTest {
     }
 
     private void recordLeaders(Season season, String best, String second, String third) {
-        Map<PlayerKey, SeasonTally> entries = new TreeMap<>();
-        entries.put(new PlayerKey(best, best + " goalkeeper"), new SeasonTally(6, 540, 8, 540, 3));
-        entries.put(new PlayerKey(second, second + " goalkeeper"), new SeasonTally(6, 540, 5, 540, 9));
-        entries.put(new PlayerKey(third, third + " goalkeeper"), new SeasonTally(6, 540, 2, 540, 12));
+        Map<PlayerId, SeasonTally> entries = new TreeMap<>();
+        entries.put(season.league().idOf(best, best + " goalkeeper"), new SeasonTally(6, 540, 8, 540, 3));
+        entries.put(season.league().idOf(second, second + " goalkeeper"), new SeasonTally(6, 540, 5, 540, 9));
+        entries.put(season.league().idOf(third, third + " goalkeeper"), new SeasonTally(6, 540, 2, 540, 12));
         season.recordTallies(TallyLedger.of(entries));
     }
 

@@ -8,7 +8,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 public final class ContractDesk {
 
@@ -78,9 +78,9 @@ public final class ContractDesk {
         return roster.get(playerIndex);
     }
 
-    public PlayerContract contractOf(Season season, PlayerKey key) {
-        return season.economy().contracts().contractOf(key)
-                .orElseThrow(() -> new IllegalStateException("the open economy has no contract for " + key));
+    public PlayerContract contractOf(Season season, PlayerId id) {
+        return season.economy().contracts().contractOf(id)
+                .orElseThrow(() -> new IllegalStateException("the open economy has no contract for " + id));
     }
 
     public SeasonPodiums podiumsOf(Season season) {
@@ -94,40 +94,40 @@ public final class ContractDesk {
     }
 
     private PlayerContract contractOfUserPlayerAt(Season season, int playerIndex) {
-        PlayerKey key = keyOfUserPlayerAt(season, playerIndex);
-        return contractOf(season, key);
+        PlayerId id = idOfUserPlayerAt(season, playerIndex);
+        return contractOf(season, id);
     }
 
-    private PlayerKey keyOfUserPlayerAt(Season season, int playerIndex) {
+    private PlayerId idOfUserPlayerAt(Season season, int playerIndex) {
         Player player = userPlayerAt(season, playerIndex);
         String teamName = season.league().userTeamName();
-        return new PlayerKey(teamName, player.name());
+        return season.league().idOf(teamName, player.name());
     }
 
     private AgreedRenewal demandedRenewalOf(Season season, int playerIndex) {
         String teamName = season.league().userTeamName();
         Player player = userPlayerAt(season, playerIndex);
-        PlayerKey key = new PlayerKey(teamName, player.name());
-        PlayerContract contract = contractOf(season, key);
-        return agreedRenewalOf(season, teamName, player, contract);
+        PlayerId id = season.league().idOf(teamName, player.name());
+        PlayerContract contract = contractOf(season, id);
+        return agreedRenewalOf(season, id, player, contract);
     }
 
-    private AgreedRenewal agreedRenewalOf(Season season, String teamName, Player player, PlayerContract contract) {
+    private AgreedRenewal agreedRenewalOf(Season season, PlayerId id, Player player, PlayerContract contract) {
         int years = termRule.yearsFor(player);
         SeasonPodiums podiums = podiumsOf(season);
-        ContractDemand demand = demandCalculator.demandFor(player, contract, years, podiums, teamName);
+        ContractDemand demand = demandCalculator.demandFor(player, contract, years, podiums, id);
         return new AgreedRenewal(demand.requestThousands(), demand.years());
     }
 
     private RenewalOutcome recordSignature(Season season, int playerIndex, AgreedRenewal renewal) {
-        PlayerKey key = keyOfUserPlayerAt(season, playerIndex);
-        recordRenewal(season, key, renewal);
+        PlayerId id = idOfUserPlayerAt(season, playerIndex);
+        recordRenewal(season, id, renewal);
         return RenewalOutcome.SIGNED;
     }
 
-    private void recordRenewal(Season season, PlayerKey key, AgreedRenewal renewal) {
+    private void recordRenewal(Season season, PlayerId id, AgreedRenewal renewal) {
         LeagueEconomy economy = season.economy();
-        ContractBook renewed = economy.contracts().withRenewal(key, renewal);
+        ContractBook renewed = economy.contracts().withRenewal(id, renewal);
         LeagueEconomy updated = economy.withContracts(renewed);
         season.recordEconomy(updated);
     }

@@ -10,12 +10,12 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.league.economy.DemandMotive;
 import org.tasktelemetry.matchsimulator.league.economy.DemandReason;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 class AttachmentRuleTest {
 
-    private static final PlayerKey ROSSI = new PlayerKey("Reds", "Rossi");
-    private static final PlayerKey VERDI = new PlayerKey("Reds", "Verdi");
+    private static final PlayerId ROSSI = PlayerId.of(1);
+    private static final PlayerId VERDI = PlayerId.of(2);
     private static final int NEUTRAL_PLAYED = 50;
     private static final int NEUTRAL_GAP = 15;
 
@@ -152,7 +152,7 @@ class AttachmentRuleTest {
     }
 
     private static AttachmentBook bookOf(int playedPercent, int levelGapPercent) {
-        Map<PlayerKey, Attachment> entries = new LinkedHashMap<>();
+        Map<PlayerId, Attachment> entries = new LinkedHashMap<>();
         entries.put(ROSSI, new Attachment(playedPercent, levelGapPercent));
         return AttachmentBook.of(entries);
     }

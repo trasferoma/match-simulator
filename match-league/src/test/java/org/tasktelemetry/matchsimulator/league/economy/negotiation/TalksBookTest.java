@@ -8,17 +8,17 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 class TalksBookTest {
 
-    private static final PlayerKey REDS_ROSSI = new PlayerKey("Reds", "Rossi");
-    private static final PlayerKey REDS_VERDI = new PlayerKey("Reds", "Verdi");
-    private static final PlayerKey BLUES_NERI = new PlayerKey("Blues", "Neri");
+    private static final PlayerId REDS_ROSSI = PlayerId.of(2);
+    private static final PlayerId REDS_VERDI = PlayerId.of(3);
+    private static final PlayerId BLUES_NERI = PlayerId.of(1);
 
     private static TalksBook bookWithThreePlayers() {
         RenewalTalks talks = NegotiationSamples.openTalks();
-        Map<PlayerKey, RenewalTalks> entries = new LinkedHashMap<>();
+        Map<PlayerId, RenewalTalks> entries = new LinkedHashMap<>();
         entries.put(REDS_VERDI, talks);
         entries.put(REDS_ROSSI, talks);
         entries.put(BLUES_NERI, talks);
@@ -26,7 +26,7 @@ class TalksBookTest {
     }
 
     @Test
-    void theEntriesAreOrderedByPlayerKeyWhateverTheInsertionOrder() {
+    void theEntriesAreOrderedByPlayerIdWhateverTheInsertionOrder() {
         TalksBook book = bookWithThreePlayers();
 
         assertThat(book.entries().keySet()).containsExactly(BLUES_NERI, REDS_ROSSI, REDS_VERDI);
@@ -44,7 +44,7 @@ class TalksBookTest {
     @Test
     void changingTheSourceMapAfterwardsDoesNotChangeTheBook() {
         RenewalTalks talks = NegotiationSamples.openTalks();
-        Map<PlayerKey, RenewalTalks> entries = new LinkedHashMap<>();
+        Map<PlayerId, RenewalTalks> entries = new LinkedHashMap<>();
         entries.put(REDS_ROSSI, talks);
         TalksBook book = TalksBook.of(entries);
 
@@ -55,14 +55,14 @@ class TalksBookTest {
 
     @Test
     void aNullKeyOrValueIsRefused() {
-        Map<PlayerKey, RenewalTalks> withNullValue = new LinkedHashMap<>();
+        Map<PlayerId, RenewalTalks> withNullValue = new LinkedHashMap<>();
         withNullValue.put(REDS_ROSSI, null);
         RenewalTalks talks = NegotiationSamples.openTalks();
 
         assertThatNullPointerException().isThrownBy(() -> TalksBook.of(withNullValue))
                 .withMessageContaining("null value");
         assertThatNullPointerException().isThrownBy(() -> TalksBook.EMPTY.with(null, talks))
-                .withMessageContaining("player key must not be null");
+                .withMessageContaining("player id must not be null");
         assertThatNullPointerException().isThrownBy(() -> TalksBook.EMPTY.with(REDS_ROSSI, null))
                 .withMessageContaining("renewal talks must not be null");
         assertThatNullPointerException().isThrownBy(() -> TalksBook.of(null));
@@ -71,7 +71,7 @@ class TalksBookTest {
     @Test
     void theTalksOfAMissingPlayerAreEmpty() {
         TalksBook book = bookWithThreePlayers();
-        PlayerKey missing = new PlayerKey("Reds", "Bianchi");
+        PlayerId missing = PlayerId.of(99);
 
         assertThat(book.talksOf(missing)).isEmpty();
         assertThat(book.talksOf(REDS_ROSSI)).contains(NegotiationSamples.openTalks());

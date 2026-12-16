@@ -7,6 +7,7 @@ import static org.tasktelemetry.matchsimulator.league.management.ManagementSeaso
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 
 class FinancesApprovalRuleTest {
@@ -80,7 +81,7 @@ class FinancesApprovalRuleTest {
     void theThresholdFollowsTheCurrentPayrollOfTheTeam() {
         Season season = FinancesSeasons.afterRoundsWithBalance(5, 0);
         FinancesSeasons.forcePayroll(season, SALARY);
-        int payroll = season.economy().contracts().payrollOf(ALPHA);
+        int payroll = payrollOfAlpha(season);
 
         List<ApprovalChange> changes = rule.ofFinances(season, ALPHA);
 
@@ -153,8 +154,13 @@ class FinancesApprovalRuleTest {
                 .withMessageContaining("finances impact profile");
     }
 
+    private int payrollOfAlpha(Season season) {
+        List<PlayerId> alphaIds = season.league().teamNamed(ALPHA).playerIds();
+        return season.economy().contracts().payrollOf(alphaIds);
+    }
+
     private int thresholdOf(Season season) {
-        int payroll = season.economy().contracts().payrollOf(ALPHA);
+        int payroll = payrollOfAlpha(season);
         return impact.lowThresholdThousandsOf(payroll);
     }
 }

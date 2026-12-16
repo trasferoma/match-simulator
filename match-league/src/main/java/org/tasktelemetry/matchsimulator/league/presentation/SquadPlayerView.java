@@ -12,11 +12,13 @@ public record SquadPlayerView(
         String statusLabel,
         boolean selectable,
         boolean youth,
-        String contractMark) {
+        String contractMark,
+        String saleMark) {
 
     public static final int MIN_STARS = 1;
 
     private static final String NO_CONTRACT_MARK = "";
+    private static final String NO_SALE_MARK = "";
 
     public SquadPlayerView(
             int index,
@@ -32,14 +34,35 @@ public record SquadPlayerView(
                 NO_CONTRACT_MARK);
     }
 
+    public SquadPlayerView(
+            int index,
+            String name,
+            String roleLabel,
+            int stars,
+            String letter,
+            boolean outOfPosition,
+            String statusLabel,
+            boolean selectable,
+            boolean youth,
+            String contractMark) {
+        this(index, name, roleLabel, stars, letter, outOfPosition, statusLabel, selectable, youth, contractMark,
+                NO_SALE_MARK);
+    }
+
     public SquadPlayerView {
         Objects.requireNonNull(name, "squad player name must not be null");
         Objects.requireNonNull(roleLabel, "squad player role label must not be null");
         Objects.requireNonNull(letter, "squad player letter must not be null");
         Objects.requireNonNull(statusLabel, "squad player status label must not be null");
         Objects.requireNonNull(contractMark, "squad player contract mark must not be null");
+        Objects.requireNonNull(saleMark, "squad player sale mark must not be null");
         requireAtLeastMinimumStars(name, stars);
         requireNonNegativeIndex(name, index);
+    }
+
+    public SquadPlayerView withSaleMark(String newSaleMark) {
+        return new SquadPlayerView(index, name, roleLabel, stars, letter, outOfPosition, statusLabel, selectable,
+                youth, contractMark, newSaleMark);
     }
 
     private static void requireAtLeastMinimumStars(String name, int stars) {

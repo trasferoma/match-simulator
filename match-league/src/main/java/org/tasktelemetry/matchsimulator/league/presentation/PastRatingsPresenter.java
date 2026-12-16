@@ -6,7 +6,7 @@ import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
@@ -20,11 +20,10 @@ public final class PastRatingsPresenter {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
     }
 
-    public PastRatingsView viewOf(SeasonHistory history, String teamName, String playerName) {
-        PlayerKey key = new PlayerKey(teamName, playerName);
+    public PastRatingsView viewOf(SeasonHistory history, PlayerId playerId) {
         List<SeasonRecord> mostRecentFirst = history.records().reversed();
         List<String> lines = mostRecentFirst.stream()
-                .map(record -> describeSeason(record, key))
+                .map(record -> describeSeason(record, playerId))
                 .flatMap(Optional::stream)
                 .toList();
         if (lines.isEmpty()) {
@@ -34,8 +33,8 @@ public final class PastRatingsPresenter {
         return new PastRatingsView(title, lines);
     }
 
-    private Optional<String> describeSeason(SeasonRecord record, PlayerKey key) {
-        Optional<SeasonPerformance> performance = record.ratings().performanceOf(key);
+    private Optional<String> describeSeason(SeasonRecord record, PlayerId playerId) {
+        Optional<SeasonPerformance> performance = record.ratings().performanceOf(playerId);
         return performance.map(found -> describePerformance(record.seasonNumber(), found));
     }
 

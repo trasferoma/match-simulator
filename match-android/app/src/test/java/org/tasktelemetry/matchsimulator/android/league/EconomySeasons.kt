@@ -15,7 +15,7 @@ internal fun userTeamOfTheBundledLeague(): String = bundledLeague.groups().first
 internal fun seasonWithEconomyInProgress(): Season {
     val user = userTeamOfTheBundledLeague()
     val leagueWithUser = bundledLeague.withUserTeam(user)
-    val season = FirstSeasonStarter.standard().start(leagueWithUser)
+    val season = FirstSeasonStarter.standardWithoutMarket().start(leagueWithUser)
     val lineup = NaturalLineups.draftFor(bundledLeague.teamNamed(user).squad())
     season.confirmUserLineup(lineup, emptyList())
     return season
@@ -23,7 +23,7 @@ internal fun seasonWithEconomyInProgress(): Season {
 
 internal fun finishedSeasonWithEconomy(): Season {
     val leagueWithUser = bundledLeague.withUserTeam(userTeamOfTheBundledLeague())
-    val season = FirstSeasonStarter.standard().start(leagueWithUser)
+    val season = FirstSeasonStarter.standardWithoutMarket().start(leagueWithUser)
     LeagueSimulator.standard().simulateSeason(season)
     return season
 }

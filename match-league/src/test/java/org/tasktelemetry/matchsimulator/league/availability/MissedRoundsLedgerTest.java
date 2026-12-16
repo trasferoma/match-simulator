@@ -5,17 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 class MissedRoundsLedgerTest {
 
-    private static final String USER_TEAM = "Reds";
-    private static final PlayerKey REDS_ROSSI = new PlayerKey(USER_TEAM, "Rossi");
-    private static final PlayerKey REDS_VERDI = new PlayerKey(USER_TEAM, "Verdi");
-    private static final PlayerKey BLUES_NERI = new PlayerKey("Blues", "Neri");
+    private static final PlayerId REDS_ROSSI = PlayerId.of(2);
+    private static final PlayerId REDS_VERDI = PlayerId.of(3);
+    private static final PlayerId BLUES_NERI = PlayerId.of(1);
+    private static final List<PlayerId> USER_PLAYERS = List.of(REDS_ROSSI, REDS_VERDI);
     private static final Absence INJURED_UNTIL_4 = new Absence(AbsenceCause.INJURED, 4);
 
     @Test
@@ -27,12 +28,12 @@ class MissedRoundsLedgerTest {
     }
 
     @Test
-    void anAbsentUserPlayerGainsOneRoundAndAnotherTeamIsNotCounted() {
+    void anAbsentUserPlayerGainsOneRoundAndAPlayerOfAnotherTeamIsNotCounted() {
         Absences absences = Absences.none()
-                .with(USER_TEAM, "Rossi", INJURED_UNTIL_4)
-                .with("Blues", "Neri", INJURED_UNTIL_4);
+                .with(REDS_ROSSI, INJURED_UNTIL_4)
+                .with(BLUES_NERI, INJURED_UNTIL_4);
 
-        MissedRoundsLedger updated = MissedRoundsLedger.EMPTY.withRound(absences, USER_TEAM, 2);
+        MissedRoundsLedger updated = MissedRoundsLedger.EMPTY.withRound(absences, USER_PLAYERS, 2);
 
         assertThat(updated.roundsMissedBy(REDS_ROSSI)).isEqualTo(1);
         assertThat(updated.roundsMissedBy(BLUES_NERI)).isZero();
@@ -41,30 +42,30 @@ class MissedRoundsLedgerTest {
 
     @Test
     void anAbsenceThatEndedBeforeTheRoundDoesNotCount() {
-        Absences absences = Absences.none().with(USER_TEAM, "Rossi", INJURED_UNTIL_4);
+        Absences absences = Absences.none().with(REDS_ROSSI, INJURED_UNTIL_4);
 
-        MissedRoundsLedger updated = MissedRoundsLedger.EMPTY.withRound(absences, USER_TEAM, 4);
+        MissedRoundsLedger updated = MissedRoundsLedger.EMPTY.withRound(absences, USER_PLAYERS, 4);
 
         assertThat(updated.entries()).isEmpty();
     }
 
     @Test
     void roundsAccumulateOverTheClosedRounds() {
-        Absences absences = Absences.none().with(USER_TEAM, "Rossi", INJURED_UNTIL_4);
+        Absences absences = Absences.none().with(REDS_ROSSI, INJURED_UNTIL_4);
 
         MissedRoundsLedger afterTwo = MissedRoundsLedger.EMPTY
-                .withRound(absences, USER_TEAM, 2)
-                .withRound(absences, USER_TEAM, 3);
+                .withRound(absences, USER_PLAYERS, 2)
+                .withRound(absences, USER_PLAYERS, 3);
 
         assertThat(afterTwo.roundsMissedBy(REDS_ROSSI)).isEqualTo(2);
     }
 
     @Test
     void withRoundLeavesTheOriginalLedgerUntouched() {
-        Absences absences = Absences.none().with(USER_TEAM, "Rossi", INJURED_UNTIL_4);
+        Absences absences = Absences.none().with(REDS_ROSSI, INJURED_UNTIL_4);
         MissedRoundsLedger original = MissedRoundsLedger.EMPTY;
 
-        MissedRoundsLedger updated = original.withRound(absences, USER_TEAM, 1);
+        MissedRoundsLedger updated = original.withRound(absences, USER_PLAYERS, 1);
 
         assertThat(original.entries()).isEmpty();
         assertThat(updated.entries()).hasSize(1);
@@ -72,8 +73,8 @@ class MissedRoundsLedgerTest {
     }
 
     @Test
-    void theEntriesAreOrderedByPlayerKeyWhateverTheInsertionOrder() {
-        Map<PlayerKey, Integer> entries = new LinkedHashMap<>();
+    void theEntriesAreOrderedByPlayerIdWhateverTheInsertionOrder() {
+        Map<PlayerId, Integer> entries = new LinkedHashMap<>();
         entries.put(REDS_VERDI, 1);
         entries.put(REDS_ROSSI, 2);
         entries.put(BLUES_NERI, 3);
@@ -93,7 +94,7 @@ class MissedRoundsLedgerTest {
 
     @Test
     void changingTheSourceMapAfterwardsDoesNotChangeTheLedger() {
-        Map<PlayerKey, Integer> entries = new LinkedHashMap<>();
+        Map<PlayerId, Integer> entries = new LinkedHashMap<>();
         entries.put(REDS_ROSSI, 1);
         MissedRoundsLedger ledger = MissedRoundsLedger.of(entries);
 
@@ -104,9 +105,9 @@ class MissedRoundsLedgerTest {
 
     @Test
     void nullsAndNonPositiveRoundsAreRefused() {
-        Map<PlayerKey, Integer> withNullValue = new LinkedHashMap<>();
+        Map<PlayerId, Integer> withNullValue = new LinkedHashMap<>();
         withNullValue.put(REDS_ROSSI, null);
-        Map<PlayerKey, Integer> withZero = Map.of(REDS_ROSSI, 0);
+        Map<PlayerId, Integer> withZero = Map.of(REDS_ROSSI, 0);
         MissedRoundsLedger empty = MissedRoundsLedger.EMPTY;
         Absences none = Absences.none();
 
@@ -116,7 +117,7 @@ class MissedRoundsLedgerTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("must be positive");
         assertThatNullPointerException().isThrownBy(() -> empty.roundsMissedBy(null));
-        assertThatNullPointerException().isThrownBy(() -> empty.withRound(null, USER_TEAM, 1));
+        assertThatNullPointerException().isThrownBy(() -> empty.withRound(null, USER_PLAYERS, 1));
         assertThatNullPointerException().isThrownBy(() -> empty.withRound(none, null, 1));
     }
 

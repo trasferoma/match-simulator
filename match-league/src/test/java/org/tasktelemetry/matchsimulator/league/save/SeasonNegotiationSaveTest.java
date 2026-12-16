@@ -33,9 +33,9 @@ import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.TierBand;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
 import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter;
 import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter;
@@ -232,8 +232,7 @@ class SeasonNegotiationSaveTest {
 
     @Test
     void talksOfAPlayerOfAnotherTeamAreRefusedNamingThePlayer() {
-        InvalidSaveFileException exception = refusedAfter(save -> talksOfPhase(save, OPEN)
-                .put("team", otherTeamOf(save)));
+        InvalidSaveFileException exception = refusedAfter(save -> moveTheTalksToAPlayerOfAnotherTeam(save));
 
         assertInconsistentAt(exception, NEGOTIATION_FIELD);
         assertThat(exception.getMessage()).contains("user team");
@@ -610,7 +609,7 @@ class SeasonNegotiationSaveTest {
 
     @Test
     void theNegotiationIsASmallShareOfTheFileOfAWholeLeagueSeason() {
-        Season season = FirstSeasonStarter.standard().start(SeasonSaveRoundTripTest.generatedLeagueWithUserTeam());
+        Season season = FirstSeasonStarter.standardWithoutMarket().start(SeasonSaveRoundTripTest.generatedLeagueWithUserTeam());
         signContractsOfTheUser(season, FIRST_YEARS);
         season.recordNegotiations(negotiationsOfTheWholeRoster(season));
 
@@ -625,9 +624,9 @@ class SeasonNegotiationSaveTest {
     }
 
     private SeasonNegotiations negotiationsOfTheWholeRoster(Season season) {
-        Map<PlayerKey, RenewalTalks> talks = new LinkedHashMap<>();
-        Map<PlayerKey, Attachment> attachments = new LinkedHashMap<>();
-        for (PlayerKey key : keysOfTheUser(season)) {
+        Map<PlayerId, RenewalTalks> talks = new LinkedHashMap<>();
+        Map<PlayerId, Attachment> attachments = new LinkedHashMap<>();
+        for (PlayerId key : idsOfTheUser(season)) {
             talks.put(key, openTalks());
             attachments.put(key, new Attachment(80, 12));
         }
@@ -640,7 +639,7 @@ class SeasonNegotiationSaveTest {
         Season season = economySeason();
         simulator.simulateRound(season);
         simulator.simulateRound(season);
-        List<PlayerKey> keys = keysOfTheUser(season);
+        List<PlayerId> keys = idsOfTheUser(season);
         signContracts(season, keys, FIRST_YEARS);
         signContracts(season, keys.subList(LAST_TALKS_PLAYER + 1, LAST_TALKS_PLAYER + 2), PREFERRED_YEARS);
         season.recordNegotiations(negotiationsOf(keys));
@@ -648,12 +647,12 @@ class SeasonNegotiationSaveTest {
         return season;
     }
 
-    private SeasonNegotiations negotiationsOf(List<PlayerKey> keys) {
-        Map<PlayerKey, RenewalTalks> talks = new LinkedHashMap<>();
+    private SeasonNegotiations negotiationsOf(List<PlayerId> keys) {
+        Map<PlayerId, RenewalTalks> talks = new LinkedHashMap<>();
         talks.put(keys.get(0), openTalks());
         talks.put(keys.get(1), brokenTalks());
         talks.put(keys.get(2), closedTalks());
-        Map<PlayerKey, Attachment> attachments = new LinkedHashMap<>();
+        Map<PlayerId, Attachment> attachments = new LinkedHashMap<>();
         attachments.put(keys.get(0), new Attachment(85, 12));
         attachments.put(keys.get(1), new Attachment(10, -20));
         attachments.put(keys.get(2), new Attachment(0, 0));
@@ -663,8 +662,8 @@ class SeasonNegotiationSaveTest {
         return new SeasonNegotiations(talksBook, attachmentBook);
     }
 
-    private MissedRoundsLedger missedRoundsOf(List<PlayerKey> keys) {
-        Map<PlayerKey, Integer> missed = new LinkedHashMap<>();
+    private MissedRoundsLedger missedRoundsOf(List<PlayerId> keys) {
+        Map<PlayerId, Integer> missed = new LinkedHashMap<>();
         missed.put(keys.get(0), 1);
         missed.put(keys.get(3), ROUNDS_CLOSED);
         return MissedRoundsLedger.of(missed);
@@ -695,24 +694,24 @@ class SeasonNegotiationSaveTest {
     }
 
     private void signContractsOfTheUser(Season season, int yearsLeft) {
-        signContracts(season, keysOfTheUser(season), yearsLeft);
+        signContracts(season, idsOfTheUser(season), yearsLeft);
     }
 
-    private void signContracts(Season season, List<PlayerKey> keys, int yearsLeft) {
+    private void signContracts(Season season, List<PlayerId> keys, int yearsLeft) {
         LeagueEconomy economy = season.economy();
         ContractBook contracts = economy.contracts();
-        for (PlayerKey key : keys) {
+        for (PlayerId key : keys) {
             PlayerContract contract = new PlayerContract(SALARY_THOUSANDS, yearsLeft);
             contracts = contracts.with(key, contract);
         }
         season.recordEconomy(economy.withContracts(contracts));
     }
 
-    private List<PlayerKey> keysOfTheUser(Season season) {
+    private List<PlayerId> idsOfTheUser(Season season) {
         String userTeam = season.league().userTeamName();
         List<Player> roster = season.league().teamNamed(userTeam).squad().players();
         return roster.stream()
-                .map(player -> new PlayerKey(userTeam, player.name()))
+                .map(player -> season.league().idOf(userTeam, player.name()))
                 .toList();
     }
 
@@ -735,13 +734,16 @@ class SeasonNegotiationSaveTest {
         closed.put("player", open.get("player").asString());
     }
 
-    private String otherTeamOf(ObjectNode save) {
+    private void moveTheTalksToAPlayerOfAnotherTeam(ObjectNode save) {
         String userTeam = save.get("userTeam").asString();
         for (JsonNode group : save.get("groups")) {
             for (JsonNode team : group.get("teams")) {
-                String name = team.get("squad").get("name").asString();
+                JsonNode squad = team.get("squad");
+                String name = squad.get("name").asString();
                 if (!name.equals(userTeam)) {
-                    return name;
+                    String firstPlayer = squad.get("players").get(0).get("name").asString();
+                    talksOfPhase(save, OPEN).put("team", name).put("player", firstPlayer);
+                    return;
                 }
             }
         }
@@ -819,7 +821,7 @@ class SeasonNegotiationSaveTest {
 
     private Season economySeason() {
         League league = smallGeneratedLeagueWithUserTeam();
-        return FirstSeasonStarter.standard().start(league);
+        return FirstSeasonStarter.standardWithoutMarket().start(league);
     }
 
     private League smallGeneratedLeagueWithUserTeam() {

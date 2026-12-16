@@ -39,10 +39,10 @@ import org.tasktelemetry.matchsimulator.league.generation.ReplacementPlayerGener
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.presentation.StarScaleDeriver;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.seed.SeedMixer;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
@@ -65,7 +65,7 @@ class NextSeasonEconomyTest {
 
     private final LeagueSimulator simulator = LeagueSimulator.standard();
     private final NextSeasonStarter starter = NextSeasonStarter.standard();
-    private final FirstSeasonStarter firstSeasonStarter = FirstSeasonStarter.standard();
+    private final FirstSeasonStarter firstSeasonStarter = FirstSeasonStarter.standardWithoutMarket();
     private final PlayerValuer valuer = valuerOfTheStandardScale();
     private final PreferredTermRule termRule = PreferredTermRule.of(PROFILE.term(), valuer);
     private final InitialContractGenerator generator = InitialContractGenerator.of(PROFILE, valuer, termRule);
@@ -117,8 +117,8 @@ class NextSeasonEconomyTest {
     void aRenewalAgreedByTheUserBecomesTheContractAndAnExpiringPlayerWithoutRenewalLeaves() {
         League league = FinishedSeasons.twoSeriesLeague(USER_TEAM);
         Season finished = finishedWithEconomy(league);
-        PlayerKey renewed = new PlayerKey(USER_TEAM, USER_TEAM + " defender");
-        PlayerKey leaving = new PlayerKey(USER_TEAM, USER_TEAM + " midfielder");
+        PlayerId renewed = league.idOf(USER_TEAM, USER_TEAM + " defender");
+        PlayerId leaving = league.idOf(USER_TEAM, USER_TEAM + " midfielder");
         ContractBook book = finished.economy().contracts()
                 .with(renewed, new PlayerContract(400, 1, new AgreedRenewal(520, 2)))
                 .with(leaving, new PlayerContract(300, 1));
@@ -130,7 +130,7 @@ class NextSeasonEconomyTest {
         assertThat(nextBook.contractOf(renewed)).contains(new PlayerContract(520, 2));
         assertThat(nextBook.contractOf(leaving)).isEmpty();
         List<Player> nextRoster = next.league().teamNamed(USER_TEAM).squad().players();
-        assertThat(nextRoster).extracting(Player::name).doesNotContain(leaving.playerName());
+        assertThat(nextRoster).extracting(Player::name).doesNotContain(USER_TEAM + " midfielder");
         assertThat(nextRoster).hasSameSizeAs(league.teamNamed(USER_TEAM).squad().players());
     }
 
@@ -138,32 +138,33 @@ class NextSeasonEconomyTest {
     void theEvolutionOfTheUserRosterListsTheExpiredPlayerAsReleasedAndNotAsRetired() {
         League league = FinishedSeasons.twoSeriesLeague(USER_TEAM);
         Season finished = finishedWithEconomy(league);
-        PlayerKey leaving = new PlayerKey(USER_TEAM, USER_TEAM + " midfielder");
+        PlayerId leaving = league.idOf(USER_TEAM, USER_TEAM + " midfielder");
         ContractBook book = finished.economy().contracts().with(leaving, new PlayerContract(300, 1));
         finished.recordEconomy(finished.economy().withContracts(book));
 
         SeasonEvolution evolution = starter.startNextSeasonWithEvolution(finished);
 
         RosterEvolution userRoster = evolution.userRoster().orElseThrow();
-        assertThat(userRoster.released()).extracting(Player::name).contains(leaving.playerName());
-        assertThat(userRoster.retired()).extracting(Player::name).doesNotContain(leaving.playerName());
+        assertThat(userRoster.released()).extracting(Player::name).contains(USER_TEAM + " midfielder");
+        assertThat(userRoster.retired()).extracting(Player::name).doesNotContain(USER_TEAM + " midfielder");
     }
 
     @Test
     void aRetiredPlayerIsNotRenewedAndDoesNotConsumeTheSpendingLimitOfTheComputerTeam() {
         RenewalScenario scenario = renewalScenario();
+        League finishedLeague = scenario.finished().league();
 
         Season next = starter.startNextSeason(scenario.finished());
 
         ContractBook nextBook = next.economy().contracts();
-        assertThat(nextBook.contractOf(key(RETIRED_DEFENDER))).isEmpty();
-        assertThat(nextBook.contractOf(key(RENEWED_FORWARD)))
+        assertThat(nextBook.contractOf(key(finishedLeague, RETIRED_DEFENDER))).isEmpty();
+        assertThat(nextBook.contractOf(key(finishedLeague, RENEWED_FORWARD)))
                 .hasValueSatisfying(contract -> assertThat(contract.salaryThousands())
                         .isEqualTo(scenario.forwardSalary()));
-        assertThat(nextBook.contractOf(key(RENEWED_MIDFIELDER)))
+        assertThat(nextBook.contractOf(key(finishedLeague, RENEWED_MIDFIELDER)))
                 .hasValueSatisfying(contract -> assertThat(contract.salaryThousands())
                         .isEqualTo(scenario.midfielderSalary()));
-        assertThat(nextBook.contractOf(key(STAYING_GOALKEEPER)))
+        assertThat(nextBook.contractOf(key(finishedLeague, STAYING_GOALKEEPER)))
                 .contains(new PlayerContract(STAYING_SALARY, STAYING_YEARS - 1));
     }
 
@@ -177,7 +178,8 @@ class NextSeasonEconomyTest {
 
         Player forwardAfter = playerNamed(next, RENEWED_FORWARD);
         assertThat(forwardAfter.age()).isEqualTo(OLD_ENOUGH_FOR_THE_DISCOUNT + 1);
-        assertThat(next.economy().contracts().contractOf(key(RENEWED_FORWARD))).isPresent();
+        PlayerId forwardId = key(scenario.finished().league(), RENEWED_FORWARD);
+        assertThat(next.economy().contracts().contractOf(forwardId)).isPresent();
     }
 
     @Test
@@ -190,7 +192,7 @@ class NextSeasonEconomyTest {
 
         RosterEvolver evolver = standardRosterEvolver();
         for (LeagueTeam team : teamsOf(league)) {
-            Squad expected = evolver.evolve(team.squad(), finished.ratings(), nextSeed).squad();
+            Squad expected = evolver.evolve(team, finished.ratings(), nextSeed).squad();
             assertThat(next.league().teamNamed(team.name()).squad()).isEqualTo(expected);
         }
         assertThat(next.economy().isOpen()).isFalse();
@@ -214,8 +216,8 @@ class NextSeasonEconomyTest {
             int previousSize = finished.league().teamNamed(team.name()).squad().players().size();
             assertThat(roster).as(team.name()).hasSize(previousSize);
             for (Player player : roster) {
-                PlayerKey key = new PlayerKey(team.name(), player.name());
-                PlayerContract contract = season.economy().contracts().contractOf(key).orElseThrow();
+                PlayerId id = team.idOf(player.name());
+                PlayerContract contract = season.economy().contracts().contractOf(id).orElseThrow();
                 assertThat(contract.yearsLeft()).isBetween(PlayerContract.MIN_YEARS, PlayerContract.MAX_YEARS);
                 players++;
             }
@@ -231,7 +233,7 @@ class NextSeasonEconomyTest {
                 ClubAccount before = finished.economy().account(team.name());
                 ClubAccount after = next.economy().account(team.name());
                 int income = CLUBS.seriesIncomeOf(seriesRank, before.size());
-                int payroll = next.economy().contracts().payrollOf(team.name());
+                int payroll = next.economy().contracts().payrollOf(team.playerIds());
                 assertThat(after.size()).as(team.name()).isEqualTo(before.size());
                 assertThat(after.balanceThousands()).as(team.name())
                         .isEqualTo(before.balanceThousands() + income - payroll);
@@ -293,10 +295,10 @@ class NextSeasonEconomyTest {
         assertThat(defenderSalary).isGreaterThan(forwardSalary);
         assertThat(forwardSalary).isGreaterThan(midfielderSalary);
         ContractBook book = finished.economy().contracts()
-                .with(key(defender.name()), new PlayerContract(defenderSalary, 1))
-                .with(key(forward.name()), new PlayerContract(forwardSalary, 1))
-                .with(key(midfielder.name()), new PlayerContract(midfielderSalary, 1))
-                .with(key(goalkeeper.name()), new PlayerContract(STAYING_SALARY, STAYING_YEARS));
+                .with(key(league, defender.name()), new PlayerContract(defenderSalary, 1))
+                .with(key(league, forward.name()), new PlayerContract(forwardSalary, 1))
+                .with(key(league, midfielder.name()), new PlayerContract(midfielderSalary, 1))
+                .with(key(league, goalkeeper.name()), new PlayerContract(STAYING_SALARY, STAYING_YEARS));
         int estimate = PROFILE.renewal().replacementSalaryEstimateThousands();
         int needed = STAYING_SALARY + estimate + forwardSalary + midfielderSalary;
         ClubAccount previous = finished.economy().account(COMPUTER_TEAM);
@@ -359,8 +361,8 @@ class NextSeasonEconomyTest {
                 .orElseThrow();
     }
 
-    private static PlayerKey key(String playerName) {
-        return new PlayerKey(COMPUTER_TEAM, playerName);
+    private static PlayerId key(League league, String playerName) {
+        return league.idOf(COMPUTER_TEAM, playerName);
     }
 
     private static List<LeagueTeam> teamsOf(League league) {

@@ -382,6 +382,85 @@ class LeagueViewsTest {
     }
 
     @Test
+    void aSeasonEvolutionBuiltWithoutSalesHasNoSoldTitleAndNoSoldLines() {
+        SeasonEvolutionView view = new SeasonEvolutionView("Evoluzione", List.of(), "", 5, "Ritirati", List.of(),
+                "Arrivati", List.of(), "Lasciano", List.of());
+
+        assertThat(view.soldTitle()).isEmpty();
+        assertThat(view.sold()).isEmpty();
+    }
+
+    @Test
+    void aSeasonEvolutionCopiesItsSoldLinesAndRefusesMissingOnes() {
+        List<String> sold = new ArrayList<>(List.of("Rossi: ceduto a Verdi per 1,3 mln"));
+
+        SeasonEvolutionView view = new SeasonEvolutionView("Evoluzione", List.of(), "", 5, "Ritirati", List.of(),
+                "Arrivati", List.of(), "Lasciano", List.of(), "Ceduti", sold);
+        sold.clear();
+
+        assertThat(view.soldTitle()).isEqualTo("Ceduti");
+        assertThat(view.sold()).containsExactly("Rossi: ceduto a Verdi per 1,3 mln");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SeasonEvolutionView("Evoluzione", List.of(), "", 5, "Ritirati", List.of(),
+                        "Arrivati", List.of(), "Lasciano", List.of(), null, List.of()))
+                .withMessageContaining("sold title");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SeasonEvolutionView("Evoluzione", List.of(), "", 5, "Ritirati", List.of(),
+                        "Arrivati", List.of(), "Lasciano", List.of(), "Ceduti", null))
+                .withMessageContaining("sold lines");
+    }
+
+    @Test
+    void aSquadPlayerBuiltWithoutTheSaleMarkHasNoneAndCanGetOne() {
+        SquadPlayerView plain = new SquadPlayerView(2, "Rossi", "Portiere", 3, "", false, "", true, false);
+
+        SquadPlayerView marked = plain.withSaleMark("V");
+
+        assertThat(plain.saleMark()).isEmpty();
+        assertThat(marked.saleMark()).isEqualTo("V");
+        assertThat(marked.index()).isEqualTo(2);
+        assertThat(marked.contractMark()).isEqualTo(plain.contractMark());
+        assertThatNullPointerException()
+                .isThrownBy(() -> plain.withSaleMark(null))
+                .withMessageContaining("sale mark");
+    }
+
+    @Test
+    void aRoundAvailabilityBuiltWithoutSalesHasNoSaleLinesAndCopiesTheOnesGiven() {
+        RoundAvailabilityView plain = new RoundAvailabilityView("Dopo la partita", List.of());
+        List<String> lines = new ArrayList<>(List.of("Rossi: ceduto a Verdi per 1,3 mln"));
+
+        RoundAvailabilityView withSales = new RoundAvailabilityView("Dopo la partita", List.of(), lines);
+        lines.clear();
+
+        assertThat(plain.saleLines()).isEmpty();
+        assertThat(withSales.saleLines()).containsExactly("Rossi: ceduto a Verdi per 1,3 mln");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new RoundAvailabilityView("Dopo la partita", List.of(), null))
+                .withMessageContaining("sale lines");
+    }
+
+    @Test
+    void aPlayerDetailBuiltWithoutTheMarketPartsHasEmptyOnesAndRefusesMissingOnes() {
+        PlayerSkillView skill = new PlayerSkillView("Parata", 70, 100);
+        PlayerDetailView plain = new PlayerDetailView("Rossi", "portiere", 3, 5, "Chiave", List.of(skill),
+                "Altre", List.of());
+
+        assertThat(plain.transfer()).isEqualTo(TransferSectionView.none());
+        assertThat(plain.sale()).isEqualTo(SaleSectionView.none());
+        assertThatNullPointerException()
+                .isThrownBy(() -> new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                        List.of(skill), "Altre", List.of(), "", "", "", "", PastRatingsView.none(),
+                        ContractView.none(), NegotiationView.none(), null, SaleSectionView.none()))
+                .withMessageContaining("transfer");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new PlayerDetailView("Rossi", "portiere", "Età: 30 anni", 3, 5, "Chiave",
+                        List.of(skill), "Altre", List.of(), "", "", "", "", PastRatingsView.none(),
+                        ContractView.none(), NegotiationView.none(), TransferSectionView.none(), null))
+                .withMessageContaining("sale");
+    }
+
+    @Test
     void aRenewalResponseRefusesMissingParts() {
         PlayerSkillView skill = new PlayerSkillView("Parate", 70, 100);
         PlayerDetailView player = new PlayerDetailView("Rossi", "portiere", 3, 5, "Chiave", List.of(skill), "Altre",

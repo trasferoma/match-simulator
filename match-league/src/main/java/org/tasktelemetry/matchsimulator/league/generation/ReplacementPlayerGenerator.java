@@ -55,15 +55,30 @@ public final class ReplacementPlayerGenerator {
         Objects.requireNonNull(remaining, "remaining players must not be null");
         Objects.requireNonNull(replacementNames, "replacement names must not be null");
         Objects.requireNonNull(request, "request must not be null");
-        MatchRandom random = createRandom(request.seed());
         Set<String> takenNames = collectTakenNames(retired, remaining, replacementNames);
+        return generateYoungster(retired.role(), remaining, takenNames, request);
+    }
+
+    public Player replaceRole(
+            Role role, List<Player> survivors, Collection<String> takenNames, ReplacementRequest request) {
+        Objects.requireNonNull(role, "role must not be null");
+        Objects.requireNonNull(survivors, "survivors must not be null");
+        Objects.requireNonNull(takenNames, "taken names must not be null");
+        Objects.requireNonNull(request, "request must not be null");
+        Set<String> unavailableNames = collectUnavailableNames(survivors, takenNames);
+        return generateYoungster(role, survivors, unavailableNames, request);
+    }
+
+    private Player generateYoungster(
+            Role role, List<Player> remaining, Set<String> takenNames, ReplacementRequest request) {
+        MatchRandom random = createRandom(request.seed());
         String name = drawFreeName(random, takenNames);
         int age = drawAge(random);
         int strength = estimateStrength(remaining);
         int levelShift = calculateLevelShift(remaining, age);
-        PlayerAttributes attributes = generateAttributes(retired.role(), strength, levelShift, random);
+        PlayerAttributes attributes = generateAttributes(role, strength, levelShift, random);
         DevelopmentTraits traits = generateTraits(request, name);
-        return new Player(name, retired.role(), age, attributes, traits);
+        return new Player(name, role, age, attributes, traits);
     }
 
     private String drawFreeName(MatchRandom random, Set<String> takenNames) {
@@ -90,6 +105,12 @@ public final class ReplacementPlayerGenerator {
         takenNames.add(retired.name());
         remaining.forEach(player -> takenNames.add(player.name()));
         return takenNames;
+    }
+
+    private Set<String> collectUnavailableNames(List<Player> survivors, Collection<String> takenNames) {
+        Set<String> unavailableNames = new LinkedHashSet<>(takenNames);
+        survivors.forEach(player -> unavailableNames.add(player.name()));
+        return unavailableNames;
     }
 
     private int estimateStrength(List<Player> remaining) {

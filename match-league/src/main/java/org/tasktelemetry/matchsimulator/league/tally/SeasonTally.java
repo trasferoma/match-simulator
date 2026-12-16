@@ -1,5 +1,7 @@
 package org.tasktelemetry.matchsimulator.league.tally;
 
+import org.tasktelemetry.matchsimulator.summary.PlayerTally;
+
 public record SeasonTally(int matches, int minutes, int goals, int goalkeeperMinutes, int goalsConceded) {
 
     public SeasonTally {
@@ -8,6 +10,14 @@ public record SeasonTally(int matches, int minutes, int goals, int goalkeeperMin
         requireNotNegative("goals", goals);
         requireGoalkeeperMinutesWithinMinutes(goalkeeperMinutes, minutes);
         requireNotNegative("goals conceded", goalsConceded);
+    }
+
+    public static SeasonTally ofMatch(PlayerTally playerTally) {
+        int minutes = playerTally.minutes();
+        int goals = playerTally.goals();
+        int goalkeeperMinutes = playerTally.goalkeeperMinutes();
+        int goalsConceded = playerTally.goalsConceded();
+        return new SeasonTally(1, minutes, goals, goalkeeperMinutes, goalsConceded);
     }
 
     public SeasonTally plus(SeasonTally other) {

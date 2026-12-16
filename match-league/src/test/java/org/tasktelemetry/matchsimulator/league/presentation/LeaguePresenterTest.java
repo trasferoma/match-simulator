@@ -26,7 +26,10 @@ import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.cup.CupDraw;
 import org.tasktelemetry.matchsimulator.league.cup.CupDrawer;
+import org.tasktelemetry.matchsimulator.league.economy.ClubAccount;
 import org.tasktelemetry.matchsimulator.league.economy.DemandMotive;
+import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
+import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.economy.negotiation.NegotiationPhase;
 import org.tasktelemetry.matchsimulator.league.economy.negotiation.RenewalPrices;
@@ -49,13 +52,14 @@ import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
 import org.tasktelemetry.matchsimulator.league.standings.Standings;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
+import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter;
 import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
@@ -436,9 +440,9 @@ class LeaguePresenterTest {
     @Test
     void leadersListTheTalliesOfTheSeasonInTheGroupOfTheirTeam() {
         Season season = new Season(threeGroupLeague("Lilla"));
-        Map<PlayerKey, SeasonTally> entries = new TreeMap<>();
-        entries.put(new PlayerKey("Lilla", "Lilla forward"), new SeasonTally(4, 360, 2, 0, 0));
-        entries.put(new PlayerKey("Rossi", "Rossi goalkeeper"), new SeasonTally(4, 360, 0, 360, 2));
+        Map<PlayerId, SeasonTally> entries = new TreeMap<>();
+        entries.put(season.league().idOf("Lilla", "Lilla forward"), new SeasonTally(4, 360, 2, 0, 0));
+        entries.put(season.league().idOf("Rossi", "Rossi goalkeeper"), new SeasonTally(4, 360, 0, 360, 2));
         season.recordTallies(TallyLedger.of(entries));
 
         LeadersBoardView view = presenter.leaders(season);
@@ -871,7 +875,7 @@ class LeaguePresenterTest {
         PlayerDetailView ofTheUser = presenter.playerDetail(season, 0);
         PlayerDetailView ofAnother = presenter.playerDetailOf(season, ContractSeasons.OTHER, 0);
 
-        assertThat(ofTheUser.contract().contractLine()).isEqualTo("420 mila l'anno, ancora 2 anni");
+        assertThat(ofTheUser.contract().contractLine()).isEqualTo("420K l'anno, ancora 2 anni");
         assertThat(ofAnother.contract()).isEqualTo(ContractView.none());
     }
 
@@ -890,7 +894,7 @@ class LeaguePresenterTest {
         ContractSeasons.giveUserPlayerAContract(season, 0, new PlayerContract(420, PlayerContract.EXPIRING_YEARS));
         PlayerDetailView before = presenter.playerDetail(season, 0);
         int balanceBefore = season.economy().account(ContractSeasons.USER).balanceThousands();
-        int payrollBefore = season.economy().contracts().payrollOf(ContractSeasons.USER);
+        int payrollBefore = ContractSeasons.userPayroll(season);
 
         RenewalResponseView response = presenter.renewContract(season, 0);
 
@@ -902,7 +906,7 @@ class LeaguePresenterTest {
         assertThat(response.player().contract().contractLine()).isEqualTo(before.contract().contractLine());
         assertThat(response.player().name()).isEqualTo(before.name());
         assertThat(season.economy().account(ContractSeasons.USER).balanceThousands()).isEqualTo(balanceBefore);
-        assertThat(season.economy().contracts().payrollOf(ContractSeasons.USER)).isEqualTo(payrollBefore);
+        assertThat(ContractSeasons.userPayroll(season)).isEqualTo(payrollBefore);
     }
 
     @Test
@@ -940,8 +944,8 @@ class LeaguePresenterTest {
 
         RenewalResponseView response = presenter.offerRenewal(season, 0, 2, 910);
 
-        assertThat(response.text()).isEqualTo("Il giocatore scende a 974 mila l'anno");
-        assertThat(response.player().negotiation().requestLine()).isEqualTo("Chiede 974 mila l'anno");
+        assertThat(response.text()).isEqualTo("Il giocatore scende a 974K l'anno");
+        assertThat(response.player().negotiation().requestLine()).isEqualTo("Chiede 974K l'anno");
         assertThat(response.player().negotiation().moodLine()).isEqualTo("Spazientito");
         assertThat(response.player().negotiation().selectedYears()).isEqualTo(2);
         assertThat(response.player().contract().renewalOffered()).isFalse();
@@ -951,17 +955,17 @@ class LeaguePresenterTest {
     void anOfferAtTheRequestSignsTheRenewalAndTheSheetHasNoNegotiationAnymore() {
         Season season = seasonWithTalks(openTalks(3, 0));
         int balanceBefore = season.economy().account(ContractSeasons.USER).balanceThousands();
-        int payrollBefore = season.economy().contracts().payrollOf(ContractSeasons.USER);
+        int payrollBefore = ContractSeasons.userPayroll(season);
 
         RenewalResponseView response = presenter.offerRenewal(season, 0, 2, 1008);
 
-        assertThat(response.text()).isEqualTo("Accordo raggiunto: rinnovo firmato a 1,0 mln l'anno");
+        assertThat(response.text()).isEqualTo("Accordo raggiunto: rinnovo firmato a 1.008K l'anno");
         assertThat(response.player().contract().expiryLine())
-                .isEqualTo("Rinnovo firmato: 1,0 mln l'anno per 2 anni dalla prossima stagione");
+                .isEqualTo("Rinnovo firmato: 1.008K l'anno per 2 anni dalla prossima stagione");
         assertThat(response.player().negotiation()).isEqualTo(NegotiationView.none());
         assertThat(season.negotiations().talks().entries()).isEmpty();
         assertThat(season.economy().account(ContractSeasons.USER).balanceThousands()).isEqualTo(balanceBefore);
-        assertThat(season.economy().contracts().payrollOf(ContractSeasons.USER)).isEqualTo(payrollBefore);
+        assertThat(ContractSeasons.userPayroll(season)).isEqualTo(payrollBefore);
     }
 
     @Test
@@ -970,8 +974,8 @@ class LeaguePresenterTest {
 
         RenewalResponseView response = presenter.offerRenewal(season, 0, 2, 500);
 
-        assertThat(response.text()).isEqualTo("Il giocatore non si muove: la richiesta resta a 1,0 mln l'anno");
-        assertThat(response.player().negotiation().requestLine()).isEqualTo("Chiede 1,0 mln l'anno");
+        assertThat(response.text()).isEqualTo("Il giocatore non si muove: la richiesta resta a 1.008K l'anno");
+        assertThat(response.player().negotiation().requestLine()).isEqualTo("Chiede 1.008K l'anno");
         assertThat(response.player().negotiation().moodLine()).startsWith("Stanco di trattare");
     }
 
@@ -1070,7 +1074,7 @@ class LeaguePresenterTest {
         PlayerDetailView standard = presenter.playerDetail(season, 0);
 
         assertThat(chosen.negotiation().selectedYears()).isEqualTo(3);
-        assertThat(chosen.negotiation().requestLine()).isEqualTo("Chiede 1,1 mln l'anno");
+        assertThat(chosen.negotiation().requestLine()).isEqualTo("Chiede 1.104K l'anno");
         assertThat(standard.negotiation().selectedYears()).isEqualTo(2);
         assertThat(season.negotiations().talks().entries()).hasSize(1);
     }
@@ -1086,9 +1090,9 @@ class LeaguePresenterTest {
     private static Season seasonWithTalks(RenewalTalks talks) {
         Season season = ContractSeasons.startedWithEconomy();
         ContractSeasons.giveUserPlayerAContract(season, 0, new PlayerContract(420, PlayerContract.EXPIRING_YEARS));
-        PlayerKey key = ContractSeasons.userKey(season, 0);
+        PlayerId id = ContractSeasons.userId(season, 0);
         SeasonNegotiations negotiations = season.negotiations();
-        TalksBook book = negotiations.talks().with(key, talks);
+        TalksBook book = negotiations.talks().with(id, talks);
         season.recordNegotiations(negotiations.withTalks(book));
         return season;
     }
@@ -1260,6 +1264,129 @@ class LeaguePresenterTest {
         AgeProfile ageProfile = AgeProfile.defaults();
         LeagueProfile profile = new LeagueProfile(List.of(division), 3, 40, 70, ageProfile);
         return LeagueFactory.standard().create(profile, LEAGUE_SEED);
+    }
+
+    @Test
+    void buyingAMarketPlayerAddsHimToTheRosterAndChargesExactlyTheQuote() {
+        Season season = seasonWithRichUserAndMarket();
+        String userTeam = season.league().userTeamName();
+        MarketLineView line = presenter.market(season, MarketFilterView.all()).lines().getFirst();
+        PlayerId id = PlayerId.of(line.playerId());
+        String totalLine = presenter.marketPlayerDetail(season, id).transfer().totalLine();
+        int balanceBefore = balanceOf(season, userTeam);
+
+        TransferResponseView response = presenter.buyPlayer(season, id);
+
+        int charged = balanceBefore - balanceOf(season, userTeam);
+        MoneyFormatter money = new MoneyFormatter(LeaguePresenter.italianMessages());
+        assertThat(response.response()).isEqualTo("Giocatore acquistato");
+        assertThat(response.detail().name()).isEqualTo(line.name());
+        assertThat(season.league().teamNameOf(id)).contains(userTeam);
+        assertThat(totalLine).isEqualTo("Costo totale: " + money.formatPlayerAmount(charged));
+    }
+
+    @Test
+    void aRefusedPurchaseKeepsTheMarketSheetAndSaysWhy() {
+        Season season = seasonWithRichUserAndMarket();
+        String userTeam = season.league().userTeamName();
+        forceBalance(season, userTeam, 0);
+        MarketLineView line = presenter.market(season, MarketFilterView.all()).lines().getFirst();
+        PlayerId id = PlayerId.of(line.playerId());
+
+        TransferResponseView response = presenter.buyPlayer(season, id);
+
+        assertThat(response.response()).isEqualTo("Il saldo non basta per prezzo e stipendio delle giornate rimaste");
+        assertThat(response.detail().transfer().purchaseOffered()).isFalse();
+        assertThat(season.league().teamNameOf(id).filter(userTeam::equals)).isEmpty();
+    }
+
+    @Test
+    void listingAndWithdrawingFromTheSheetReturnTheUpdatedSheet() {
+        Season season = seasonWithRichUserAndMarket();
+        int index = firstIndexOfUserPlayerWith(season, Role.DEFENDER);
+
+        TransferResponseView listed = presenter.listPlayer(season, index, 60);
+        TransferResponseView withdrawn = presenter.withdrawPlayer(season, index);
+
+        assertThat(listed.response()).isEqualTo("Giocatore messo in vendita");
+        assertThat(listed.detail().sale().listed()).isTrue();
+        assertThat(listed.detail().sale().withdrawLabel()).isEqualTo("Ritira dal mercato");
+        assertThat(withdrawn.response()).isEqualTo("Giocatore ritirato dal mercato");
+        assertThat(withdrawn.detail().sale().listed()).isFalse();
+        assertThat(withdrawn.detail().sale().saleOffered()).isTrue();
+    }
+
+    @Test
+    void theSquadMarksOnlyThePlayersTheUserPutOnSale() {
+        Season season = seasonWithRichUserAndMarket();
+        int index = firstIndexOfUserPlayerWith(season, Role.DEFENDER);
+        presenter.listPlayer(season, index, 60);
+
+        SquadView view = presenter.squad(season);
+
+        List<SquadPlayerView> players = view.groups().stream()
+                .flatMap(group -> group.players().stream())
+                .toList();
+        assertThat(players).filteredOn(player -> !player.saleMark().isEmpty())
+                .extracting(SquadPlayerView::index)
+                .containsExactly(index);
+        assertThat(players.stream().filter(player -> player.index() == index).findFirst().orElseThrow().saleMark())
+                .isEqualTo("V");
+    }
+
+    @Test
+    void theMarketSheetOfAUserPlayerIsHisRosterSheet() {
+        Season season = seasonWithRichUserAndMarket();
+        LeagueTeam user = season.league().teamNamed(season.league().userTeamName());
+        int index = firstIndexOfUserPlayerWith(season, Role.DEFENDER);
+        PlayerId id = user.playerIds().get(index);
+
+        PlayerDetailView marketSheet = presenter.marketPlayerDetail(season, id);
+
+        assertThat(marketSheet).isEqualTo(presenter.playerDetail(season, index));
+        assertThat(marketSheet.transfer()).isEqualTo(TransferSectionView.none());
+    }
+
+    @Test
+    void aFreeAgentSheetOffersThePurchaseAndHasNoContractOfHisOwn() {
+        Season season = seasonWithRichUserAndMarket();
+        PlayerId id = season.market().freeAgents().getFirst().id();
+
+        PlayerDetailView sheet = presenter.marketPlayerDetail(season, id);
+
+        assertThat(sheet.transfer().purchaseOffered()).isTrue();
+        assertThat(sheet.transfer().sellerLine()).isEqualTo("svincolato");
+        assertThat(sheet.contract()).isEqualTo(ContractView.none());
+        assertThat(sheet.sale()).isEqualTo(SaleSectionView.none());
+    }
+
+    private Season seasonWithRichUserAndMarket() {
+        League league = realLeague();
+        String firstTeam = league.groups().getFirst().teams().getFirst().name();
+        Season season = FirstSeasonStarter.standard().start(league.withUserTeam(firstTeam));
+        forceBalance(season, firstTeam, 1_000_000_000);
+        return season;
+    }
+
+    private void forceBalance(Season season, String team, int balanceThousands) {
+        LeagueEconomy economy = season.economy();
+        ClubAccount opened = economy.account(team);
+        List<FinancialMovement> noMovements = List.of();
+        ClubAccount forced = new ClubAccount(opened.size(), balanceThousands, noMovements);
+        season.recordEconomy(economy.withAccount(team, forced));
+    }
+
+    private int balanceOf(Season season, String team) {
+        return season.economy().account(team).balanceThousands();
+    }
+
+    private int firstIndexOfUserPlayerWith(Season season, Role role) {
+        LeagueTeam user = season.league().teamNamed(season.league().userTeamName());
+        List<Player> players = user.squad().players();
+        return IntStream.range(0, players.size())
+                .filter(index -> players.get(index).role() == role)
+                .findFirst()
+                .orElseThrow();
     }
 
     private static League realLeague() {

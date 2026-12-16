@@ -29,7 +29,9 @@ import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.seed.MatchSeedDeriver;
 
@@ -167,8 +169,8 @@ class UserMatchPlannerTest {
         League league = league("Rossi");
         Squad rossi = league.teamNamed("Rossi").squad();
         Squad verdi = league.teamNamed("Verdi").squad();
-        Absences absences = absentUntilTheEnd(Absences.none(), rossi, 1, 3, 3, 2);
-        absences = absentUntilTheEnd(absences, verdi, 0, 1, 0, 0);
+        Absences absences = absentUntilTheEnd(Absences.none(), league.teamNamed("Rossi"), 1, 3, 3, 2);
+        absences = absentUntilTheEnd(absences, league.teamNamed("Verdi"), 0, 1, 0, 0);
         Season season = new Season(league, List.of(), absences);
         rememberAPlayableLineup(season);
 
@@ -186,7 +188,7 @@ class UserMatchPlannerTest {
     void thePrimaveraOfTheMatchAreTheSameEveryTimeItIsPlanned() {
         League league = league("Rossi");
         Squad rossi = league.teamNamed("Rossi").squad();
-        Absences absences = absentUntilTheEnd(Absences.none(), rossi, 1, 3, 3, 2);
+        Absences absences = absentUntilTheEnd(Absences.none(), league.teamNamed("Rossi"), 1, 3, 3, 2);
         Season season = new Season(league, List.of(), absences);
         rememberAPlayableLineup(season);
 
@@ -218,8 +220,8 @@ class UserMatchPlannerTest {
         LineupDraft draft = RememberedLineups.completeFourFourTwo(rossi);
         Season withoutLineup = new Season(league);
         Player starter = RosterSquads.player(rossi, Role.DEFENDER, 1);
-        Absences starterAbsent = Absences.none()
-                .with("Rossi", starter.name(), new Absence(AbsenceCause.INJURED, 99));
+        PlayerId starterId = league.idOf("Rossi", starter.name());
+        Absences starterAbsent = Absences.none().with(starterId, new Absence(AbsenceCause.INJURED, 99));
         Season withUnavailableStarter = new Season(league, List.of(), starterAbsent);
         withUnavailableStarter.confirmUserLineup(draft, List.of());
 
@@ -232,8 +234,8 @@ class UserMatchPlannerTest {
         League league = league("Rossi");
         Squad rossi = league.teamNamed("Rossi").squad();
         Player starter = RosterSquads.player(rossi, Role.DEFENDER, 1);
-        Absences starterAbsent = Absences.none()
-                .with("Rossi", starter.name(), new Absence(AbsenceCause.INJURED, 99));
+        PlayerId starterId = league.idOf("Rossi", starter.name());
+        Absences starterAbsent = Absences.none().with(starterId, new Absence(AbsenceCause.INJURED, 99));
         Season withUnavailableStarter = new Season(league, List.of(), starterAbsent);
         withUnavailableStarter.confirmUserLineup(RememberedLineups.completeFourFourTwo(rossi), List.of());
         Season withoutLineup = new Season(league);
@@ -289,7 +291,7 @@ class UserMatchPlannerTest {
     void thePlayersAbsentInTheNextRoundAreNotFieldedInTheCupMatch() {
         League league = league("Rossi");
         Squad rossi = league.teamNamed("Rossi").squad();
-        Absences absences = absentUntilTheEnd(Absences.none(), rossi, 0, 1, 0, 0);
+        Absences absences = absentUntilTheEnd(Absences.none(), league.teamNamed("Rossi"), 0, 1, 0, 0);
         Season season = seasonWithTheFirstTurnWaiting(league, absences);
         rememberAPlayableLineup(season);
         Player absent = RosterSquads.player(rossi, Role.DEFENDER, 1);
@@ -385,7 +387,8 @@ class UserMatchPlannerTest {
     }
 
     private static Absences absentUntilTheEnd(
-            Absences current, Squad roster, int goalkeepers, int defenders, int midfielders, int forwards) {
+            Absences current, LeagueTeam team, int goalkeepers, int defenders, int midfielders, int forwards) {
+        Squad roster = team.squad();
         List<Player> absent = new ArrayList<>();
         absent.addAll(firstOf(roster, Role.GOALKEEPER, goalkeepers));
         absent.addAll(firstOf(roster, Role.DEFENDER, defenders));
@@ -394,7 +397,7 @@ class UserMatchPlannerTest {
         Absence absence = new Absence(AbsenceCause.INJURED, 99);
         Absences updated = current;
         for (Player player : absent) {
-            updated = updated.with(roster.name(), player.name(), absence);
+            updated = updated.with(team.idOf(player.name()), absence);
         }
         return updated;
     }

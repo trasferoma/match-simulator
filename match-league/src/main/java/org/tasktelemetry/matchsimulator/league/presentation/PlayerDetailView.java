@@ -19,12 +19,38 @@ public record PlayerDetailView(
         String resilienceLine,
         PastRatingsView pastRatings,
         ContractView contract,
-        NegotiationView negotiation) {
+        NegotiationView negotiation,
+        TransferSectionView transfer,
+        SaleSectionView sale) {
 
     private static final String NO_TEXT = "";
     private static final PastRatingsView NO_PAST_RATINGS = PastRatingsView.none();
     private static final ContractView NO_CONTRACT = ContractView.none();
     private static final NegotiationView NO_NEGOTIATION = NegotiationView.none();
+    private static final TransferSectionView NO_TRANSFER = TransferSectionView.none();
+    private static final SaleSectionView NO_SALE = SaleSectionView.none();
+
+    public PlayerDetailView(
+            String name,
+            String roleLabel,
+            String ageLine,
+            int stars,
+            int maxStars,
+            String keySkillsTitle,
+            List<PlayerSkillView> keySkills,
+            String otherSkillsTitle,
+            List<PlayerSkillView> otherSkills,
+            String statusLine,
+            String ratingLine,
+            String growthLine,
+            String resilienceLine,
+            PastRatingsView pastRatings,
+            ContractView contract,
+            NegotiationView negotiation) {
+        this(name, roleLabel, ageLine, stars, maxStars, keySkillsTitle, keySkills, otherSkillsTitle, otherSkills,
+                statusLine, ratingLine, growthLine, resilienceLine, pastRatings, contract, negotiation, NO_TRANSFER,
+                NO_SALE);
+    }
 
     public PlayerDetailView(
             String name,
@@ -108,6 +134,8 @@ public record PlayerDetailView(
         Objects.requireNonNull(pastRatings, "player detail past ratings must not be null");
         Objects.requireNonNull(contract, "player detail contract must not be null");
         Objects.requireNonNull(negotiation, "player detail negotiation must not be null");
+        Objects.requireNonNull(transfer, "player detail transfer must not be null");
+        Objects.requireNonNull(sale, "player detail sale must not be null");
         keySkills = List.copyOf(keySkills);
         otherSkills = List.copyOf(otherSkills);
         requireStarsWithinMaxStars(name, stars, maxStars);

@@ -7,18 +7,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 class LeadersRecordsTest {
 
     private static final PlayerKey ROSSI = new PlayerKey("Reds", "Rossi");
+    private static final PlayerId ROSSI_ID = PlayerId.of(1);
 
     private static ScorerRow scorer(int position) {
-        return new ScorerRow(position, ROSSI, 5, 900, 10);
+        return new ScorerRow(position, ROSSI_ID, ROSSI, 5, 900, 10);
     }
 
     private static GoalkeeperRow goalkeeper(int position) {
-        return new GoalkeeperRow(position, ROSSI, 4, 900, 40, 10);
+        return new GoalkeeperRow(position, ROSSI_ID, ROSSI, 4, 900, 40, 10);
     }
 
     private static GroupPodium podium(String division, int index) {
@@ -27,24 +29,27 @@ class LeadersRecordsTest {
 
     @Test
     void aScorerRowNeedsAPlayerAndPositiveCounts() {
-        assertThatThrownBy(() -> new ScorerRow(1, null, 5, 900, 10)).isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new ScorerRow(0, ROSSI, 5, 900, 10))
+        assertThatThrownBy(() -> new ScorerRow(1, null, ROSSI, 5, 900, 10)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new ScorerRow(1, ROSSI_ID, null, 5, 900, 10)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new ScorerRow(0, ROSSI_ID, ROSSI, 5, 900, 10))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("position");
-        assertThatThrownBy(() -> new ScorerRow(1, ROSSI, -1, 900, 10))
+        assertThatThrownBy(() -> new ScorerRow(1, ROSSI_ID, ROSSI, -1, 900, 10))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("goals");
-        assertThatThrownBy(() -> new ScorerRow(1, ROSSI, 5, 900, 0))
+        assertThatThrownBy(() -> new ScorerRow(1, ROSSI_ID, ROSSI, 5, 900, 0))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("matches");
     }
 
     @Test
     void aGoalkeeperRowNeedsGoalkeeperMinutes() {
-        assertThatThrownBy(() -> new GoalkeeperRow(1, ROSSI, 4, 0, 0, 10))
+        assertThatThrownBy(() -> new GoalkeeperRow(1, null, ROSSI, 4, 900, 40, 10))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new GoalkeeperRow(1, ROSSI_ID, ROSSI, 4, 0, 0, 10))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("goalkeeper minutes");
-        assertThatThrownBy(() -> new GoalkeeperRow(1, null, 4, 900, 40, 10))
+        assertThatThrownBy(() -> new GoalkeeperRow(1, ROSSI_ID, null, 4, 900, 40, 10))
                 .isInstanceOf(NullPointerException.class);
     }
 

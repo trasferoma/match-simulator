@@ -15,9 +15,9 @@ import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
 
@@ -36,10 +36,10 @@ class RoundRatingsTest {
 
         simulator.simulateRound(season);
 
-        Map<PlayerKey, SeasonPerformance> entries = season.ratings().entries();
+        Map<PlayerId, SeasonPerformance> entries = season.ratings().entries();
         assertThat(entries).isNotEmpty();
         long teamsWithRatings = entries.keySet().stream()
-                .map(PlayerKey::teamName)
+                .map(id -> season.league().teamNameOf(id).orElseThrow())
                 .distinct()
                 .count();
         assertThat(teamsWithRatings).isEqualTo(teamsInTheLeague);
@@ -51,7 +51,7 @@ class RoundRatingsTest {
 
         simulator.simulateSeason(season);
 
-        Map<PlayerKey, SeasonPerformance> entries = season.ratings().entries();
+        Map<PlayerId, SeasonPerformance> entries = season.ratings().entries();
         assertThat(entries).isNotEmpty();
         assertThat(entries.values()).allSatisfy(performance -> assertThat(performance.matches()).isPositive());
     }
@@ -105,10 +105,11 @@ class RoundRatingsTest {
 
         simulator.playRound(season, userResult);
 
-        Map<PlayerKey, SeasonPerformance> entries = season.ratings().entries();
+        Map<PlayerId, SeasonPerformance> entries = season.ratings().entries();
         boolean userTeamHasRatings = entries.keySet().stream()
-                .anyMatch(key -> key.teamName().equals(userFixture.home())
-                        || key.teamName().equals(userFixture.away()));
+                .map(id -> withUser.teamNameOf(id).orElseThrow())
+                .anyMatch(teamName -> teamName.equals(userFixture.home())
+                        || teamName.equals(userFixture.away()));
         assertThat(userTeamHasRatings).isFalse();
         assertThat(entries).isNotEmpty();
     }

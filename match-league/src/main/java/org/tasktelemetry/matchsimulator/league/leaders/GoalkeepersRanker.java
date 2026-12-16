@@ -3,11 +3,9 @@ package org.tasktelemetry.matchsimulator.league.leaders;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 
@@ -20,11 +18,12 @@ public final class GoalkeepersRanker {
     private static final Comparator<SeasonTally> MOST_GOALKEEPER_MINUTES_FIRST = Comparator
             .comparingInt(SeasonTally::goalkeeperMinutes)
             .reversed();
-    private static final Comparator<Map.Entry<PlayerKey, SeasonTally>> RANKING_ORDER = Comparator
-            .comparing(Map.Entry<PlayerKey, SeasonTally>::getValue, LOWEST_CONCEDED_RATE_FIRST)
-            .thenComparing(Map.Entry::getValue, MOST_GOALKEEPER_MINUTES_FIRST)
-            .thenComparing(Map.Entry::getKey);
+    private static final Comparator<TalliedPlayer> RANKING_ORDER = Comparator
+            .comparing(TalliedPlayer::tally, LOWEST_CONCEDED_RATE_FIRST)
+            .thenComparing(TalliedPlayer::tally, MOST_GOALKEEPER_MINUTES_FIRST)
+            .thenComparing(TalliedPlayer::player);
 
+    private final TalliedPlayersFinder finder = new TalliedPlayersFinder();
     private final LeadersProfile profile;
 
     public GoalkeepersRanker(LeadersProfile profile) {
@@ -36,7 +35,7 @@ public final class GoalkeepersRanker {
         Objects.requireNonNull(group, "group must not be null");
         requireNotNegativeClosedRounds(closedRounds);
         long minimumMinutes = minimumGoalkeeperMinutes(closedRounds);
-        List<Map.Entry<PlayerKey, SeasonTally>> goalkeepers = goalkeepersOf(ledger, group, minimumMinutes);
+        List<TalliedPlayer> goalkeepers = goalkeepersOf(ledger, group, minimumMinutes);
         return toRows(goalkeepers);
     }
 
@@ -46,33 +45,31 @@ public final class GoalkeepersRanker {
         return Math.max(AT_LEAST_ONE_MINUTE, scaledByPercent);
     }
 
-    private List<Map.Entry<PlayerKey, SeasonTally>> goalkeepersOf(TallyLedger ledger, LeagueGroup group,
-            long minimumMinutes) {
-        List<String> teamNames = group.teamNames();
-        return ledger.entries().entrySet().stream()
-                .filter(entry -> teamNames.contains(entry.getKey().teamName()))
-                .filter(entry -> entry.getValue().goalkeeperMinutes() >= minimumMinutes)
+    private List<TalliedPlayer> goalkeepersOf(TallyLedger ledger, LeagueGroup group, long minimumMinutes) {
+        List<TalliedPlayer> talliedPlayers = finder.findIn(ledger, group);
+        return talliedPlayers.stream()
+                .filter(talliedPlayer -> talliedPlayer.tally().goalkeeperMinutes() >= minimumMinutes)
                 .sorted(RANKING_ORDER)
                 .toList();
     }
 
-    private List<GoalkeeperRow> toRows(List<Map.Entry<PlayerKey, SeasonTally>> ordered) {
+    private List<GoalkeeperRow> toRows(List<TalliedPlayer> ordered) {
         List<GoalkeeperRow> rows = new ArrayList<>();
         for (int slot = 0; slot < ordered.size(); slot++) {
             int position = slot + 1;
-            Map.Entry<PlayerKey, SeasonTally> entry = ordered.get(slot);
-            GoalkeeperRow row = rowAt(position, entry);
+            TalliedPlayer talliedPlayer = ordered.get(slot);
+            GoalkeeperRow row = rowAt(position, talliedPlayer);
             rows.add(row);
         }
         return List.copyOf(rows);
     }
 
-    private GoalkeeperRow rowAt(int position, Map.Entry<PlayerKey, SeasonTally> entry) {
-        SeasonTally tally = entry.getValue();
+    private GoalkeeperRow rowAt(int position, TalliedPlayer talliedPlayer) {
+        SeasonTally tally = talliedPlayer.tally();
         int concededPer90Hundredths = GoalkeeperRow.concededPer90Hundredths(tally.goalsConceded(),
                 tally.goalkeeperMinutes());
-        return new GoalkeeperRow(position, entry.getKey(), tally.goalsConceded(), tally.goalkeeperMinutes(),
-                concededPer90Hundredths, tally.matches());
+        return new GoalkeeperRow(position, talliedPlayer.id(), talliedPlayer.player(), tally.goalsConceded(),
+                tally.goalkeeperMinutes(), concededPer90Hundredths, tally.matches());
     }
 
     private static int compareConcededRate(SeasonTally first, SeasonTally second) {

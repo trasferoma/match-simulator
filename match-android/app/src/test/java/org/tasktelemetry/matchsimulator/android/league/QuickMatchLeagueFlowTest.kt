@@ -31,9 +31,9 @@ import org.tasktelemetry.matchsimulator.engine.state.MatchPeriod
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.model.MatchResult as ClosedMatchResult
+import org.tasktelemetry.matchsimulator.league.model.PlayerId
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey
 import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
@@ -69,7 +69,7 @@ class QuickMatchLeagueFlowTest {
             val match = played.playing.match
             val summary = played.finished.result.summary
             val userResult = userResultIn(saved, match)
-            val ratingKeys = keysOf(summary.ratings())
+            val ratingIds = idsOf(saved, summary.ratings())
             val officialScore = summary.officialScore()
             assertThat(played.playing.viewMode).isEqualTo(MatchViewMode.QUICK)
             assertThat(played.stops).isNotEmpty()
@@ -78,8 +78,8 @@ class QuickMatchLeagueFlowTest {
             assertThat(saved.closedRoundCount()).isEqualTo(1)
             assertThat(userResult.homeGoals()).isEqualTo(officialScore.home())
             assertThat(userResult.awayGoals()).isEqualTo(officialScore.away())
-            assertThat(ratingKeys).isNotEmpty()
-            assertThat(saved.ratings().entries().keys).containsAll(ratingKeys)
+            assertThat(ratingIds).isNotEmpty()
+            assertThat(saved.ratings().entries().keys).containsAll(ratingIds)
         }
 
     @Test
@@ -237,9 +237,9 @@ class QuickMatchLeagueFlowTest {
         return userSquad.name()
     }
 
-    private fun keysOf(ratings: MatchRatings): List<PlayerKey> {
+    private fun idsOf(season: Season, ratings: MatchRatings): List<PlayerId> {
         val allRatings = ratings.home() + ratings.away()
-        return allRatings.map { rating -> PlayerKey(rating.teamName(), rating.playerName()) }
+        return allRatings.map { rating -> season.league().idOf(rating.teamName(), rating.playerName()) }
     }
 
     private fun daemonWorkerFor(task: Runnable): Thread {

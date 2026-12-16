@@ -9,16 +9,16 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 class AttachmentBookTest {
 
-    private static final PlayerKey REDS_ROSSI = new PlayerKey("Reds", "Rossi");
-    private static final PlayerKey REDS_VERDI = new PlayerKey("Reds", "Verdi");
-    private static final PlayerKey BLUES_NERI = new PlayerKey("Blues", "Neri");
+    private static final PlayerId REDS_ROSSI = PlayerId.of(2);
+    private static final PlayerId REDS_VERDI = PlayerId.of(3);
+    private static final PlayerId BLUES_NERI = PlayerId.of(1);
 
     private static AttachmentBook bookWithThreePlayers() {
-        Map<PlayerKey, Attachment> entries = new LinkedHashMap<>();
+        Map<PlayerId, Attachment> entries = new LinkedHashMap<>();
         entries.put(REDS_VERDI, new Attachment(40, -10));
         entries.put(REDS_ROSSI, new Attachment(95, 12));
         entries.put(BLUES_NERI, new Attachment(0, 30));
@@ -26,7 +26,7 @@ class AttachmentBookTest {
     }
 
     @Test
-    void theEntriesAreOrderedByPlayerKeyWhateverTheInsertionOrder() {
+    void theEntriesAreOrderedByPlayerIdWhateverTheInsertionOrder() {
         AttachmentBook book = bookWithThreePlayers();
 
         assertThat(book.entries().keySet()).containsExactly(BLUES_NERI, REDS_ROSSI, REDS_VERDI);
@@ -42,14 +42,14 @@ class AttachmentBookTest {
 
     @Test
     void aNullKeyOrValueIsRefused() {
-        Map<PlayerKey, Attachment> withNullValue = new LinkedHashMap<>();
+        Map<PlayerId, Attachment> withNullValue = new LinkedHashMap<>();
         withNullValue.put(REDS_ROSSI, null);
         Attachment attachment = new Attachment(50, 0);
 
         assertThatNullPointerException().isThrownBy(() -> AttachmentBook.of(withNullValue))
                 .withMessageContaining("null value");
         assertThatNullPointerException().isThrownBy(() -> AttachmentBook.EMPTY.with(null, attachment))
-                .withMessageContaining("player key must not be null");
+                .withMessageContaining("player id must not be null");
         assertThatNullPointerException().isThrownBy(() -> AttachmentBook.EMPTY.with(REDS_ROSSI, null))
                 .withMessageContaining("attachment must not be null");
     }
@@ -57,7 +57,7 @@ class AttachmentBookTest {
     @Test
     void theAttachmentOfAMissingPlayerIsEmpty() {
         AttachmentBook book = bookWithThreePlayers();
-        PlayerKey missing = new PlayerKey("Reds", "Bianchi");
+        PlayerId missing = PlayerId.of(99);
 
         assertThat(book.attachmentOf(missing)).isEmpty();
         assertThat(book.attachmentOf(REDS_ROSSI)).contains(new Attachment(95, 12));

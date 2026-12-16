@@ -1,6 +1,8 @@
 package org.tasktelemetry.matchsimulator.android.league
 
+import java.util.Optional
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.engine.team.Role
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
 import org.tasktelemetry.matchsimulator.league.presentation.CoachView
 import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
@@ -10,6 +12,8 @@ import org.tasktelemetry.matchsimulator.league.presentation.LeadersBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
 import org.tasktelemetry.matchsimulator.league.presentation.LineupView
 import org.tasktelemetry.matchsimulator.league.presentation.ManagementView
+import org.tasktelemetry.matchsimulator.league.presentation.MarketFilterView
+import org.tasktelemetry.matchsimulator.league.presentation.MarketView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
@@ -44,6 +48,17 @@ enum class RoundClosing {
 enum class LeadersKind {
     SCORERS,
     GOALKEEPERS,
+}
+
+private const val ALL_CHOICES_LABEL = 0
+private const val LABELS_BEFORE_THE_CHOICES = 1
+
+private fun roleOfLabel(roleLabelIndex: Int): Optional<Role> {
+    if (roleLabelIndex == ALL_CHOICES_LABEL) {
+        return Optional.empty()
+    }
+    val role = Role.values()[roleLabelIndex - LABELS_BEFORE_THE_CHOICES]
+    return Optional.of(role)
 }
 
 sealed interface LeagueScreenState {
@@ -85,6 +100,33 @@ sealed interface LeagueScreenState {
     data class Management(val view: ManagementView) : LeagueScreenState
 
     data class Finances(val view: FinancesView) : LeagueScreenState
+
+    data class Market(val view: MarketView) : LeagueScreenState {
+
+        val bandLabelIndex: Int get() = view.filter().bandIndex() + LABELS_BEFORE_THE_CHOICES
+
+        val roleLabelIndex: Int
+            get() = view.filter().role()
+                .map { role -> role.ordinal + LABELS_BEFORE_THE_CHOICES }
+                .orElse(ALL_CHOICES_LABEL)
+
+        fun offersLabels(bandLabelIndex: Int, roleLabelIndex: Int): Boolean =
+            bandLabelIndex in view.bandLabels().indices && roleLabelIndex in view.roleLabels().indices
+
+        fun offersPlayer(playerId: Int): Boolean = view.lines().any { line -> line.playerId() == playerId }
+
+        fun filterOf(bandLabelIndex: Int, roleLabelIndex: Int): MarketFilterView {
+            val role = roleOfLabel(roleLabelIndex)
+            return MarketFilterView(bandLabelIndex - LABELS_BEFORE_THE_CHOICES, role)
+        }
+    }
+
+    data class MarketPlayerSheet(
+        val player: PlayerDetailView,
+        val playerId: Int,
+        val filter: MarketFilterView,
+        val response: String = "",
+    ) : LeagueScreenState
 
     data class Coach(val view: CoachView) : LeagueScreenState
 

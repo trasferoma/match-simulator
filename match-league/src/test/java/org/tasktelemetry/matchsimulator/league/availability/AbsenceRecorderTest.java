@@ -12,27 +12,35 @@ import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.RosterSquads;
+import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.summary.MatchIncident;
 
 class AbsenceRecorderTest {
 
     private static final String TEAM = "Alpha";
+    private static final String OTHER_TEAM = "Beta";
 
     private final AbsenceRecorder recorder = new AbsenceRecorder(AvailabilityProfile.defaults());
-    private final Player rossi = RosterSquads.outsider("Rossi", Role.DEFENDER);
-    private final Player bianchi = RosterSquads.outsider("Bianchi", Role.MIDFIELDER);
-    private final Player verdi = RosterSquads.outsider("Verdi", Role.FORWARD);
+    private final League league = new League(1L,
+            List.of(RosterSquads.groupOfFour("A", 1, TEAM, OTHER_TEAM, "Gamma", "Delta")), null);
+    private final Player rossi = playerOf(TEAM, Role.DEFENDER);
+    private final Player bianchi = playerOf(TEAM, Role.MIDFIELDER);
+    private final Player verdi = playerOf(TEAM, Role.FORWARD);
+    private final PlayerId rossiId = league.idOf(TEAM, rossi.name());
+    private final PlayerId bianchiId = league.idOf(TEAM, bianchi.name());
+    private final PlayerId verdiId = league.idOf(TEAM, verdi.name());
 
     @Test
     void aPlayerSentOffInRoundSevenMissesRoundsEightAndNineAndIsBackInRoundTen() {
-        Absences absences = recorder.record(Absences.none(), 7, List.of(sentOff(rossi)));
+        Absences absences = recorder.record(league, Absences.none(), 7, List.of(sentOff(rossi)));
 
-        Absence absence = absences.of(TEAM, "Rossi").orElseThrow();
+        Absence absence = absences.absenceOf(rossiId).orElseThrow();
         assertThat(absence.cause()).isEqualTo(AbsenceCause.SUSPENDED);
         assertThat(absence.returnRound()).isEqualTo(10);
-        assertThat(absences.isAbsentAt(TEAM, "Rossi", 8)).isTrue();
-        assertThat(absences.isAbsentAt(TEAM, "Rossi", 9)).isTrue();
-        assertThat(absences.isAbsentAt(TEAM, "Rossi", 10)).isFalse();
+        assertThat(absences.isAbsentAt(rossiId, 8)).isTrue();
+        assertThat(absences.isAbsentAt(rossiId, 9)).isTrue();
+        assertThat(absences.isAbsentAt(rossiId, 10)).isFalse();
     }
 
     @Test
@@ -42,11 +50,11 @@ class AbsenceRecorderTest {
                 injured(bianchi, InjurySeverity.MEDIUM),
                 injured(verdi, InjurySeverity.SERIOUS));
 
-        Absences absences = recorder.record(Absences.none(), 7, incidents);
+        Absences absences = recorder.record(league, Absences.none(), 7, incidents);
 
-        assertThat(absences.of(TEAM, "Rossi").orElseThrow()).isEqualTo(new Absence(AbsenceCause.INJURED, 9));
-        assertThat(absences.of(TEAM, "Bianchi").orElseThrow()).isEqualTo(new Absence(AbsenceCause.INJURED, 12));
-        assertThat(absences.of(TEAM, "Verdi").orElseThrow()).isEqualTo(new Absence(AbsenceCause.INJURED, 20));
+        assertThat(absences.absenceOf(rossiId).orElseThrow()).isEqualTo(new Absence(AbsenceCause.INJURED, 9));
+        assertThat(absences.absenceOf(bianchiId).orElseThrow()).isEqualTo(new Absence(AbsenceCause.INJURED, 12));
+        assertThat(absences.absenceOf(verdiId).orElseThrow()).isEqualTo(new Absence(AbsenceCause.INJURED, 20));
     }
 
     @Test
@@ -54,59 +62,61 @@ class AbsenceRecorderTest {
         AvailabilityProfile longSuspension = new AvailabilityProfile(5, AvailabilityProfile.defaults().injuryRounds());
         AbsenceRecorder custom = new AbsenceRecorder(longSuspension);
 
-        Absences absences = custom.record(Absences.none(), 7, List.of(sentOff(rossi)));
+        Absences absences = custom.record(league, Absences.none(), 7, List.of(sentOff(rossi)));
 
-        assertThat(absences.of(TEAM, "Rossi").orElseThrow().returnRound()).isEqualTo(13);
+        assertThat(absences.absenceOf(rossiId).orElseThrow().returnRound()).isEqualTo(13);
     }
 
     @Test
     void incidentsAreRegisteredInTheOrderTheyArrive() {
-        Absences absences = recorder.record(Absences.none(), 7,
+        Absences absences = recorder.record(league, Absences.none(), 7,
                 List.of(injured(verdi, InjurySeverity.LIGHT), sentOff(rossi)));
 
-        assertThat(absences.entries()).extracting(Absences.Entry::playerName).containsExactly("Verdi", "Rossi");
+        assertThat(absences.entries()).extracting(Absences.Entry::playerId)
+                .containsExactly(verdiId, rossiId);
     }
 
     @Test
     void absencesAlreadyBackByTheNextRoundAreDropped() {
         Absences current = Absences.none()
-                .with(TEAM, "Rossi", new Absence(AbsenceCause.SUSPENDED, 8))
-                .with(TEAM, "Bianchi", new Absence(AbsenceCause.INJURED, 9))
-                .with(TEAM, "Verdi", new Absence(AbsenceCause.INJURED, 12));
+                .with(rossiId, new Absence(AbsenceCause.SUSPENDED, 8))
+                .with(bianchiId, new Absence(AbsenceCause.INJURED, 9))
+                .with(verdiId, new Absence(AbsenceCause.INJURED, 12));
 
-        Absences updated = recorder.record(current, 7, List.of());
+        Absences updated = recorder.record(league, current, 7, List.of());
 
-        assertThat(updated.entries()).extracting(Absences.Entry::playerName).containsExactly("Bianchi", "Verdi");
+        assertThat(updated.entries()).extracting(Absences.Entry::playerId)
+                .containsExactly(bianchiId, verdiId);
     }
 
     @Test
     void anAbsenceEndingOnTheNextRoundIsDroppedAndOneEndingAfterItIsKept() {
         Absences current = Absences.none()
-                .with(TEAM, "Rossi", new Absence(AbsenceCause.SUSPENDED, 8))
-                .with(TEAM, "Bianchi", new Absence(AbsenceCause.SUSPENDED, 9));
+                .with(rossiId, new Absence(AbsenceCause.SUSPENDED, 8))
+                .with(bianchiId, new Absence(AbsenceCause.SUSPENDED, 9));
 
-        Absences updated = recorder.record(current, 7, List.of());
+        Absences updated = recorder.record(league, current, 7, List.of());
 
-        assertThat(updated.of(TEAM, "Rossi")).isEmpty();
-        assertThat(updated.of(TEAM, "Bianchi")).isPresent();
+        assertThat(updated.absenceOf(rossiId)).isEmpty();
+        assertThat(updated.absenceOf(bianchiId)).isPresent();
     }
 
     @Test
     void anIncidentOfAPlayerWhoWasAlreadyAbsentIsAProgramError() {
-        Absences current = Absences.none().with(TEAM, "Rossi", new Absence(AbsenceCause.INJURED, 12));
+        Absences current = Absences.none().with(rossiId, new Absence(AbsenceCause.INJURED, 12));
 
-        assertThatThrownBy(() -> recorder.record(current, 7, List.of(sentOff(rossi))))
+        assertThatThrownBy(() -> recorder.record(league, current, 7, List.of(sentOff(rossi))))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Rossi")
+                .hasMessageContaining(rossi.name())
                 .hasMessageContaining(TEAM)
                 .hasMessageContaining("round 7");
     }
 
     @Test
     void anIncidentOfAPlayerWhoWasToReturnNextRoundIsStillAProgramError() {
-        Absences current = Absences.none().with(TEAM, "Rossi", new Absence(AbsenceCause.SUSPENDED, 8));
+        Absences current = Absences.none().with(rossiId, new Absence(AbsenceCause.SUSPENDED, 8));
 
-        assertThatThrownBy(() -> recorder.record(current, 7, List.of(sentOff(rossi))))
+        assertThatThrownBy(() -> recorder.record(league, current, 7, List.of(sentOff(rossi))))
                 .isInstanceOf(IllegalStateException.class);
     }
 
@@ -114,35 +124,36 @@ class AbsenceRecorderTest {
     void twoIncidentsOfTheSamePlayerInTheSameRoundAreAProgramError() {
         List<TeamIncident> twice = List.of(injured(rossi, InjurySeverity.LIGHT), sentOff(rossi));
 
-        assertThatThrownBy(() -> recorder.record(Absences.none(), 7, twice))
+        assertThatThrownBy(() -> recorder.record(league, Absences.none(), 7, twice))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Rossi");
+                .hasMessageContaining(rossi.name());
     }
 
     @Test
     void aPlayerWhoseAbsenceIsOverCanHaveANewIncident() {
-        Absences current = Absences.none().with(TEAM, "Rossi", new Absence(AbsenceCause.SUSPENDED, 7));
+        Absences current = Absences.none().with(rossiId, new Absence(AbsenceCause.SUSPENDED, 7));
 
-        Absences updated = recorder.record(current, 7, List.of(sentOff(rossi)));
+        Absences updated = recorder.record(league, current, 7, List.of(sentOff(rossi)));
 
-        assertThat(updated.of(TEAM, "Rossi").orElseThrow().returnRound()).isEqualTo(10);
+        assertThat(updated.absenceOf(rossiId).orElseThrow().returnRound()).isEqualTo(10);
     }
 
     @Test
-    void theSamePlayerNameInAnotherTeamIsADifferentPlayer() {
-        Absences current = Absences.none().with("Beta", "Rossi", new Absence(AbsenceCause.INJURED, 30));
+    void aPlayerOfAnotherTeamIsADifferentPlayer() {
+        PlayerId otherTeamPlayer = league.idOf(OTHER_TEAM, playerOf(OTHER_TEAM, Role.DEFENDER).name());
+        Absences current = Absences.none().with(otherTeamPlayer, new Absence(AbsenceCause.INJURED, 30));
 
-        Absences updated = recorder.record(current, 7, List.of(sentOff(rossi)));
+        Absences updated = recorder.record(league, current, 7, List.of(sentOff(rossi)));
 
-        assertThat(updated.of("Beta", "Rossi")).isPresent();
-        assertThat(updated.of(TEAM, "Rossi")).isPresent();
+        assertThat(updated.absenceOf(otherTeamPlayer)).isPresent();
+        assertThat(updated.absenceOf(rossiId)).isPresent();
     }
 
     @Test
     void theCurrentRegisterIsNotChanged() {
-        Absences current = Absences.none().with(TEAM, "Bianchi", new Absence(AbsenceCause.INJURED, 8));
+        Absences current = Absences.none().with(bianchiId, new Absence(AbsenceCause.INJURED, 8));
 
-        recorder.record(current, 7, List.of(sentOff(rossi)));
+        recorder.record(league, current, 7, List.of(sentOff(rossi)));
 
         assertThat(current.entries()).hasSize(1);
     }
@@ -151,10 +162,20 @@ class AbsenceRecorderTest {
     void nullArgumentsAreRejected() {
         assertThatNullPointerException().isThrownBy(() -> new AbsenceRecorder(null))
                 .withMessageContaining("profile");
-        assertThatNullPointerException().isThrownBy(() -> recorder.record(null, 1, List.of()))
+        assertThatNullPointerException().isThrownBy(() -> recorder.record(null, Absences.none(), 1, List.of()))
+                .withMessageContaining("league");
+        assertThatNullPointerException().isThrownBy(() -> recorder.record(league, null, 1, List.of()))
                 .withMessageContaining("current absences");
-        assertThatNullPointerException().isThrownBy(() -> recorder.record(Absences.none(), 1, null))
+        assertThatNullPointerException().isThrownBy(() -> recorder.record(league, Absences.none(), 1, null))
                 .withMessageContaining("incidents");
+    }
+
+    private Player playerOf(String teamName, Role role) {
+        List<Player> players = league.teamNamed(teamName).squad().players();
+        return players.stream()
+                .filter(player -> player.role() == role)
+                .findFirst()
+                .orElseThrow();
     }
 
     private TeamIncident sentOff(Player player) {

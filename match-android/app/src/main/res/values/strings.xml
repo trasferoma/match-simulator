@@ -76,6 +76,8 @@
     <string name="league_standings">Classifica</string>
     <string name="league_management">Dirigenza</string>
     <string name="league_finances">Conti</string>
+    <string name="league_market">Mercato</string>
+    <string name="league_sale_button">Metti in vendita</string>
     <string name="league_coach">L\'allenatore</string>
     <string name="league_coach_grade">%1$d/%2$d</string>
     <string name="league_history">Storico</string>

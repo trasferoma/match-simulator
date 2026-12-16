@@ -28,9 +28,9 @@ import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 
 class CupSimulationTest {
@@ -170,7 +170,7 @@ class CupSimulationTest {
         Season waiting = seasonWithTheFirstRoundPlayedByTheUser(league);
         int closedRounds = waiting.closedRoundCount();
         Absences absencesBefore = waiting.absences();
-        Map<PlayerKey, SeasonPerformance> ratingsBefore = Map.copyOf(waiting.ratings().entries());
+        Map<PlayerId, SeasonPerformance> ratingsBefore = Map.copyOf(waiting.ratings().entries());
 
         simulator.playCupTurn(waiting, userTie);
 

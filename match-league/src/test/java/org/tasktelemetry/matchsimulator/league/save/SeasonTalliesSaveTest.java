@@ -30,6 +30,7 @@ import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
@@ -52,7 +53,7 @@ class SeasonTalliesSaveTest {
     private static final int CLOSED_ROUNDS_OF_THE_RECORD = 5;
     private static final int ROUNDS_AT_HALF_SEASON = 3;
     private static final int VERSION_WITHOUT_TALLIES = 6;
-    private static final int UNKNOWN_FUTURE_VERSION = 10;
+    private static final int UNKNOWN_FUTURE_VERSION = 12;
     private static final int ABSURD_GOALS_CONCEDED = 1_000_000;
     private static final String TALLIES_FIELD = "tallies";
     private static final String HISTORY_FIELD = "history";
@@ -112,7 +113,7 @@ class SeasonTalliesSaveTest {
         assertThat(first.propertyNames()).containsExactlyInAnyOrder("team", "player", "matches", "minutes", "goals",
                 "goalkeeperMinutes", "goalsConceded");
         assertThat(saved.get(TALLIES_FIELD).size()).isEqualTo(season.tallies().entries().size());
-        PlayerKey defender = keyOf(OTHER_TEAM, Role.DEFENDER, 1);
+        PlayerId defender = idOf(OTHER_TEAM, Role.DEFENDER, 1);
         assertThat(resumed.tallies().tallyOf(defender)).contains(new SeasonTally(1, 30, 0, 0, 1));
     }
 
@@ -167,6 +168,7 @@ class SeasonTalliesSaveTest {
 
         scorer(save, 0).put("team", relegated.teamName());
         scorer(save, 0).put("player", relegated.playerName());
+        scorer(save, 0).put("playerId", idOf(FOREIGN_TEAM, Role.FORWARD, 1).value());
         Season resumed = reader.read(new ByteArrayInputStream(json.writeValueAsBytes(save)));
 
         GroupPodium podium = resumed.history().records().get(0).podiums().groups().get(0);
@@ -174,14 +176,14 @@ class SeasonTalliesSaveTest {
     }
 
     @Test
-    void aPodiumPlayerNoLongerInTheRosterIsAccepted() {
+    void aPodiumPlayerNoLongerInTheRosterCutsThePodiumFromThatRow() {
         ObjectNode save = saveOf(seasonWithTalliesAndPodiums());
 
         scorer(save, 0).put("player", RETIRED_PLAYER);
         Season resumed = reader.read(new ByteArrayInputStream(json.writeValueAsBytes(save)));
 
         GroupPodium podium = resumed.history().records().get(0).podiums().groups().get(0);
-        assertThat(podium.scorers().get(0).player()).isEqualTo(new PlayerKey(USER_TEAM, RETIRED_PLAYER));
+        assertThat(podium.scorers()).isEmpty();
     }
 
     @Test
@@ -450,15 +452,15 @@ class SeasonTalliesSaveTest {
     }
 
     private TallyLedger handMadeLedger() {
-        Map<PlayerKey, SeasonTally> entries = new LinkedHashMap<>();
-        entries.put(keyOf(USER_TEAM, Role.FORWARD, 1), new SeasonTally(5, 450, 4, 0, 0));
-        entries.put(keyOf(USER_TEAM, Role.FORWARD, 2), new SeasonTally(5, 430, 2, 0, 0));
-        entries.put(keyOf(OTHER_TEAM, Role.FORWARD, 1), new SeasonTally(5, 400, 2, 0, 0));
-        entries.put(keyOf(USER_TEAM, Role.GOALKEEPER, 1), new SeasonTally(5, 450, 0, 450, 3));
-        entries.put(keyOf(OTHER_TEAM, Role.GOALKEEPER, 1), new SeasonTally(5, 450, 0, 450, 7));
-        entries.put(keyOf(FOREIGN_TEAM, Role.FORWARD, 1), new SeasonTally(5, 450, 3, 0, 0));
-        entries.put(keyOf(FOREIGN_TEAM, Role.GOALKEEPER, 1), new SeasonTally(5, 450, 0, 450, 5));
-        entries.put(keyOf(OTHER_TEAM, Role.DEFENDER, 1), new SeasonTally(1, 30, 0, 0, 1));
+        Map<PlayerId, SeasonTally> entries = new LinkedHashMap<>();
+        entries.put(idOf(USER_TEAM, Role.FORWARD, 1), new SeasonTally(5, 450, 4, 0, 0));
+        entries.put(idOf(USER_TEAM, Role.FORWARD, 2), new SeasonTally(5, 430, 2, 0, 0));
+        entries.put(idOf(OTHER_TEAM, Role.FORWARD, 1), new SeasonTally(5, 400, 2, 0, 0));
+        entries.put(idOf(USER_TEAM, Role.GOALKEEPER, 1), new SeasonTally(5, 450, 0, 450, 3));
+        entries.put(idOf(OTHER_TEAM, Role.GOALKEEPER, 1), new SeasonTally(5, 450, 0, 450, 7));
+        entries.put(idOf(FOREIGN_TEAM, Role.FORWARD, 1), new SeasonTally(5, 450, 3, 0, 0));
+        entries.put(idOf(FOREIGN_TEAM, Role.GOALKEEPER, 1), new SeasonTally(5, 450, 0, 450, 5));
+        entries.put(idOf(OTHER_TEAM, Role.DEFENDER, 1), new SeasonTally(1, 30, 0, 0, 1));
         return TallyLedger.of(entries);
     }
 
@@ -466,11 +468,20 @@ class SeasonTalliesSaveTest {
         List<String> teams = generated.groups().get(0).teamNames();
         String first = teams.get(0);
         String second = teams.get(1);
-        Map<PlayerKey, SeasonTally> entries = new LinkedHashMap<>();
-        entries.put(keyOf(generated, first, Role.FORWARD, 1), new SeasonTally(3, 270, 2, 0, 0));
-        entries.put(keyOf(generated, first, Role.GOALKEEPER, 1), new SeasonTally(3, 270, 0, 270, 4));
-        entries.put(keyOf(generated, second, Role.DEFENDER, 1), new SeasonTally(1, 30, 0, 0, 1));
+        Map<PlayerId, SeasonTally> entries = new LinkedHashMap<>();
+        entries.put(idOf(generated, first, Role.FORWARD, 1), new SeasonTally(3, 270, 2, 0, 0));
+        entries.put(idOf(generated, first, Role.GOALKEEPER, 1), new SeasonTally(3, 270, 0, 270, 4));
+        entries.put(idOf(generated, second, Role.DEFENDER, 1), new SeasonTally(1, 30, 0, 0, 1));
         return TallyLedger.of(entries);
+    }
+
+    private PlayerId idOf(String team, Role role, int number) {
+        return idOf(league, team, role, number);
+    }
+
+    private PlayerId idOf(League inLeague, String team, Role role, int number) {
+        Player player = RosterSquads.player(inLeague.teamNamed(team).squad(), role, number);
+        return inLeague.idOf(team, player.name());
     }
 
     private PlayerKey keyOf(String team, Role role, int number) {
@@ -526,7 +537,10 @@ class SeasonTalliesSaveTest {
     private void addAFourthScorer(ObjectNode save) {
         ArrayNode scorers = (ArrayNode) podium(save, 0).get("scorers");
         ObjectNode fourth = scorer(save, 2).deepCopy();
-        fourth.put("player", RETIRED_PLAYER);
+        PlayerKey fourthPlayer = keyOf(OTHER_TEAM, Role.DEFENDER, 1);
+        fourth.put("team", fourthPlayer.teamName());
+        fourth.put("player", fourthPlayer.playerName());
+        fourth.put("playerId", idOf(OTHER_TEAM, Role.DEFENDER, 1).value());
         fourth.put("position", 4);
         scorers.add(fourth);
     }
@@ -535,6 +549,7 @@ class SeasonTalliesSaveTest {
         ObjectNode first = scorer(save, 0);
         scorer(save, 1).put("team", first.get("team").asString());
         scorer(save, 1).put("player", first.get("player").asString());
+        scorer(save, 1).put("playerId", first.get("playerId").intValue());
     }
 
     private ObjectNode tally(ObjectNode save, int index) {

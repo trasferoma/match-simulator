@@ -21,6 +21,7 @@ import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.RosterSquads;
+import org.tasktelemetry.matchsimulator.league.TestLedgers;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.generation.DevelopmentTraitsGenerator;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
@@ -263,7 +264,8 @@ class SeasonRatingsSaveTest {
         PlayerRating strikerSecond = new PlayerRating(USER_TEAM, striker.name(), Role.FORWARD, 45, 62);
         MatchRatings first = new MatchRatings(List.of(strikerFirst, goalkeeperFirst), List.of(defenderFirst));
         MatchRatings second = new MatchRatings(List.of(strikerSecond), List.of());
-        RatingLedger ledger = RatingLedger.EMPTY.withMatch(first).withMatch(second);
+        RatingLedger afterFirst = TestLedgers.ratingsOfMatch(league, first);
+        RatingLedger ledger = TestLedgers.withMatch(league, afterFirst, second);
         return new Season(league, List.of(), Absences.none(), Cup.none(), SEASON_NUMBER, ledger);
     }
 

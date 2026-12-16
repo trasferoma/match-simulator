@@ -6,7 +6,7 @@ Per avviare un'implementazione si apre una sessione nuova e si incolla il prompt
 
 | Spec | Stato | Prompt di implementazione | SPEC | Piano |
 |---|---|---|---|---|
-| Trattativa di rinnovo (economia, spec B) | confermata il 2026-12-11, 12 fasi sequenziali; da implementare DOPO la spec A | `C:\build\git\spec\match-misulator\economia\prompt-implementazione-trattativa-rinnovo.md` | `C:\build\git\spec\match-misulator\economia\spec-trattativa-rinnovo.md` | `C:\build\git\spec\match-misulator\economia\implementation-trattativa-rinnovo.md` |
+
 
 
 ## Ordine consigliato

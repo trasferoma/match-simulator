@@ -13,10 +13,28 @@ public record SeasonEvolutionView(
         String arrivedTitle,
         List<ArrivedLine> arrived,
         String releasedTitle,
-        List<String> released) {
+        List<String> released,
+        String soldTitle,
+        List<String> sold) {
 
     private static final String NO_TEXT = "";
     private static final List<String> NO_RELEASED = List.of();
+    private static final List<String> NO_SOLD = List.of();
+
+    public SeasonEvolutionView(
+            String title,
+            List<EvolvedGroup> stayingGroups,
+            String unchangedSummary,
+            int maxStars,
+            String retiredTitle,
+            List<String> retired,
+            String arrivedTitle,
+            List<ArrivedLine> arrived,
+            String releasedTitle,
+            List<String> released) {
+        this(title, stayingGroups, unchangedSummary, maxStars, retiredTitle, retired, arrivedTitle, arrived,
+                releasedTitle, released, NO_TEXT, NO_SOLD);
+    }
 
     public SeasonEvolutionView(
             String title,
@@ -28,7 +46,7 @@ public record SeasonEvolutionView(
             String arrivedTitle,
             List<ArrivedLine> arrived) {
         this(title, stayingGroups, unchangedSummary, maxStars, retiredTitle, retired, arrivedTitle, arrived,
-                NO_TEXT, NO_RELEASED);
+                NO_TEXT, NO_RELEASED, NO_TEXT, NO_SOLD);
     }
 
     public SeasonEvolutionView {
@@ -41,10 +59,13 @@ public record SeasonEvolutionView(
         Objects.requireNonNull(arrived, "evolution view arrived lines must not be null");
         Objects.requireNonNull(releasedTitle, "evolution view released title must not be null");
         Objects.requireNonNull(released, "evolution view released lines must not be null");
+        Objects.requireNonNull(soldTitle, "evolution view sold title must not be null");
+        Objects.requireNonNull(sold, "evolution view sold lines must not be null");
         stayingGroups = List.copyOf(stayingGroups);
         retired = List.copyOf(retired);
         arrived = List.copyOf(arrived);
         released = List.copyOf(released);
+        sold = List.copyOf(sold);
     }
 
     public record EvolvedGroup(String title, List<EvolvedLine> lines) {

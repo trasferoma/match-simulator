@@ -25,6 +25,7 @@ import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 
 import tools.jackson.databind.JsonNode;
@@ -60,8 +61,8 @@ class SeasonAvailabilitySaveTest {
         LineupDraft draft = completeDraftOf(roster);
         season.confirmUserLineup(draft, List.of());
         Player injuredStarter = RosterSquads.player(roster, Role.DEFENDER, 1);
-        Absences absences = Absences.none()
-                .with(USER_TEAM, injuredStarter.name(), new Absence(AbsenceCause.INJURED, 3));
+        PlayerId injuredId = league.idOf(USER_TEAM, injuredStarter.name());
+        Absences absences = Absences.none().with(injuredId, new Absence(AbsenceCause.INJURED, 3));
         season.closeRound(resultsOfRound(league, 1), absences);
 
         Season resumed = roundTrip(season);
@@ -307,9 +308,11 @@ class SeasonAvailabilitySaveTest {
         Player suspended = RosterSquads.player(roster, Role.FORWARD, 3);
         Squad opponent = league.teamNamed("a2").squad();
         Player injured = RosterSquads.player(opponent, Role.DEFENDER, 1);
+        PlayerId suspendedId = league.idOf(USER_TEAM, suspended.name());
+        PlayerId injuredId = league.idOf("a2", injured.name());
         Absences absences = Absences.none()
-                .with(USER_TEAM, suspended.name(), new Absence(AbsenceCause.SUSPENDED, 3))
-                .with("a2", injured.name(), new Absence(AbsenceCause.INJURED, 4));
+                .with(suspendedId, new Absence(AbsenceCause.SUSPENDED, 3))
+                .with(injuredId, new Absence(AbsenceCause.INJURED, 4));
         season.closeRound(resultsOfRound(league, 1), absences);
         return season;
     }

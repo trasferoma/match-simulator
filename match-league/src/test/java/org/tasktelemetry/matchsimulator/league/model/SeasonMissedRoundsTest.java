@@ -14,14 +14,14 @@ import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.availability.MissedRoundsLedger;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 class SeasonMissedRoundsTest {
 
     private static final String USER_TEAM = "a1";
-    private static final PlayerKey ABSENT = new PlayerKey(USER_TEAM, "a1 defender");
-    private static final PlayerKey AVAILABLE = new PlayerKey(USER_TEAM, "a1 forward");
-    private static final PlayerKey RIVAL = new PlayerKey("a2", "a2 defender");
+    private static final League LEAGUE = league(USER_TEAM);
+    private static final PlayerId ABSENT = LEAGUE.idOf(USER_TEAM, "a1 defender");
+    private static final PlayerId AVAILABLE = LEAGUE.idOf(USER_TEAM, "a1 forward");
+    private static final PlayerId RIVAL = LEAGUE.idOf("a2", "a2 defender");
 
     @Test
     void aSeasonBeginsWithoutMissedRounds() {
@@ -64,7 +64,7 @@ class SeasonMissedRoundsTest {
     @Test
     void theAbsencesCountedAreThoseInForceInTheClosingRoundNotTheNewOnes() {
         Season season = new Season(league(USER_TEAM));
-        Absences newAbsences = Absences.none().with(USER_TEAM, ABSENT.playerName(), absentUntil(5));
+        Absences newAbsences = Absences.none().with(ABSENT, absentUntil(5));
 
         List<MatchResult> round1 = resultsOfRound(season, 1);
         season.closeRound(round1, newAbsences);
@@ -78,7 +78,7 @@ class SeasonMissedRoundsTest {
     @Test
     void anInjuryOfTwoRoundsCreatedWhenARoundClosesCountsExactlyTwo() {
         Season season = new Season(league(USER_TEAM));
-        Absences twoRoundsInjury = Absences.none().with(USER_TEAM, ABSENT.playerName(), absentUntil(4));
+        Absences twoRoundsInjury = Absences.none().with(ABSENT, absentUntil(4));
 
         List<MatchResult> round1 = resultsOfRound(season, 1);
         season.closeRound(round1, twoRoundsInjury);
@@ -94,7 +94,7 @@ class SeasonMissedRoundsTest {
     void anAbsentPlayerOfAnotherTeamIsNotCounted() {
         League league = league(USER_TEAM);
         Absences absences = Absences.none()
-                .with(RIVAL.teamName(), RIVAL.playerName(), absentUntil(3));
+                .with(RIVAL, absentUntil(3));
         Season season = new Season(league, List.of(), absences);
 
         List<MatchResult> round1 = resultsOfRound(season, 1);
@@ -106,7 +106,7 @@ class SeasonMissedRoundsTest {
     @Test
     void withoutAUserTeamNobodyIsCounted() {
         League league = league(null);
-        Absences absences = Absences.none().with(USER_TEAM, ABSENT.playerName(), absentUntil(3));
+        Absences absences = Absences.none().with(ABSENT, absentUntil(3));
         Season season = new Season(league, List.of(), absences);
 
         List<MatchResult> round1 = resultsOfRound(season, 1);
@@ -118,7 +118,7 @@ class SeasonMissedRoundsTest {
     @Test
     void cupTurnsDoNotCountAsMissedRounds() {
         Season season = Season.started(league(USER_TEAM));
-        Absences absences = Absences.none().with(USER_TEAM, ABSENT.playerName(), absentUntil(5));
+        Absences absences = Absences.none().with(ABSENT, absentUntil(5));
         List<MatchResult> firstRound = resultsOfRound(season, 1);
         season.closeRound(firstRound, absences);
         CupTurnResult firstTurn = homeWinsFirstTurn(season);
@@ -161,14 +161,14 @@ class SeasonMissedRoundsTest {
         Season season = new Season(league(USER_TEAM));
         List<MatchResult> round1 = resultsOfRound(season, 1);
         season.closeRound(round1);
-        Map<PlayerKey, Integer> unknownPlayer = new LinkedHashMap<>();
-        unknownPlayer.put(new PlayerKey(USER_TEAM, "nobody"), 1);
+        Map<PlayerId, Integer> unknownPlayer = new LinkedHashMap<>();
+        unknownPlayer.put(PlayerId.of(LEAGUE.nextPlayerId() + 1), 1);
         MissedRoundsLedger ofAStranger = MissedRoundsLedger.of(unknownPlayer);
         MissedRoundsLedger ofARival = MissedRoundsLedger.of(Map.of(RIVAL, 1));
 
         assertThatThrownBy(() -> season.recordMissedRounds(ofAStranger))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("not in the roster of a1");
+                .hasMessageContaining("not in the roster of the user team");
         assertThatThrownBy(() -> season.recordMissedRounds(ofARival))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("not in the roster of the user team");
@@ -187,7 +187,7 @@ class SeasonMissedRoundsTest {
     }
 
     private static Season seasonWithUserAbsentUntil(int returnRound) {
-        Absences absences = Absences.none().with(USER_TEAM, ABSENT.playerName(), absentUntil(returnRound));
+        Absences absences = Absences.none().with(ABSENT, absentUntil(returnRound));
         return new Season(league(USER_TEAM), List.of(), absences);
     }
 

@@ -1004,7 +1004,7 @@ class LeagueViewModelTest {
             val league = bundledLeague.withUserTeam(userTeam)
             val draft = NaturalLineups.draftFor(league.teamNamed(userTeam).squad())
             val starter = draft.letters().entries.first { entry -> entry.value != LineupLetter.RESERVE }.key
-            val absences = Absences.none().with(userTeam, starter.name(), Absence(AbsenceCause.INJURED, 99))
+            val absences = Absences.none().with(league.idOf(userTeam, starter.name()), Absence(AbsenceCause.INJURED, 99))
             val season = Season(league, emptyList(), absences)
             season.confirmUserLineup(draft, emptyList())
             newModel(season)
@@ -1156,7 +1156,9 @@ class LeagueViewModelTest {
             settle()
 
             val userTeamName = userSquadOf(playing.match).name()
-            val absence = repository.savedSeason().absences().of(userTeamName, incident.player().name())
+            val saved = repository.savedSeason()
+            val playerId = saved.league().idOf(userTeamName, incident.player().name())
+            val absence = saved.absences().absenceOf(playerId)
             assertThat(absence).isPresent()
             assertThat(absence.get().cause()).isEqualTo(AbsenceCause.INJURED)
         }

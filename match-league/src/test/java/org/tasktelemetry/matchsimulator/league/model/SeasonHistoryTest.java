@@ -50,7 +50,7 @@ class SeasonHistoryTest {
     void startedWithAHistoryCarriesItAndTheRestIsAsInTheOtherStarted() {
         League league = league().withUserTeam("a1");
         ManagementApproval approval = ManagementApproval.opening().withStreaks(0, 3);
-        SeasonHistory history = SeasonHistory.of(List.of(record(1, "a1"), record(2, "a2")));
+        SeasonHistory history = SeasonHistory.of(List.of(record(1), record(2)));
 
         Season given = Season.started(league, 3, approval, history);
         Season plain = Season.started(league, 3, approval);
@@ -68,7 +68,7 @@ class SeasonHistoryTest {
     void startedWithAHistoryRefusesARecordFromTheSameOrALaterSeason() {
         League league = league();
         ManagementApproval approval = ManagementApproval.opening();
-        SeasonHistory sameSeason = SeasonHistory.of(List.of(record(3, "a1")));
+        SeasonHistory sameSeason = SeasonHistory.of(List.of(record(3)));
 
         assertThatThrownBy(() -> Season.started(league, 3, approval, sameSeason))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -78,8 +78,8 @@ class SeasonHistoryTest {
     @Test
     void recordingAHistoryReplacesTheCurrentOne() {
         Season season = Season.started(league(), 4);
-        season.recordHistory(SeasonHistory.of(List.of(record(1, "a1"))));
-        SeasonHistory replacement = SeasonHistory.of(List.of(record(2, "a2"), record(3, "a3")));
+        season.recordHistory(SeasonHistory.of(List.of(record(1))));
+        SeasonHistory replacement = SeasonHistory.of(List.of(record(2), record(3)));
 
         season.recordHistory(replacement);
 
@@ -89,27 +89,15 @@ class SeasonHistoryTest {
     @Test
     void recordHistoryRefusesARecordFromTheSameOrALaterSeasonAndKeepsTheCurrentHistory() {
         Season season = Season.started(league(), 3);
-        SeasonHistory current = SeasonHistory.of(List.of(record(1, "a1")));
+        SeasonHistory current = SeasonHistory.of(List.of(record(1)));
         season.recordHistory(current);
-        SeasonHistory later = SeasonHistory.of(List.of(record(2, "a1"), record(4, "a1")));
+        SeasonHistory later = SeasonHistory.of(List.of(record(2), record(4)));
 
         assertThatThrownBy(() -> season.recordHistory(later))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("history record of season 4 must come before the season that carries it (3)");
 
         assertThat(season.history()).isEqualTo(current);
-    }
-
-    @Test
-    void recordHistoryRefusesRatingsOfAnUnknownTeamNamingTeamAndRecord() {
-        Season season = Season.started(league(), 3);
-        SeasonHistory unknownTeam = SeasonHistory.of(List.of(record(1, "ghost")));
-
-        assertThatThrownBy(() -> season.recordHistory(unknownTeam))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("history record of season 1 has ratings of an unknown team: ghost");
-
-        assertThat(season.history().isEmpty()).isTrue();
     }
 
     @Test
@@ -130,7 +118,7 @@ class SeasonHistoryTest {
     @Test
     void recordHistoryAcceptsARatedPlayerWhoIsNoLongerInTheRoster() {
         Season season = Season.started(league(), 3);
-        SeasonHistory retiredPlayer = SeasonHistory.of(List.of(record(1, "a1")));
+        SeasonHistory retiredPlayer = SeasonHistory.of(List.of(record(1)));
 
         season.recordHistory(retiredPlayer);
 
@@ -140,7 +128,7 @@ class SeasonHistoryTest {
     @Test
     void recordHistoryRefusesAScorerPodiumOfAnUnknownTeam() {
         Season season = Season.started(league(), 3);
-        ScorerRow ghostScorer = new ScorerRow(1, new PlayerKey("ghost", "striker"), 5, 900, 10);
+        ScorerRow ghostScorer = new ScorerRow(1, PlayerId.of(7001), new PlayerKey("ghost", "striker"), 5, 900, 10);
         SeasonHistory unknownTeam = SeasonHistory.of(List.of(recordWithPodium(1, scorersPodium(ghostScorer))));
 
         assertThatThrownBy(() -> season.recordHistory(unknownTeam))
@@ -153,7 +141,7 @@ class SeasonHistoryTest {
     @Test
     void recordHistoryRefusesAGoalkeeperPodiumOfAnUnknownTeam() {
         Season season = Season.started(league(), 3);
-        GoalkeeperRow ghostKeeper = new GoalkeeperRow(1, new PlayerKey("ghost", "keeper"), 4, 900, 40, 10);
+        GoalkeeperRow ghostKeeper = new GoalkeeperRow(1, PlayerId.of(7002), new PlayerKey("ghost", "keeper"), 4, 900, 40, 10);
         GroupPodium groupPodium = new GroupPodium("A", 1, List.of(), List.of(ghostKeeper));
         SeasonRecord record = recordWithPodium(1, new SeasonPodiums(List.of(groupPodium)));
 
@@ -165,7 +153,7 @@ class SeasonHistoryTest {
     @Test
     void recordHistoryAcceptsAPodiumOfKnownTeamsWithoutCheckingTheirGroupAgainstTheCurrentLeague() {
         Season season = Season.started(league(), 3);
-        ScorerRow scorer = new ScorerRow(1, new PlayerKey("b2", "retired player"), 5, 900, 10);
+        ScorerRow scorer = new ScorerRow(1, PlayerId.of(7003), new PlayerKey("b2", "retired player"), 5, 900, 10);
         GroupPodium otherGroup = new GroupPodium("Z", 9, List.of(scorer), List.of());
         SeasonHistory history = SeasonHistory.of(
                 List.of(recordWithPodium(1, new SeasonPodiums(List.of(otherGroup)))));
@@ -192,7 +180,7 @@ class SeasonHistoryTest {
     @Test
     void closingARoundChangesNothingInTheHistory() {
         Season season = Season.started(league(), 3);
-        SeasonHistory history = SeasonHistory.of(List.of(record(1, "a1")));
+        SeasonHistory history = SeasonHistory.of(List.of(record(1)));
         season.recordHistory(history);
 
         season.closeRound(resultsOfRound(1));
@@ -200,9 +188,9 @@ class SeasonHistoryTest {
         assertThat(season.history()).isEqualTo(history);
     }
 
-    private static SeasonRecord record(int seasonNumber, String teamName) {
-        Map<PlayerKey, SeasonPerformance> entries = new LinkedHashMap<>();
-        entries.put(new PlayerKey(teamName, "retired player"), new SeasonPerformance(1, 90, 90 * 60));
+    private static SeasonRecord record(int seasonNumber) {
+        Map<PlayerId, SeasonPerformance> entries = new LinkedHashMap<>();
+        entries.put(PlayerId.of(5000), new SeasonPerformance(1, 90, 90 * 60));
         RatingLedger ratings = RatingLedger.of(entries);
         return new SeasonRecord(seasonNumber, ratings, Optional.empty());
     }

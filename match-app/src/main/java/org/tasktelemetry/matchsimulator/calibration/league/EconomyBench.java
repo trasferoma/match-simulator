@@ -37,7 +37,7 @@ public final class EconomyBench {
     public static EconomyBench standard(EconomyBenchConfig config) {
         LeagueFactory factory = LeagueFactory.standard();
         LeagueSimulator simulator = LeagueSimulator.standard();
-        FirstSeasonStarter firstStarter = FirstSeasonStarter.standard();
+        FirstSeasonStarter firstStarter = FirstSeasonStarter.standardWithoutMarket();
         NextSeasonStarter nextStarter = NextSeasonStarter.standard();
         EconomySeasonMeasurer measurer = EconomySeasonMeasurer.standard();
         return new EconomyBench(config, factory, simulator, firstStarter, nextStarter, measurer);

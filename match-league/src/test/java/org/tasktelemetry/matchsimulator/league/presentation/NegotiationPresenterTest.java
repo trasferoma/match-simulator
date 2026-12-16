@@ -22,8 +22,8 @@ import org.tasktelemetry.matchsimulator.league.economy.negotiation.TermPrice;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 class NegotiationPresenterTest {
@@ -35,7 +35,7 @@ class NegotiationPresenterTest {
     private static final int HALF_GAP = 500;
     private static final int MINIMUM_OF_TWO_YEARS = 940;
     private static final int MINIMUM_OF_ONE_AND_THREE_YEARS = 950;
-    private static final String MISSING_AMOUNT_UNIT = ".*\\d (mila|mln).*";
+    private static final String MISSING_AMOUNT_UNIT = ".*\\d( mila| mln|K).*";
 
     private final UserMessages messages = LeaguePresenter.italianMessages();
     private final MoneyFormatter money = new MoneyFormatter(messages);
@@ -49,7 +49,7 @@ class NegotiationPresenterTest {
         NegotiationView view = presenter.viewOf(season, FIRST_PLAYER, PREFERRED_YEARS);
 
         assertThat(view.moodLine()).isEqualTo("Disponibile a trattare");
-        assertThat(view.requestLine()).isEqualTo("Chiede 1,0 mln l'anno");
+        assertThat(view.requestLine()).isEqualTo("Chiede 1.008K l'anno");
         assertThat(view.selectedYears()).isEqualTo(PREFERRED_YEARS);
         assertThat(view.offerEnabled()).isTrue();
         assertThat(view.reopenEnabled()).isFalse();
@@ -78,9 +78,9 @@ class NegotiationPresenterTest {
         NegotiationView view = presenter.viewOf(season, FIRST_PLAYER, PREFERRED_YEARS);
 
         assertThat(view.termOptions()).containsExactly(
-                new TermOptionView(1, "1 anno: 1,1 mln", false),
-                new TermOptionView(2, "2 anni: 1,0 mln", true),
-                new TermOptionView(3, "3 anni: 1,1 mln", false));
+                new TermOptionView(1, "1 anno: 1.104K", false),
+                new TermOptionView(2, "2 anni: 1.008K", true),
+                new TermOptionView(3, "3 anni: 1.104K", false));
     }
 
     @Test
@@ -93,7 +93,7 @@ class NegotiationPresenterTest {
         NegotiationView oneYear = presenter.viewOf(season, FIRST_PLAYER, 1);
 
         assertThat(threeYears.selectedYears()).isEqualTo(3);
-        assertThat(threeYears.requestLine()).isEqualTo("Chiede 1,1 mln l'anno");
+        assertThat(threeYears.requestLine()).isEqualTo("Chiede 1.104K l'anno");
         assertThat(threeYears.termOptions()).extracting(TermOptionView::selected)
                 .containsExactly(false, false, true);
         assertThat(oneYear.selectedYears()).isEqualTo(1);
@@ -139,11 +139,11 @@ class NegotiationPresenterTest {
         NegotiationView view = presenter.viewOf(season, FIRST_PLAYER, PREFERRED_YEARS);
 
         assertThat(view.offerOptions()).containsExactly(
-                new OfferOptionView("Accetta: 1,0 mln", 1008),
-                new OfferOptionView("Offri 958 mila (95%)", 958),
-                new OfferOptionView("Offri 907 mila (90%)", 907),
-                new OfferOptionView("Offri 806 mila (80%)", 806),
-                new OfferOptionView("Offri 706 mila (70%)", 706));
+                new OfferOptionView("Accetta: 1.008K", 1008),
+                new OfferOptionView("Offri 958K (95%)", 958),
+                new OfferOptionView("Offri 907K (90%)", 907),
+                new OfferOptionView("Offri 806K (80%)", 806),
+                new OfferOptionView("Offri 706K (70%)", 706));
     }
 
     @Test
@@ -153,11 +153,11 @@ class NegotiationPresenterTest {
 
         NegotiationView view = presenter.viewOf(season, FIRST_PLAYER, PREFERRED_YEARS);
 
-        assertThat(view.requestLine()).isEqualTo("Chiede 974 mila l'anno");
+        assertThat(view.requestLine()).isEqualTo("Chiede 974K l'anno");
         assertThat(view.offerOptions()).extracting(OfferOptionView::amountThousands)
                 .containsExactly(974, 925, 877, 779, 682);
-        assertThat(view.offerOptions().get(0).label()).isEqualTo("Accetta: 974 mila");
-        assertThat(view.offerOptions().get(1).label()).isEqualTo("Offri 925 mila (95%)");
+        assertThat(view.offerOptions().get(0).label()).isEqualTo("Accetta: 974K");
+        assertThat(view.offerOptions().get(1).label()).isEqualTo("Offri 925K (95%)");
     }
 
     @Test
@@ -168,10 +168,10 @@ class NegotiationPresenterTest {
         NegotiationView view = presenter.viewOf(season, FIRST_PLAYER, PREFERRED_YEARS);
 
         assertThat(view.offerOptions()).containsExactly(
-                new OfferOptionView("Accetta: 10 mila", 10),
-                new OfferOptionView("Offri 9 mila (90%)", 9),
-                new OfferOptionView("Offri 8 mila (80%)", 8),
-                new OfferOptionView("Offri 7 mila (70%)", 7));
+                new OfferOptionView("Accetta: 10K", 10),
+                new OfferOptionView("Offri 9K (90%)", 9),
+                new OfferOptionView("Offri 8K (80%)", 8),
+                new OfferOptionView("Offri 7K (70%)", 7));
     }
 
     @Test
@@ -207,8 +207,8 @@ class NegotiationPresenterTest {
     void theMinimumOfThePriceListIsNotInAnyTextNorAmountOfAnOpenTalk() {
         Season season = seasonWithExpiringFirstPlayer();
         register(season, openTalks(START_PATIENCE, 0, FULL_GAP, PREFERRED_YEARS));
-        List<String> minimumTexts = List.of(money.format(MINIMUM_OF_TWO_YEARS),
-                money.format(MINIMUM_OF_ONE_AND_THREE_YEARS));
+        List<String> minimumTexts = List.of(money.formatPlayerAmount(MINIMUM_OF_TWO_YEARS),
+                money.formatPlayerAmount(MINIMUM_OF_ONE_AND_THREE_YEARS));
 
         List<NegotiationView> views = List.of(
                 presenter.viewOf(season, FIRST_PLAYER, 1),
@@ -229,7 +229,7 @@ class NegotiationPresenterTest {
 
         NegotiationView view = presenter.viewOf(season, FIRST_PLAYER, PREFERRED_YEARS);
 
-        assertThat(view.requestLine()).isEqualTo("Chiede 1,2 mln l'anno");
+        assertThat(view.requestLine()).isEqualTo("Chiede 1.210K l'anno");
         assertThat(view.offerOptions().get(0).amountThousands()).isEqualTo(1210);
         assertThat(view.offerOptions()).extracting(OfferOptionView::amountThousands)
                 .doesNotContain(1128, 1140);
@@ -358,15 +358,15 @@ class NegotiationPresenterTest {
     }
 
     private void register(Season season, RenewalTalks talks) {
-        PlayerKey key = ContractSeasons.userKey(season, FIRST_PLAYER);
+        PlayerId id = ContractSeasons.userId(season, FIRST_PLAYER);
         SeasonNegotiations negotiations = season.negotiations();
-        TalksBook book = negotiations.talks().with(key, talks);
+        TalksBook book = negotiations.talks().with(id, talks);
         season.recordNegotiations(negotiations.withTalks(book));
     }
 
     private RenewalTalks registeredTalks(Season season) {
-        PlayerKey key = ContractSeasons.userKey(season, FIRST_PLAYER);
-        return season.negotiations().talks().talksOf(key).orElseThrow();
+        PlayerId id = ContractSeasons.userId(season, FIRST_PLAYER);
+        return season.negotiations().talks().talksOf(id).orElseThrow();
     }
 
     private RenewalTalks openTalks(int patience, int breaks, int remainingGap, int lastYears) {

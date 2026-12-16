@@ -29,7 +29,7 @@ class StandingsCalculatorTest {
     void withNoClosedRoundEveryTeamHasAZeroRow() {
         Season season = new Season(league(group()));
 
-        Standings standings = calculator.calculate(season, group());
+        Standings standings = calculator.calculate(season, groupOf(season));
 
         assertThat(standings.rows()).hasSize(4);
         assertThat(standings.rows()).extracting(StandingsRow::position).containsExactly(1, 2, 3, 4);
@@ -44,7 +44,7 @@ class StandingsCalculatorTest {
     void aWinIsWorthThreePointsADrawOneAndALossNone() {
         Season season = seasonWithRounds(List.of(round(1, 2, 0, 1, 1)));
 
-        Standings standings = calculator.calculate(season, group());
+        Standings standings = calculator.calculate(season, groupOf(season));
 
         StandingsRow winner = rowOf(standings, "a");
         assertThat(winner.position()).isEqualTo(1);
@@ -67,7 +67,7 @@ class StandingsCalculatorTest {
     void teamsAreOrderedByPointsFirst() {
         Season season = seasonWithRounds(List.of(round(1, 0, 1, 3, 3)));
 
-        Standings standings = calculator.calculate(season, group());
+        Standings standings = calculator.calculate(season, groupOf(season));
 
         List<String> names = namesInOrder(standings);
         assertThat(names.get(0)).isEqualTo("b");
@@ -79,7 +79,7 @@ class StandingsCalculatorTest {
     void teamsOnTheSamePointsAreOrderedByGoalDifference() {
         Season season = seasonWithRounds(List.of(round(1, 1, 0, 3, 0)));
 
-        Standings standings = calculator.calculate(season, group());
+        Standings standings = calculator.calculate(season, groupOf(season));
 
         assertThat(standings.rows()).extracting(StandingsRow::teamName).containsExactly("c", "a", "b", "d");
     }
@@ -88,7 +88,7 @@ class StandingsCalculatorTest {
     void teamsOnTheSamePointsAndGoalDifferenceAreOrderedByGoalsFor() {
         Season season = seasonWithRounds(List.of(round(1, 1, 0, 3, 2)));
 
-        Standings standings = calculator.calculate(season, group());
+        Standings standings = calculator.calculate(season, groupOf(season));
 
         assertThat(standings.rows()).extracting(StandingsRow::teamName).containsExactly("c", "a", "d", "b");
         assertThat(rowOf(standings, "a").goalDifference()).isEqualTo(rowOf(standings, "c").goalDifference());
@@ -104,10 +104,10 @@ class StandingsCalculatorTest {
         LeagueGroup reorderedTeams = groupWithTeamsInReverse();
         Season withReorderedTeams = new Season(league(reorderedTeams), List.of(firstRound));
 
-        List<String> expected = namesInOrder(calculator.calculate(inOrder, group()));
+        List<String> expected = namesInOrder(calculator.calculate(inOrder, groupOf(inOrder)));
 
-        assertThat(namesInOrder(calculator.calculate(reversed, group()))).isEqualTo(expected);
-        assertThat(namesInOrder(calculator.calculate(withReorderedTeams, reorderedTeams))).isEqualTo(expected);
+        assertThat(namesInOrder(calculator.calculate(reversed, groupOf(reversed)))).isEqualTo(expected);
+        assertThat(namesInOrder(calculator.calculate(withReorderedTeams, groupOf(withReorderedTeams)))).isEqualTo(expected);
     }
 
     @Test
@@ -115,17 +115,17 @@ class StandingsCalculatorTest {
         Season season = new Season(league(group()));
         Season sameSeed = new Season(league(group()));
 
-        List<String> first = namesInOrder(calculator.calculate(season, group()));
+        List<String> first = namesInOrder(calculator.calculate(season, groupOf(season)));
 
-        assertThat(namesInOrder(calculator.calculate(sameSeed, group()))).isEqualTo(first);
-        assertThat(namesInOrder(calculator.calculate(season, group()))).isEqualTo(first);
+        assertThat(namesInOrder(calculator.calculate(sameSeed, groupOf(sameSeed)))).isEqualTo(first);
+        assertThat(namesInOrder(calculator.calculate(season, groupOf(season)))).isEqualTo(first);
     }
 
     @Test
     void withNoClosedRoundTheOrderIsTheLotOfTheLeagueSeed() {
         Season season = new Season(league(group()));
 
-        List<String> ordered = namesInOrder(calculator.calculate(season, group()));
+        List<String> ordered = namesInOrder(calculator.calculate(season, groupOf(season)));
 
         List<String> expected = group().teams().stream()
                 .map(LeagueTeam::name)
@@ -160,6 +160,10 @@ class StandingsCalculatorTest {
         return standings.rows().stream()
                 .map(StandingsRow::teamName)
                 .toList();
+    }
+
+    private static LeagueGroup groupOf(Season season) {
+        return season.league().groups().get(0);
     }
 
     private LeagueGroup group() {

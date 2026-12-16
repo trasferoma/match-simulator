@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.league.economy;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -9,27 +10,27 @@ import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 public final class ContractBook {
 
     public static final ContractBook EMPTY = withoutEntries();
 
-    private final SortedMap<PlayerKey, PlayerContract> contracts;
+    private final SortedMap<PlayerId, PlayerContract> contracts;
 
-    private ContractBook(SortedMap<PlayerKey, PlayerContract> contracts) {
+    private ContractBook(SortedMap<PlayerId, PlayerContract> contracts) {
         this.contracts = Collections.unmodifiableSortedMap(contracts);
     }
 
     private static ContractBook withoutEntries() {
-        SortedMap<PlayerKey, PlayerContract> noEntries = new TreeMap<>();
+        SortedMap<PlayerId, PlayerContract> noEntries = new TreeMap<>();
         return new ContractBook(noEntries);
     }
 
-    public static ContractBook of(Map<PlayerKey, PlayerContract> entries) {
+    public static ContractBook of(Map<PlayerId, PlayerContract> entries) {
         Objects.requireNonNull(entries, "contract entries must not be null");
-        SortedMap<PlayerKey, PlayerContract> sorted = new TreeMap<>();
-        for (Map.Entry<PlayerKey, PlayerContract> entry : entries.entrySet()) {
+        SortedMap<PlayerId, PlayerContract> sorted = new TreeMap<>();
+        for (Map.Entry<PlayerId, PlayerContract> entry : entries.entrySet()) {
             Objects.requireNonNull(entry.getKey(), "contract entries must not contain a null key");
             Objects.requireNonNull(entry.getValue(), "contract entries must not contain a null value");
             sorted.put(entry.getKey(), entry.getValue());
@@ -37,67 +38,67 @@ public final class ContractBook {
         return new ContractBook(sorted);
     }
 
-    public Optional<PlayerContract> contractOf(PlayerKey key) {
-        Objects.requireNonNull(key, "player key must not be null");
-        PlayerContract contract = contracts.get(key);
+    public Optional<PlayerContract> contractOf(PlayerId id) {
+        Objects.requireNonNull(id, "player id must not be null");
+        PlayerContract contract = contracts.get(id);
         return Optional.ofNullable(contract);
     }
 
-    public ContractBook with(PlayerKey key, PlayerContract contract) {
-        Objects.requireNonNull(key, "player key must not be null");
+    public ContractBook with(PlayerId id, PlayerContract contract) {
+        Objects.requireNonNull(id, "player id must not be null");
         Objects.requireNonNull(contract, "player contract must not be null");
-        return replacing(key, contract);
+        return replacing(id, contract);
     }
 
-    public ContractBook without(PlayerKey key) {
-        Objects.requireNonNull(key, "player key must not be null");
-        SortedMap<PlayerKey, PlayerContract> updated = new TreeMap<>(contracts);
-        updated.remove(key);
+    public ContractBook without(PlayerId id) {
+        Objects.requireNonNull(id, "player id must not be null");
+        SortedMap<PlayerId, PlayerContract> updated = new TreeMap<>(contracts);
+        updated.remove(id);
         return new ContractBook(updated);
     }
 
-    public ContractBook withRenewal(PlayerKey key, AgreedRenewal renewal) {
-        Objects.requireNonNull(key, "player key must not be null");
-        PlayerContract current = contracts.get(key);
+    public ContractBook withRenewal(PlayerId id, AgreedRenewal renewal) {
+        Objects.requireNonNull(id, "player id must not be null");
+        PlayerContract current = contracts.get(id);
         if (current == null) {
-            throw new IllegalArgumentException("no contract to renew for " + key);
+            throw new IllegalArgumentException("no contract to renew for " + id);
         }
         PlayerContract renewed = current.withRenewal(renewal);
-        return replacing(key, renewed);
+        return replacing(id, renewed);
     }
 
-    public int payrollOf(String teamName) {
-        Objects.requireNonNull(teamName, "team name must not be null");
+    public int payrollOf(Collection<PlayerId> playerIds) {
+        Objects.requireNonNull(playerIds, "player ids must not be null");
         int payroll = 0;
-        for (Map.Entry<PlayerKey, PlayerContract> entry : contracts.entrySet()) {
-            if (entry.getKey().teamName().equals(teamName)) {
+        for (Map.Entry<PlayerId, PlayerContract> entry : contracts.entrySet()) {
+            if (playerIds.contains(entry.getKey())) {
                 payroll += entry.getValue().salaryThousands();
             }
         }
         return payroll;
     }
 
-    public List<PlayerKey> expiringWithoutRenewal(String teamName) {
-        Objects.requireNonNull(teamName, "team name must not be null");
-        List<PlayerKey> expiring = new ArrayList<>();
-        for (Map.Entry<PlayerKey, PlayerContract> entry : contracts.entrySet()) {
+    public List<PlayerId> expiringWithoutRenewal(Collection<PlayerId> playerIds) {
+        Objects.requireNonNull(playerIds, "player ids must not be null");
+        List<PlayerId> expiring = new ArrayList<>();
+        for (Map.Entry<PlayerId, PlayerContract> entry : contracts.entrySet()) {
             PlayerContract contract = entry.getValue();
-            boolean ofTeam = entry.getKey().teamName().equals(teamName);
+            boolean ofThePlayers = playerIds.contains(entry.getKey());
             boolean isOpen = contract.isExpiring() && !contract.hasRenewal();
-            if (ofTeam && isOpen) {
+            if (ofThePlayers && isOpen) {
                 expiring.add(entry.getKey());
             }
         }
         return expiring;
     }
 
-    public SortedMap<PlayerKey, PlayerContract> entries() {
+    public SortedMap<PlayerId, PlayerContract> entries() {
         return contracts;
     }
 
-    private ContractBook replacing(PlayerKey key, PlayerContract contract) {
-        SortedMap<PlayerKey, PlayerContract> updated = new TreeMap<>(contracts);
-        updated.put(key, contract);
+    private ContractBook replacing(PlayerId id, PlayerContract contract) {
+        SortedMap<PlayerId, PlayerContract> updated = new TreeMap<>(contracts);
+        updated.put(id, contract);
         return new ContractBook(updated);
     }
 

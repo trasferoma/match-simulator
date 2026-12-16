@@ -470,7 +470,7 @@ class LineupViewModelTest {
         val draft = NaturalLineups.draftFor(league.teamNamed(userTeam).squad())
         val starter = starterOf(draft, role)
         val absence = Absence(AbsenceCause.INJURED, ABSENCE_RETURN_ROUND)
-        val absences = Absences.none().with(userTeam, starter.name(), absence)
+        val absences = Absences.none().with(league.idOf(userTeam, starter.name()), absence)
         return Season(league, emptyList(), absences, draft)
     }
 
@@ -480,7 +480,7 @@ class LineupViewModelTest {
         val draft = NaturalLineups.draftFor(league.teamNamed(userTeam).squad())
         val reserve = reserveOf(draft)
         val absence = Absence(AbsenceCause.INJURED, ABSENCE_RETURN_ROUND)
-        val absences = Absences.none().with(userTeam, reserve.name(), absence)
+        val absences = Absences.none().with(league.idOf(userTeam, reserve.name()), absence)
         return Season(league, emptyList(), absences, draft)
     }
 
@@ -496,7 +496,7 @@ class LineupViewModelTest {
         val draft = NaturalLineups.draftFor(league.teamNamed(userTeam).squad())
         val starter = draft.letters().entries.first { entry -> entry.value != LineupLetter.RESERVE }.key
         val absence = Absence(AbsenceCause.INJURED, ABSENCE_RETURN_ROUND)
-        val absences = Absences.none().with(userTeam, starter.name(), absence)
+        val absences = Absences.none().with(league.idOf(userTeam, starter.name()), absence)
         return Season(league, emptyList(), absences, draft)
     }
 
@@ -522,7 +522,7 @@ class LineupViewModelTest {
         val userTeam = bundledLeague.groups().first().teamNames().first()
         val injured = bundledLeague.teamNamed(userTeam).squad().players()[index]
         val absence = Absence(AbsenceCause.INJURED, ABSENCE_RETURN_ROUND)
-        val absences = Absences.none().with(userTeam, injured.name(), absence)
+        val absences = Absences.none().with(bundledLeague.idOf(userTeam, injured.name()), absence)
         return seasonWithUser(absences)
     }
 

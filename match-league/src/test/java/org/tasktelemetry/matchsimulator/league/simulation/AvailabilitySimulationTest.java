@@ -30,6 +30,7 @@ import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.seed.MatchSeedDeriver;
@@ -67,7 +68,7 @@ class AvailabilitySimulationTest {
         League league = leagueOfSix();
         Fixture hitFixture = fixturesOfRound(league, 1).get(0);
         Fixture untouchedFixture = fixtureWithout(league, hitFixture);
-        Squad hitRoster = league.teamNamed(hitFixture.home()).squad();
+        LeagueTeam hitRoster = league.teamNamed(hitFixture.home());
         Absences heavyAbsences = absentUntilTheEnd(Absences.none(), hitRoster, 1, 5, 5, 3);
         Season withoutAbsences = new Season(league);
         Season withAbsences = new Season(league, List.of(), heavyAbsences);
@@ -85,7 +86,7 @@ class AvailabilitySimulationTest {
     void noUnavailablePlayerIsFieldedAndThePrimaveraFillTheMissingPlaces() {
         League league = leagueOfSix();
         Fixture fixture = fixturesOfRound(league, 1).get(0);
-        Squad roster = league.teamNamed(fixture.home()).squad();
+        LeagueTeam roster = league.teamNamed(fixture.home());
         Absences absences = absentUntilTheEnd(Absences.none(), roster, 1, 5, 4, 2);
         Season season = new Season(league, List.of(), absences);
 
@@ -109,23 +110,23 @@ class AvailabilitySimulationTest {
         League league = leagueOfSix();
         Absences absences = Absences.none();
         for (LeagueTeam team : league.groups().get(0).teams()) {
-            absences = absentUntilTheEnd(absences, team.squad(), 1, 3, 3, 2);
+            absences = absentUntilTheEnd(absences, team, 1, 3, 3, 2);
         }
         Season season = new Season(league, List.of(), absences);
-        List<String> rosterPlayerNames = rosterPlayerNamesOf(league);
+        List<PlayerId> rosterPlayerIds = rosterPlayerIdsOf(league);
 
         while (!season.isOver()) {
             simulator.simulateRound(season);
             assertThat(season.absences().entries())
-                    .extracting(Absences.Entry::playerName)
-                    .isSubsetOf(rosterPlayerNames);
+                    .extracting(Absences.Entry::playerId)
+                    .isSubsetOf(rosterPlayerIds);
         }
     }
 
     @Test
     void theOrderOfTheMatchesOfARoundDoesNotChangeTheirResults() {
         League league = leagueOfSix();
-        Squad roster = league.teamNamed(firstTeamName(league)).squad();
+        LeagueTeam roster = league.teamNamed(firstTeamName(league));
         Absences absences = absentUntilTheEnd(Absences.none(), roster, 1, 3, 3, 2);
         Season season = new Season(league, List.of(), absences);
         List<Fixture> fixtures = new ArrayList<>(fixturesOfRound(league, 1));
@@ -141,7 +142,7 @@ class AvailabilitySimulationTest {
     @Test
     void theSameLeagueWithTheSameAbsencesGivesTheSameSeason() {
         League league = leagueOfSix();
-        Squad roster = league.teamNamed(firstTeamName(league)).squad();
+        LeagueTeam roster = league.teamNamed(firstTeamName(league));
         Absences absences = absentUntilTheEnd(Absences.none(), roster, 1, 3, 3, 2);
         Season first = new Season(league, List.of(), absences);
         Season second = new Season(league, List.of(), absences);
@@ -167,12 +168,12 @@ class AvailabilitySimulationTest {
                 userFixture.home(), userFixture.away(), 1, 0, List.of(userIncident));
         List<TeamIncident> incidentsInCalendarOrder = incidentsOfRound(season, userFixture, userIncident);
         Absences expected = new AbsenceRecorder(AvailabilityProfile.defaults())
-                .record(Absences.none(), 1, incidentsInCalendarOrder);
+                .record(league, Absences.none(), 1, incidentsInCalendarOrder);
 
         simulator.playRound(season, userResult);
 
         assertThat(season.absences()).isEqualTo(expected);
-        assertThat(season.absences().of(userTeamName, sentOff.name()))
+        assertThat(season.absences().absenceOf(league.idOf(userTeamName, sentOff.name())))
                 .contains(new Absence(AbsenceCause.SUSPENDED, 4));
     }
 
@@ -234,7 +235,8 @@ class AvailabilitySimulationTest {
     }
 
     private static Absences absentUntilTheEnd(
-            Absences current, Squad roster, int goalkeepers, int defenders, int midfielders, int forwards) {
+            Absences current, LeagueTeam team, int goalkeepers, int defenders, int midfielders, int forwards) {
+        Squad roster = team.squad();
         List<Player> absent = new ArrayList<>();
         absent.addAll(firstOf(roster, Role.GOALKEEPER, goalkeepers));
         absent.addAll(firstOf(roster, Role.DEFENDER, defenders));
@@ -243,7 +245,7 @@ class AvailabilitySimulationTest {
         Absence absence = new Absence(AbsenceCause.INJURED, UNTIL_THE_END);
         Absences updated = current;
         for (Player player : absent) {
-            updated = updated.with(roster.name(), player.name(), absence);
+            updated = updated.with(team.idOf(player.name()), absence);
         }
         return updated;
     }
@@ -272,11 +274,10 @@ class AvailabilitySimulationTest {
                 .orElseThrow();
     }
 
-    private static List<String> rosterPlayerNamesOf(League league) {
+    private static List<PlayerId> rosterPlayerIdsOf(League league) {
         return league.groups().stream()
                 .flatMap(group -> group.teams().stream())
-                .flatMap(team -> team.squad().players().stream())
-                .map(Player::name)
+                .flatMap(team -> team.playerIds().stream())
                 .toList();
     }
 

@@ -7,7 +7,7 @@ import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.league.economy.DemandMotive;
 import org.tasktelemetry.matchsimulator.league.economy.DemandReason;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 public final class AttachmentRule {
 
@@ -24,8 +24,8 @@ public final class AttachmentRule {
         return new AttachmentRule(profile);
     }
 
-    public List<DemandMotive> motivesFor(AttachmentBook book, PlayerKey key) {
-        Optional<Attachment> found = attachmentOf(book, key);
+    public List<DemandMotive> motivesFor(AttachmentBook book, PlayerId id) {
+        Optional<Attachment> found = attachmentOf(book, id);
         if (found.isEmpty()) {
             return List.of();
         }
@@ -36,8 +36,8 @@ public final class AttachmentRule {
         return motives;
     }
 
-    public int totalPointsFor(AttachmentBook book, PlayerKey key) {
-        Optional<Attachment> found = attachmentOf(book, key);
+    public int totalPointsFor(AttachmentBook book, PlayerId id) {
+        Optional<Attachment> found = attachmentOf(book, id);
         if (found.isEmpty()) {
             return NO_POINTS;
         }
@@ -47,9 +47,9 @@ public final class AttachmentRule {
         return playingTimePoints + levelPoints;
     }
 
-    private Optional<Attachment> attachmentOf(AttachmentBook book, PlayerKey key) {
+    private Optional<Attachment> attachmentOf(AttachmentBook book, PlayerId id) {
         Objects.requireNonNull(book, "attachment book must not be null");
-        return book.attachmentOf(key);
+        return book.attachmentOf(id);
     }
 
     private void addPlayingTimeMotive(List<DemandMotive> motives, Attachment attachment) {

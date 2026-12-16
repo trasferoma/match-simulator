@@ -19,9 +19,9 @@ import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.presentation.StarScaleDeriver;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 public final class EconomySeasonMeasurer {
 
@@ -79,9 +79,9 @@ public final class EconomySeasonMeasurer {
         int openingBalance = openingBalanceOf(context, teamName);
         int closingBalance = closingBalanceOf(finished, teamName);
         int seriesIncome = seriesIncomeOf(finished, group);
-        int payroll = payrollOf(finished, teamName);
+        int payroll = payrollOf(finished, team);
         List<Player> players = team.squad().players();
-        int expiringCount = expiringCountOf(finished, teamName, players);
+        int expiringCount = expiringCountOf(finished, team, players);
         ClubTurnover turnover = turnoverOf(context, team);
         return new ClubSeasonFigures(context.seed(), finished.seasonNumber(), teamName, group, openingBalance,
                 closingBalance, seriesIncome, payroll, players.size(), expiringCount, turnover);
@@ -106,10 +106,10 @@ public final class EconomySeasonMeasurer {
         return account.balanceThousands();
     }
 
-    private int payrollOf(Season finished, String teamName) {
+    private int payrollOf(Season finished, LeagueTeam team) {
         LeagueEconomy economy = finished.economy();
         ContractBook contracts = economy.contracts();
-        return contracts.payrollOf(teamName);
+        return contracts.payrollOf(team.playerIds());
     }
 
     private int seriesIncomeOf(Season season, ClubGroup group) {
@@ -119,16 +119,16 @@ public final class EconomySeasonMeasurer {
         return clubs.seriesIncomeOf(group.seriesRank(), group.size());
     }
 
-    private int expiringCountOf(Season finished, String teamName, List<Player> players) {
+    private int expiringCountOf(Season finished, LeagueTeam team, List<Player> players) {
         LeagueEconomy economy = finished.economy();
         ContractBook contracts = economy.contracts();
         return (int) players.stream()
-                .filter(player -> isExpiring(contracts, teamName, player))
+                .filter(player -> isExpiring(contracts, team, player))
                 .count();
     }
 
-    private boolean isExpiring(ContractBook contracts, String teamName, Player player) {
-        PlayerContract contract = contractOf(contracts, teamName, player);
+    private boolean isExpiring(ContractBook contracts, LeagueTeam team, Player player) {
+        PlayerContract contract = contractOf(contracts, team, player);
         return contract.isExpiring();
     }
 
@@ -141,15 +141,15 @@ public final class EconomySeasonMeasurer {
         List<Swap> swaps = swapsOf(before, after);
         ContractBook previousContracts = context.finished().economy().contracts();
         ContractBook nextContracts = context.next().economy().contracts();
-        int expiredLeavers = countExpiredLeavers(swaps, previousContracts, teamName);
+        int expiredLeavers = countExpiredLeavers(swaps, previousContracts, team);
         int otherLeavers = swaps.size() - expiredLeavers;
-        List<Replacement> replacements = replacementsOf(teamName, swaps, previousContracts, nextContracts);
+        List<Replacement> replacements = replacementsOf(team, nextTeam, swaps, previousContracts, nextContracts);
         return new ClubTurnover(expiredLeavers, otherLeavers, replacements);
     }
 
-    private int countExpiredLeavers(List<Swap> swaps, ContractBook previousContracts, String teamName) {
+    private int countExpiredLeavers(List<Swap> swaps, ContractBook previousContracts, LeagueTeam team) {
         long expiredLeavers = swaps.stream()
-                .filter(swap -> isExpiring(previousContracts, teamName, swap.leaver()))
+                .filter(swap -> isExpiring(previousContracts, team, swap.leaver()))
                 .count();
         return (int) expiredLeavers;
     }
@@ -170,14 +170,14 @@ public final class EconomySeasonMeasurer {
         return swaps;
     }
 
-    private List<Replacement> replacementsOf(String teamName, List<Swap> swaps, ContractBook previousContracts,
-            ContractBook nextContracts) {
+    private List<Replacement> replacementsOf(LeagueTeam team, LeagueTeam nextTeam, List<Swap> swaps,
+            ContractBook previousContracts, ContractBook nextContracts) {
         List<Replacement> replacements = new ArrayList<>();
         for (Swap swap : swaps) {
             Player leaver = swap.leaver();
             Player successor = swap.successor();
-            PlayerContract leaverContract = contractOf(previousContracts, teamName, leaver);
-            PlayerContract successorContract = contractOf(nextContracts, teamName, successor);
+            PlayerContract leaverContract = contractOf(previousContracts, team, leaver);
+            PlayerContract successorContract = contractOf(nextContracts, nextTeam, successor);
             double leaverLevel = valuer.levelFractionOf(leaver);
             double successorLevel = valuer.levelFractionOf(successor);
             Replacement replacement = new Replacement(leaverContract.salaryThousands(),
@@ -187,10 +187,10 @@ public final class EconomySeasonMeasurer {
         return replacements;
     }
 
-    private PlayerContract contractOf(ContractBook contracts, String teamName, Player player) {
-        PlayerKey key = new PlayerKey(teamName, player.name());
-        return contracts.contractOf(key)
-                .orElseThrow(() -> new IllegalStateException("the economy has no contract for " + key));
+    private PlayerContract contractOf(ContractBook contracts, LeagueTeam team, Player player) {
+        PlayerId id = team.idOf(player.name());
+        return contracts.contractOf(id)
+                .orElseThrow(() -> new IllegalStateException("the economy has no contract for " + id));
     }
 
     private Map<String, Integer> seriesRanksOf(League league) {

@@ -16,8 +16,8 @@ import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalOutcome;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 public final class ContractPresenter {
@@ -75,8 +75,8 @@ public final class ContractPresenter {
         Objects.requireNonNull(season, "season must not be null");
         Objects.requireNonNull(player, "player must not be null");
         String teamName = season.league().userTeamName();
-        PlayerKey key = new PlayerKey(teamName, player.name());
-        return season.economy().contracts().contractOf(key);
+        Optional<PlayerId> id = season.league().findIdOf(teamName, player.name());
+        return id.flatMap(season.economy().contracts()::contractOf);
     }
 
     private ContractView describeContract(Season season, PlayerContract contract) {
@@ -98,7 +98,7 @@ public final class ContractPresenter {
     }
 
     private String describeContractLine(PlayerContract contract) {
-        String salary = moneyFormatter.format(contract.salaryThousands());
+        String salary = moneyFormatter.formatPlayerAmount(contract.salaryThousands());
         int years = contract.yearsLeft();
         if (years == ONE_YEAR) {
             return messages.text(LeagueText.CONTRACT_LINE_ONE_YEAR, salary);
@@ -121,7 +121,7 @@ public final class ContractPresenter {
     }
 
     private String describeAgreedRenewal(AgreedRenewal renewal) {
-        String salary = moneyFormatter.format(renewal.salaryThousands());
+        String salary = moneyFormatter.formatPlayerAmount(renewal.salaryThousands());
         int years = renewal.years();
         if (years == ONE_YEAR) {
             return messages.text(LeagueText.CONTRACT_RENEWED_LINE_ONE_YEAR, salary);

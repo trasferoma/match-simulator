@@ -18,8 +18,8 @@ import org.tasktelemetry.matchsimulator.league.economy.ClubSize;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
 import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter;
 import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter;
@@ -291,7 +291,7 @@ class EconomyBenchTest {
     void everyReplacementComparesTheContractOfTheLeaverWithTheContractOfItsSuccessorInTheSameClub() {
         long seed = 3L;
         League league = LeagueFactory.standard().create(SmallLeagueProfile.create(), seed);
-        Season season = FirstSeasonStarter.standard().start(league);
+        Season season = FirstSeasonStarter.standardWithoutMarket().start(league);
         EconomySeasonMeasurer measurer = EconomySeasonMeasurer.standard();
         Map<String, Integer> openingBalances = measurer.openingBalancesOf(season);
         LeagueSimulator.standard().simulateSeason(season);
@@ -369,8 +369,8 @@ class EconomyBenchTest {
     }
 
     private int salaryOf(Season season, String teamName, Player player) {
-        PlayerKey key = new PlayerKey(teamName, player.name());
-        return season.economy().contracts().contractOf(key).orElseThrow().salaryThousands();
+        PlayerId id = season.league().idOf(teamName, player.name());
+        return season.economy().contracts().contractOf(id).orElseThrow().salaryThousands();
     }
 
     private List<List<Integer>> salaryPairsOf(ClubTurnover turnover) {

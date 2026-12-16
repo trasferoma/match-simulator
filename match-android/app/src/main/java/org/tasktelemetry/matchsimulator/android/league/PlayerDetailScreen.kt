@@ -15,6 +15,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +40,8 @@ import org.tasktelemetry.matchsimulator.league.presentation.NegotiationView
 import org.tasktelemetry.matchsimulator.league.presentation.PastRatingsView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerSkillView
+import org.tasktelemetry.matchsimulator.league.presentation.SaleSectionView
+import org.tasktelemetry.matchsimulator.league.presentation.TransferSectionView
 
 private data class SkillColors(val text: Color, val bar: Color)
 
@@ -67,6 +73,8 @@ fun PlayerDetailScreen(player: PlayerDetailView, controls: LeagueControls, renew
         RetroBoard(modifier = boardModifier) {
             val scrollModifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
             Column(modifier = scrollModifier) {
+                TransferSection(player.transfer(), controls)
+                SaleSection(player.sale(), controls)
                 NegotiationSection(player.negotiation(), controls)
                 SkillGroup(player.keySkillsTitle(), player.keySkills(), keyColors)
                 SkillGroup(player.otherSkillsTitle(), player.otherSkills(), otherColors)
@@ -181,6 +189,81 @@ private fun ContractLines(contract: ContractView, renewalResponse: String) {
     DetailLine(contract.contractLine())
     DetailLine(contract.expiryLine())
     DetailLine(renewalResponse)
+}
+
+@Composable
+private fun TransferSection(transfer: TransferSectionView, controls: LeagueControls) {
+    if (transfer.priceLine().isBlank()) {
+        return
+    }
+    val spacing = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = spacing) {
+        DetailLine(transfer.priceLine())
+        DetailLine(transfer.sellerLine())
+        DetailLine(transfer.listedLine())
+        DetailLine(transfer.contractLine())
+        DetailLine(transfer.salaryNowLine())
+        DetailLine(transfer.totalLine())
+        StatusLine(transfer.refusalLine())
+        PurchaseTile(transfer, controls)
+    }
+}
+
+@Composable
+private fun PurchaseTile(transfer: TransferSectionView, controls: LeagueControls) {
+    if (!transfer.purchaseOffered()) {
+        return
+    }
+    var confirming by remember { mutableStateOf(false) }
+    if (!confirming) {
+        RetroTile(transfer.purchaseLabel(), { confirming = true }, Modifier.fillMaxWidth())
+        return
+    }
+    val confirmLabel = stringResource(R.string.league_lineup_confirm)
+    val cancelLabel = stringResource(R.string.league_cancel)
+    RetroTile(confirmLabel, controls::buyPlayer, Modifier.fillMaxWidth())
+    RetroTile(cancelLabel, { confirming = false }, Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun SaleSection(sale: SaleSectionView, controls: LeagueControls) {
+    if (!hasSaleToShow(sale)) {
+        return
+    }
+    val spacing = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = spacing) {
+        DetailLine(sale.listedLine())
+        StatusLine(sale.refusalLine())
+        SaleOffer(sale, controls)
+        WithdrawTile(sale, controls)
+    }
+}
+
+private fun hasSaleToShow(sale: SaleSectionView): Boolean =
+    sale.saleOffered() || sale.listed() || sale.refusalLine().isNotBlank()
+
+@Composable
+private fun SaleOffer(sale: SaleSectionView, controls: LeagueControls) {
+    if (!sale.saleOffered()) {
+        return
+    }
+    var choosing by remember(sale.listed()) { mutableStateOf(false) }
+    if (!choosing) {
+        val saleLabel = stringResource(R.string.league_sale_button)
+        RetroTile(saleLabel, { choosing = true }, Modifier.fillMaxWidth())
+        return
+    }
+    sale.options().forEach { option ->
+        RetroTile(option.label(), { controls.listPlayer(option.percent()) }, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun WithdrawTile(sale: SaleSectionView, controls: LeagueControls) {
+    if (!sale.listed() || sale.withdrawLabel().isBlank()) {
+        return
+    }
+    RetroTile(sale.withdrawLabel(), controls::withdrawPlayer, Modifier.fillMaxWidth())
 }
 
 @Composable

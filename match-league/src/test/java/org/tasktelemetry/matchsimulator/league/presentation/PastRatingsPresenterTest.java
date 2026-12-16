@@ -10,14 +10,14 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 
 class PastRatingsPresenterTest {
 
-    private static final String TEAM = "a1";
-    private static final String PLAYER = "a1 defender";
+    private static final PlayerId PLAYER = PlayerId.of(1);
+    private static final PlayerId OTHER_PLAYER = PlayerId.of(2);
     private static final int MINUTES_OF_A_MATCH = 90;
 
     private final PastRatingsPresenter presenter = new PastRatingsPresenter(LeaguePresenter.italianMessages());
@@ -28,7 +28,7 @@ class PastRatingsPresenterTest {
         SeasonRecord second = recordOf(2, PLAYER, performanceOf(3, 70));
         SeasonHistory history = SeasonHistory.of(List.of(first, second));
 
-        PastRatingsView view = presenter.viewOf(history, TEAM, PLAYER);
+        PastRatingsView view = presenter.viewOf(history, PLAYER);
 
         assertThat(view.title()).isEqualTo("Pagelle delle stagioni passate");
         assertThat(view.lines()).containsExactly(
@@ -39,28 +39,28 @@ class PastRatingsPresenterTest {
     @Test
     void aSeasonWithoutRatingsOfThePlayerHasNoLine() {
         SeasonRecord rated = recordOf(1, PLAYER, performanceOf(2, 62));
-        SeasonRecord otherPlayer = recordOf(2, "a1 forward", performanceOf(2, 80));
+        SeasonRecord otherPlayer = recordOf(2, OTHER_PLAYER, performanceOf(2, 80));
         SeasonRecord noRatings = new SeasonRecord(3, RatingLedger.EMPTY, Optional.empty());
         SeasonHistory history = SeasonHistory.of(List.of(rated, otherPlayer, noRatings));
 
-        PastRatingsView view = presenter.viewOf(history, TEAM, PLAYER);
+        PastRatingsView view = presenter.viewOf(history, PLAYER);
 
         assertThat(view.lines()).containsExactly("Stagione 1: pagella media 6,2 in 2 partite");
     }
 
     @Test
-    void aPlayerOfAnotherTeamWithTheSameNameIsNotListed() {
-        SeasonRecord otherTeam = recordOfTeam(1, "a2", PLAYER, performanceOf(2, 62));
+    void anotherPlayerIsNotListed() {
+        SeasonRecord otherTeam = recordOf(1, OTHER_PLAYER, performanceOf(2, 62));
         SeasonHistory history = SeasonHistory.of(List.of(otherTeam));
 
-        PastRatingsView view = presenter.viewOf(history, TEAM, PLAYER);
+        PastRatingsView view = presenter.viewOf(history, PLAYER);
 
         assertThat(view).isEqualTo(PastRatingsView.none());
     }
 
     @Test
     void withoutAnyLineTheViewIsNoneWithEmptyTitleAndLines() {
-        PastRatingsView fromEmptyHistory = presenter.viewOf(SeasonHistory.empty(), TEAM, PLAYER);
+        PastRatingsView fromEmptyHistory = presenter.viewOf(SeasonHistory.empty(), PLAYER);
 
         assertThat(fromEmptyHistory).isEqualTo(PastRatingsView.none());
         assertThat(fromEmptyHistory.title()).isEmpty();
@@ -73,14 +73,9 @@ class PastRatingsPresenterTest {
         return new SeasonPerformance(matches, minutes, ratingMinutesSum);
     }
 
-    private static SeasonRecord recordOf(int seasonNumber, String playerName, SeasonPerformance performance) {
-        return recordOfTeam(seasonNumber, TEAM, playerName, performance);
-    }
-
-    private static SeasonRecord recordOfTeam(int seasonNumber, String teamName, String playerName,
-            SeasonPerformance performance) {
-        Map<PlayerKey, SeasonPerformance> entries = new LinkedHashMap<>();
-        entries.put(new PlayerKey(teamName, playerName), performance);
+    private static SeasonRecord recordOf(int seasonNumber, PlayerId player, SeasonPerformance performance) {
+        Map<PlayerId, SeasonPerformance> entries = new LinkedHashMap<>();
+        entries.put(player, performance);
         RatingLedger ratings = RatingLedger.of(entries);
         return new SeasonRecord(seasonNumber, ratings, Optional.empty());
     }

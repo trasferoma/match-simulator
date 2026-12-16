@@ -66,6 +66,18 @@ interface LeagueControls : LineupControls {
 
     fun openFinances()
 
+    fun openMarket()
+
+    fun filterMarket(bandLabelIndex: Int, roleLabelIndex: Int)
+
+    fun openMarketPlayer(playerId: Int)
+
+    fun buyPlayer()
+
+    fun listPlayer(percent: Int)
+
+    fun withdrawPlayer()
+
     fun selectTerm(years: Int)
 
     fun offerRenewal(years: Int, amountThousands: Int)

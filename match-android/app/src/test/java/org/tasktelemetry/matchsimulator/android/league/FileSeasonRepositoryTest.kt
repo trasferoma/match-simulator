@@ -21,11 +21,14 @@ import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector
 import org.tasktelemetry.matchsimulator.league.model.Cup
 import org.tasktelemetry.matchsimulator.league.model.MatchResult
 import org.tasktelemetry.matchsimulator.league.model.Season
+import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger
 import org.tasktelemetry.matchsimulator.league.save.InvalidSaveFileException
 import org.tasktelemetry.matchsimulator.league.save.SaveFileProblem
 import org.tasktelemetry.matchsimulator.league.save.SeasonWriter
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
+import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter
+import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter
 
 private const val ABSENCE_ROUNDS = 2
 private const val SECOND_SEASON = 2
@@ -190,17 +193,39 @@ class FileSeasonRepositoryTest {
     }
 
     @Test
-    fun aSeasonWithTheEconomyIsSavedInFormatNineAndReadsBackWithContractsAndAccounts() {
+    fun aSeasonWithTheEconomyIsSavedInFormatElevenAndReadsBackWithContractsAndAccounts() {
         val repository = FileSeasonRepository(saveDirectory)
         val season = seasonWithEconomyInProgress()
 
         repository.save(season)
         val loaded = repository.load()
 
-        assertThat(saveFile.readText()).contains("\"formatVersion\":9")
+        assertThat(saveFile.readText()).contains("\"formatVersion\":11")
         assertThat(loaded.economy().isOpen).isTrue()
         assertThat(loaded.economy()).isEqualTo(season.economy())
         assertThat(bytesOf(loaded)).isEqualTo(bytesOf(season))
+    }
+
+    @Test
+    fun aSeasonWithTheMarketReadsBackEqualAndEveryFreeAgentSheetIsTheSameWithThePastRatings() {
+        val repository = FileSeasonRepository(saveDirectory)
+        val season = secondSeasonWithTheMarket()
+        val presenter = LeaguePresenter.italian()
+        val freeAgentsBefore = season.market().freeAgents()
+        val sheetsBefore = freeAgentsBefore.map { agent -> presenter.marketPlayerDetail(season, agent.id()) }
+
+        repository.save(season)
+        val loaded = repository.load()
+
+        val freeAgentsAfter = loaded.market().freeAgents()
+        val sheetsAfter = freeAgentsAfter.map { agent -> presenter.marketPlayerDetail(loaded, agent.id()) }
+        assertThat(saveFile.readText()).contains("\"market\"")
+        assertThat(sheetsBefore).isNotEmpty()
+        assertThat(freeAgentsAfter).isEqualTo(freeAgentsBefore)
+        assertThat(sheetsAfter).isEqualTo(sheetsBefore)
+        repository.save(loaded)
+        val reloaded = repository.load()
+        assertThat(bytesOf(reloaded)).isEqualTo(bytesOf(loaded))
     }
 
     @Test
@@ -232,7 +257,7 @@ class FileSeasonRepositoryTest {
     @Test
     fun anUnknownFormatVersionIsRefusedAndLeftIdentical() {
         val saved = savedText()
-        val content = saved.replace("\"formatVersion\":9", "\"formatVersion\":10").toByteArray()
+        val content = saved.replace("\"formatVersion\":11", "\"formatVersion\":12").toByteArray()
 
         val problem = problemOfLoadingTheFileWith(content)
 
@@ -301,7 +326,7 @@ class FileSeasonRepositoryTest {
         val squad = league.teamNamed(league.userTeamName()).squad()
         val absentPlayer = squad.players().last()
         val absence = Absence(AbsenceCause.INJURED, closed.nextRound() + ABSENCE_ROUNDS)
-        val absences = Absences.none().with(squad.name(), absentPlayer.name(), absence)
+        val absences = Absences.none().with(league.idOf(squad.name(), absentPlayer.name()), absence)
         val draft = NaturalLineups.draftFor(squad)
         return Season(league, closed.closedResults(), absences, draft)
     }
@@ -336,6 +361,14 @@ class FileSeasonRepositoryTest {
         val history = SeasonHistory.of(listOf(record))
         season.recordHistory(history)
         return season
+    }
+
+    private fun secondSeasonWithTheMarket(): Season {
+        val league = LeagueFactory.standard().bundled()
+        val userTeam = league.groups().first().teamNames().first()
+        val first = FirstSeasonStarter.standard().start(league.withUserTeam(userTeam))
+        LeagueSimulator.standard().simulateSeason(first)
+        return NextSeasonStarter.standard().startNextSeason(first)
     }
 
     private fun seasonWithOneClosedRound(): Season {

@@ -30,6 +30,7 @@ import org.tasktelemetry.matchsimulator.league.generation.PrimaveraProfile;
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk;
 import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
 import org.tasktelemetry.matchsimulator.league.lineup.NextMatchLineupOpener;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.seed.MatchSeedDeriver;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -197,7 +198,8 @@ public final class LineupPresenter {
 
     String absenceLine(Season season, String teamName, Player player) {
         int round = season.nextRound();
-        Optional<Absence> absence = season.absences().of(teamName, player.name());
+        Optional<PlayerId> id = season.league().findIdOf(teamName, player.name());
+        Optional<Absence> absence = id.flatMap(season.absences()::absenceOf);
         return absence
                 .filter(registered -> registered.isAbsentAt(round))
                 .map(registered -> describeAbsenceAt(registered, round))
@@ -205,7 +207,8 @@ public final class LineupPresenter {
     }
 
     private String describeAbsence(Season season, String teamName, Player player) {
-        Absence absence = season.absences().of(teamName, player.name())
+        PlayerId id = season.league().idOf(teamName, player.name());
+        Absence absence = season.absences().absenceOf(id)
                 .orElseThrow(() -> new IllegalStateException(
                         "the unavailable player " + player.name() + " has no registered absence"));
         int round = season.nextRound();

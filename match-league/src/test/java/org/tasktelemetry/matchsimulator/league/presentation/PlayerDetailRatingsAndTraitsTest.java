@@ -14,6 +14,7 @@ import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.TestLedgers;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
@@ -32,6 +33,7 @@ import org.tasktelemetry.matchsimulator.summary.PlayerRating;
 
 class PlayerDetailRatingsAndTraitsTest {
 
+    private static final League USER_LEAGUE = userLeague();
     private static final int GOALKEEPER_INDEX = 0;
     private static final int DEFENDER_INDEX = 1;
     private static final int MIDFIELDER_INDEX = 2;
@@ -50,7 +52,7 @@ class PlayerDetailRatingsAndTraitsTest {
 
     @Test
     void aPlayerWithOneMatchHasTheSingularLine() {
-        RatingLedger ledger = RatingLedger.EMPTY.withMatch(matchOf("a1 defender", Role.DEFENDER, 90, 64));
+        RatingLedger ledger = TestLedgers.ratingsOfMatch(USER_LEAGUE, matchOf("a1 defender", Role.DEFENDER, 90, 64));
 
         PlayerDetailView view = presenter.playerDetail(seasonWith(ledger), DEFENDER_INDEX);
 
@@ -59,10 +61,10 @@ class PlayerDetailRatingsAndTraitsTest {
 
     @Test
     void aPlayerWithManyMatchesHasTheAverageWeightedOnMinutes() {
-        RatingLedger ledger = RatingLedger.EMPTY
-                .withMatch(matchOf("a1 defender", Role.DEFENDER, 90, 60))
-                .withMatch(matchOf("a1 defender", Role.DEFENDER, 90, 70))
-                .withMatch(matchOf("a1 defender", Role.DEFENDER, 90, 80));
+        RatingLedger first = TestLedgers.ratingsOfMatch(USER_LEAGUE, matchOf("a1 defender", Role.DEFENDER, 90, 60));
+        RatingLedger second = TestLedgers.withMatch(USER_LEAGUE, first, matchOf("a1 defender", Role.DEFENDER, 90, 70));
+        RatingLedger ledger = TestLedgers.withMatch(USER_LEAGUE, second,
+                matchOf("a1 defender", Role.DEFENDER, 90, 80));
 
         PlayerDetailView view = presenter.playerDetail(seasonWith(ledger), DEFENDER_INDEX);
 
@@ -71,7 +73,7 @@ class PlayerDetailRatingsAndTraitsTest {
 
     @Test
     void theRatingLineOfAPlayerIgnoresTheRatingsOfOtherPlayers() {
-        RatingLedger ledger = RatingLedger.EMPTY.withMatch(matchOf("a1 defender", Role.DEFENDER, 90, 64));
+        RatingLedger ledger = TestLedgers.ratingsOfMatch(USER_LEAGUE, matchOf("a1 defender", Role.DEFENDER, 90, 64));
 
         PlayerDetailView view = presenter.playerDetail(seasonWith(ledger), FORWARD_INDEX);
 
@@ -81,9 +83,9 @@ class PlayerDetailRatingsAndTraitsTest {
     @Test
     void theRatingOfAPlayerOfAnotherTeamWithTheSameNameIsNotShown() {
         PlayerRating otherTeam = new PlayerRating("a2", "a1 defender", Role.DEFENDER, 90, 64);
-        RatingLedger ledger = RatingLedger.EMPTY.withMatch(new MatchRatings(List.of(otherTeam), List.of()));
-
         League league = leagueWhereTheSecondTeamHasAPlayerNamedLikeTheFirstTeamDefender();
+        MatchRatings match = new MatchRatings(List.of(otherTeam), List.of());
+        RatingLedger ledger = TestLedgers.ratingsOfMatch(league, match);
         Season season = new Season(league, List.of(), Absences.none(), Cup.none(), 1, ledger);
 
         PlayerDetailView view = presenter.playerDetail(season, DEFENDER_INDEX);
@@ -153,7 +155,7 @@ class PlayerDetailRatingsAndTraitsTest {
     }
 
     private Season seasonWith(RatingLedger ledger) {
-        return new Season(userLeague(), List.of(), Absences.none(), Cup.none(), 1, ledger);
+        return new Season(USER_LEAGUE, List.of(), Absences.none(), Cup.none(), 1, ledger);
     }
 
     private static MatchRatings matchOf(String playerName, Role role, int minutes, int tenths) {

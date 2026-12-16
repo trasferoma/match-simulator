@@ -8,8 +8,9 @@ import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
+import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.seed.SeedMixer;
 
 public final class NextSeasonEconomyBuilder {
@@ -31,50 +32,92 @@ public final class NextSeasonEconomyBuilder {
         return new NextSeasonEconomyBuilder(profile.clubs(), contractGenerator);
     }
 
-    public LeagueEconomy build(Season finished, LeagueEconomy economyWithRenewals,
+    public LeagueEconomy build(Season finished, LeagueEconomy economyWithRenewals, League next,
+            Map<String, RosterEvolution> rosters, Map<String, Integer> nextSeriesRankByTeam, long seed) {
+        LeagueEconomy beforeSalaries = buildBeforeSalaries(finished, economyWithRenewals, next, rosters,
+                nextSeriesRankByTeam, seed);
+        return paySalaries(beforeSalaries, next);
+    }
+
+    public LeagueEconomy buildBeforeSalaries(Season finished, LeagueEconomy economyWithRenewals, League next,
             Map<String, RosterEvolution> rosters, Map<String, Integer> nextSeriesRankByTeam, long seed) {
         Objects.requireNonNull(finished, "finished season must not be null");
         Objects.requireNonNull(economyWithRenewals, "economy with renewals must not be null");
+        Objects.requireNonNull(next, "next league must not be null");
         Objects.requireNonNull(rosters, "rosters must not be null");
         Objects.requireNonNull(nextSeriesRankByTeam, "next series rank by team must not be null");
         if (!economyWithRenewals.isOpen()) {
             return LeagueEconomy.none();
         }
         long contractSeed = contractSeedOf(seed);
-        ContractBook contracts = nextContractsOf(economyWithRenewals.contracts(), rosters, contractSeed);
-        String userTeamName = finished.league().userTeamName();
-        Map<String, ClubAccount> accounts = nextAccountsOf(economyWithRenewals, rosters, nextSeriesRankByTeam,
-                contracts, userTeamName);
+        ContractBook contracts = nextContractsOf(economyWithRenewals.contracts(), next, rosters, contractSeed);
+        Map<String, ClubAccount> accounts = accountsWithTheShare(economyWithRenewals, rosters,
+                nextSeriesRankByTeam);
         return LeagueEconomy.of(contracts, accounts);
     }
 
-    private ContractBook nextContractsOf(ContractBook previous, Map<String, RosterEvolution> rosters,
+    public LeagueEconomy paySalaries(LeagueEconomy economy, League league) {
+        Objects.requireNonNull(economy, "economy must not be null");
+        Objects.requireNonNull(league, "league must not be null");
+        if (!economy.isOpen()) {
+            return LeagueEconomy.none();
+        }
+        String userTeamName = league.userTeamName();
+        Map<String, ClubAccount> accounts = new LinkedHashMap<>();
+        for (String teamName : economy.accounts().keySet()) {
+            List<PlayerId> playerIds = league.teamNamed(teamName).playerIds();
+            int payroll = economy.contracts().payrollOf(playerIds);
+            ClubAccount current = economy.account(teamName);
+            ClubAccount paid = posted(current, MovementCause.SALARIES, -payroll);
+            ClubAccount account = loggedOnlyForUser(paid, teamName, userTeamName);
+            accounts.put(teamName, account);
+        }
+        return LeagueEconomy.of(economy.contracts(), accounts);
+    }
+
+    public LeagueEconomy withContractsOfTheNewcomers(LeagueEconomy economy, League league, String teamName,
+            List<Player> newcomers, long seed) {
+        Objects.requireNonNull(economy, "economy must not be null");
+        Objects.requireNonNull(league, "league must not be null");
+        Objects.requireNonNull(teamName, "team name must not be null");
+        Objects.requireNonNull(newcomers, "newcomers must not be null");
+        long contractSeed = contractSeedOf(seed);
+        ContractBook contracts = economy.contracts();
+        for (Player newcomer : newcomers) {
+            PlayerId id = league.idOf(teamName, newcomer.name());
+            PlayerContract contract = contractGenerator.contractOf(newcomer, teamName, contractSeed);
+            contracts = contracts.with(id, contract);
+        }
+        return economy.withContracts(contracts);
+    }
+
+    private ContractBook nextContractsOf(ContractBook previous, League next, Map<String, RosterEvolution> rosters,
             long contractSeed) {
-        Map<PlayerKey, PlayerContract> contracts = new LinkedHashMap<>();
+        Map<PlayerId, PlayerContract> contracts = new LinkedHashMap<>();
         for (RosterEvolution roster : rosters.values()) {
-            addContractsOf(roster, previous, contractSeed, contracts);
+            addContractsOf(roster, previous, next, contractSeed, contracts);
         }
         return ContractBook.of(contracts);
     }
 
-    private void addContractsOf(RosterEvolution roster, ContractBook previous, long contractSeed,
-            Map<PlayerKey, PlayerContract> contracts) {
+    private void addContractsOf(RosterEvolution roster, ContractBook previous, League next, long contractSeed,
+            Map<PlayerId, PlayerContract> contracts) {
         String teamName = roster.teamName();
         for (Player player : roster.squad().players()) {
-            PlayerKey key = new PlayerKey(teamName, player.name());
-            PlayerContract contract = contractOfSquadMember(player, key, roster, previous, contractSeed);
-            contracts.put(key, contract);
+            PlayerId id = next.idOf(teamName, player.name());
+            PlayerContract contract = contractOfSquadMember(player, id, roster, previous, contractSeed);
+            contracts.put(id, contract);
         }
     }
 
-    private PlayerContract contractOfSquadMember(Player player, PlayerKey key, RosterEvolution roster,
+    private PlayerContract contractOfSquadMember(Player player, PlayerId id, RosterEvolution roster,
             ContractBook previous, long contractSeed) {
         if (isNewcomer(player, roster)) {
             return contractGenerator.contractOf(player, roster.teamName(), contractSeed);
         }
-        PlayerContract previousContract = previous.contractOf(key)
-                .orElseThrow(() -> new IllegalStateException("the economy has no contract for " + key));
-        return carriedOver(previousContract, key);
+        PlayerContract previousContract = previous.contractOf(id)
+                .orElseThrow(() -> new IllegalStateException("the economy has no contract for " + id));
+        return carriedOver(previousContract, id);
     }
 
     private boolean isNewcomer(Player player, RosterEvolution roster) {
@@ -83,13 +126,13 @@ public final class NextSeasonEconomyBuilder {
                 .anyMatch(newcomer -> newcomer.name().equals(player.name()));
     }
 
-    private PlayerContract carriedOver(PlayerContract contract, PlayerKey key) {
+    private PlayerContract carriedOver(PlayerContract contract, PlayerId id) {
         Optional<AgreedRenewal> renewal = contract.renewal();
         if (renewal.isPresent()) {
             return contractOf(renewal.get());
         }
         if (contract.isExpiring()) {
-            throw new IllegalStateException("the contract of " + key + " expires without a renewal,"
+            throw new IllegalStateException("the contract of " + id + " expires without a renewal,"
                     + " so the player must leave the roster");
         }
         int remainingYears = contract.yearsLeft() - 1;
@@ -100,24 +143,17 @@ public final class NextSeasonEconomyBuilder {
         return new PlayerContract(renewal.salaryThousands(), renewal.years());
     }
 
-    private Map<String, ClubAccount> nextAccountsOf(LeagueEconomy previous, Map<String, RosterEvolution> rosters,
-            Map<String, Integer> nextSeriesRankByTeam, ContractBook contracts, String userTeamName) {
+    private Map<String, ClubAccount> accountsWithTheShare(LeagueEconomy previous,
+            Map<String, RosterEvolution> rosters, Map<String, Integer> nextSeriesRankByTeam) {
         Map<String, ClubAccount> accounts = new LinkedHashMap<>();
         for (String teamName : rosters.keySet()) {
             int seriesRank = seriesRankOf(teamName, nextSeriesRankByTeam);
-            int payroll = contracts.payrollOf(teamName);
             ClubAccount previousAccount = previous.account(teamName);
-            ClubAccount settled = settledAccount(previousAccount, seriesRank, payroll);
-            ClubAccount account = loggedOnlyForUser(settled, teamName, userTeamName);
-            accounts.put(teamName, account);
+            int seriesIncome = clubs.seriesIncomeOf(seriesRank, previousAccount.size());
+            ClubAccount credited = posted(previousAccount, MovementCause.SERIES_SHARE, seriesIncome);
+            accounts.put(teamName, credited);
         }
         return accounts;
-    }
-
-    private ClubAccount settledAccount(ClubAccount previous, int seriesRank, int payroll) {
-        int seriesIncome = clubs.seriesIncomeOf(seriesRank, previous.size());
-        ClubAccount credited = posted(previous, MovementCause.SERIES_SHARE, seriesIncome);
-        return posted(credited, MovementCause.SALARIES, -payroll);
     }
 
     private ClubAccount posted(ClubAccount account, MovementCause cause, int amount) {

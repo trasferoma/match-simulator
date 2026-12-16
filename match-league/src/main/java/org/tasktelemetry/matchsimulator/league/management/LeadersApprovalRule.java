@@ -12,6 +12,7 @@ import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 public final class LeadersApprovalRule {
@@ -32,7 +33,7 @@ public final class LeadersApprovalRule {
         LeagueGroup userGroup = groupOfTheUserTeam(league, userTeam);
         Optional<GroupPodium> podium = findPodiumOf(userGroup, podiums);
         return podium
-                .map(groupPodium -> changesOf(groupPodium, userTeam))
+                .map(groupPodium -> changesOf(groupPodium, league, userTeam))
                 .orElse(NO_CHANGES);
     }
 
@@ -40,22 +41,22 @@ public final class LeadersApprovalRule {
         return podiums.podiumOf(group.division(), group.index());
     }
 
-    private List<ApprovalChange> changesOf(GroupPodium podium, String userTeam) {
-        Stream<ApprovalChange> scorerChanges = changesOfScorers(podium, userTeam);
-        Stream<ApprovalChange> goalkeeperChanges = changesOfGoalkeepers(podium, userTeam);
+    private List<ApprovalChange> changesOf(GroupPodium podium, League league, String userTeam) {
+        Stream<ApprovalChange> scorerChanges = changesOfScorers(podium, league, userTeam);
+        Stream<ApprovalChange> goalkeeperChanges = changesOfGoalkeepers(podium, league, userTeam);
         return Stream.concat(scorerChanges, goalkeeperChanges).toList();
     }
 
-    private Stream<ApprovalChange> changesOfScorers(GroupPodium podium, String userTeam) {
+    private Stream<ApprovalChange> changesOfScorers(GroupPodium podium, League league, String userTeam) {
         return podium.scorers().stream()
-                .filter(row -> isOfTheTeam(row.player(), userTeam))
+                .filter(row -> isOfTheTeam(league, row.playerId(), userTeam))
                 .map(this::changeOfScorer)
                 .flatMap(Optional::stream);
     }
 
-    private Stream<ApprovalChange> changesOfGoalkeepers(GroupPodium podium, String userTeam) {
+    private Stream<ApprovalChange> changesOfGoalkeepers(GroupPodium podium, League league, String userTeam) {
         return podium.goalkeepers().stream()
-                .filter(row -> isOfTheTeam(row.player(), userTeam))
+                .filter(row -> isOfTheTeam(league, row.playerId(), userTeam))
                 .map(this::changeOfGoalkeeper)
                 .flatMap(Optional::stream);
     }
@@ -100,8 +101,9 @@ public final class LeadersApprovalRule {
                 .orElseThrow(() -> new IllegalArgumentException("unknown team: " + userTeam));
     }
 
-    private boolean isOfTheTeam(PlayerKey player, String team) {
-        return player.teamName().equals(team);
+    private boolean isOfTheTeam(League league, PlayerId playerId, String team) {
+        Optional<String> currentTeam = league.teamNameOf(playerId);
+        return currentTeam.isPresent() && currentTeam.get().equals(team);
     }
 
     private boolean isWinner(int position) {

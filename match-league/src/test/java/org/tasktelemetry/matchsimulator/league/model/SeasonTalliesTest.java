@@ -7,9 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.TestLedgers;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
@@ -21,8 +21,9 @@ class SeasonTalliesTest {
     private static final String A1_FORWARD = "a1 forward";
     private static final String A2_GOALKEEPER = "a2 goalkeeper";
     private static final String YOUTH_PLAYER = "Primavera Esposito";
-    private static final PlayerKey A1_FORWARD_KEY = new PlayerKey("a1", A1_FORWARD);
-    private static final PlayerKey A2_GOALKEEPER_KEY = new PlayerKey("a2", A2_GOALKEEPER);
+    private static final League LEAGUE = leagueOfTwoGroups();
+    private static final PlayerId A1_FORWARD_ID = LEAGUE.idOf("a1", A1_FORWARD);
+    private static final PlayerId A2_GOALKEEPER_ID = LEAGUE.idOf("a2", A2_GOALKEEPER);
 
     @Test
     void theTalliesOfAllTheMatchesOfTheRoundEnterTheLedger() {
@@ -37,8 +38,8 @@ class SeasonTalliesTest {
 
         season.closeRound(resultsOfRound(league, 1), Absences.none(), List.of(), List.of(first, second));
 
-        assertThat(season.tallies().tallyOf(A1_FORWARD_KEY)).contains(new SeasonTally(2, 135, 3, 0, 0));
-        assertThat(season.tallies().tallyOf(A2_GOALKEEPER_KEY)).contains(new SeasonTally(1, 90, 0, 90, 2));
+        assertThat(season.tallies().tallyOf(A1_FORWARD_ID)).contains(new SeasonTally(2, 135, 3, 0, 0));
+        assertThat(season.tallies().tallyOf(A2_GOALKEEPER_ID)).contains(new SeasonTally(1, 90, 0, 90, 2));
     }
 
     @Test
@@ -52,7 +53,7 @@ class SeasonTalliesTest {
         season.closeRound(resultsOfRound(league, 1), Absences.none(), List.of(), List.of(match));
 
         assertThat(season.closedRoundCount()).isEqualTo(1);
-        assertThat(season.tallies().entries()).containsOnlyKeys(A1_FORWARD_KEY);
+        assertThat(season.tallies().entries()).containsOnlyKeys(A1_FORWARD_ID);
     }
 
     @Test
@@ -78,7 +79,7 @@ class SeasonTalliesTest {
     void theClosuresWithoutTalliesLeaveTheLedgerAsItIs() {
         League league = league();
         Season season = new Season(league);
-        TallyLedger recorded = TallyLedger.EMPTY.withMatch(
+        TallyLedger recorded = TestLedgers.talliesOfMatch(league(),
                 new MatchTallies(List.of(tally("a1", A1_FORWARD, 90, 1, 0, 0)), List.of()));
         season.recordTallies(recorded);
 
@@ -107,7 +108,7 @@ class SeasonTalliesTest {
     @Test
     void recordTalliesReplacesTheLedgerEvenBeforeTheFirstRound() {
         Season season = new Season(league());
-        TallyLedger ledger = TallyLedger.EMPTY.withMatch(
+        TallyLedger ledger = TestLedgers.talliesOfMatch(league(),
                 new MatchTallies(List.of(tally("a1", A1_FORWARD, 90, 1, 0, 0)), List.of()));
 
         season.recordTallies(ledger);
@@ -116,26 +117,14 @@ class SeasonTalliesTest {
     }
 
     @Test
-    void recordTalliesRejectsATeamThatIsNotInTheLeague() {
+    void recordTalliesRejectsAnIdOutsideTheRosters() {
         Season season = new Season(league());
-        TallyLedger ledger = TallyLedger.EMPTY.withMatch(
-                new MatchTallies(List.of(tally("zz", "zz forward", 90, 1, 0, 0)), List.of()));
+        PlayerId outsider = PlayerId.of(league().nextPlayerId() + 1);
+        TallyLedger ledger = TallyLedger.EMPTY.withTally(outsider, new SeasonTally(1, 20, 0, 0, 0));
 
         assertThatThrownBy(() -> season.recordTallies(ledger))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("ledger names an unknown team: zz");
-        assertThat(season.tallies()).isEqualTo(TallyLedger.EMPTY);
-    }
-
-    @Test
-    void recordTalliesRejectsAPlayerOutsideTheRoster() {
-        Season season = new Season(league());
-        TallyLedger ledger = TallyLedger.EMPTY.withMatch(
-                new MatchTallies(List.of(tally("a1", YOUTH_PLAYER, 20, 0, 0, 0)), List.of()));
-
-        assertThatThrownBy(() -> season.recordTallies(ledger))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("ledger names a player who is not in the roster of a1: " + YOUTH_PLAYER);
+                .hasMessage("ledger names a player who is not in any roster: " + outsider.value());
         assertThat(season.tallies()).isEqualTo(TallyLedger.EMPTY);
     }
 
@@ -155,7 +144,7 @@ class SeasonTalliesTest {
 
         first.closeRound(resultsOfRound(league, 1), Absences.none(), List.of(), List.of(match));
 
-        assertThat(first.tallies().entries()).containsOnlyKeys(A1_FORWARD_KEY);
+        assertThat(first.tallies().entries()).containsOnlyKeys(A1_FORWARD_ID);
         assertThat(second.tallies()).isEqualTo(TallyLedger.EMPTY);
     }
 
@@ -175,10 +164,14 @@ class SeasonTalliesTest {
         return new CupTurnResult(turn, ties, noByes);
     }
 
-    private League league() {
+    private static League leagueOfTwoGroups() {
         LeagueGroup first = TestSquads.groupOfFour("A", 1, "a1", "a2", "a3", "a4");
         LeagueGroup second = TestSquads.groupOfFour("B", 1, "b1", "b2", "b3", "b4");
         return new League(7L, List.of(first, second), null);
+    }
+
+    private League league() {
+        return LEAGUE;
     }
 
     private List<MatchResult> resultsOfRound(League league, int round) {

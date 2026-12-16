@@ -5,7 +5,6 @@ import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
-import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.availability.MatchSquad;
 import org.tasktelemetry.matchsimulator.league.availability.MatchSquadAssembler;
@@ -38,10 +37,10 @@ public final class NextMatchLineupOpener {
 
     public MatchSquad matchSquadOf(Season season) {
         Objects.requireNonNull(season, "season must not be null");
-        Squad roster = userRosterOf(season);
+        LeagueTeam userTeam = userTeamOf(season);
         return seedOfTheNextUserMatch(season)
-                .map(matchSeed -> assembleMatchSquad(season, roster, matchSeed))
-                .orElseGet(() -> MatchSquad.of(roster));
+                .map(matchSeed -> assembleMatchSquad(season, userTeam, matchSeed))
+                .orElseGet(() -> MatchSquad.of(userTeam.squad()));
     }
 
     public LineupDesk open(Season season) {
@@ -77,17 +76,16 @@ public final class NextMatchLineupOpener {
         return seeds.seedOf(league.seed(), round, fixture);
     }
 
-    private MatchSquad assembleMatchSquad(Season season, Squad roster, long matchSeed) {
+    private MatchSquad assembleMatchSquad(Season season, LeagueTeam userTeam, long matchSeed) {
         int round = season.nextRound();
         Absences absences = season.absences();
-        return assembler.assemble(roster, absences, round, matchSeed);
+        return assembler.assemble(userTeam, absences, round, matchSeed);
     }
 
-    private Squad userRosterOf(Season season) {
+    private LeagueTeam userTeamOf(Season season) {
         League league = season.league();
         String userTeamName = league.userTeam()
                 .orElseThrow(() -> new IllegalArgumentException("the season league has no user team"));
-        LeagueTeam userTeam = league.teamNamed(userTeamName);
-        return userTeam.squad();
+        return league.teamNamed(userTeamName);
     }
 }

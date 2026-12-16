@@ -13,7 +13,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 class FirstSeasonEconomyBuilderTest {
 
@@ -32,8 +32,8 @@ class FirstSeasonEconomyBuilderTest {
 
         for (LeagueTeam team : FirstSeasonEconomies.teamsOf(league)) {
             for (Player player : team.squad().players()) {
-                PlayerKey key = new PlayerKey(team.name(), player.name());
-                assertThat(economy.contracts().contractOf(key)).as(key.toString()).isPresent();
+                PlayerId id = team.idOf(player.name());
+                assertThat(economy.contracts().contractOf(id)).as(id.toString()).isPresent();
             }
         }
         int players = FirstSeasonEconomies.teamsOf(league).stream()
@@ -61,7 +61,7 @@ class FirstSeasonEconomyBuilderTest {
 
         for (LeagueTeam team : FirstSeasonEconomies.teamsOf(league)) {
             ClubAccount account = economy.account(team.name());
-            int payroll = economy.contracts().payrollOf(team.name());
+            int payroll = economy.contracts().payrollOf(team.playerIds());
             double marginPercent = clubs.openingMarginPercentOf(account.size());
             double expectedBalance = payroll * marginPercent / 100.0;
             assertThat((double) account.balanceThousands()).isBetween(expectedBalance - 1, expectedBalance + 1);
@@ -102,7 +102,7 @@ class FirstSeasonEconomyBuilderTest {
         LeagueEconomy economy = builder.build(league, LEAGUE_SEED, FIRST_SEASON);
 
         ClubAccount account = economy.account(userTeam);
-        int payroll = economy.contracts().payrollOf(userTeam);
+        int payroll = economy.contracts().payrollOf(league.teamNamed(userTeam).playerIds());
         List<FinancialMovement> movements = account.movements();
         assertThat(movements).extracting(FinancialMovement::cause)
                 .containsExactly(MovementCause.OPENING_BUDGET, MovementCause.SALARIES);

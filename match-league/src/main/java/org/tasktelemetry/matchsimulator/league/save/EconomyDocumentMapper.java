@@ -17,6 +17,8 @@ import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.MovementCause;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
+import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.AccountEntry;
@@ -36,11 +38,12 @@ final class EconomyDocumentMapper {
         this.errors = Objects.requireNonNull(errors, "save file errors must not be null");
     }
 
-    EconomyEntry toEntry(LeagueEconomy economy) {
+    EconomyEntry toEntry(League league, LeagueEconomy economy) {
         if (!economy.isOpen()) {
             return null;
         }
-        List<ContractEntry> contracts = economy.contracts().entries().entrySet().stream()
+        PlayerKeyMapper keys = new PlayerKeyMapper(league);
+        List<ContractEntry> contracts = keys.entriesInSavedOrder(economy.contracts().entries()).stream()
                 .map(this::toContractEntry)
                 .toList();
         List<AccountEntry> accounts = economy.accounts().entrySet().stream()
@@ -49,10 +52,10 @@ final class EconomyDocumentMapper {
         return new EconomyEntry(contracts, accounts);
     }
 
-    LeagueEconomy toEconomy(EconomyEntry entry) {
+    LeagueEconomy toEconomy(League league, EconomyEntry entry) {
         List<ContractEntry> contractEntries = requirePresent(entry.contracts(), CONTRACTS_FIELD);
         List<AccountEntry> accountEntries = requirePresent(entry.accounts(), ACCOUNTS_FIELD);
-        ContractBook contracts = toContractBook(contractEntries);
+        ContractBook contracts = toContractBook(contractEntries, league);
         Map<String, ClubAccount> accounts = toAccounts(accountEntries);
         return construct(ECONOMY_FIELD, () -> LeagueEconomy.of(contracts, accounts));
     }
@@ -90,14 +93,25 @@ final class EconomyDocumentMapper {
                 movement.closedRounds(), movement.arguments());
     }
 
-    private ContractBook toContractBook(List<ContractEntry> entries) {
+    private ContractBook toContractBook(List<ContractEntry> entries, League league) {
         List<Map.Entry<PlayerKey, PlayerContract>> signed = translateEach(entries, CONTRACTS_FIELD, this::toContract);
         Map<PlayerKey, PlayerContract> onePerPlayer = new LinkedHashMap<>();
         for (Map.Entry<PlayerKey, PlayerContract> contract : signed) {
             requireNoContractYet(onePerPlayer, contract.getKey());
             onePerPlayer.put(contract.getKey(), contract.getValue());
         }
-        return ContractBook.of(onePerPlayer);
+        Map<PlayerId, PlayerContract> byId = rosterIdsOf(onePerPlayer, league);
+        return ContractBook.of(byId);
+    }
+
+    private Map<PlayerId, PlayerContract> rosterIdsOf(Map<PlayerKey, PlayerContract> contracts, League league) {
+        Map<PlayerId, PlayerContract> byId = new LinkedHashMap<>();
+        for (Map.Entry<PlayerKey, PlayerContract> contract : contracts.entrySet()) {
+            PlayerKey key = contract.getKey();
+            PlayerId id = construct(CONTRACTS_FIELD, () -> league.idOf(key.teamName(), key.playerName()));
+            byId.put(id, contract.getValue());
+        }
+        return byId;
     }
 
     private void requireNoContractYet(Map<PlayerKey, PlayerContract> collected, PlayerKey key) {

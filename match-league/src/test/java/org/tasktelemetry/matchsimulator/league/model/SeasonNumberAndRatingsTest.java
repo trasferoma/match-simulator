@@ -14,9 +14,9 @@ import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.RosterSquads;
+import org.tasktelemetry.matchsimulator.league.TestLedgers;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
@@ -26,7 +26,6 @@ class SeasonNumberAndRatingsTest {
 
     private static final int REQUIRED_RESERVES = 4;
     private static final Formation FOUR_FOUR_TWO = new Formation(4, 4, 2, 0);
-    private static final PlayerKey MIDFIELDER_OF_A1 = new PlayerKey("a1", "a1 midfielder");
 
     @Test
     void everyOldConstructorGivesSeasonNumberOneAndAnEmptyLedger() {
@@ -77,7 +76,7 @@ class SeasonNumberAndRatingsTest {
     @Test
     void theConstructorWithNumberAndLedgerKeepsThem() {
         League league = league();
-        RatingLedger ledger = RatingLedger.EMPTY.withMatch(matchOf("a1", "a1 midfielder", 90, 60));
+        RatingLedger ledger = TestLedgers.ratingsOfMatch(league, matchOf("a1", "a1 midfielder", 90, 60));
 
         Season season = new Season(league, List.of(), Absences.none(), Cup.none(), 4, ledger);
 
@@ -90,7 +89,7 @@ class SeasonNumberAndRatingsTest {
     void theConstructorWithALineupKeepsLineupNumberAndLedger() {
         League league = rosterLeague().withUserTeam("a1");
         LineupDraft draft = completeDraftOf(league.teamNamed("a1").squad());
-        RatingLedger ledger = RatingLedger.EMPTY.withMatch(matchOf("a1", "a1 MIDFIELDER 1", 90, 60));
+        RatingLedger ledger = TestLedgers.ratingsOfMatch(league, matchOf("a1", "a1 MIDFIELDER 1", 90, 60));
 
         Season season = new Season(league, List.of(), Absences.none(), Cup.none(), draft, 2, ledger);
 
@@ -109,7 +108,7 @@ class SeasonNumberAndRatingsTest {
         season.closeRound(resultsOfRound(league, 1), Absences.none(), List.of(first, second));
 
         assertThat(season.closedRoundCount()).isEqualTo(1);
-        assertThat(season.ratings().performanceOf(MIDFIELDER_OF_A1))
+        assertThat(season.ratings().performanceOf(league.idOf("a1", "a1 midfielder")))
                 .contains(new SeasonPerformance(2, 120, 8100));
     }
 
@@ -121,7 +120,7 @@ class SeasonNumberAndRatingsTest {
         season.closeRound(resultsOfRound(league, 1), Absences.none(), List.of(matchOf("a1", "a1 midfielder", 90, 60)));
         season.closeRound(resultsOfRound(league, 2), Absences.none(), List.of(matchOf("a1", "a1 midfielder", 90, 70)));
 
-        assertThat(season.ratings().performanceOf(MIDFIELDER_OF_A1))
+        assertThat(season.ratings().performanceOf(league.idOf("a1", "a1 midfielder")))
                 .contains(new SeasonPerformance(2, 180, 90 * 60 + 90 * 70));
     }
 

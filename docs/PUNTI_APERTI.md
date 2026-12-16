@@ -620,3 +620,35 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** l'obiettivo è «posizione attesa più il margine», l'etichetta è una fascia percentuale: possono sembrare in contrasto (per esempio «metà classifica» con obiettivo «primi 3»).
 - **Alternative:** derivare l'etichetta dall'obiettivo; mostrare anche l'obiettivo nella scelta squadra; lasciare.
 - **Dal:** 2026-12-11.
+
+## Mercato dei giocatori
+
+### Il controllo d'acquisto dei club del computer guarda il saldo, non gli incassi dell'anno
+- **Oggi:** un club compra se il saldo, tolti prezzo e stipendio annuo, resta sopra la riserva (20% del monte stipendi). Gli incassi attesi non entrano nel conto. Nel banco del mercato con i valori di partenza, a stagione 10 il monte stipendi sulle entrate è circa 106% in serie 3 (senza mercato circa 51%) e 80-83% in alcuni gruppi di serie 2; nessun club va in rosso perché la riserva ferma gli acquisti e fa mettere in vendita.
+- **Alternative:** far entrare l'incasso di serie nel controllo, come fa già la politica dei rinnovi; abbassare la riserva o lo stipendio stimato del sostituto delle serie basse; lasciare com'è.
+- **Dal:** 2026-12-15.
+
+### I club poveri spendono ogni euro sopra la riserva
+- **Oggi:** con il mercato i club poveri restano a circa 2,6 milioni di saldo (la riserva) per tutte le stagioni, contro i 35 milioni a stagione 10 senza mercato; in cambio la loro rosa vale 0,37 invece di 0,24. Non c'è un freno che li spinga ad accumulare.
+- **Alternative:** una quota del saldo da non spendere; limitare gli acquisti d'affare dei club sotto una soglia di saldo; lasciare, perché è il comportamento voluto di un club che investe.
+- **Dal:** 2026-12-15.
+
+### Le inserzioni non scadono e il bacino degli svincolati cresce
+- **Oggi:** un'inserzione resta finché qualcuno non compra o il venditore non la ritira (nel banco la più vecchia arriva a circa 300 giornate). Gli svincolati passano da 120 a oltre 400 in dieci stagioni, perché ne escono dalle rose più di quanti ne comprino i club.
+- **Alternative:** scadenza dell'inserzione; più uscite dal mercato per stagione; lasciare.
+- **Dal:** 2026-12-15.
+
+### Una rosa su due ha un reparto sotto l'obiettivo, in serie 2
+- **Oggi:** nel banco tra il 20% e il 55% delle rilevazioni ha un reparto di difensori, centrocampisti o attaccanti sotto l'obiettivo; sotto il minimo non scende mai. Il numero di acquisti da svincolato per ROSTER_MINIMUM è basso (circa 8 a stagione).
+- **Alternative:** alzare la priorità degli acquisti per reparto sotto l'obiettivo; lasciare.
+- **Dal:** 2026-12-15.
+
+### Il filtro del mercato nell'app traduce le etichette in ruolo e fascia
+- **Oggi:** la schermata del mercato legge le convenzioni «etichetta 0 = tutte» e «le etichette dei reparti seguono l'ordine dei ruoli» per costruire il filtro; è al limite del criterio che il front-end non compone. Se cambia l'ordine delle etichette il filtro sbaglia in silenzio (un test lo protegge). Il campo della risposta di vendita e di ritiro si chiama ancora della trattativa di rinnovo.
+- **Alternative:** un metodo sulla vista del mercato che dia il filtro dagli indici; rinominare il campo della risposta; lasciare.
+- **Dal:** 2026-12-15.
+
+### Il catalogo delle formazioni contiene una formazione che le rose generate non possono schierare
+- **Oggi:** un test del banco di taratura (generazione della lega) è rosso da prima del mercato: il catalogo ha la formazione con cinque attaccanti e le rose generate ne hanno quattro.
+- **Alternative:** togliere la formazione dal catalogo; portare a cinque gli attaccanti della rosa generata; rilassare il test.
+- **Dal:** 2026-12-15.

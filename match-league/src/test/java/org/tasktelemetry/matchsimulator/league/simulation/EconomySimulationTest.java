@@ -40,7 +40,7 @@ class EconomySimulationTest {
     private static final int NEGATIVE_FINANCES_TENTHS = -80;
 
     private final LeagueSimulator simulator = LeagueSimulator.standard();
-    private final FirstSeasonStarter starter = FirstSeasonStarter.standard();
+    private final FirstSeasonStarter starter = FirstSeasonStarter.standardWithoutMarket();
 
     @Test
     void everyClosedRoundCreditsTheRevenueToTheHomeClubsOfThatRound() {

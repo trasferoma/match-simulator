@@ -25,6 +25,7 @@ import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 
@@ -84,14 +85,16 @@ final class FinishedSeasons {
         List<List<MatchResult>> rounds = closedRoundsWhereTheSmallerNameWins(league);
         String player = league.teamNamed(team).squad().players().get(0).name();
         Absence absence = new Absence(AbsenceCause.INJURED, ROUNDS + 2);
-        Absences absences = Absences.none().with(team, player, absence);
+        PlayerId id = league.idOf(team, player);
+        Absences absences = Absences.none().with(id, absence);
         Cup cup = Cup.none();
         return new Season(league, rounds, absences, cup);
     }
 
     private static LeagueGroup withVeteransNamed(LeagueGroup group, String veteranTeam) {
         List<LeagueTeam> teams = group.teams().stream()
-                .map(team -> team.name().equals(veteranTeam) ? TestSquads.veteranTeam(team.name(), team.tier()) : team)
+                .map(team -> team.name().equals(veteranTeam) ? TestSquads.veteranTeam(team.name(), team.tier())
+                        : new LeagueTeam(team.squad(), team.tier()))
                 .toList();
         return new LeagueGroup(group.division(), group.index(), teams, group.calendar());
     }

@@ -4,11 +4,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
-
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 public final class LeagueEconomy {
 
@@ -39,7 +36,6 @@ public final class LeagueEconomy {
             requireNamedAccount(entry);
             sorted.put(entry.getKey(), entry.getValue());
         }
-        requireAccountForEveryTeamWithContracts(contracts, sorted);
         return new LeagueEconomy(contracts, sorted);
     }
 
@@ -95,17 +91,6 @@ public final class LeagueEconomy {
         Objects.requireNonNull(entry.getValue(), "accounts must not contain a null account");
         if (teamName.isBlank()) {
             throw new IllegalArgumentException("an account team name must not be blank");
-        }
-    }
-
-    private static void requireAccountForEveryTeamWithContracts(ContractBook contracts,
-            SortedMap<String, ClubAccount> accounts) {
-        Set<PlayerKey> contractedPlayers = contracts.entries().keySet();
-        for (PlayerKey key : contractedPlayers) {
-            String teamName = key.teamName();
-            if (!accounts.containsKey(teamName)) {
-                throw new IllegalArgumentException("team " + teamName + " has contracts but no account");
-            }
         }
     }
 }

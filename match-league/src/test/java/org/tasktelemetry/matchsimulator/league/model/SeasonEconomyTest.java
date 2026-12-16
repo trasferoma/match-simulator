@@ -18,7 +18,6 @@ import org.tasktelemetry.matchsimulator.league.economy.ContractBook;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 
 class SeasonEconomyTest {
@@ -71,34 +70,18 @@ class SeasonEconomyTest {
     }
 
     @Test
-    void aContractOfAPlayerOutsideTheRosterIsRefused() {
+    void aContractOfAPlayerOutsideTheRostersIsRefused() {
         League league = league();
         Season season = Season.started(league);
-        PlayerKey stranger = new PlayerKey("a1", "nobody");
+        PlayerId stranger = PlayerId.of(league.nextPlayerId() + 1);
         ContractBook contracts = contractsOfAllRosters(league).with(stranger, new PlayerContract(500, 2));
         LeagueEconomy economy = LeagueEconomy.of(contracts, accountsOfAllTeams(league));
 
         assertThatThrownBy(() -> season.recordEconomy(economy))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("not in the roster of a1")
-                .hasMessageContaining("nobody");
+                .hasMessageContaining("not in any roster")
+                .hasMessageContaining(String.valueOf(stranger.value()));
         assertThat(season.economy().isOpen()).isFalse();
-    }
-
-    @Test
-    void aContractOfAnUnknownTeamIsRefused() {
-        League league = league();
-        Season season = Season.started(league);
-        PlayerKey outsider = new PlayerKey("zz", "someone");
-        ContractBook contracts = contractsOfAllRosters(league).with(outsider, new PlayerContract(500, 2));
-        Map<String, ClubAccount> accounts = accountsOfAllTeams(league);
-        accounts.put("zz", account());
-        LeagueEconomy economy = LeagueEconomy.of(contracts, accounts);
-
-        assertThatThrownBy(() -> season.recordEconomy(economy))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("unknown team")
-                .hasMessageContaining("zz");
     }
 
     @Test
@@ -119,13 +102,13 @@ class SeasonEconomyTest {
     void aRosterPlayerWithoutContractIsRefusedWhenTheEconomyIsOpen() {
         League league = league();
         Season season = Season.started(league);
-        PlayerKey withoutContract = firstPlayerOf(league, "b2");
+        PlayerId withoutContract = firstPlayerOf(league, "b2");
         LeagueEconomy economy = completeEconomy(league, withoutContract);
 
         assertThatThrownBy(() -> season.recordEconomy(economy))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("has no contract")
-                .hasMessageContaining(withoutContract.playerName());
+                .hasMessageContaining(league.playerOf(withoutContract).orElseThrow().name());
     }
 
     @Test
@@ -172,28 +155,28 @@ class SeasonEconomyTest {
     private static ContractBook withoutTeamContracts(League league, ContractBook contracts, String teamName) {
         ContractBook remaining = contracts;
         for (Player player : league.teamNamed(teamName).squad().players()) {
-            remaining = remaining.without(new PlayerKey(teamName, player.name()));
+            remaining = remaining.without(league.idOf(teamName, player.name()));
         }
         return remaining;
     }
 
-    private static PlayerKey firstPlayerOf(League league, String teamName) {
+    private static PlayerId firstPlayerOf(League league, String teamName) {
         Player first = league.teamNamed(teamName).squad().players().getFirst();
-        return new PlayerKey(teamName, first.name());
+        return league.idOf(teamName, first.name());
     }
 
-    private static LeagueEconomy completeEconomy(League league, PlayerKey excluded) {
+    private static LeagueEconomy completeEconomy(League league, PlayerId excluded) {
         ContractBook contracts = contractsOfAllRosters(league);
         ContractBook contractsWithoutExcluded = excluded == null ? contracts : contracts.without(excluded);
         return LeagueEconomy.of(contractsWithoutExcluded, accountsOfAllTeams(league));
     }
 
     private static ContractBook contractsOfAllRosters(League league) {
-        Map<PlayerKey, PlayerContract> contracts = new LinkedHashMap<>();
+        Map<PlayerId, PlayerContract> contracts = new LinkedHashMap<>();
         for (LeagueGroup group : league.groups()) {
             for (LeagueTeam team : group.teams()) {
                 for (Player player : team.squad().players()) {
-                    contracts.put(new PlayerKey(team.name(), player.name()), new PlayerContract(300, 2));
+                    contracts.put(team.idOf(player.name()), new PlayerContract(300, 2));
                 }
             }
         }

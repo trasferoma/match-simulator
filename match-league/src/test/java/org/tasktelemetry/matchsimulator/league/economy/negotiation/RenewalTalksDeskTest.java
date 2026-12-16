@@ -34,8 +34,8 @@ import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 
@@ -52,8 +52,8 @@ class RenewalTalksDeskTest {
     private static final int OFFENSIVE_PERCENT = 50;
     private static final int NEAR_PERCENT = 80;
     private static final StarScale SCALE = new StarScale(60, 90);
-    private static final PlayerKey KEY = new PlayerKey(ALPHA, ALPHA + " goalkeeper");
 
+    private final PlayerId firstPlayerId = leagueOf(ALPHA).idOf(ALPHA, ALPHA + " goalkeeper");
     private final EconomyProfile economy = EconomyProfile.defaults();
     private final NegotiationProfile negotiation = NegotiationProfile.defaults();
     private final PlayerValuer valuer = PlayerValuer.of(thousandValue(), SCALE);
@@ -150,7 +150,7 @@ class RenewalTalksDeskTest {
         assertThat(contract.salaryThousands()).isEqualTo(SALARY);
         assertThat(contract.yearsLeft()).isEqualTo(1);
         assertThat(season.economy().account(ALPHA).balanceThousands()).isEqualTo(balanceBefore);
-        assertThat(season.negotiations().talks().talksOf(KEY)).isEmpty();
+        assertThat(season.negotiations().talks().talksOf(firstPlayerId)).isEmpty();
     }
 
     @Test
@@ -184,7 +184,7 @@ class RenewalTalksDeskTest {
 
         assertThat(reply).isEqualTo(new TalksReply(TalksOutcome.SIGNED, 2, 974));
         assertThat(contractOfFirstPlayer(season).renewal()).contains(new AgreedRenewal(974, 2));
-        assertThat(season.negotiations().talks().talksOf(KEY)).isEmpty();
+        assertThat(season.negotiations().talks().talksOf(firstPlayerId)).isEmpty();
     }
 
     @Test
@@ -429,12 +429,12 @@ class RenewalTalksDeskTest {
     void onlyThePlayersOfTheUserAreInTalksAndSigned() {
         Season season = seasonAtRound(0);
         Player ofBravo = season.league().teamNamed(BRAVO).squad().players().getFirst();
-        PlayerKey bravoKey = new PlayerKey(BRAVO, ofBravo.name());
+        PlayerId bravoId = season.league().idOf(BRAVO, ofBravo.name());
 
         offer(season, 2, 910);
         offer(season, 2, 1100);
 
-        assertThat(season.economy().contracts().contractOf(bravoKey).orElseThrow().hasRenewal()).isFalse();
+        assertThat(season.economy().contracts().contractOf(bravoId).orElseThrow().hasRenewal()).isFalse();
         assertThat(season.negotiations().talks().entries()).isEmpty();
         assertThat(contractOfFirstPlayer(season).hasRenewal()).isTrue();
     }
@@ -445,7 +445,7 @@ class RenewalTalksDeskTest {
 
         offer(season, 2, 910);
 
-        assertThat(season.negotiations().talks().entries().keySet()).containsExactly(KEY);
+        assertThat(season.negotiations().talks().entries().keySet()).containsExactly(firstPlayerId);
     }
 
     @Test
@@ -613,7 +613,7 @@ class RenewalTalksDeskTest {
     }
 
     private RenewalTalks registeredTalks(Season season) {
-        return season.negotiations().talks().talksOf(KEY).orElseThrow();
+        return season.negotiations().talks().talksOf(firstPlayerId).orElseThrow();
     }
 
     private RenewalTalks openTalksOf(Season season, int patience, int breaks) {
@@ -625,30 +625,30 @@ class RenewalTalksDeskTest {
 
     private void registerTalks(Season season, RenewalTalks talks) {
         SeasonNegotiations negotiations = season.negotiations();
-        TalksBook updated = negotiations.talks().with(KEY, talks);
+        TalksBook updated = negotiations.talks().with(firstPlayerId, talks);
         season.recordNegotiations(negotiations.withTalks(updated));
     }
 
     private void recordAttachment(Season season, Attachment attachment) {
         SeasonNegotiations negotiations = season.negotiations();
-        AttachmentBook updated = negotiations.attachments().with(KEY, attachment);
+        AttachmentBook updated = negotiations.attachments().with(firstPlayerId, attachment);
         season.recordNegotiations(negotiations.withAttachments(updated));
     }
 
     private void recordTheFirstPlayerAsTopScorer(Season season) {
-        Map<PlayerKey, SeasonTally> entries = new TreeMap<>();
-        entries.put(KEY, new SeasonTally(6, 540, 10, 0, 0));
+        Map<PlayerId, SeasonTally> entries = new TreeMap<>();
+        entries.put(firstPlayerId, new SeasonTally(6, 540, 10, 0, 0));
         season.recordTallies(TallyLedger.of(entries));
     }
 
     private RenewalPrices repricedWith(Season season, SeasonPodiums podiums) {
         Player player = contractDesk.userPlayerAt(season, FIRST_PLAYER);
         PlayerContract contract = contractOfFirstPlayer(season);
-        return pricesBuilder.build(player, contract, podiums, ALPHA, AttachmentBook.EMPTY, KEY);
+        return pricesBuilder.build(player, contract, podiums, AttachmentBook.EMPTY, firstPlayerId);
     }
 
     private PlayerContract contractOfFirstPlayer(Season season) {
-        return season.economy().contracts().contractOf(KEY).orElseThrow();
+        return season.economy().contracts().contractOf(firstPlayerId).orElseThrow();
     }
 
     private Season seasonAtRound(int closedRounds) {
@@ -661,7 +661,7 @@ class RenewalTalksDeskTest {
         closeRounds(season, closedRounds);
         season.recordEconomy(economyOf(league));
         LeagueEconomy opened = season.economy();
-        ContractBook contracts = opened.contracts().with(KEY, contract);
+        ContractBook contracts = opened.contracts().with(firstPlayerId, contract);
         season.recordEconomy(opened.withContracts(contracts));
         return season;
     }

@@ -23,8 +23,14 @@ import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
 import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
 import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
+import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
+import org.tasktelemetry.matchsimulator.league.market.MarketChange;
+import org.tasktelemetry.matchsimulator.league.market.SaleListing;
+import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
+import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
+import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
 import org.tasktelemetry.matchsimulator.summary.MatchTallies;
@@ -42,7 +48,7 @@ public final class Season {
     private static final int FIRST_SEASON_NUMBER = 1;
     private static final EconomyRosterValidator ECONOMY_VALIDATOR = new EconomyRosterValidator();
 
-    private final League league;
+    private League league;
     private final List<List<MatchResult>> closedRounds = new ArrayList<>();
     private final int seasonNumber;
     private Absences absences;
@@ -55,6 +61,7 @@ public final class Season {
     private LeagueEconomy economy = LeagueEconomy.none();
     private SeasonNegotiations negotiations = SeasonNegotiations.none();
     private MissedRoundsLedger missedRounds = MissedRoundsLedger.EMPTY;
+    private TransferMarket market = TransferMarket.none();
 
     public Season(League league) {
         this(league, NO_CLOSED_ROUNDS);
@@ -84,8 +91,8 @@ public final class Season {
             appendRound(results);
         }
         requireAbsencesOfTheLeague(absences, closedRounds.size());
-        Set<PlayerKey> ratedPlayers = ratings.entries().keySet();
-        requirePlayersOfTheRosters(ratedPlayers);
+        Set<PlayerId> ratedPlayers = ratings.entries().keySet();
+        requirePlayersOfTheRosters(league, ratedPlayers);
         this.absences = absences;
         this.cup = cup;
         this.seasonNumber = seasonNumber;
@@ -191,6 +198,10 @@ public final class Season {
         return missedRounds;
     }
 
+    public TransferMarket market() {
+        return market;
+    }
+
     public OptionalInt pendingCupTurn() {
         OptionalInt nextTurn = cup.nextTurn();
         if (nextTurn.isEmpty()) {
@@ -279,15 +290,42 @@ public final class Season {
 
     public void recordNegotiations(SeasonNegotiations negotiations) {
         Objects.requireNonNull(negotiations, "season negotiations must not be null");
-        requireNegotiationsOfTheUserRoster(negotiations);
-        requireTalksOnlyWithAnOpenEconomyAndExpiringContracts(negotiations);
+        requireNegotiationsOfTheUserRoster(league, negotiations);
+        requireTalksOnlyWithAnOpenEconomyAndExpiringContracts(economy, negotiations);
         this.negotiations = negotiations;
     }
 
     public void recordMissedRounds(MissedRoundsLedger missedRounds) {
         Objects.requireNonNull(missedRounds, "season missed rounds must not be null");
-        requireMissedRoundsOfTheUserRosterWithinTheClosedRounds(missedRounds);
+        requireMissedRoundsOfTheUserRosterWithinTheClosedRounds(league, missedRounds);
         this.missedRounds = missedRounds;
+    }
+
+    public void recordMarket(TransferMarket market) {
+        Objects.requireNonNull(market, "season market must not be null");
+        requireMarketOfTheRosters(league, economy, market);
+        this.market = market;
+    }
+
+    public void recordMarketChange(MarketChange change) {
+        Objects.requireNonNull(change, "season market change must not be null");
+        League changedLeague = change.league();
+        LeagueEconomy changedEconomy = change.economy();
+        requireSameLeagueShape(changedLeague);
+        requireCounterNotBelowTheCurrent(changedLeague);
+        requireOpenEconomyForTheMarketChange(changedEconomy);
+        ECONOMY_VALIDATOR.requireCoherent(changedLeague, changedEconomy);
+        requireSeasonRegistersOfTheRosters(changedLeague);
+        requireNegotiationsOfTheUserRoster(changedLeague, change.negotiations());
+        requireTalksOnlyWithAnOpenEconomyAndExpiringContracts(changedEconomy, change.negotiations());
+        requireMissedRoundsOfTheUserRosterWithinTheClosedRounds(changedLeague, change.missedRounds());
+        requireMarketOfTheRosters(changedLeague, changedEconomy, change.market());
+        this.league = changedLeague;
+        this.economy = changedEconomy;
+        this.market = change.market();
+        this.negotiations = change.negotiations();
+        this.missedRounds = change.missedRounds();
+        forgetLettersOfPlayersOutsideTheRoster();
     }
 
     public void closeRound(List<MatchResult> results) {
@@ -325,8 +363,8 @@ public final class Season {
 
     public void recordTallies(TallyLedger tallies) {
         Objects.requireNonNull(tallies, "season tallies must not be null");
-        Set<PlayerKey> talliedPlayers = tallies.entries().keySet();
-        requirePlayersOfTheRosters(talliedPlayers);
+        Set<PlayerId> talliedPlayers = tallies.entries().keySet();
+        requirePlayersOfTheRosters(league, talliedPlayers);
         this.tallies = tallies;
     }
 
@@ -344,143 +382,204 @@ public final class Season {
         if (userTeam.isEmpty()) {
             return missedRounds;
         }
-        return missedRounds.withRound(absences, userTeam.get(), round);
+        List<PlayerId> userPlayerIds = league.teamNamed(userTeam.get()).playerIds();
+        return missedRounds.withRound(absences, userPlayerIds, round);
     }
 
     private TallyLedger addToTheTallyLedger(List<MatchTallies> roundTallies) {
-        TallyLedger updated = tallies;
+        Map<PlayerId, SeasonTally> played = new LinkedHashMap<>();
         for (MatchTallies matchTallies : roundTallies) {
             Objects.requireNonNull(matchTallies, "round tallies must not contain null");
-            MatchTallies ofTheRoster = keepTalliesOfTheRoster(matchTallies);
-            updated = updated.withMatch(ofTheRoster);
+            collectTallies(played, matchTallies.home());
+            collectTallies(played, matchTallies.away());
         }
-        return updated;
+        return tallies.withTallies(played);
     }
 
-    private MatchTallies keepTalliesOfTheRoster(MatchTallies match) {
-        List<PlayerTally> home = keepTalliedPlayersOfTheRoster(match.home());
-        List<PlayerTally> away = keepTalliedPlayersOfTheRoster(match.away());
-        return new MatchTallies(home, away);
-    }
-
-    private List<PlayerTally> keepTalliedPlayersOfTheRoster(List<PlayerTally> sideTallies) {
-        List<PlayerTally> ofTheRoster = new ArrayList<>();
-        for (PlayerTally tally : sideTallies) {
-            Optional<LeagueTeam> team = findTeam(tally.teamName());
-            if (team.isEmpty()) {
-                throw new IllegalArgumentException("tally names an unknown team: " + tally.teamName());
-            }
-            if (isInTheRoster(team.get(), tally.playerName())) {
-                ofTheRoster.add(tally);
+    private void collectTallies(Map<PlayerId, SeasonTally> played, List<PlayerTally> sideTallies) {
+        for (PlayerTally playerTally : sideTallies) {
+            LeagueTeam team = requireKnownTeam("tally", playerTally.teamName());
+            if (isInTheRoster(team, playerTally.playerName())) {
+                PlayerId id = team.idOf(playerTally.playerName());
+                SeasonTally singleMatch = SeasonTally.ofMatch(playerTally);
+                played.merge(id, singleMatch, SeasonTally::plus);
             }
         }
-        return ofTheRoster;
     }
 
     private RatingLedger addToTheLedger(List<MatchRatings> roundRatings) {
-        RatingLedger updated = ratings;
+        Map<PlayerId, SeasonPerformance> played = new LinkedHashMap<>();
         for (MatchRatings matchRatings : roundRatings) {
             Objects.requireNonNull(matchRatings, "round ratings must not contain null");
-            MatchRatings ofTheRoster = keepRatingsOfTheRoster(matchRatings);
-            updated = updated.withMatch(ofTheRoster);
+            collectPerformances(played, matchRatings.home());
+            collectPerformances(played, matchRatings.away());
         }
-        return updated;
+        return ratings.withPerformances(played);
     }
 
-    private MatchRatings keepRatingsOfTheRoster(MatchRatings match) {
-        List<PlayerRating> home = keepPlayersOfTheRoster(match.home());
-        List<PlayerRating> away = keepPlayersOfTheRoster(match.away());
-        return new MatchRatings(home, away);
-    }
-
-    private List<PlayerRating> keepPlayersOfTheRoster(List<PlayerRating> sideRatings) {
-        List<PlayerRating> ofTheRoster = new ArrayList<>();
+    private void collectPerformances(Map<PlayerId, SeasonPerformance> played, List<PlayerRating> sideRatings) {
         for (PlayerRating rating : sideRatings) {
-            Optional<LeagueTeam> team = findTeam(rating.teamName());
-            if (team.isEmpty()) {
-                throw new IllegalArgumentException("rating names an unknown team: " + rating.teamName());
-            }
-            if (isInTheRoster(team.get(), rating.playerName())) {
-                ofTheRoster.add(rating);
-            }
-        }
-        return ofTheRoster;
-    }
-
-    private void requirePlayersOfTheRosters(Set<PlayerKey> keys) {
-        for (PlayerKey key : keys) {
-            Optional<LeagueTeam> team = findTeam(key.teamName());
-            if (team.isEmpty()) {
-                throw new IllegalArgumentException("ledger names an unknown team: " + key.teamName());
-            }
-            if (!isInTheRoster(team.get(), key.playerName())) {
-                throw new IllegalArgumentException("ledger names a player who is not in the roster of "
-                        + key.teamName() + ": " + key.playerName());
+            LeagueTeam team = requireKnownTeam("rating", rating.teamName());
+            if (isInTheRoster(team, rating.playerName())) {
+                PlayerId id = team.idOf(rating.playerName());
+                SeasonPerformance singleMatch = SeasonPerformance.ofMatch(rating);
+                played.merge(id, singleMatch, SeasonPerformance::plus);
             }
         }
     }
 
-    private void requireNegotiationsOfTheUserRoster(SeasonNegotiations toCheck) {
-        for (PlayerKey key : toCheck.talks().entries().keySet()) {
-            requirePlayerOfTheUserRoster(key, "talks");
+    private LeagueTeam requireKnownTeam(String subject, String teamName) {
+        Optional<LeagueTeam> team = findTeam(teamName);
+        if (team.isEmpty()) {
+            throw new IllegalArgumentException(subject + " names an unknown team: " + teamName);
         }
-        for (PlayerKey key : toCheck.attachments().entries().keySet()) {
-            requirePlayerOfTheUserRoster(key, "attachment");
+        return team.get();
+    }
+
+    private void requireSameLeagueShape(League changed) {
+        boolean sameSeed = changed.seed() == league.seed();
+        boolean sameUserTeam = changed.userTeam().equals(league.userTeam());
+        if (!sameSeed || !sameUserTeam) {
+            throw new IllegalArgumentException(
+                    "a market change must keep the seed and the user team of the season league");
+        }
+        List<LeagueGroup> currentGroups = league.groups();
+        List<LeagueGroup> changedGroups = changed.groups();
+        if (currentGroups.size() != changedGroups.size()) {
+            throw new IllegalArgumentException("a market change must keep the groups of the season league: expected "
+                    + currentGroups.size() + ", found " + changedGroups.size());
+        }
+        for (int position = 0; position < currentGroups.size(); position++) {
+            LeagueGroup currentGroup = currentGroups.get(position);
+            LeagueGroup changedGroup = changedGroups.get(position);
+            requireSameGroupShape(currentGroup, changedGroup);
         }
     }
 
-    private void requireTalksOnlyWithAnOpenEconomyAndExpiringContracts(SeasonNegotiations toCheck) {
-        Set<PlayerKey> playersInTalks = toCheck.talks().entries().keySet();
-        if (!playersInTalks.isEmpty() && !economy.isOpen()) {
+    private static void requireSameGroupShape(LeagueGroup current, LeagueGroup changed) {
+        boolean sameId = current.groupId().equals(changed.groupId());
+        boolean sameCalendar = current.calendar().equals(changed.calendar());
+        boolean sameTeams = current.teamNames().equals(changed.teamNames());
+        if (!sameId || !sameCalendar || !sameTeams) {
+            throw new IllegalArgumentException("a market change must keep the id, the calendar and the teams of group "
+                    + current.groupId());
+        }
+    }
+
+    private void requireCounterNotBelowTheCurrent(League changed) {
+        if (changed.nextPlayerId() < league.nextPlayerId()) {
+            throw new IllegalArgumentException("the player id counter must not decrease, from "
+                    + league.nextPlayerId() + " to " + changed.nextPlayerId());
+        }
+    }
+
+    private static void requireOpenEconomyForTheMarketChange(LeagueEconomy changedEconomy) {
+        if (!changedEconomy.isOpen()) {
+            throw new IllegalArgumentException("a market change needs an open economy but the economy is not open");
+        }
+    }
+
+    private void requireSeasonRegistersOfTheRosters(League target) {
+        requirePlayersOfTheRosters(target, ratings.entries().keySet());
+        requirePlayersOfTheRosters(target, tallies.entries().keySet());
+        for (Absences.Entry entry : absences.entries()) {
+            requireKnownPlayer(target, entry);
+        }
+    }
+
+    private static void requireMarketOfTheRosters(League target, LeagueEconomy targetEconomy,
+            TransferMarket toCheck) {
+        if (toCheck.isOpen() && !targetEconomy.isOpen()) {
+            throw new IllegalArgumentException("the market needs an open economy but the season economy is not open");
+        }
+        for (FreeAgent freeAgent : toCheck.freeAgents()) {
+            requireOutsideTheRosters(target, freeAgent);
+        }
+        for (SaleListing listing : toCheck.listings()) {
+            requireListedByTheHolder(target, listing);
+        }
+    }
+
+    private static void requireOutsideTheRosters(League target, FreeAgent freeAgent) {
+        if (target.teamNameOf(freeAgent.id()).isPresent()) {
+            throw new IllegalArgumentException("free agent is in a roster: " + freeAgent.id().value());
+        }
+    }
+
+    private static void requireListedByTheHolder(League target, SaleListing listing) {
+        Optional<String> holder = target.teamNameOf(listing.id());
+        boolean listedByTheHolder = holder.isPresent() && holder.get().equals(listing.sellerTeam());
+        if (!listedByTheHolder) {
+            throw new IllegalArgumentException("listing names a player who is not in the roster of "
+                    + listing.sellerTeam() + ": " + listing.id().value());
+        }
+    }
+
+    private static void requirePlayersOfTheRosters(League target, Set<PlayerId> ids) {
+        for (PlayerId id : ids) {
+            if (target.teamNameOf(id).isEmpty()) {
+                throw new IllegalArgumentException("ledger names a player who is not in any roster: "
+                        + id.value());
+            }
+        }
+    }
+
+    private static void requireNegotiationsOfTheUserRoster(League target, SeasonNegotiations toCheck) {
+        for (PlayerId id : toCheck.talks().entries().keySet()) {
+            requirePlayerOfTheUserRoster(target, id, "talks");
+        }
+        for (PlayerId id : toCheck.attachments().entries().keySet()) {
+            requirePlayerOfTheUserRoster(target, id, "attachment");
+        }
+    }
+
+    private static void requireTalksOnlyWithAnOpenEconomyAndExpiringContracts(LeagueEconomy targetEconomy,
+            SeasonNegotiations toCheck) {
+        Set<PlayerId> playersInTalks = toCheck.talks().entries().keySet();
+        if (!playersInTalks.isEmpty() && !targetEconomy.isOpen()) {
             throw new IllegalArgumentException("talks need an open economy but the season economy is not open");
         }
-        for (PlayerKey key : playersInTalks) {
-            requireExpiringContract(key);
+        for (PlayerId id : playersInTalks) {
+            requireExpiringContract(targetEconomy, id);
         }
     }
 
-    private void requireExpiringContract(PlayerKey key) {
-        Optional<PlayerContract> contract = economy.contracts().contractOf(key);
+    private static void requireExpiringContract(LeagueEconomy targetEconomy, PlayerId id) {
+        Optional<PlayerContract> contract = targetEconomy.contracts().contractOf(id);
         boolean expiring = contract.isPresent() && contract.get().isExpiring();
         if (!expiring) {
-            throw new IllegalArgumentException("talks name a player without an expiring contract: "
-                    + key.teamName() + ": " + key.playerName());
+            throw new IllegalArgumentException("talks name a player without an expiring contract: " + id.value());
         }
     }
 
-    private void requireMissedRoundsOfTheUserRosterWithinTheClosedRounds(MissedRoundsLedger toCheck) {
-        for (Map.Entry<PlayerKey, Integer> entry : toCheck.entries().entrySet()) {
-            PlayerKey key = entry.getKey();
-            requirePlayerOfTheUserRoster(key, "missed rounds");
-            requireNotBeyondTheClosedRounds(key, entry.getValue());
+    private void requireMissedRoundsOfTheUserRosterWithinTheClosedRounds(League target, MissedRoundsLedger toCheck) {
+        for (Map.Entry<PlayerId, Integer> entry : toCheck.entries().entrySet()) {
+            PlayerId id = entry.getKey();
+            requirePlayerOfTheUserRoster(target, id, "missed rounds");
+            requireNotBeyondTheClosedRounds(id, entry.getValue());
         }
     }
 
-    private void requireNotBeyondTheClosedRounds(PlayerKey key, int rounds) {
+    private void requireNotBeyondTheClosedRounds(PlayerId id, int rounds) {
         if (rounds > closedRounds.size()) {
-            throw new IllegalArgumentException("missed rounds of " + key.playerName() + " of " + key.teamName()
+            throw new IllegalArgumentException("missed rounds of player " + id.value()
                     + " must not exceed the closed rounds (" + closedRounds.size() + "), found " + rounds);
         }
     }
 
-    private void requirePlayerOfTheUserRoster(PlayerKey key, String subject) {
-        Optional<String> userTeam = league.userTeam();
-        boolean ofTheUserTeam = userTeam.isPresent() && userTeam.get().equals(key.teamName());
+    private static void requirePlayerOfTheUserRoster(League target, PlayerId id, String subject) {
+        Optional<String> userTeam = target.userTeam();
+        Optional<String> holder = target.teamNameOf(id);
+        boolean ofTheUserTeam = userTeam.isPresent() && holder.isPresent() && holder.get().equals(userTeam.get());
         if (!ofTheUserTeam) {
             throw new IllegalArgumentException(subject + " name a player who is not in the roster of the user team: "
-                    + key.teamName() + ": " + key.playerName());
-        }
-        LeagueTeam team = league.teamNamed(key.teamName());
-        if (!isInTheRoster(team, key.playerName())) {
-            throw new IllegalArgumentException(subject + " name a player who is not in the roster of "
-                    + key.teamName() + ": " + key.playerName());
+                    + id.value());
         }
     }
 
     private void requireHistoryOfTheLeague(SeasonHistory toCheck) {
         for (SeasonRecord record : toCheck.records()) {
             requireRecordBeforeThisSeason(record);
-            requireRatingsOfKnownTeams(record);
             requireOutcomeOnlyWithUserTeam(record);
             requirePodiumsOfKnownTeams(record);
         }
@@ -508,15 +607,6 @@ public final class Season {
         if (record.seasonNumber() >= seasonNumber) {
             throw new IllegalArgumentException("history record of season " + record.seasonNumber()
                     + " must come before the season that carries it (" + seasonNumber + ")");
-        }
-    }
-
-    private void requireRatingsOfKnownTeams(SeasonRecord record) {
-        for (PlayerKey key : record.ratings().entries().keySet()) {
-            if (findTeam(key.teamName()).isEmpty()) {
-                throw new IllegalArgumentException("history record of season " + record.seasonNumber()
-                        + " has ratings of an unknown team: " + key.teamName());
-            }
         }
     }
 
@@ -644,26 +734,21 @@ public final class Season {
 
     private void requireAbsencesOfTheLeague(Absences toCheck, int closedRoundCount) {
         for (Absences.Entry entry : toCheck.entries()) {
-            requireKnownPlayer(entry);
+            requireKnownPlayer(league, entry);
             requireReturnAfterClosedRounds(entry, closedRoundCount);
         }
     }
 
-    private void requireKnownPlayer(Absences.Entry entry) {
-        Optional<LeagueTeam> team = findTeam(entry.teamName());
-        if (team.isEmpty()) {
-            throw new IllegalArgumentException("absence names an unknown team: " + entry.teamName());
-        }
-        if (!isInTheRoster(team.get(), entry.playerName())) {
-            throw new IllegalArgumentException("absence names an unknown player of " + entry.teamName() + ": "
-                    + entry.playerName());
+    private static void requireKnownPlayer(League target, Absences.Entry entry) {
+        if (target.teamNameOf(entry.playerId()).isEmpty()) {
+            throw new IllegalArgumentException("absence names an unknown player: " + entry.playerId().value());
         }
     }
 
     private void requireReturnAfterClosedRounds(Absences.Entry entry, int closedRoundCount) {
         int returnRound = entry.absence().returnRound();
         if (returnRound <= closedRoundCount) {
-            throw new IllegalArgumentException("absence of " + entry.playerName() + " of " + entry.teamName()
+            throw new IllegalArgumentException("absence of player " + entry.playerId().value()
                     + " must end after the closed rounds (" + closedRoundCount + "), but returns in round "
                     + returnRound);
         }

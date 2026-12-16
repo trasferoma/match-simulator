@@ -26,8 +26,8 @@ import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 class ContractPresenterTest {
@@ -50,7 +50,7 @@ class ContractPresenterTest {
 
         ContractView view = presenter.viewOf(season, userPlayer(season, FIRST_PLAYER));
 
-        assertThat(view.contractLine()).isEqualTo("420 mila l'anno, ancora 2 anni");
+        assertThat(view.contractLine()).isEqualTo("420K l'anno, ancora 2 anni");
         assertThat(view.expiryLine()).isEmpty();
         assertThat(view.demandLine()).isEmpty();
         assertThat(view.yearsLine()).isEmpty();
@@ -65,7 +65,7 @@ class ContractPresenterTest {
 
         ContractView view = presenter.viewOf(season, userPlayer(season, FIRST_PLAYER));
 
-        assertThat(view.contractLine()).isEqualTo("1,3 mln l'anno, ancora 3 anni");
+        assertThat(view.contractLine()).isEqualTo("1.250K l'anno, ancora 3 anni");
     }
 
     @Test
@@ -74,7 +74,7 @@ class ContractPresenterTest {
 
         ContractView view = presenter.viewOf(season, userPlayer(season, FIRST_PLAYER));
 
-        assertThat(view.contractLine()).isEqualTo("420 mila l'anno, ancora 1 anno");
+        assertThat(view.contractLine()).isEqualTo("420K l'anno, ancora 1 anno");
         assertThat(view.expiryLine()).isEqualTo("Contratto in scadenza a fine stagione");
         assertThat(view.demandLine()).isEmpty();
         assertThat(view.yearsLine()).isEmpty();
@@ -108,7 +108,7 @@ class ContractPresenterTest {
 
         ContractView view = presenter.viewOf(season, userPlayer(season, FIRST_PLAYER));
 
-        assertThat(view.expiryLine()).isEqualTo("Rinnovo firmato: 500 mila l'anno per 3 anni dalla prossima stagione");
+        assertThat(view.expiryLine()).isEqualTo("Rinnovo firmato: 500K l'anno per 3 anni dalla prossima stagione");
         assertThat(view.demandLine()).isEmpty();
         assertThat(view.yearsLine()).isEmpty();
         assertThat(view.motiveLines()).isEmpty();
@@ -124,7 +124,7 @@ class ContractPresenterTest {
 
         ContractView view = presenter.viewOf(season, userPlayer(season, FIRST_PLAYER));
 
-        assertThat(view.expiryLine()).isEqualTo("Rinnovo firmato: 500 mila l'anno per 1 anno dalla prossima stagione");
+        assertThat(view.expiryLine()).isEqualTo("Rinnovo firmato: 500K l'anno per 1 anno dalla prossima stagione");
     }
 
     @Test
@@ -204,8 +204,8 @@ class ContractPresenterTest {
 
         presenter.renew(season, FIRST_PLAYER);
 
-        PlayerKey key = new PlayerKey(ContractSeasons.USER, player.name());
-        PlayerContract contract = season.economy().contracts().contractOf(key).orElseThrow();
+        PlayerId id = season.league().idOf(ContractSeasons.USER, player.name());
+        PlayerContract contract = season.economy().contracts().contractOf(id).orElseThrow();
         assertThat(contract.renewal()).contains(new AgreedRenewal(demand.requestThousands(), demand.years()));
         assertThat(contract.salaryThousands()).isEqualTo(SALARY);
     }
@@ -267,12 +267,12 @@ class ContractPresenterTest {
     }
 
     private ContractDemand demandOf(Season season, Player player) {
-        PlayerKey key = new PlayerKey(ContractSeasons.USER, player.name());
-        PlayerContract contract = season.economy().contracts().contractOf(key).orElseThrow();
+        PlayerId id = season.league().idOf(ContractSeasons.USER, player.name());
+        PlayerContract contract = season.economy().contracts().contractOf(id).orElseThrow();
         int years = termRule.yearsFor(player);
         SeasonPodiums podiums = PodiumSelector.standard()
                 .select(season.league(), season.tallies(), season.closedRoundCount());
-        return calculator.demandFor(player, contract, years, podiums, ContractSeasons.USER);
+        return calculator.demandFor(player, contract, years, podiums, id);
     }
 
     private DemandMotive motiveOf(ContractDemand demand, DemandReason reason) {

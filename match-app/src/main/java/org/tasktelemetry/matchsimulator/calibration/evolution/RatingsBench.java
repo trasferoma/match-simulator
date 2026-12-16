@@ -3,6 +3,7 @@ package org.tasktelemetry.matchsimulator.calibration.evolution;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -18,6 +19,7 @@ import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
@@ -88,7 +90,8 @@ public final class RatingsBench {
     private void playSeasonInto(long seed, RoleRatingCollector collector) {
         League league = factory.create(profile, seed);
         Season season = Season.started(league);
-        Map<PlayerKey, Player> players = playersByKey(league);
+        Map<PlayerKey, PlayerId> savedOrder = playerIdsByKey(league);
+        Map<PlayerId, Player> players = playersById(league);
         RatingLedger before = season.ratings();
         while (!season.isOver()) {
             simulator.simulateRound(season);
@@ -96,42 +99,61 @@ public final class RatingsBench {
             collectRoundVotes(before, after, players, collector);
             before = after;
         }
-        collectSeasonAverages(season.ratings(), players, collector);
+        collectSeasonAverages(season.ratings(), savedOrder, players, collector);
     }
 
-    private Map<PlayerKey, Player> playersByKey(League league) {
-        Map<PlayerKey, Player> players = new TreeMap<>();
+    private Map<PlayerKey, PlayerId> playerIdsByKey(League league) {
+        Map<PlayerKey, PlayerId> ids = new TreeMap<>();
         for (LeagueGroup group : league.groups()) {
             for (LeagueTeam team : group.teams()) {
-                addSquadOf(team, players);
+                addIdsOf(team, ids);
+            }
+        }
+        return ids;
+    }
+
+    private void addIdsOf(LeagueTeam team, Map<PlayerKey, PlayerId> ids) {
+        String teamName = team.name();
+        List<Player> squadPlayers = team.squad().players();
+        for (Player player : squadPlayers) {
+            PlayerKey key = new PlayerKey(teamName, player.name());
+            PlayerId id = team.idOf(player.name());
+            ids.put(key, id);
+        }
+    }
+
+    private Map<PlayerId, Player> playersById(League league) {
+        Map<PlayerId, Player> players = new LinkedHashMap<>();
+        for (LeagueGroup group : league.groups()) {
+            for (LeagueTeam team : group.teams()) {
+                addPlayersOf(team, players);
             }
         }
         return players;
     }
 
-    private void addSquadOf(LeagueTeam team, Map<PlayerKey, Player> players) {
-        String teamName = team.name();
+    private void addPlayersOf(LeagueTeam team, Map<PlayerId, Player> players) {
         List<Player> squadPlayers = team.squad().players();
         for (Player player : squadPlayers) {
-            PlayerKey key = new PlayerKey(teamName, player.name());
-            players.put(key, player);
+            PlayerId id = team.idOf(player.name());
+            players.put(id, player);
         }
     }
 
-    private void collectRoundVotes(RatingLedger before, RatingLedger after, Map<PlayerKey, Player> players,
+    private void collectRoundVotes(RatingLedger before, RatingLedger after, Map<PlayerId, Player> players,
             RoleRatingCollector collector) {
         List<RoundVote> votes = voteReader.votesOf(before, after);
         for (RoundVote vote : votes) {
-            Player player = players.get(vote.key());
+            Player player = players.get(vote.id());
             collector.addVote(player.role(), vote.ratingTenths());
         }
     }
 
-    private void collectSeasonAverages(RatingLedger ledger, Map<PlayerKey, Player> players,
-            RoleRatingCollector collector) {
-        for (Map.Entry<PlayerKey, Player> entry : players.entrySet()) {
-            Player player = entry.getValue();
-            Optional<SeasonPerformance> performance = ledger.performanceOf(entry.getKey());
+    private void collectSeasonAverages(RatingLedger ledger, Map<PlayerKey, PlayerId> savedOrder,
+            Map<PlayerId, Player> players, RoleRatingCollector collector) {
+        for (PlayerId id : savedOrder.values()) {
+            Player player = players.get(id);
+            Optional<SeasonPerformance> performance = ledger.performanceOf(id);
             if (performance.isEmpty()) {
                 collector.addPlayerWithoutVote(player.role());
             } else {

@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -17,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
@@ -69,15 +71,36 @@ private fun SquadHeader() {
 private fun PlayerRow(player: SquadPlayerView, maxStars: Int, controls: LeagueControls) {
     val boardText = MatchTheme.colors.boardText
     val rowClick = rowClickOf(player, controls)
-    val nameCell = @Composable { cellModifier: Modifier -> PlayerNameCell(player, boardText, cellModifier) }
+    val nameCell = @Composable { cellModifier: Modifier -> SquadNameCell(player, boardText, cellModifier) }
     SquadCellsRow(rowClick, nameCell, player.roleLabel(), boardText) {
         PlayerStarsCell(player, maxStars)
     }
 }
 
 @Composable
+private fun SquadNameCell(player: SquadPlayerView, textColor: Color, modifier: Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        PlayerNameCell(player, textColor, Modifier.weight(1f))
+        PlayerMarksCell(player)
+    }
+}
+
+@Composable
+internal fun SaleMark(mark: String) {
+    if (mark.isBlank()) {
+        return
+    }
+    val markModifier = Modifier.padding(start = MatchTheme.dimensions.smallSpacing)
+    Text(mark, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = markModifier)
+}
+
+@Composable
 internal fun PlayerStarsCell(player: SquadPlayerView, maxStars: Int) {
-    val stars = player.stars()
+    RatingStarsCell(player.stars(), maxStars)
+}
+
+@Composable
+internal fun RatingStarsCell(stars: Int, maxStars: Int) {
     val starsDescription = stringResource(R.string.dugout_stars_description, stars, maxStars)
     val starsText = starsOf(stars, maxStars)
     val starsColor = MaterialTheme.colorScheme.primary
@@ -94,8 +117,11 @@ private fun rowClickOf(player: SquadPlayerView, controls: LeagueControls): Modif
 
 @Composable
 private fun HeaderNameCell(name: String, color: Color, modifier: Modifier) {
-    val headerModifier = modifier.padding(start = LETTER_CELL_WIDTH)
-    Text(name, style = MaterialTheme.typography.bodyMedium, color = color, maxLines = 1, modifier = headerModifier)
+    val headerModifier = Modifier.weight(1f).padding(start = LETTER_CELL_WIDTH)
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(name, style = MaterialTheme.typography.bodyMedium, color = color, maxLines = 1, modifier = headerModifier)
+        Spacer(Modifier.width(MARKS_CELL_WIDTH))
+    }
 }
 
 @Composable

@@ -17,6 +17,7 @@ import org.tasktelemetry.matchsimulator.league.leaders.ScorersRanker;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
@@ -43,9 +44,15 @@ class LeadersPresenterTest {
         entries.put(new PlayerKey(team, player), tally);
     }
 
+    private TallyLedger ledgerOf(League league) {
+        Map<PlayerId, SeasonTally> byId = new TreeMap<>();
+        entries.forEach((key, tally) -> byId.put(league.idOf(key.teamName(), key.playerName()), tally));
+        return TallyLedger.of(byId);
+    }
+
     private Season seasonWithTheTallies(League league) {
         Season season = new Season(league);
-        season.recordTallies(TallyLedger.of(entries));
+        season.recordTallies(ledgerOf(league));
         return season;
     }
 
@@ -172,7 +179,7 @@ class LeadersPresenterTest {
         entries.clear();
         keep("a1", "a1 goalkeeper", 3, 100, 1);
         keep("a2", "a2 goalkeeper", 6, 300, 1);
-        finished.recordTallies(TallyLedger.of(entries));
+        finished.recordTallies(ledgerOf(finished.league()));
 
         assertThat(goalkeeperNamesOfTheFirstGroup(atTheStart)).containsExactly("Verdi goalkeeper", "Rossi goalkeeper");
         assertThat(goalkeeperNamesOfTheFirstGroup(midSeason)).containsExactly("Verdi goalkeeper");

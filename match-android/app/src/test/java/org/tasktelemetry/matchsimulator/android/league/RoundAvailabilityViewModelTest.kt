@@ -82,7 +82,7 @@ class RoundAvailabilityViewModelTest {
     fun aPlayerWhoseAbsenceEndsWithTheNextRoundReturnsOnThePage() {
         val absent = playerOutsideTheLineup()
         val before = Absence(AbsenceCause.INJURED, RETURN_ROUND_AFTER_THE_FIRST)
-        val absencesBefore = Absences.none().with(userTeam(), absent.name(), before)
+        val absencesBefore = Absences.none().with(bundledLeague.idOf(userTeam(), absent.name()), before)
         val playing = openPlaying(seasonWith(absencesBefore))
 
         finishAndLeave(playing, summaryOf(Score(1, 0)))

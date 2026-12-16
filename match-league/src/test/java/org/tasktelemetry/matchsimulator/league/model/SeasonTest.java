@@ -327,8 +327,8 @@ class SeasonTest {
     void closingARoundWithAbsencesReplacesTheRegister() {
         League league = rosterLeague();
         Season season = new Season(league);
-        Absences first = absencesOf("a2", "a2 DEFENDER 1", 4);
-        Absences second = absencesOf("a3", "a3 FORWARD 1", 5);
+        Absences first = absencesOf(league, "a2", "a2 DEFENDER 1", 4);
+        Absences second = absencesOf(league, "a3", "a3 FORWARD 1", 5);
 
         season.closeRound(resultsOfRoundIn(league, 1), first);
         assertThat(season.absences()).isEqualTo(first);
@@ -342,7 +342,7 @@ class SeasonTest {
     void closingARoundWithoutAbsencesEmptiesTheRegister() {
         League league = rosterLeague();
         Season season = new Season(league);
-        season.closeRound(resultsOfRoundIn(league, 1), absencesOf("a2", "a2 DEFENDER 1", 4));
+        season.closeRound(resultsOfRoundIn(league, 1), absencesOf(league, "a2", "a2 DEFENDER 1", 4));
 
         season.closeRound(resultsOfRoundIn(league, 2));
 
@@ -350,30 +350,19 @@ class SeasonTest {
     }
 
     @Test
-    void absencesOfAnUnknownTeamAreRejectedWithoutAnyEffect() {
-        League league = rosterLeague();
-        Season season = new Season(league);
-
-        assertThatThrownBy(() -> season.closeRound(resultsOfRoundIn(league, 1), absencesOf("zz", "zz DEFENDER 1", 4)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("unknown team")
-                .hasMessageContaining("zz");
-
-        assertThat(season.closedRoundCount()).isZero();
-        assertThat(season.absences()).isEqualTo(Absences.none());
-    }
-
-    @Test
     void absencesOfAnUnknownPlayerAreRejectedWithoutAnyEffect() {
         League league = rosterLeague();
         Season season = new Season(league);
+        PlayerId nobody = PlayerId.of(league.nextPlayerId() + 1);
+        Absence injury = new Absence(AbsenceCause.INJURED, 4);
 
-        assertThatThrownBy(() -> season.closeRound(resultsOfRoundIn(league, 1), absencesOf("a2", "nobody", 4)))
+        assertThatThrownBy(() -> season.closeRound(resultsOfRoundIn(league, 1), Absences.none().with(nobody, injury)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("unknown player")
-                .hasMessageContaining("nobody");
+                .hasMessageContaining(String.valueOf(nobody.value()));
 
         assertThat(season.closedRoundCount()).isZero();
+        assertThat(season.absences()).isEqualTo(Absences.none());
     }
 
     @Test
@@ -381,11 +370,11 @@ class SeasonTest {
         League league = rosterLeague();
         Season season = new Season(league);
         season.closeRound(resultsOfRoundIn(league, 1));
-        Absences endingOnTheClosedRound = absencesOf("a2", "a2 DEFENDER 1", 2);
+        Absences endingOnTheClosedRound = absencesOf(league, "a2", "a2 DEFENDER 1", 2);
 
         assertThatThrownBy(() -> season.closeRound(resultsOfRoundIn(league, 2), endingOnTheClosedRound))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("a2 DEFENDER 1")
+                .hasMessageContaining(String.valueOf(league.idOf("a2", "a2 DEFENDER 1").value()))
                 .hasMessageContaining("returns in round 2");
 
         assertThat(season.closedRoundCount()).isEqualTo(1);
@@ -396,7 +385,7 @@ class SeasonTest {
     void anAbsenceEndingTheRoundAfterTheClosedOneIsAccepted() {
         League league = rosterLeague();
         Season season = new Season(league);
-        Absences endingNextRound = absencesOf("a2", "a2 DEFENDER 1", 2);
+        Absences endingNextRound = absencesOf(league, "a2", "a2 DEFENDER 1", 2);
 
         season.closeRound(resultsOfRoundIn(league, 1), endingNextRound);
 
@@ -407,7 +396,7 @@ class SeasonTest {
     void aFailedCloseKeepsTheRememberedLineupAndTheRegister() {
         League league = rosterLeague("a1");
         Season season = new Season(league);
-        Absences kept = absencesOf("a2", "a2 DEFENDER 1", 4);
+        Absences kept = absencesOf(league, "a2", "a2 DEFENDER 1", 4);
         season.closeRound(resultsOfRoundIn(league, 1), kept);
         LineupDraft draft = completeDraftOf(league.teamNamed("a1").squad());
         season.confirmUserLineup(draft, List.of());
@@ -422,7 +411,7 @@ class SeasonTest {
     @Test
     void aSeasonBuiltWithAbsencesKeepsThem() {
         League league = rosterLeague();
-        Absences absences = absencesOf("a2", "a2 DEFENDER 1", 4);
+        Absences absences = absencesOf(league, "a2", "a2 DEFENDER 1", 4);
 
         Season season = new Season(league, List.of(resultsOfRoundIn(league, 1)), absences);
 
@@ -435,12 +424,14 @@ class SeasonTest {
         League league = rosterLeague();
         List<List<MatchResult>> oneRound = List.of(resultsOfRoundIn(league, 1));
 
-        assertThatThrownBy(() -> new Season(league, oneRound, absencesOf("a2", "a2 DEFENDER 1", 1)))
+        assertThatThrownBy(() -> new Season(league, oneRound, absencesOf(league, "a2", "a2 DEFENDER 1", 1)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("returns in round 1");
-        assertThatThrownBy(() -> new Season(league, oneRound, absencesOf("zz", "zz DEFENDER 1", 4)))
+        PlayerId nobody = PlayerId.of(league.nextPlayerId() + 1);
+        Absences ofNobody = Absences.none().with(nobody, new Absence(AbsenceCause.INJURED, 4));
+        assertThatThrownBy(() -> new Season(league, oneRound, ofNobody))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("unknown team");
+                .hasMessageContaining("unknown player");
     }
 
     @Test
@@ -614,7 +605,7 @@ class SeasonTest {
         LineupDraft draft = completeDraftOf(roster);
         season.confirmUserLineup(draft, List.of());
         Player injuredStarter = RosterSquads.player(roster, Role.DEFENDER, 1);
-        Absences absences = absencesOf("a1", injuredStarter.name(), 3);
+        Absences absences = absencesOf(league, "a1", injuredStarter.name(), 3);
 
         season.closeRound(resultsOfRoundIn(league, 1), absences);
 
@@ -673,9 +664,10 @@ class SeasonTest {
         return results;
     }
 
-    private Absences absencesOf(String teamName, String playerName, int returnRound) {
+    private Absences absencesOf(League league, String teamName, String playerName, int returnRound) {
         Absence absence = new Absence(AbsenceCause.INJURED, returnRound);
-        return Absences.none().with(teamName, playerName, absence);
+        PlayerId id = league.idOf(teamName, playerName);
+        return Absences.none().with(id, absence);
     }
 
     private LineupDraft completeDraftOf(Squad squad) {

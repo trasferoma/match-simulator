@@ -13,6 +13,7 @@ import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
 import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
 import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.transition.CupResultKind;
@@ -71,9 +72,9 @@ class SeasonHistoryPresenterTest {
 
     @Test
     void theUserSeriesBestScorerAndGoalkeeperAreShownInTheEntry() {
-        ScorerRow topScorer = new ScorerRow(1, new PlayerKey("Roma", "Rossi"), 21, 2700, 30);
-        ScorerRow secondScorer = new ScorerRow(2, new PlayerKey("Lazio", "Verdi"), 18, 2600, 30);
-        GoalkeeperRow topKeeper = new GoalkeeperRow(1, new PlayerKey("Milano", "Bianchi"), 24, 3000, 72, 34);
+        ScorerRow topScorer = new ScorerRow(1, PlayerId.of(1), new PlayerKey("Roma", "Rossi"), 21, 2700, 30);
+        ScorerRow secondScorer = new ScorerRow(2, PlayerId.of(2), new PlayerKey("Lazio", "Verdi"), 18, 2600, 30);
+        GoalkeeperRow topKeeper = new GoalkeeperRow(1, PlayerId.of(1), new PlayerKey("Milano", "Bianchi"), 24, 3000, 72, 34);
         GroupPodium seriesAPodium = new GroupPodium("A", 1, List.of(topScorer, secondScorer), List.of(topKeeper));
         SeasonRecord record = recordWithPodiums(1, "A", new SeasonPodiums(List.of(seriesAPodium)));
 
@@ -87,9 +88,9 @@ class SeasonHistoryPresenterTest {
 
     @Test
     void theValueOfTheGoalkeeperKeepsTwoDecimalsWithTheComma() {
-        GoalkeeperRow wholeValue = new GoalkeeperRow(1, new PlayerKey("Milano", "Bianchi"), 30, 2700, 100, 30);
-        GoalkeeperRow smallValue = new GoalkeeperRow(1, new PlayerKey("Torino", "Neri"), 1, 9000, 5, 34);
-        GoalkeeperRow largeValue = new GoalkeeperRow(1, new PlayerKey("Genoa", "Gialli"), 5, 400, 112, 5);
+        GoalkeeperRow wholeValue = new GoalkeeperRow(1, PlayerId.of(1), new PlayerKey("Milano", "Bianchi"), 30, 2700, 100, 30);
+        GoalkeeperRow smallValue = new GoalkeeperRow(1, PlayerId.of(1), new PlayerKey("Torino", "Neri"), 1, 9000, 5, 34);
+        GoalkeeperRow largeValue = new GoalkeeperRow(1, PlayerId.of(1), new PlayerKey("Genoa", "Gialli"), 5, 400, 112, 5);
 
         assertThat(goalkeepersLineOf(wholeValue)).contains("Bianchi (Milano), 1,00 gol");
         assertThat(goalkeepersLineOf(smallValue)).contains("Neri (Torino), 0,05 gol");
@@ -98,9 +99,9 @@ class SeasonHistoryPresenterTest {
 
     @Test
     void thePodiumOfTheFirstGroupOfTheUserSeriesIsTheOneShown() {
-        ScorerRow firstGroupScorer = new ScorerRow(1, new PlayerKey("Roma", "Rossi"), 21, 2700, 30);
-        ScorerRow secondGroupScorer = new ScorerRow(1, new PlayerKey("Bari", "Esposito"), 25, 2700, 30);
-        ScorerRow otherSeriesScorer = new ScorerRow(1, new PlayerKey("Pisa", "Russo"), 30, 2700, 30);
+        ScorerRow firstGroupScorer = new ScorerRow(1, PlayerId.of(1), new PlayerKey("Roma", "Rossi"), 21, 2700, 30);
+        ScorerRow secondGroupScorer = new ScorerRow(1, PlayerId.of(1), new PlayerKey("Bari", "Esposito"), 25, 2700, 30);
+        ScorerRow otherSeriesScorer = new ScorerRow(1, PlayerId.of(1), new PlayerKey("Pisa", "Russo"), 30, 2700, 30);
         GroupPodium firstGroup = new GroupPodium("B", 1, List.of(firstGroupScorer), List.of());
         GroupPodium secondGroup = new GroupPodium("B", 2, List.of(secondGroupScorer), List.of());
         GroupPodium otherSeries = new GroupPodium("A", 1, List.of(otherSeriesScorer), List.of());
@@ -117,7 +118,7 @@ class SeasonHistoryPresenterTest {
         SeasonRecord withoutPodium = recordWithOutcome(1, "A", 2, new CupSummary(CupResultKind.NOT_IN_CUP, 0, 0));
         GroupPodium emptyRankings = new GroupPodium("A", 1, List.of(), List.of());
         SeasonRecord withEmptyRankings = recordWithPodiums(2, "A", new SeasonPodiums(List.of(emptyRankings)));
-        ScorerRow scorer = new ScorerRow(1, new PlayerKey("Roma", "Rossi"), 21, 2700, 30);
+        ScorerRow scorer = new ScorerRow(1, PlayerId.of(1), new PlayerKey("Roma", "Rossi"), 21, 2700, 30);
         GroupPodium filled = new GroupPodium("A", 1, List.of(scorer), List.of());
         SeasonRecord withoutOutcome = new SeasonRecord(3, RatingLedger.EMPTY, Optional.empty(),
                 new SeasonPodiums(List.of(filled)));

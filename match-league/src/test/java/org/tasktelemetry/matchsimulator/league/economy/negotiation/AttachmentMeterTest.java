@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.coach.squad.CoachAttributes;
+import org.tasktelemetry.matchsimulator.coach.squad.CoachProfile;
+import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
@@ -18,7 +21,9 @@ import org.tasktelemetry.matchsimulator.league.economy.ContractBook;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
+import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.summary.PlayerRating;
@@ -31,9 +36,11 @@ class AttachmentMeterTest {
     private static final int MINUTES_PER_ROUND = 90;
     private static final int NEUTRAL_GROWTH = 50;
 
-    private static final PlayerKey ROSSI = new PlayerKey(USER_TEAM, "Rossi");
-    private static final PlayerKey VERDI = new PlayerKey(USER_TEAM, "Verdi");
-    private static final PlayerKey NERI = new PlayerKey(USER_TEAM, "Neri");
+    private static final PlayerId ROSSI = PlayerId.of(2);
+    private static final PlayerId VERDI = PlayerId.of(3);
+    private static final PlayerId NERI = PlayerId.of(1);
+
+    private static final Map<String, PlayerId> IDS_BY_NAME = Map.of("Rossi", ROSSI, "Verdi", VERDI, "Neri", NERI);
 
     private final AttachmentMeter meter = AttachmentMeter.of(NegotiationProfile.defaults().attachment(),
             PlayerValuer.of(EconomyProfile.defaults().value(), SCALE));
@@ -86,7 +93,7 @@ class AttachmentMeterTest {
         List<Player> roster = List.of(playerOf("Rossi", 50));
         RatingLedger ratings = ratingsOf(ROSSI, 9);
 
-        AttachmentBook book = meter.measure(ratings, MissedRoundsLedger.EMPTY, 4, USER_TEAM, roster,
+        AttachmentBook book = meter.measure(ratings, MissedRoundsLedger.EMPTY, 4, teamOf(roster),
                 expiring(ROSSI));
 
         assertThat(playedPercentOf(book, ROSSI)).isEqualTo(3);
@@ -118,7 +125,7 @@ class AttachmentMeterTest {
         MissedRoundsLedger allRoundsMissed = missedOf(ROSSI, CLOSED_ROUNDS);
 
         AttachmentBook allMissed = measure(ratings, allRoundsMissed, roster, expiring(ROSSI));
-        AttachmentBook noRoundsClosed = meter.measure(ratings, MissedRoundsLedger.EMPTY, 0, USER_TEAM, roster,
+        AttachmentBook noRoundsClosed = meter.measure(ratings, MissedRoundsLedger.EMPTY, 0, teamOf(roster),
                 expiring(ROSSI));
 
         assertThat(allMissed.entries()).isEmpty();
@@ -129,7 +136,7 @@ class AttachmentMeterTest {
     void onlyThePlayersWithAnExpiringContractHaveAnEntry() {
         List<Player> roster = List.of(playerOf("Rossi", 50), playerOf("Verdi", 50), playerOf("Neri", 50));
         RatingLedger ratings = ratingsOf(ROSSI, 450, VERDI, 450, NERI, 450);
-        Map<PlayerKey, PlayerContract> contracts = new LinkedHashMap<>();
+        Map<PlayerId, PlayerContract> contracts = new LinkedHashMap<>();
         contracts.put(ROSSI, new PlayerContract(500, 1));
         contracts.put(VERDI, new PlayerContract(500, 2));
         ContractBook nextContracts = ContractBook.of(contracts);
@@ -141,7 +148,7 @@ class AttachmentMeterTest {
 
     @Test
     void onlyThePlayersOfTheUserTeamHaveAnEntry() {
-        PlayerKey bluesRossi = new PlayerKey("Blues", "Rossi");
+        PlayerId bluesRossi = PlayerId.of(50);
         List<Player> roster = List.of(playerOf("Rossi", 50));
         RatingLedger ratings = ratingsOf(bluesRossi, 450);
         ContractBook nextContracts = expiring(bluesRossi, ROSSI);
@@ -174,13 +181,6 @@ class AttachmentMeterTest {
     }
 
     @Test
-    void anEmptyRosterGivesAnEmptyBook() {
-        AttachmentBook book = measure(RatingLedger.EMPTY, MissedRoundsLedger.EMPTY, List.of(), ContractBook.EMPTY);
-
-        assertThat(book).isEqualTo(AttachmentBook.EMPTY);
-    }
-
-    @Test
     void theSameInputGivesTheSameMeasure() {
         List<Player> roster = List.of(playerOf("Rossi", 50), playerOf("Verdi", 38));
         RatingLedger ratings = ratingsOf(ROSSI, 333, VERDI, 777);
@@ -201,43 +201,42 @@ class AttachmentMeterTest {
 
         assertThatNullPointerException().isThrownBy(() -> AttachmentMeter.of(null, valuer));
         assertThatNullPointerException().isThrownBy(() -> AttachmentMeter.of(profile, null));
+        LeagueTeam team = teamOf(roster);
         assertThatNullPointerException().isThrownBy(() -> meter.measure(null, MissedRoundsLedger.EMPTY,
-                CLOSED_ROUNDS, USER_TEAM, roster, contracts));
+                CLOSED_ROUNDS, team, contracts));
         assertThatNullPointerException().isThrownBy(() -> meter.measure(RatingLedger.EMPTY, null, CLOSED_ROUNDS,
-                USER_TEAM, roster, contracts));
+                team, contracts));
         assertThatNullPointerException().isThrownBy(() -> meter.measure(RatingLedger.EMPTY,
-                MissedRoundsLedger.EMPTY, CLOSED_ROUNDS, null, roster, contracts));
+                MissedRoundsLedger.EMPTY, CLOSED_ROUNDS, null, contracts));
         assertThatNullPointerException().isThrownBy(() -> meter.measure(RatingLedger.EMPTY,
-                MissedRoundsLedger.EMPTY, CLOSED_ROUNDS, USER_TEAM, null, contracts));
-        assertThatNullPointerException().isThrownBy(() -> meter.measure(RatingLedger.EMPTY,
-                MissedRoundsLedger.EMPTY, CLOSED_ROUNDS, USER_TEAM, roster, null));
+                MissedRoundsLedger.EMPTY, CLOSED_ROUNDS, team, null));
     }
 
     private AttachmentBook measure(RatingLedger ratings, MissedRoundsLedger missed, List<Player> roster,
             ContractBook nextContracts) {
-        return meter.measure(ratings, missed, CLOSED_ROUNDS, USER_TEAM, roster, nextContracts);
+        return meter.measure(ratings, missed, CLOSED_ROUNDS, teamOf(roster), nextContracts);
     }
 
-    private static int playedPercentOf(AttachmentBook book, PlayerKey key) {
+    private static int playedPercentOf(AttachmentBook book, PlayerId key) {
         return book.attachmentOf(key).orElseThrow().playedPercent();
     }
 
-    private static int levelGapOf(AttachmentBook book, PlayerKey key) {
+    private static int levelGapOf(AttachmentBook book, PlayerId key) {
         return book.attachmentOf(key).orElseThrow().levelGapPercent();
     }
 
-    private static ContractBook expiring(PlayerKey... keys) {
-        Map<PlayerKey, PlayerContract> contracts = new LinkedHashMap<>();
-        for (PlayerKey key : keys) {
+    private static ContractBook expiring(PlayerId... keys) {
+        Map<PlayerId, PlayerContract> contracts = new LinkedHashMap<>();
+        for (PlayerId key : keys) {
             contracts.put(key, new PlayerContract(500, 1));
         }
         return ContractBook.of(contracts);
     }
 
     private static RatingLedger ratingsOf(Object... keysAndMinutes) {
-        Map<PlayerKey, SeasonPerformance> entries = new LinkedHashMap<>();
+        Map<PlayerId, SeasonPerformance> entries = new LinkedHashMap<>();
         for (int index = 0; index < keysAndMinutes.length; index += 2) {
-            PlayerKey key = (PlayerKey) keysAndMinutes[index];
+            PlayerId key = (PlayerId) keysAndMinutes[index];
             int minutes = (Integer) keysAndMinutes[index + 1];
             long ratingMinutes = (long) PlayerRating.MIN_RATING_TENTHS * minutes;
             entries.put(key, new SeasonPerformance(1, minutes, ratingMinutes));
@@ -245,16 +244,25 @@ class AttachmentMeterTest {
         return RatingLedger.of(entries);
     }
 
-    private static MissedRoundsLedger missedOf(PlayerKey key, int rounds) {
-        Map<PlayerKey, Integer> entries = new LinkedHashMap<>();
+    private static MissedRoundsLedger missedOf(PlayerId key, int rounds) {
+        Map<PlayerId, Integer> entries = new LinkedHashMap<>();
         entries.put(key, rounds);
         return MissedRoundsLedger.of(entries);
+    }
+
+    private static LeagueTeam teamOf(List<Player> roster) {
+        CoachProfile coach = new CoachProfile(USER_TEAM + " coach", new CoachAttributes(50));
+        Squad squad = new Squad(USER_TEAM, coach, roster);
+        List<PlayerId> ids = roster.stream()
+                .map(player -> IDS_BY_NAME.get(player.name()))
+                .toList();
+        return new LeagueTeam(squad, TeamTier.MEDIUM, ids);
     }
 
     private static Player playerOf(String name, int level) {
         PlayerAttributes attributes = new PlayerAttributes(level, level, level, level, level, level, level, level,
                 level);
         DevelopmentTraits traits = new DevelopmentTraits(NEUTRAL_GROWTH, NEUTRAL_GROWTH);
-        return new Player(name, Role.MIDFIELDER, 26, attributes, traits);
+        return new Player(name, Role.GOALKEEPER, 26, attributes, traits);
     }
 }

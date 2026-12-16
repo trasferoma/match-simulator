@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 
 public final class FinancesApprovalRule {
@@ -25,7 +26,8 @@ public final class FinancesApprovalRule {
             return NO_CHANGES;
         }
         int balanceThousands = economy.account(userTeam).balanceThousands();
-        int payrollThousands = economy.contracts().payrollOf(userTeam);
+        List<PlayerId> userPlayerIds = season.league().teamNamed(userTeam).playerIds();
+        int payrollThousands = economy.contracts().payrollOf(userPlayerIds);
         int thresholdThousands = profile.lowThresholdThousandsOf(payrollThousands);
         List<String> arguments = argumentsOf(balanceThousands, thresholdThousands);
         return changesOf(balanceThousands, thresholdThousands, arguments);

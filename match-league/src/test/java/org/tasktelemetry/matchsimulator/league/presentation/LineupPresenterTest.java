@@ -29,6 +29,7 @@ import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk;
 import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition;
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch;
@@ -38,6 +39,7 @@ class LineupPresenterTest {
 
     private static final String USER_TEAM = "a1";
     private static final int ROSTER_SIZE = 18;
+    private static final League LEAGUE = league();
 
     private final LeaguePresenter leaguePresenter = LeaguePresenter.italian();
     private final LineupPresenter presenter = leaguePresenter.lineupPresenter();
@@ -342,9 +344,9 @@ class LineupPresenterTest {
         Player suspended = RosterSquads.player(roster("a1"), Role.DEFENDER, 2);
         Player longInjured = RosterSquads.player(roster("a1"), Role.MIDFIELDER, 3);
         Absences absences = Absences.none()
-                .with("a1", injured.name(), new Absence(AbsenceCause.INJURED, 4))
-                .with("a1", suspended.name(), new Absence(AbsenceCause.SUSPENDED, 2))
-                .with("a1", longInjured.name(), new Absence(AbsenceCause.INJURED, 5));
+                .with(idOf("a1", injured.name()), new Absence(AbsenceCause.INJURED, 4))
+                .with(idOf("a1", suspended.name()), new Absence(AbsenceCause.SUSPENDED, 2))
+                .with(idOf("a1", longInjured.name()), new Absence(AbsenceCause.INJURED, 5));
         Season season = new Season(league(), List.of(), absences);
 
         SquadView view = leaguePresenter.squad(season);
@@ -363,8 +365,8 @@ class LineupPresenterTest {
         Player suspended = RosterSquads.player(roster("a1"), Role.DEFENDER, 2);
         Player available = RosterSquads.player(roster("a1"), Role.MIDFIELDER, 3);
         Absences absences = Absences.none()
-                .with("a1", injured.name(), new Absence(AbsenceCause.INJURED, 4))
-                .with("a1", suspended.name(), new Absence(AbsenceCause.SUSPENDED, 2));
+                .with(idOf("a1", injured.name()), new Absence(AbsenceCause.INJURED, 4))
+                .with(idOf("a1", suspended.name()), new Absence(AbsenceCause.SUSPENDED, 2));
         Season season = new Season(league(), List.of(), absences);
 
         PlayerDetailView injuredDetail = leaguePresenter.playerDetail(season, indexOf("a1", injured));
@@ -381,11 +383,11 @@ class LineupPresenterTest {
         Absences absences = Absences.none();
         for (int number = 1; number <= 6; number++) {
             Player defender = RosterSquads.player(roster("a1"), Role.DEFENDER, number);
-            absences = absences.with("a1", defender.name(), new Absence(AbsenceCause.INJURED, 3));
+            absences = absences.with(idOf("a1", defender.name()), new Absence(AbsenceCause.INJURED, 3));
         }
         for (int number = 1; number <= 3; number++) {
             Player midfielder = RosterSquads.player(roster("a1"), Role.MIDFIELDER, number);
-            absences = absences.with("a1", midfielder.name(), new Absence(AbsenceCause.SUSPENDED, 3));
+            absences = absences.with(idOf("a1", midfielder.name()), new Absence(AbsenceCause.SUSPENDED, 3));
         }
         Season season = new Season(league(), List.of(), absences);
 
@@ -585,11 +587,11 @@ class LineupPresenterTest {
         Absences absences = Absences.none();
         for (int number = 1; number <= 6; number++) {
             Player defender = RosterSquads.player(roster(USER_TEAM), Role.DEFENDER, number);
-            absences = absences.with(USER_TEAM, defender.name(), new Absence(AbsenceCause.INJURED, 3));
+            absences = absences.with(idOf(USER_TEAM, defender.name()), new Absence(AbsenceCause.INJURED, 3));
         }
         for (int number = 1; number <= 3; number++) {
             Player midfielder = RosterSquads.player(roster(USER_TEAM), Role.MIDFIELDER, number);
-            absences = absences.with(USER_TEAM, midfielder.name(), new Absence(AbsenceCause.SUSPENDED, 3));
+            absences = absences.with(idOf(USER_TEAM, midfielder.name()), new Absence(AbsenceCause.SUSPENDED, 3));
         }
         Season season = new Season(league(), List.of(), absences, completeDraft(roster(USER_TEAM)));
         LineupDesk desk = presenter.open(season);
@@ -659,11 +661,11 @@ class LineupPresenterTest {
         Absences absences = Absences.none();
         for (int number = 1; number <= 6; number++) {
             Player defender = RosterSquads.player(roster(USER_TEAM), Role.DEFENDER, number);
-            absences = absences.with(USER_TEAM, defender.name(), new Absence(AbsenceCause.INJURED, 99));
+            absences = absences.with(idOf(USER_TEAM, defender.name()), new Absence(AbsenceCause.INJURED, 99));
         }
         for (int number = 1; number <= 3; number++) {
             Player midfielder = RosterSquads.player(roster(USER_TEAM), Role.MIDFIELDER, number);
-            absences = absences.with(USER_TEAM, midfielder.name(), new Absence(AbsenceCause.SUSPENDED, 99));
+            absences = absences.with(idOf(USER_TEAM, midfielder.name()), new Absence(AbsenceCause.SUSPENDED, 99));
         }
         return absences;
     }
@@ -704,7 +706,7 @@ class LineupPresenterTest {
         LineupDraft draft = completeDraft(roster(USER_TEAM));
         Absences absences = Absences.none();
         for (Player player : absent) {
-            absences = absences.with(USER_TEAM, player.name(), new Absence(AbsenceCause.INJURED, 3));
+            absences = absences.with(idOf(USER_TEAM, player.name()), new Absence(AbsenceCause.INJURED, 3));
         }
         return new Season(league(), List.of(), absences, draft);
     }
@@ -742,12 +744,16 @@ class LineupPresenterTest {
     private static Season seasonWithAbsentPlayer(Role role, int number) {
         LineupDraft draft = completeDraft(roster(USER_TEAM));
         Player absent = RosterSquads.player(roster(USER_TEAM), role, number);
-        Absences absences = Absences.none().with(USER_TEAM, absent.name(), new Absence(AbsenceCause.INJURED, 3));
+        Absences absences = Absences.none().with(idOf(USER_TEAM, absent.name()), new Absence(AbsenceCause.INJURED, 3));
         return new Season(league(), List.of(), absences, draft);
     }
 
     private static Squad roster(String teamName) {
         return RosterSquads.fullRoster(teamName);
+    }
+
+    private static PlayerId idOf(String teamName, String playerName) {
+        return LEAGUE.idOf(teamName, playerName);
     }
 
     private static League league() {

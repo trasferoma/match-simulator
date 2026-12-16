@@ -21,7 +21,6 @@ import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.presentation.NegotiationView
 import org.tasktelemetry.matchsimulator.league.presentation.RenewalResponseView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
 import org.tasktelemetry.matchsimulator.summary.MatchRatings
 import org.tasktelemetry.matchsimulator.summary.PlayerRating
@@ -321,8 +320,8 @@ class ContractViewModelTest {
         presenter.offerRenewal(season, index, negotiation.selectedYears(), requestOf(negotiation))
 
     private fun agreedRenewalOf(season: Season, playerName: String): Boolean {
-        val key = PlayerKey(userTeamOfTheBundledLeague(), playerName)
-        val contract = season.economy().contracts().contractOf(key).orElseThrow()
+        val id = season.league().idOf(userTeamOfTheBundledLeague(), playerName)
+        val contract = season.economy().contracts().contractOf(id).orElseThrow()
         return contract.hasRenewal()
     }
 

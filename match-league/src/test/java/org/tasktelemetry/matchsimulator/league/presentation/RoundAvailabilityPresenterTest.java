@@ -12,10 +12,21 @@ import org.tasktelemetry.matchsimulator.league.RosterSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
+import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
+import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
+import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
+import org.tasktelemetry.matchsimulator.league.generation.TierBand;
+import org.tasktelemetry.matchsimulator.league.market.Transfer;
+import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
+import org.tasktelemetry.matchsimulator.league.market.TransferReason;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
+import org.tasktelemetry.matchsimulator.league.model.TeamTier;
+import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 class RoundAvailabilityPresenterTest {
@@ -24,6 +35,7 @@ class RoundAvailabilityPresenterTest {
     private static final String OTHER_TEAM = "a2";
     private static final int CLOSED_ROUND = 3;
     private static final int LAST_ROUND = 6;
+    private static final League LEAGUE = league();
 
     private final UserMessages messages = LeaguePresenter.italianMessages();
     private final RoundAvailabilityPresenter presenter = RoundAvailabilityPresenter.standard(messages);
@@ -36,11 +48,11 @@ class RoundAvailabilityPresenterTest {
     @Test
     void theThreeGroupsAreInTheOrderReturnsInjuredSuspended() {
         Absences before = Absences.none()
-                .with(USER_TEAM, keeper, new Absence(AbsenceCause.INJURED, 4))
-                .with(USER_TEAM, defender, new Absence(AbsenceCause.SUSPENDED, 4));
+                .with(idOf(USER_TEAM, keeper), new Absence(AbsenceCause.INJURED, 4))
+                .with(idOf(USER_TEAM, defender), new Absence(AbsenceCause.SUSPENDED, 4));
         Absences after = Absences.none()
-                .with(USER_TEAM, midfielder, new Absence(AbsenceCause.INJURED, 6))
-                .with(USER_TEAM, forward, new Absence(AbsenceCause.SUSPENDED, 5));
+                .with(idOf(USER_TEAM, midfielder), new Absence(AbsenceCause.INJURED, 6))
+                .with(idOf(USER_TEAM, forward), new Absence(AbsenceCause.SUSPENDED, 5));
         Season season = seasonAfterRounds(CLOSED_ROUND, after);
 
         RoundAvailabilityView view = presented(before, season);
@@ -59,8 +71,8 @@ class RoundAvailabilityPresenterTest {
     @Test
     void aNewInjuryOfOneRoundUsesTheSingularAndOfSeveralRoundsThePlural() {
         Absences after = Absences.none()
-                .with(USER_TEAM, defender, new Absence(AbsenceCause.INJURED, 5))
-                .with(USER_TEAM, midfielder, new Absence(AbsenceCause.INJURED, 8));
+                .with(idOf(USER_TEAM, defender), new Absence(AbsenceCause.INJURED, 5))
+                .with(idOf(USER_TEAM, midfielder), new Absence(AbsenceCause.INJURED, 8));
         Season season = seasonAfterRounds(CLOSED_ROUND, after);
 
         RoundAvailabilityView view = presented(Absences.none(), season);
@@ -74,8 +86,8 @@ class RoundAvailabilityPresenterTest {
     @Test
     void aNewSuspensionOfOneRoundUsesTheSingularAndOfSeveralRoundsThePlural() {
         Absences after = Absences.none()
-                .with(USER_TEAM, defender, new Absence(AbsenceCause.SUSPENDED, 5))
-                .with(USER_TEAM, midfielder, new Absence(AbsenceCause.SUSPENDED, 7));
+                .with(idOf(USER_TEAM, defender), new Absence(AbsenceCause.SUSPENDED, 5))
+                .with(idOf(USER_TEAM, midfielder), new Absence(AbsenceCause.SUSPENDED, 7));
         Season season = seasonAfterRounds(CLOSED_ROUND, after);
 
         RoundAvailabilityView view = presented(Absences.none(), season);
@@ -88,7 +100,7 @@ class RoundAvailabilityPresenterTest {
 
     @Test
     void emptyGroupsAreLeftOut() {
-        Absences before = Absences.none().with(USER_TEAM, keeper, new Absence(AbsenceCause.INJURED, 4));
+        Absences before = Absences.none().with(idOf(USER_TEAM, keeper), new Absence(AbsenceCause.INJURED, 4));
         Season season = seasonAfterRounds(CLOSED_ROUND, Absences.none());
 
         RoundAvailabilityView view = presented(before, season);
@@ -100,8 +112,8 @@ class RoundAvailabilityPresenterTest {
     @Test
     void whoWasAlreadyAbsentAndStillIsDoesNotAppear() {
         Absence stillAbsent = new Absence(AbsenceCause.INJURED, 6);
-        Absences before = Absences.none().with(USER_TEAM, defender, stillAbsent);
-        Absences after = Absences.none().with(USER_TEAM, defender, stillAbsent);
+        Absences before = Absences.none().with(idOf(USER_TEAM, defender), stillAbsent);
+        Absences after = Absences.none().with(idOf(USER_TEAM, defender), stillAbsent);
         Season season = seasonAfterRounds(CLOSED_ROUND, after);
 
         Optional<RoundAvailabilityView> view = leaguePresenter.availabilityAfterRoundOf(before, season);
@@ -120,8 +132,8 @@ class RoundAvailabilityPresenterTest {
 
     @Test
     void afterTheLastRoundThereIsNoViewEvenWithChanges() {
-        Absences before = Absences.none().with(USER_TEAM, keeper, new Absence(AbsenceCause.INJURED, LAST_ROUND));
-        Absences after = Absences.none().with(USER_TEAM, defender, new Absence(AbsenceCause.INJURED, 9));
+        Absences before = Absences.none().with(idOf(USER_TEAM, keeper), new Absence(AbsenceCause.INJURED, LAST_ROUND));
+        Absences after = Absences.none().with(idOf(USER_TEAM, defender), new Absence(AbsenceCause.INJURED, 9));
         Season season = seasonAfterRounds(LAST_ROUND, after);
 
         Optional<RoundAvailabilityView> view = leaguePresenter.availabilityAfterRoundOf(before, season);
@@ -132,8 +144,8 @@ class RoundAvailabilityPresenterTest {
     @Test
     void onlyTheUserTeamAppears() {
         String otherDefender = RosterSquads.player(RosterSquads.fullRoster(OTHER_TEAM), Role.DEFENDER, 1).name();
-        Absences before = Absences.none().with(OTHER_TEAM, otherDefender, new Absence(AbsenceCause.INJURED, 4));
-        Absences after = Absences.none().with(OTHER_TEAM, keeperOf(OTHER_TEAM),
+        Absences before = Absences.none().with(idOf(OTHER_TEAM, otherDefender), new Absence(AbsenceCause.INJURED, 4));
+        Absences after = Absences.none().with(idOf(OTHER_TEAM, keeperOf(OTHER_TEAM)),
                 new Absence(AbsenceCause.SUSPENDED, 6));
         Season season = seasonAfterRounds(CLOSED_ROUND, after);
 
@@ -145,8 +157,8 @@ class RoundAvailabilityPresenterTest {
     @Test
     void theLinesFollowTheRosterOrder() {
         Absences after = Absences.none()
-                .with(USER_TEAM, forward, new Absence(AbsenceCause.INJURED, 5))
-                .with(USER_TEAM, keeper, new Absence(AbsenceCause.INJURED, 5));
+                .with(idOf(USER_TEAM, forward), new Absence(AbsenceCause.INJURED, 5))
+                .with(idOf(USER_TEAM, keeper), new Absence(AbsenceCause.INJURED, 5));
         Season season = seasonAfterRounds(CLOSED_ROUND, after);
 
         RoundAvailabilityView view = presented(Absences.none(), season);
@@ -166,6 +178,61 @@ class RoundAvailabilityPresenterTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void theSalesOfTheUserAreShownEvenWithoutAvailabilityChanges() {
+        Season season = marketSeasonWithLastTransfers();
+        String userTeam = season.league().userTeamName();
+        String sold = season.league().teamNamed(userTeam).squad().players().getFirst().name();
+        PlayerId soldId = season.league().idOf(userTeam, sold);
+        Transfer sale = new Transfer(soldId, sold, Optional.of(userTeam), "Compratori", 1_250,
+                TransferReason.BARGAIN);
+        putLastTransfers(season, List.of(sale));
+
+        RoundAvailabilityView view = presented(Absences.none(), season);
+
+        assertThat(view.title()).isEqualTo("Dopo la partita");
+        assertThat(view.groups()).isEmpty();
+        assertThat(view.saleLines()).containsExactly(sold + ": ceduto a Compratori per 1.250K");
+    }
+
+    @Test
+    void theTransfersBetweenOtherClubsAreNotShown() {
+        Season season = marketSeasonWithLastTransfers();
+        String userTeam = season.league().userTeamName();
+        String otherTeam = season.league().groups().getFirst().teams().stream()
+                .map(team -> team.name())
+                .filter(name -> !name.equals(userTeam))
+                .findFirst()
+                .orElseThrow();
+        String otherPlayer = season.league().teamNamed(otherTeam).squad().players().getFirst().name();
+        PlayerId otherId = season.league().idOf(otherTeam, otherPlayer);
+        Transfer elsewhere = new Transfer(otherId, otherPlayer, Optional.of(otherTeam), userTeam, 500,
+                TransferReason.USER_PURCHASE);
+        Transfer freeAgentPurchase = new Transfer(otherId, otherPlayer, Optional.empty(), otherTeam, 300,
+                TransferReason.REINFORCEMENT);
+        putLastTransfers(season, List.of(elsewhere, freeAgentPurchase));
+
+        Optional<RoundAvailabilityView> view = leaguePresenter.availabilityAfterRoundOf(Absences.none(), season);
+
+        assertThat(view).isEmpty();
+    }
+
+    private Season marketSeasonWithLastTransfers() {
+        TierBand medium = new TierBand(TeamTier.MEDIUM, 3, 62, 70);
+        TierBand weak = new TierBand(TeamTier.WEAK, 3, 55, 61);
+        DivisionProfile upper = new DivisionProfile("A", 1, List.of(medium, weak), 0);
+        DivisionProfile lower = DivisionProfile.lowerThan(upper, "B", -10);
+        LeagueProfile profile = new LeagueProfile(List.of(upper, lower), 3, 40, 70, AgeProfile.defaults());
+        League generated = LeagueFactory.standard().create(profile, 77L);
+        String firstTeam = generated.groups().getFirst().teams().getFirst().name();
+        return FirstSeasonStarter.standard().start(generated.withUserTeam(firstTeam));
+    }
+
+    private void putLastTransfers(Season season, List<Transfer> transfers) {
+        TransferMarket withTransfers = season.market().withLastTransfers(transfers);
+        season.recordMarket(withTransfers);
+    }
+
     private RoundAvailabilityView presented(Absences before, Season season) {
         Optional<RoundAvailabilityView> view = leaguePresenter.availabilityAfterRoundOf(before, season);
         return view.orElseThrow();
@@ -180,7 +247,7 @@ class RoundAvailabilityPresenterTest {
     }
 
     private static Season seasonAfterRounds(int closedRounds, Absences absencesAfterTheLastRound) {
-        Season season = new Season(league());
+        Season season = new Season(LEAGUE);
         for (int round = 1; round < closedRounds; round++) {
             closeNextRound(season, Absences.none());
         }
@@ -195,6 +262,10 @@ class RoundAvailabilityPresenterTest {
                 .map(fixture -> new MatchResult(round, fixture.home(), fixture.away(), 0, 0))
                 .toList();
         season.closeRound(results, absences);
+    }
+
+    private static PlayerId idOf(String teamName, String playerName) {
+        return LEAGUE.idOf(teamName, playerName);
     }
 
     private static League league() {

@@ -12,8 +12,8 @@ import org.tasktelemetry.matchsimulator.league.history.UserSeasonOutcome;
 import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
 
 class SeasonArchiverTest {
@@ -32,7 +32,7 @@ class SeasonArchiverTest {
         assertThat(record.seasonNumber()).isEqualTo(season.seasonNumber());
         assertThat(record.ratings()).isEqualTo(season.ratings());
         assertThat(record.ratings().entries()).isNotEmpty();
-        assertThat(teamsWithRatings(record)).hasSizeGreaterThan(1);
+        assertThat(teamsWithRatings(record, season)).hasSizeGreaterThan(1);
     }
 
     @Test
@@ -129,10 +129,10 @@ class SeasonArchiverTest {
         return season;
     }
 
-    private Set<String> teamsWithRatings(SeasonRecord record) {
+    private Set<String> teamsWithRatings(SeasonRecord record, Season season) {
         Set<String> teams = new TreeSet<>();
-        for (PlayerKey key : record.ratings().entries().keySet()) {
-            teams.add(key.teamName());
+        for (PlayerId id : record.ratings().entries().keySet()) {
+            teams.add(season.league().teamNameOf(id).orElseThrow());
         }
         return teams;
     }

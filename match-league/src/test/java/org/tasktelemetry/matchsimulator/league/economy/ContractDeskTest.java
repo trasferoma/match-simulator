@@ -14,8 +14,8 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 class ContractDeskTest {
 
@@ -66,7 +66,7 @@ class ContractDeskTest {
         desk.renew(season, FIRST_PLAYER);
 
         ContractBook after = season.economy().contracts();
-        PlayerKey signed = new PlayerKey(ALPHA, firstPlayerOf(season).name());
+        PlayerId signed = idOf(season, firstPlayerOf(season));
         before.entries().forEach((key, contract) -> {
             if (!key.equals(signed)) {
                 assertThat(after.contractOf(key)).as(key.toString()).contains(contract);
@@ -164,8 +164,8 @@ class ContractDeskTest {
         desk.renew(season, FIRST_PLAYER);
 
         assertThat(contractOf(season, ofTheUser).hasRenewal()).isTrue();
-        PlayerKey bravoKey = new PlayerKey(BRAVO, ofBravo.name());
-        assertThat(season.economy().contracts().contractOf(bravoKey).orElseThrow().hasRenewal()).isFalse();
+        PlayerId bravoId = season.league().idOf(BRAVO, ofBravo.name());
+        assertThat(season.economy().contracts().contractOf(bravoId).orElseThrow().hasRenewal()).isFalse();
     }
 
     @Test
@@ -279,7 +279,7 @@ class ContractDeskTest {
         desk.renewAt(season, FIRST_PLAYER, new AgreedRenewal(777, 3));
 
         ContractBook after = season.economy().contracts();
-        PlayerKey signed = new PlayerKey(ALPHA, firstPlayerOf(season).name());
+        PlayerId signed = idOf(season, firstPlayerOf(season));
         before.entries().forEach((key, contract) -> {
             if (!key.equals(signed)) {
                 assertThat(after.contractOf(key)).as(key.toString()).contains(contract);
@@ -348,9 +348,9 @@ class ContractDeskTest {
     @Test
     void theContractOfAPlayerOfTheUserIsTheOneOfTheOpenEconomy() {
         Season season = seasonWithFirstPlayerContract(0, new PlayerContract(LOW_SALARY, 1));
-        PlayerKey key = new PlayerKey(ALPHA, firstPlayerOf(season).name());
+        PlayerId id = idOf(season, firstPlayerOf(season));
 
-        PlayerContract contract = desk.contractOf(season, key);
+        PlayerContract contract = desk.contractOf(season, id);
 
         assertThat(contract).isEqualTo(new PlayerContract(LOW_SALARY, 1));
     }
@@ -358,7 +358,7 @@ class ContractDeskTest {
     @Test
     void theContractOfAPlayerWithoutOneIsAnInconsistencyOfTheEconomy() {
         Season season = seasonWithFirstPlayerContract(0, new PlayerContract(LOW_SALARY, 1));
-        PlayerKey unknown = new PlayerKey(ALPHA, "Nobody");
+        PlayerId unknown = PlayerId.of(season.league().nextPlayerId() + 1);
 
         assertThatThrownBy(() -> desk.contractOf(season, unknown))
                 .isInstanceOf(IllegalStateException.class)
@@ -372,9 +372,9 @@ class ContractDeskTest {
             script.round();
         }
         Season season = script.buildWithEconomy();
-        PlayerKey key = new PlayerKey(ALPHA, firstPlayerOf(season).name());
+        PlayerId id = idOf(season, firstPlayerOf(season));
         LeagueEconomy economy = season.economy();
-        ContractBook book = economy.contracts().with(key, contract);
+        ContractBook book = economy.contracts().with(id, contract);
         season.recordEconomy(economy.withContracts(book));
         return season;
     }
@@ -384,8 +384,12 @@ class ContractDeskTest {
     }
 
     private PlayerContract contractOf(Season season, Player player) {
-        PlayerKey key = new PlayerKey(ALPHA, player.name());
-        return season.economy().contracts().contractOf(key).orElseThrow();
+        PlayerId id = idOf(season, player);
+        return season.economy().contracts().contractOf(id).orElseThrow();
+    }
+
+    private PlayerId idOf(Season season, Player player) {
+        return season.league().idOf(ALPHA, player.name());
     }
 
     private ContractDemand demandOf(Season season, Player player) {
@@ -393,6 +397,6 @@ class ContractDeskTest {
         int years = termRule.yearsFor(player);
         SeasonPodiums podiums = PodiumSelector.standard()
                 .select(season.league(), season.tallies(), season.closedRoundCount());
-        return calculator.demandFor(player, contract, years, podiums, ALPHA);
+        return calculator.demandFor(player, contract, years, podiums, idOf(season, player));
     }
 }

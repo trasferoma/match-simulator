@@ -8,8 +8,9 @@ import java.util.Set;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 public final class ComputerRenewalPolicy {
 
@@ -49,11 +50,11 @@ public final class ComputerRenewalPolicy {
         if (!isRenewedByTheComputer(economy, finished, teamName)) {
             return economy;
         }
-        List<Player> roster = finished.league().teamNamed(teamName).squad().players();
-        SpendingLimit limit = spendingLimitOf(economy, roster, teamName, nextSeriesRank, retiredNames);
-        List<Player> candidates = candidatesOf(economy.contracts(), roster, teamName, retiredNames);
+        LeagueTeam team = finished.league().teamNamed(teamName);
+        SpendingLimit limit = spendingLimitOf(economy, team, nextSeriesRank, retiredNames);
+        List<Player> candidates = candidatesOf(economy.contracts(), team, retiredNames);
         SeasonPodiums podiums = podiumsOf(finished);
-        return renewWithinLimit(economy, candidates, podiums, teamName, limit);
+        return renewWithinLimit(economy, candidates, podiums, team, limit);
     }
 
     private boolean isRenewedByTheComputer(LeagueEconomy economy, Season finished, String teamName) {
@@ -61,28 +62,27 @@ public final class ComputerRenewalPolicy {
         return economy.isOpen() && !isUserTeam;
     }
 
-    private SpendingLimit spendingLimitOf(LeagueEconomy economy, List<Player> roster, String teamName,
-            int nextSeriesRank, Set<String> retiredNames) {
-        ClubAccount account = economy.account(teamName);
+    private SpendingLimit spendingLimitOf(LeagueEconomy economy, LeagueTeam team, int nextSeriesRank,
+            Set<String> retiredNames) {
+        ClubAccount account = economy.account(team.name());
         int seriesIncome = clubs.seriesIncomeOf(nextSeriesRank, account.size());
         int available = account.balanceThousands() + seriesIncome;
-        int committed = committedThousandsOf(economy.contracts(), roster, teamName, retiredNames);
+        int committed = committedThousandsOf(economy.contracts(), team, retiredNames);
         return new SpendingLimit(available, committed, policy.replacementSalaryEstimateThousands());
     }
 
-    private int committedThousandsOf(ContractBook contracts, List<Player> roster, String teamName,
-            Set<String> retiredNames) {
-        return roster.stream()
-                .mapToInt(player -> committedThousandsBy(contracts, teamName, player, retiredNames))
+    private int committedThousandsOf(ContractBook contracts, LeagueTeam team, Set<String> retiredNames) {
+        return team.squad().players().stream()
+                .mapToInt(player -> committedThousandsBy(contracts, team, player, retiredNames))
                 .sum();
     }
 
-    private int committedThousandsBy(ContractBook contracts, String teamName, Player player,
+    private int committedThousandsBy(ContractBook contracts, LeagueTeam team, Player player,
             Set<String> retiredNames) {
         if (retiredNames.contains(player.name())) {
             return policy.replacementSalaryEstimateThousands();
         }
-        PlayerContract contract = contractOf(contracts, teamName, player);
+        PlayerContract contract = contractOf(contracts, team, player);
         if (isOpenForRenewal(contract)) {
             return policy.replacementSalaryEstimateThousands();
         }
@@ -91,16 +91,15 @@ public final class ComputerRenewalPolicy {
                 .orElse(contract.salaryThousands());
     }
 
-    private List<Player> candidatesOf(ContractBook contracts, List<Player> roster, String teamName,
-            Set<String> retiredNames) {
+    private List<Player> candidatesOf(ContractBook contracts, LeagueTeam team, Set<String> retiredNames) {
         Comparator<Player> byValue = Comparator.comparingInt(valuer::valueOf);
         Comparator<Player> mostValuableFirst = byValue.reversed().thenComparing(Player::name);
-        return roster.stream()
+        return team.squad().players().stream()
                 .filter(player -> !retiredNames.contains(player.name()))
                 .sorted(mostValuableFirst)
                 .limit(policy.startersConsidered())
                 .filter(player -> player.age() <= policy.maximumAge())
-                .filter(player -> hasContractOpenForRenewal(contracts, teamName, player))
+                .filter(player -> hasContractOpenForRenewal(contracts, team, player))
                 .toList();
     }
 
@@ -109,27 +108,27 @@ public final class ComputerRenewalPolicy {
     }
 
     private LeagueEconomy renewWithinLimit(LeagueEconomy economy, List<Player> candidates, SeasonPodiums podiums,
-            String teamName, SpendingLimit limit) {
+            LeagueTeam team, SpendingLimit limit) {
         ContractBook book = economy.contracts();
         SpendingLimit remaining = limit;
         for (Player candidate : candidates) {
-            PlayerContract contract = contractOf(book, teamName, candidate);
+            PlayerId id = team.idOf(candidate.name());
+            PlayerContract contract = contractOf(book, team, candidate);
             int years = termRule.yearsFor(candidate);
-            ContractDemand demand = demandCalculator.demandFor(candidate, contract, years, podiums, teamName);
+            ContractDemand demand = demandCalculator.demandFor(candidate, contract, years, podiums, id);
             int request = demand.requestThousands();
             if (!remaining.admits(request)) {
                 continue;
             }
-            PlayerKey key = new PlayerKey(teamName, candidate.name());
             AgreedRenewal renewal = new AgreedRenewal(request, demand.years());
-            book = book.withRenewal(key, renewal);
+            book = book.withRenewal(id, renewal);
             remaining = remaining.afterRenewalAt(request);
         }
         return economy.withContracts(book);
     }
 
-    private boolean hasContractOpenForRenewal(ContractBook contracts, String teamName, Player player) {
-        PlayerContract contract = contractOf(contracts, teamName, player);
+    private boolean hasContractOpenForRenewal(ContractBook contracts, LeagueTeam team, Player player) {
+        PlayerContract contract = contractOf(contracts, team, player);
         return isOpenForRenewal(contract);
     }
 
@@ -137,10 +136,10 @@ public final class ComputerRenewalPolicy {
         return contract.isExpiring() && !contract.hasRenewal();
     }
 
-    private PlayerContract contractOf(ContractBook contracts, String teamName, Player player) {
-        PlayerKey key = new PlayerKey(teamName, player.name());
-        return contracts.contractOf(key)
-                .orElseThrow(() -> new IllegalStateException("the open economy has no contract for " + key));
+    private PlayerContract contractOf(ContractBook contracts, LeagueTeam team, Player player) {
+        PlayerId id = team.idOf(player.name());
+        return contracts.contractOf(id)
+                .orElseThrow(() -> new IllegalStateException("the open economy has no contract for " + id));
     }
 
     private record SpendingLimit(int availableThousands, int committedThousands, int replacementEstimateThousands) {

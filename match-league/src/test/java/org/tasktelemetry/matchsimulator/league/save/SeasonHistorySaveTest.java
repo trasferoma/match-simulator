@@ -21,8 +21,8 @@ import org.tasktelemetry.matchsimulator.league.history.UserSeasonOutcome;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.league.transition.CupResultKind;
@@ -38,9 +38,9 @@ class SeasonHistorySaveTest {
     private static final long LEAGUE_SEED = 7L;
     private static final String USER_TEAM = "a1";
     private static final String OTHER_TEAM = "a2";
-    private static final String RETIRED_PLAYER = "Ritirato Lontano";
     private static final int SEASON_NUMBER = 4;
     private static final int VERSION_WITHOUT_HISTORY = 5;
+    private static final int VERSION_WITHOUT_PLAYER_IDS_IN_THE_HISTORY = 10;
     private static final String HISTORY_FIELD = "history";
 
     private final JsonMapper json = JsonMapper.builder().build();
@@ -206,23 +206,57 @@ class SeasonHistorySaveTest {
     }
 
     @Test
-    void aPlayerNoLongerInTheRosterIsAcceptedInTheArchivedRatings() {
-        Season season = seasonWithHistory();
+    void aPlayerNoLongerInTheRosterIsDiscardedFromTheArchivedRatings() {
+        League league = league();
+        PlayerId inTheRoster = idOfUserForward(league);
+        PlayerId retired = PlayerId.of(league.nextPlayerId() + 1);
+        Map<PlayerId, SeasonPerformance> performances = new LinkedHashMap<>();
+        performances.put(inTheRoster, performance());
+        performances.put(retired, performance());
+        SeasonRecord record = new SeasonRecord(1, RatingLedger.of(performances), Optional.empty());
+        Season season = seasonWithRecords(List.of(record));
 
         Season resumed = roundTrip(season);
 
-        PlayerKey retired = new PlayerKey(OTHER_TEAM, RETIRED_PLAYER);
-        SeasonRecord record = resumed.history().records().get(1);
-        assertThat(record.ratings().performanceOf(retired)).isPresent();
-        assertThat(resumed.league().teamNamed(OTHER_TEAM).squad().players())
-                .noneMatch(player -> player.name().equals(RETIRED_PLAYER));
+        SeasonRecord resumedRecord = resumed.history().records().getFirst();
+        assertThat(resumedRecord.ratings().entries()).containsOnlyKeys(inTheRoster);
+    }
+
+    @Test
+    void theArchivedRatingsCarryThePlayerIdAndAVersionTenFileIsOpenedByTeamAndName() {
+        Season season = seasonWithHistory();
+        ObjectNode saved = (ObjectNode) json.readTree(SeasonSaveRoundTripTest.save(season));
+        assertThat(rating(saved, 1, 0).get("playerId").intValue()).isPositive();
+        saved.put("formatVersion", VERSION_WITHOUT_PLAYER_IDS_IN_THE_HISTORY);
+
+        Season resumed = reader.read(new ByteArrayInputStream(json.writeValueAsBytes(saved)));
+
+        assertThat(resumed.history()).isEqualTo(season.history());
+    }
+
+    @Test
+    void aRatingOfTheCurrentVersionWithoutThePlayerIdIsRefusedNamingThePoint() {
+        InvalidSaveFileException exception = refusedAfter(save -> rating(save, 1, 0).remove("playerId"));
+
+        assertThat(exception.problem()).isEqualTo(SaveFileProblem.MISSING_FIELD);
+        assertThat(exception.getMessage()).contains("history[1].ratings[0].playerId");
+    }
+
+    @Test
+    void aRatingWhoseNameIsNotTheOneOfThePlayerWithThatIdIsDiscarded() {
+        ObjectNode save = (ObjectNode) json.readTree(SeasonSaveRoundTripTest.save(seasonWithHistory()));
+        rating(save, 1, 0).put("player", "Nobody");
+
+        Season resumed = reader.read(new ByteArrayInputStream(json.writeValueAsBytes(save)));
+
+        assertThat(resumed.history().records().get(1).ratings().entries()).hasSize(1);
     }
 
     private Season seasonWithHistory() {
         CupSummary eliminated = new CupSummary(CupResultKind.ELIMINATED, 3, 8);
         CupSummary winner = new CupSummary(CupResultKind.WINNER, 5, 2);
-        RatingLedger retiredOnly = ratingsOf(OTHER_TEAM, RETIRED_PLAYER);
-        SeasonRecord first = new SeasonRecord(1, retiredOnly, Optional.empty());
+        RatingLedger userForwardOnly = ratingsOf(idOfUserForward(league()));
+        SeasonRecord first = new SeasonRecord(1, userForwardOnly, Optional.empty());
         RatingLedger mixed = mixedRatings();
         UserSeasonOutcome fourthPlace = outcome(4, eliminated);
         SeasonRecord second = new SeasonRecord(2, mixed, Optional.of(fourthPlace));
@@ -248,16 +282,22 @@ class SeasonHistorySaveTest {
     }
 
     private RatingLedger mixedRatings() {
-        Player inTheRoster = RosterSquads.player(league().teamNamed(USER_TEAM).squad(), Role.FORWARD, 1);
-        Map<PlayerKey, SeasonPerformance> performances = new LinkedHashMap<>();
-        performances.put(new PlayerKey(USER_TEAM, inTheRoster.name()), performance());
-        performances.put(new PlayerKey(OTHER_TEAM, RETIRED_PLAYER), performance());
+        League league = league();
+        Player otherTeamPlayer = RosterSquads.player(league.teamNamed(OTHER_TEAM).squad(), Role.DEFENDER, 1);
+        Map<PlayerId, SeasonPerformance> performances = new LinkedHashMap<>();
+        performances.put(idOfUserForward(league), performance());
+        performances.put(league.idOf(OTHER_TEAM, otherTeamPlayer.name()), performance());
         return RatingLedger.of(performances);
     }
 
-    private RatingLedger ratingsOf(String team, String player) {
-        Map<PlayerKey, SeasonPerformance> performances = new LinkedHashMap<>();
-        performances.put(new PlayerKey(team, player), performance());
+    private PlayerId idOfUserForward(League league) {
+        Player inTheRoster = RosterSquads.player(league.teamNamed(USER_TEAM).squad(), Role.FORWARD, 1);
+        return league.idOf(USER_TEAM, inTheRoster.name());
+    }
+
+    private RatingLedger ratingsOf(PlayerId player) {
+        Map<PlayerId, SeasonPerformance> performances = new LinkedHashMap<>();
+        performances.put(player, performance());
         return RatingLedger.of(performances);
     }
 

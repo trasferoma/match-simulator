@@ -18,10 +18,10 @@ import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter;
 
 final class ContractSeasons {
@@ -56,30 +56,35 @@ final class ContractSeasons {
     }
 
     static Season startedWithEconomy() {
-        return FirstSeasonStarter.standard().start(league());
+        return FirstSeasonStarter.standardWithoutMarket().start(league());
     }
 
     static Season startedWithEconomy(League league) {
-        return FirstSeasonStarter.standard().start(league);
+        return FirstSeasonStarter.standardWithoutMarket().start(league);
     }
 
     static Season startedWithoutEconomy() {
         return Season.started(league());
     }
 
+    static int userPayroll(Season season) {
+        List<PlayerId> userIds = season.league().teamNamed(USER).playerIds();
+        return season.economy().contracts().payrollOf(userIds);
+    }
+
     static Player userPlayer(Season season, int index) {
         return season.league().teamNamed(USER).squad().players().get(index);
     }
 
-    static PlayerKey userKey(Season season, int index) {
+    static PlayerId userId(Season season, int index) {
         Player player = userPlayer(season, index);
-        return new PlayerKey(USER, player.name());
+        return season.league().idOf(USER, player.name());
     }
 
     static void giveUserPlayerAContract(Season season, int index, PlayerContract contract) {
-        PlayerKey key = userKey(season, index);
+        PlayerId id = userId(season, index);
         LeagueEconomy economy = season.economy();
-        ContractBook book = economy.contracts().with(key, contract);
+        ContractBook book = economy.contracts().with(id, contract);
         season.recordEconomy(economy.withContracts(book));
     }
 

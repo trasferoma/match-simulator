@@ -17,6 +17,7 @@ import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
 import org.tasktelemetry.matchsimulator.league.management.FinancesImpactProfile;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
@@ -47,12 +48,13 @@ public final class FinancesPresenter {
         String teamName = season.league().userTeamName();
         ClubAccount account = economy.account(teamName);
         ContractBook contracts = economy.contracts();
-        int payroll = contracts.payrollOf(teamName);
+        List<PlayerId> userPlayerIds = season.league().teamNamed(teamName).playerIds();
+        int payroll = contracts.payrollOf(userPlayerIds);
         String title = messages.text(LeagueText.FINANCES_TITLE);
         String balanceLine = describeBalance(account);
         String bandLine = describeBand(account, payroll);
         String payrollLine = describePayroll(payroll);
-        String expiringLine = describeExpiring(contracts, teamName);
+        String expiringLine = describeExpiring(contracts, userPlayerIds);
         String movementsTitle = messages.text(LeagueText.FINANCES_MOVEMENTS_TITLE);
         List<FinancesLineView> movementLines = describeMovements(account);
         String managementLine = describeManagement(season);
@@ -95,9 +97,9 @@ public final class FinancesPresenter {
         return messages.text(LeagueText.FINANCES_PAYROLL_LINE, payrollText);
     }
 
-    private String describeExpiring(ContractBook contracts, String teamName) {
+    private String describeExpiring(ContractBook contracts, List<PlayerId> userPlayerIds) {
         long expiring = contracts.entries().entrySet().stream()
-                .filter(entry -> entry.getKey().teamName().equals(teamName))
+                .filter(entry -> userPlayerIds.contains(entry.getKey()))
                 .filter(entry -> entry.getValue().isExpiring())
                 .count();
         if (expiring == 0) {

@@ -8,23 +8,22 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 
 class ScorersRankerTest {
 
-    private static final LeagueGroup FIRST_GROUP = TestSquads.groupOfFour("Serie A", 1, "Reds", "Blues", "Greens",
+    private static final LeagueGroup FIRST_GROUP = LeaderGroups.groupOfFour("Serie A", 1, "Reds", "Blues", "Greens",
             "Yellows");
 
     private final ScorersRanker ranker = new ScorersRanker(LeadersProfile.defaults());
-    private final Map<PlayerKey, SeasonTally> entries = new TreeMap<>();
+    private final Map<PlayerId, SeasonTally> entries = new TreeMap<>();
 
     private void score(String team, String player, int goals, int minutes) {
         SeasonTally tally = new SeasonTally(10, minutes, goals, 0, 0);
-        entries.put(new PlayerKey(team, player), tally);
+        entries.put(LeaderGroups.idOf(team, player), tally);
     }
 
     private List<ScorerRow> rank(LeagueGroup group) {
@@ -96,7 +95,7 @@ class ScorersRankerTest {
 
     @Test
     void onlyThePlayersOfTheGroupAreRankedEvenWithTwoGroupsInTheLedger() {
-        LeagueGroup secondGroup = TestSquads.groupOfFour("Serie A", 2, "Cyans", "Magentas", "Oranges", "Purples");
+        LeagueGroup secondGroup = LeaderGroups.groupOfFour("Serie A", 2, "Cyans", "Magentas", "Oranges", "Purples");
         score("Reds", "Rossi", 4, 900);
         score("Cyans", "Neri", 9, 900);
 

@@ -11,7 +11,8 @@ import org.tasktelemetry.matchsimulator.league.availability.MissedRoundsLedger;
 import org.tasktelemetry.matchsimulator.league.economy.ContractBook;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 
@@ -33,36 +34,35 @@ public final class AttachmentMeter {
     }
 
     public AttachmentBook measure(RatingLedger ratings, MissedRoundsLedger missed, int closedRounds,
-            String userTeam, List<Player> newRoster, ContractBook nextContracts) {
+            LeagueTeam newUserTeam, ContractBook nextContracts) {
         Objects.requireNonNull(ratings, "ratings must not be null");
         Objects.requireNonNull(missed, "missed rounds must not be null");
-        Objects.requireNonNull(userTeam, "user team must not be null");
-        Objects.requireNonNull(newRoster, "new roster must not be null");
+        Objects.requireNonNull(newUserTeam, "new user team must not be null");
         Objects.requireNonNull(nextContracts, "next contracts must not be null");
+        List<Player> newRoster = newUserTeam.squad().players();
         double rosterMeanLevel = meanLevelOf(newRoster);
-        Map<PlayerKey, Attachment> entries = new LinkedHashMap<>();
+        Map<PlayerId, Attachment> entries = new LinkedHashMap<>();
         for (Player player : newRoster) {
-            String playerName = player.name();
-            PlayerKey key = new PlayerKey(userTeam, playerName);
-            Optional<Integer> playedPercent = playedPercentOf(key, ratings, missed, closedRounds, nextContracts);
+            PlayerId id = newUserTeam.idOf(player.name());
+            Optional<Integer> playedPercent = playedPercentOf(id, ratings, missed, closedRounds, nextContracts);
             if (playedPercent.isEmpty()) {
                 continue;
             }
             int levelGapPercent = levelGapPercentOf(player, rosterMeanLevel);
             int playedPercentValue = playedPercent.get();
             Attachment attachment = new Attachment(playedPercentValue, levelGapPercent);
-            entries.put(key, attachment);
+            entries.put(id, attachment);
         }
         return AttachmentBook.of(entries);
     }
 
-    private Optional<Integer> playedPercentOf(PlayerKey key, RatingLedger ratings, MissedRoundsLedger missed,
+    private Optional<Integer> playedPercentOf(PlayerId id, RatingLedger ratings, MissedRoundsLedger missed,
             int closedRounds, ContractBook nextContracts) {
-        if (!hasExpiringContract(key, nextContracts)) {
+        if (!hasExpiringContract(id, nextContracts)) {
             return Optional.empty();
         }
-        Optional<SeasonPerformance> performance = ratings.performanceOf(key);
-        int availableRounds = closedRounds - missed.roundsMissedBy(key);
+        Optional<SeasonPerformance> performance = ratings.performanceOf(id);
+        int availableRounds = closedRounds - missed.roundsMissedBy(id);
         if (performance.isEmpty() || availableRounds <= 0) {
             return Optional.empty();
         }
@@ -75,8 +75,8 @@ public final class AttachmentMeter {
         return Optional.of((int) limited);
     }
 
-    private boolean hasExpiringContract(PlayerKey key, ContractBook contracts) {
-        Optional<PlayerContract> contract = contracts.contractOf(key);
+    private boolean hasExpiringContract(PlayerId id, ContractBook contracts) {
+        Optional<PlayerContract> contract = contracts.contractOf(id);
         return contract.isPresent() && contract.get().isExpiring();
     }
 

@@ -1,10 +1,12 @@
 package org.tasktelemetry.matchsimulator.league.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
@@ -17,7 +19,12 @@ import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.evolution.AgeSteps;
 import org.tasktelemetry.matchsimulator.league.evolution.PlayerEvolution;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
+import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
+import org.tasktelemetry.matchsimulator.league.market.Transfer;
+import org.tasktelemetry.matchsimulator.league.market.TransferReason;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
+import org.tasktelemetry.matchsimulator.league.model.Season;
 
 class SeasonEvolutionPresenterTest {
 
@@ -311,6 +318,65 @@ class SeasonEvolutionPresenterTest {
     @Test
     void aMissingEvolutionIsRejected() {
         assertThatNullPointerException().isThrownBy(() -> presenter.viewOf(null));
+    }
+
+    @Test
+    void theSalesOfTheSeasonChangeAreWrittenWithBuyerAndPrice() {
+        Transfer first = sale(1, "Rossi", "Verdi", 1_250);
+        Transfer second = sale(2, "Bianchi", "Neri", 400);
+        SeasonEvolution evolution = seasonEvolutionWith(List.of(first, second));
+
+        SeasonEvolutionView view = presenter.viewOfSeasonEvolution(evolution);
+
+        assertThat(view.soldTitle()).isEqualTo("Ceduti nel mercato di fine stagione");
+        assertThat(view.sold()).containsExactly("Rossi: ceduto a Verdi per 1.250K",
+                "Bianchi: ceduto a Neri per 400K");
+    }
+
+    @Test
+    void withoutSalesTheSoldListIsEmptyAndTheRestOfTheViewIsTheSame() {
+        SeasonEvolution evolution = seasonEvolutionWith(List.of());
+
+        SeasonEvolutionView view = presenter.viewOfSeasonEvolution(evolution);
+
+        assertThat(view.sold()).isEmpty();
+        assertThat(view).isEqualTo(presenter.viewOf(evolution.userRoster().orElseThrow()));
+    }
+
+    @Test
+    void theSalesStandNextToTheRetiredAndTheReleased() {
+        Player retired = player("Vecchi", Role.DEFENDER, 35, 50);
+        Player released = player("Scaduto", Role.FORWARD, 29, 50);
+        Squad squad = TestSquads.squad("a1");
+        RosterEvolution roster = new RosterEvolution("a1", squad, List.of(), List.of(retired), List.of(released),
+                List.of());
+        Season season = ContractSeasons.startedWithoutEconomy();
+        SeasonEvolution evolution = new SeasonEvolution(season, roster, List.of(sale(3, "Gialli", "Blu", 90)));
+
+        SeasonEvolutionView view = presenter.viewOfSeasonEvolution(evolution);
+
+        assertThat(view.retired()).containsExactly("Vecchi, difensore, 35 anni");
+        assertThat(view.released()).containsExactly("Scaduto, attaccante, 29 anni");
+        assertThat(view.sold()).containsExactly("Gialli: ceduto a Blu per 90K");
+    }
+
+    @Test
+    void aSeasonEvolutionWithoutTheUserRosterIsRefused() {
+        SeasonEvolution withoutUserRoster = new SeasonEvolution(ContractSeasons.startedWithoutEconomy());
+
+        assertThatIllegalArgumentException().isThrownBy(() -> presenter.viewOfSeasonEvolution(withoutUserRoster))
+                .withMessageContaining("no user roster");
+    }
+
+    private SeasonEvolution seasonEvolutionWith(List<Transfer> sales) {
+        RosterEvolution roster = evolutionOf(List.of(), List.of(), List.of());
+        Season season = ContractSeasons.startedWithoutEconomy();
+        return new SeasonEvolution(season, roster, sales);
+    }
+
+    private Transfer sale(int id, String playerName, String buyer, int priceThousands) {
+        return new Transfer(PlayerId.of(id), playerName, Optional.of("a1"), buyer, priceThousands,
+                TransferReason.BARGAIN);
     }
 
     private SeasonEvolutionView.EvolvedLine firstLineOf(SeasonEvolutionView view) {

@@ -14,6 +14,8 @@ import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalBand;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
 import org.tasktelemetry.matchsimulator.league.management.ObjectiveVerdict;
+import org.tasktelemetry.matchsimulator.league.market.ListingOutcome;
+import org.tasktelemetry.matchsimulator.league.market.PurchaseOutcome;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
@@ -154,6 +156,20 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everyPurchaseOutcomeHasItsItalianMessage() {
+        for (PurchaseOutcome outcome : PurchaseOutcome.values()) {
+            assertThat(italian.has(outcome)).as(outcome.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyListingOutcomeHasItsItalianMessage() {
+        for (ListingOutcome outcome : ListingOutcome.values()) {
+            assertThat(italian.has(outcome)).as(outcome.name()).isTrue();
+        }
+    }
+
+    @Test
     void everyMessageIsFilledWithoutLeavingPlaceholders() {
         for (LeagueText text : LeagueText.values()) {
             assertThat(italian.text(text, FIVE_ARGUMENTS)).as(text.name()).doesNotContain("{");
@@ -169,7 +185,8 @@ class LeagueTextMessagesTest {
                 + ApprovalReason.values().length + ApprovalBand.values().length
                 + ObjectiveVerdict.values().length + MovementCause.values().length
                 + DemandReason.values().length + RenewalOutcome.values().length
-                + TalksMood.values().length + TalksOutcome.values().length;
+                + TalksMood.values().length + TalksOutcome.values().length
+                + PurchaseOutcome.values().length + ListingOutcome.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
     }
@@ -224,6 +241,31 @@ class LeagueTextMessagesTest {
         assertThat(italian.text(TalksOutcome.REQUEST_LOWERED, "974 mila")).isEqualTo("Il giocatore scende a 974 mila l'anno");
         assertThat(italian.text(TalksOutcome.SIGNED, "957 mila"))
                 .isEqualTo("Accordo raggiunto: rinnovo firmato a 957 mila l'anno");
+    }
+
+    @Test
+    void theMarketTextsAreTheOnesOfTheSpecification() {
+        assertThat(italian.text(LeagueText.MARKET_TITLE)).isEqualTo("Mercato");
+        assertThat(italian.text(LeagueText.MARKET_BAND_UP_TO, "250 mila")).isEqualTo("Fino a 250 mila");
+        assertThat(italian.text(LeagueText.MARKET_BAND_BETWEEN, "250 mila", "1,0 mln"))
+                .isEqualTo("Da 250 mila a 1,0 mln");
+        assertThat(italian.text(LeagueText.MARKET_LISTED_LINE_MANY_ROUNDS, 4)).isEqualTo("In vendita da 4 giornate");
+        assertThat(italian.text(LeagueText.MARKET_CONTRACT_LINE_ONE_YEAR, "420 mila"))
+                .isEqualTo("Contratto: 420 mila l'anno, fino a fine stagione");
+        assertThat(italian.text(LeagueText.MARKET_BUY_BUTTON)).isEqualTo("Compra");
+        assertThat(italian.text(LeagueText.SALE_BUTTON)).isEqualTo("Metti in vendita");
+        assertThat(italian.text(LeagueText.SALE_WITHDRAW_BUTTON)).isEqualTo("Ritira dal mercato");
+        assertThat(italian.text(LeagueText.SALE_ROUND_LINE, "Rossi", "Verdi", "800 mila"))
+                .isEqualTo("Rossi: ceduto a Verdi per 800 mila");
+        assertThat(italian.text(MovementCause.TRANSFER_PURCHASE, "Rossi", "Verdi"))
+                .isEqualTo("Acquisto di Rossi (Verdi)");
+        assertThat(italian.text(MovementCause.TRANSFER_PURCHASE_FREE_AGENT, "Rossi"))
+                .isEqualTo("Acquisto di Rossi (svincolato)");
+        assertThat(italian.text(MovementCause.TRANSFER_SALE, "Rossi", "Verdi")).isEqualTo("Cessione di Rossi a Verdi");
+        assertThat(italian.text(PurchaseOutcome.NOT_ENOUGH_MONEY))
+                .isEqualTo("Il saldo non basta per prezzo e stipendio delle giornate rimaste");
+        assertThat(italian.text(ListingOutcome.BELOW_ROLE_MINIMUM, "portieri"))
+                .isEqualTo("Il reparto portieri scenderebbe sotto il suo minimo");
     }
 
     @Test

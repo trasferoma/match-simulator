@@ -24,15 +24,15 @@ import org.tasktelemetry.matchsimulator.league.economy.negotiation.RenewalTalks;
 import org.tasktelemetry.matchsimulator.league.economy.negotiation.SeasonNegotiations;
 import org.tasktelemetry.matchsimulator.league.economy.negotiation.TalksBook;
 import org.tasktelemetry.matchsimulator.league.economy.negotiation.TermPrice;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 class SeasonNegotiationsStateTest {
 
     private static final String USER_TEAM = "a1";
-    private static final PlayerKey EXPIRING = new PlayerKey(USER_TEAM, "a1 defender");
-    private static final PlayerKey NOT_EXPIRING = new PlayerKey(USER_TEAM, "a1 forward");
-    private static final PlayerKey RIVAL_EXPIRING = new PlayerKey("a2", "a2 defender");
-    private static final PlayerKey STRANGER = new PlayerKey(USER_TEAM, "nobody");
+    private static final League LEAGUE = league(USER_TEAM);
+    private static final PlayerId EXPIRING = LEAGUE.idOf(USER_TEAM, "a1 defender");
+    private static final PlayerId NOT_EXPIRING = LEAGUE.idOf(USER_TEAM, "a1 forward");
+    private static final PlayerId RIVAL_EXPIRING = LEAGUE.idOf("a2", "a2 defender");
+    private static final PlayerId STRANGER = PlayerId.of(LEAGUE.nextPlayerId() + 1);
 
     @Test
     void aSeasonBeginsWithoutNegotiations() {
@@ -78,8 +78,8 @@ class SeasonNegotiationsStateTest {
 
         assertThatThrownBy(() -> season.recordNegotiations(ofAStranger))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("not in the roster of a1")
-                .hasMessageContaining("nobody");
+                .hasMessageContaining("not in the roster of the user team")
+                .hasMessageContaining(String.valueOf(STRANGER.value()));
     }
 
     @Test
@@ -90,7 +90,7 @@ class SeasonNegotiationsStateTest {
         assertThatThrownBy(() -> season.recordNegotiations(ofARival))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("not in the roster of the user team")
-                .hasMessageContaining("a2 defender");
+                .hasMessageContaining(String.valueOf(RIVAL_EXPIRING.value()));
     }
 
     @Test
@@ -102,7 +102,7 @@ class SeasonNegotiationsStateTest {
         assertThatThrownBy(() -> season.recordNegotiations(negotiations))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("attachment name a player")
-                .hasMessageContaining("a2 defender");
+                .hasMessageContaining(String.valueOf(RIVAL_EXPIRING.value()));
     }
 
     @Test
@@ -123,7 +123,7 @@ class SeasonNegotiationsStateTest {
         assertThatThrownBy(() -> season.recordNegotiations(notExpiring))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("without an expiring contract")
-                .hasMessageContaining("a1 forward");
+                .hasMessageContaining(String.valueOf(NOT_EXPIRING.value()));
     }
 
     @Test
@@ -169,14 +169,14 @@ class SeasonNegotiationsStateTest {
     }
 
     private static LeagueEconomy openEconomy(League league) {
-        Map<PlayerKey, PlayerContract> contracts = new LinkedHashMap<>();
+        Map<PlayerId, PlayerContract> contracts = new LinkedHashMap<>();
         Map<String, ClubAccount> accounts = new LinkedHashMap<>();
         for (LeagueGroup group : league.groups()) {
             for (LeagueTeam team : group.teams()) {
                 accounts.put(team.name(), new ClubAccount(ClubSize.MEDIUM, 1000, List.of()));
                 for (Player player : team.squad().players()) {
-                    PlayerKey key = new PlayerKey(team.name(), player.name());
-                    contracts.put(key, new PlayerContract(300, 2));
+                    PlayerId id = team.idOf(player.name());
+                    contracts.put(id, new PlayerContract(300, 2));
                 }
             }
         }
@@ -185,22 +185,22 @@ class SeasonNegotiationsStateTest {
         return LeagueEconomy.of(ContractBook.of(contracts), accounts);
     }
 
-    private static SeasonNegotiations negotiationsOf(PlayerKey... players) {
+    private static SeasonNegotiations negotiationsOf(PlayerId... players) {
         TalksBook talks = TalksBook.EMPTY;
         AttachmentBook attachments = AttachmentBook.EMPTY;
-        for (PlayerKey player : players) {
+        for (PlayerId player : players) {
             attachments = attachments.with(player, new Attachment(50, 0));
         }
         talks = talks.with(EXPIRING, openTalks());
         return new SeasonNegotiations(talks, attachments);
     }
 
-    private static SeasonNegotiations negotiationsWithTalksOf(PlayerKey player) {
+    private static SeasonNegotiations negotiationsWithTalksOf(PlayerId player) {
         TalksBook talks = TalksBook.EMPTY.with(player, openTalks());
         return SeasonNegotiations.none().withTalks(talks);
     }
 
-    private static AttachmentBook attachmentsOf(PlayerKey player) {
+    private static AttachmentBook attachmentsOf(PlayerId player) {
         return AttachmentBook.EMPTY.with(player, new Attachment(50, 0));
     }
 

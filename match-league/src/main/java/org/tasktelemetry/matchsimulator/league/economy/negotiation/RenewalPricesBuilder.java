@@ -13,7 +13,7 @@ import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
 import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 public final class RenewalPricesBuilder {
 
@@ -44,21 +44,21 @@ public final class RenewalPricesBuilder {
                 profile);
     }
 
-    public RenewalPrices build(Player player, PlayerContract contract, SeasonPodiums podiums, String teamName,
-            AttachmentBook attachments, PlayerKey key) {
+    public RenewalPrices build(Player player, PlayerContract contract, SeasonPodiums podiums,
+            AttachmentBook attachments, PlayerId id) {
         Objects.requireNonNull(contract, "contract must not be null");
-        PricingContext context = pricingContextOf(player, contract, podiums, teamName, attachments, key);
+        PricingContext context = pricingContextOf(player, contract, podiums, attachments, id);
         List<DemandMotive> baseMotives = baseMotivesOf(context);
         List<TermPrice> terms = priceEachTerm(context);
         return new RenewalPrices(context.preferredYears(), baseMotives, terms);
     }
 
     private PricingContext pricingContextOf(Player player, PlayerContract contract, SeasonPodiums podiums,
-            String teamName, AttachmentBook attachments, PlayerKey key) {
+            AttachmentBook attachments, PlayerId id) {
         int preferredYears = preferredYearsOf(player);
-        List<DemandMotive> attachmentMotives = attachmentMotivesOf(attachments, key);
+        List<DemandMotive> attachmentMotives = attachmentMotivesOf(attachments, id);
         int floorThousands = floorOf(player, contract);
-        return new PricingContext(player, contract, podiums, teamName, preferredYears, attachmentMotives,
+        return new PricingContext(player, contract, podiums, id, preferredYears, attachmentMotives,
                 floorThousands);
     }
 
@@ -66,8 +66,8 @@ public final class RenewalPricesBuilder {
         return preferredTermRule.yearsFor(player);
     }
 
-    private List<DemandMotive> attachmentMotivesOf(AttachmentBook attachments, PlayerKey key) {
-        return attachmentRule.motivesFor(attachments, key);
+    private List<DemandMotive> attachmentMotivesOf(AttachmentBook attachments, PlayerId id) {
+        return attachmentRule.motivesFor(attachments, id);
     }
 
     private int floorOf(Player player, PlayerContract contract) {
@@ -102,10 +102,10 @@ public final class RenewalPricesBuilder {
         List<DemandMotive> uncappedMotives = distanceMotive.stream()
                 .toList();
         return calculator.demandFor(context.player(), context.contract(), context.preferredYears(),
-                context.podiums(), context.teamName(), context.attachmentMotives(), uncappedMotives);
+                context.podiums(), context.playerId(), context.attachmentMotives(), uncappedMotives);
     }
 
-    private record PricingContext(Player player, PlayerContract contract, SeasonPodiums podiums, String teamName,
+    private record PricingContext(Player player, PlayerContract contract, SeasonPodiums podiums, PlayerId playerId,
             int preferredYears, List<DemandMotive> attachmentMotives, int floorThousands) {
     }
 }

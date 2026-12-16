@@ -2,14 +2,16 @@ package org.tasktelemetry.matchsimulator.league.leaders;
 
 import java.util.Objects;
 
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
-public record GoalkeeperRow(int position, PlayerKey player, int goalsConceded, int goalkeeperMinutes,
-        int concededPer90Hundredths, int matches) {
+public record GoalkeeperRow(int position, PlayerId playerId, PlayerKey player, int goalsConceded,
+        int goalkeeperMinutes, int concededPer90Hundredths, int matches) {
 
     private static final long MATCH_MINUTES_IN_HUNDREDTHS = 9_000L;
 
     public GoalkeeperRow {
+        Objects.requireNonNull(playerId, "goalkeeper row player id must not be null");
         Objects.requireNonNull(player, "goalkeeper row player must not be null");
         requireAtLeast("position", 1, position);
         requireAtLeast("goals conceded", 0, goalsConceded);

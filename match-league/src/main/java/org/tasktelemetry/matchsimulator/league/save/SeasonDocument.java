@@ -26,9 +26,11 @@ record SeasonDocument(
         @JsonProperty("history") List<SeasonRecordEntry> history,
         @JsonProperty("tallies") List<TallyEntry> tallies,
         @JsonProperty("economy") EconomyEntry economy,
-        @JsonProperty("negotiation") NegotiationEntry negotiation) {
+        @JsonProperty("negotiation") NegotiationEntry negotiation,
+        @JsonProperty("nextPlayerId") Integer nextPlayerId,
+        @JsonProperty("market") MarketEntry market) {
 
-    static final int FORMAT_VERSION = 9;
+    static final int FORMAT_VERSION = 11;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
@@ -38,6 +40,9 @@ record SeasonDocument(
     static final int FIRST_VERSION_WITH_TALLIES = 7;
     static final int FIRST_VERSION_WITH_ECONOMY = 8;
     static final int FIRST_VERSION_WITH_NEGOTIATION = 9;
+    static final int FIRST_VERSION_WITH_PLAYER_IDS = 10;
+    static final int FIRST_VERSION_WITH_MARKET = 11;
+    static final int FIRST_VERSION_WITH_HISTORY_PLAYER_IDS = 11;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -57,7 +62,8 @@ record SeasonDocument(
 
     record TeamEntry(
             @JsonProperty("tier") TeamTier tier,
-            @JsonProperty("squad") JsonNode squad) {
+            @JsonProperty("squad") JsonNode squad,
+            @JsonProperty("playerIds") List<Integer> playerIds) {
 
         @JsonCreator
         TeamEntry {
@@ -158,12 +164,14 @@ record SeasonDocument(
         }
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     record RatingEntry(
             @JsonProperty("team") String team,
             @JsonProperty("player") String player,
             @JsonProperty("matches") Integer matches,
             @JsonProperty("minutes") Integer minutes,
-            @JsonProperty("ratingMinutesSum") Long ratingMinutesSum) {
+            @JsonProperty("ratingMinutesSum") Long ratingMinutesSum,
+            @JsonProperty("playerId") Integer playerId) {
 
         @JsonCreator
         RatingEntry {
@@ -248,7 +256,8 @@ record SeasonDocument(
             @JsonProperty("position") Integer position,
             @JsonProperty("goals") Integer goals,
             @JsonProperty("minutes") Integer minutes,
-            @JsonProperty("matches") Integer matches) {
+            @JsonProperty("matches") Integer matches,
+            @JsonProperty("playerId") Integer playerId) {
 
         @JsonCreator
         ScorerEntry {
@@ -261,7 +270,8 @@ record SeasonDocument(
             @JsonProperty("position") Integer position,
             @JsonProperty("goalsConceded") Integer goalsConceded,
             @JsonProperty("goalkeeperMinutes") Integer goalkeeperMinutes,
-            @JsonProperty("matches") Integer matches) {
+            @JsonProperty("matches") Integer matches,
+            @JsonProperty("playerId") Integer playerId) {
 
         @JsonCreator
         GoalkeeperEntry {
@@ -380,6 +390,81 @@ record SeasonDocument(
 
         @JsonCreator
         MissedRoundsEntry {
+        }
+    }
+
+    record MarketEntry(
+            @JsonProperty("freeAgents") List<FreeAgentEntry> freeAgents,
+            @JsonProperty("listings") List<ListingEntry> listings,
+            @JsonProperty("lastTransfers") List<TransferEntry> lastTransfers) {
+
+        @JsonCreator
+        MarketEntry {
+        }
+    }
+
+    record FreeAgentEntry(
+            @JsonProperty("playerId") Integer playerId,
+            @JsonProperty("player") MarketPlayerEntry player,
+            @JsonProperty("referenceSalaryThousands") Integer referenceSalaryThousands,
+            @JsonProperty("unsoldSeasons") Integer unsoldSeasons) {
+
+        @JsonCreator
+        FreeAgentEntry {
+        }
+    }
+
+    record MarketPlayerEntry(
+            @JsonProperty("name") String name,
+            @JsonProperty("role") String role,
+            @JsonProperty("age") Integer age,
+            @JsonProperty("growth") Integer growth,
+            @JsonProperty("resilience") Integer resilience,
+            @JsonProperty("attributes") MarketAttributesEntry attributes) {
+
+        @JsonCreator
+        MarketPlayerEntry {
+        }
+    }
+
+    record MarketAttributesEntry(
+            @JsonProperty("passing") Integer passing,
+            @JsonProperty("dribbling") Integer dribbling,
+            @JsonProperty("shooting") Integer shooting,
+            @JsonProperty("tackling") Integer tackling,
+            @JsonProperty("positioning") Integer positioning,
+            @JsonProperty("pace") Integer pace,
+            @JsonProperty("aerial") Integer aerial,
+            @JsonProperty("goalkeeping") Integer goalkeeping,
+            @JsonProperty("stamina") Integer stamina) {
+
+        @JsonCreator
+        MarketAttributesEntry {
+        }
+    }
+
+    record ListingEntry(
+            @JsonProperty("playerId") Integer playerId,
+            @JsonProperty("team") String team,
+            @JsonProperty("percent") Integer percent,
+            @JsonProperty("listedRounds") Integer listedRounds) {
+
+        @JsonCreator
+        ListingEntry {
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record TransferEntry(
+            @JsonProperty("playerId") Integer playerId,
+            @JsonProperty("player") String player,
+            @JsonProperty("sellerTeam") String sellerTeam,
+            @JsonProperty("buyerTeam") String buyerTeam,
+            @JsonProperty("priceThousands") Integer priceThousands,
+            @JsonProperty("reason") String reason) {
+
+        @JsonCreator
+        TransferEntry {
         }
     }
 }

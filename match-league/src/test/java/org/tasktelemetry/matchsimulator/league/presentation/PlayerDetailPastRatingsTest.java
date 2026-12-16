@@ -14,8 +14,8 @@ import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 
@@ -25,6 +25,7 @@ class PlayerDetailPastRatingsTest {
     private static final int FORWARD_INDEX = 3;
     private static final int MINUTES_OF_A_MATCH = 90;
     private static final int THIRD_SEASON = 3;
+    private static final League LEAGUE = userLeague();
 
     private final LeaguePresenter presenter = LeaguePresenter.italian();
 
@@ -83,17 +84,18 @@ class PlayerDetailPastRatingsTest {
         return Season.started(userLeague(), THIRD_SEASON, ManagementApproval.opening(), history);
     }
 
-    private static Map.Entry<PlayerKey, SeasonPerformance> entry(String team, String player, int matches,
+    private static Map.Entry<PlayerId, SeasonPerformance> entry(String team, String player, int matches,
             int averageTenths) {
         int minutes = matches * MINUTES_OF_A_MATCH;
         SeasonPerformance performance = new SeasonPerformance(matches, minutes, (long) averageTenths * minutes);
-        return Map.entry(new PlayerKey(team, player), performance);
+        PlayerId id = LEAGUE.idOf(team, player);
+        return Map.entry(id, performance);
     }
 
     @SafeVarargs
-    private static SeasonRecord recordOf(int seasonNumber, Map.Entry<PlayerKey, SeasonPerformance>... entries) {
-        Map<PlayerKey, SeasonPerformance> byPlayer = new LinkedHashMap<>();
-        for (Map.Entry<PlayerKey, SeasonPerformance> entry : entries) {
+    private static SeasonRecord recordOf(int seasonNumber, Map.Entry<PlayerId, SeasonPerformance>... entries) {
+        Map<PlayerId, SeasonPerformance> byPlayer = new LinkedHashMap<>();
+        for (Map.Entry<PlayerId, SeasonPerformance> entry : entries) {
             byPlayer.put(entry.getKey(), entry.getValue());
         }
         RatingLedger ratings = RatingLedger.of(byPlayer);

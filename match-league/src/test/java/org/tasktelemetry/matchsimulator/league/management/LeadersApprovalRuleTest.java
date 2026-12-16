@@ -15,6 +15,7 @@ import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
 import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 class LeadersApprovalRuleTest {
@@ -23,6 +24,7 @@ class LeadersApprovalRuleTest {
 
     private final LeadersApprovalRule rule = new LeadersApprovalRule(ManagementProfile.defaults().leadersImpact());
     private final League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+    private final League leagueOfAllTheTeams = ManagementSeasons.oneSeriesOfTwoGroupsLeague(ALPHA);
 
     @Test
     void theWinnerGetsTwentyTheSecondTenAndTheThirdFiveTenths() {
@@ -173,11 +175,18 @@ class LeadersApprovalRuleTest {
         return new GroupPodium(DIVISION, 1, scorers, goalkeepers);
     }
 
-    private static ScorerRow scorer(int position, String team, String player, int goals) {
-        return new ScorerRow(position, new PlayerKey(team, player), goals, 540, 6);
+    private ScorerRow scorer(int position, String team, String player, int goals) {
+        PlayerId id = rosterPlayerOf(team);
+        return new ScorerRow(position, id, new PlayerKey(team, player), goals, 540, 6);
     }
 
-    private static GoalkeeperRow goalkeeper(int position, String team, String player, int concededPer90) {
-        return new GoalkeeperRow(position, new PlayerKey(team, player), 5, 540, concededPer90, 6);
+    private GoalkeeperRow goalkeeper(int position, String team, String player, int concededPer90) {
+        PlayerId id = rosterPlayerOf(team);
+        return new GoalkeeperRow(position, id, new PlayerKey(team, player), 5, 540, concededPer90, 6);
+    }
+
+    private PlayerId rosterPlayerOf(String team) {
+        List<PlayerId> ids = leagueOfAllTheTeams.teamNamed(team).playerIds();
+        return ids.getFirst();
     }
 }

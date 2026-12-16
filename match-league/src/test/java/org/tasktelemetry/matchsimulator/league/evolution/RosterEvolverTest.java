@@ -18,9 +18,11 @@ import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.NumberedTeams;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.generation.ReplacementPlayerGenerator;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 
@@ -46,7 +48,7 @@ class RosterEvolverTest {
     void aRosterWithoutRetirementsKeepsNamesRolesAndOrderAndEveryoneGrowsOlderByOneYear() {
         Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
 
-        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED);
 
         assertThat(evolution.retired()).isEmpty();
         assertThat(evolution.arrived()).isEmpty();
@@ -61,7 +63,7 @@ class RosterEvolverTest {
     void theNewSquadKeepsTheNameAndTheCoach() {
         Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
 
-        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED);
 
         assertThat(evolution.teamName()).isEqualTo(TEAM);
         assertThat(evolution.squad().name()).isEqualTo(TEAM);
@@ -74,7 +76,7 @@ class RosterEvolverTest {
         int retiringPosition = 7;
         Squad squad = squadWithOneVeteranAt(retiringPosition);
 
-        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED);
 
         Player veteran = squad.players().get(retiringPosition);
         Player newcomer = evolution.squad().players().get(retiringPosition);
@@ -91,7 +93,7 @@ class RosterEvolverTest {
         int retiringPosition = 3;
         Squad squad = squadWithOneVeteranAt(retiringPosition);
 
-        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED);
 
         List<Player> before = squad.players();
         List<Player> after = evolution.squad().players();
@@ -107,7 +109,7 @@ class RosterEvolverTest {
         Squad squad = squadOfAges(ROSTER_SIZE, CERTAIN_RETIREMENT_AGE);
 
         for (long seed = 0; seed < SEEDS; seed++) {
-            RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, seed);
+            RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, seed);
 
             List<Player> players = evolution.squad().players();
             assertThat(players).hasSize(ROSTER_SIZE);
@@ -127,7 +129,7 @@ class RosterEvolverTest {
         Squad squad = squadOfAges(ages);
 
         for (long seed = 0; seed < SEEDS; seed++) {
-            RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, seed);
+            RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, seed);
 
             assertThat(namesOf(evolution.squad().players())).doesNotHaveDuplicates();
             assertThat(evolution.arrived()).hasSize(ROSTER_SIZE / 2);
@@ -138,8 +140,8 @@ class RosterEvolverTest {
     void theSameInputsGiveTheSameEvolution() {
         Squad squad = squadWithOneVeteranAt(5);
 
-        RosterEvolution first = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
-        RosterEvolution second = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+        RosterEvolution first = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED);
+        RosterEvolution second = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED);
 
         assertThat(second).isEqualTo(first);
     }
@@ -148,8 +150,8 @@ class RosterEvolverTest {
     void aDifferentSeasonSeedGivesADifferentEvolution() {
         Squad squad = squadWithOneVeteranAt(5);
 
-        RosterEvolution first = evolver.evolve(squad, RatingLedger.EMPTY, 1L);
-        RosterEvolution second = evolver.evolve(squad, RatingLedger.EMPTY, 2L);
+        RosterEvolution first = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, 1L);
+        RosterEvolution second = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, 2L);
 
         assertThat(second).isNotEqualTo(first);
     }
@@ -159,7 +161,7 @@ class RosterEvolverTest {
         Squad squad = squadWithOneVeteranAt(5);
         List<Player> playersBefore = squad.players();
 
-        evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+        evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED);
 
         assertThat(squad.players()).isEqualTo(playersBefore);
     }
@@ -169,7 +171,7 @@ class RosterEvolverTest {
         Squad squad = squadOfAges(4, STABLE_AGE);
         RatingLedger ledger = ledgerWithRatings(squad, 80, 50);
 
-        RosterEvolution evolution = evolver.evolve(squad, ledger, SEASON_SEED);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), ledger, SEASON_SEED);
 
         PlayerEvolution high = evolution.evolved().get(0);
         PlayerEvolution low = evolution.evolved().get(1);
@@ -183,7 +185,7 @@ class RosterEvolverTest {
     void aPlayerWithoutVotesGetsNoResultsStep() {
         Squad squad = squadOfAges(4, STABLE_AGE);
 
-        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED);
 
         assertThat(evolution.evolved()).allSatisfy(player -> assertThat(player.resultsStep()).isZero());
     }
@@ -192,12 +194,12 @@ class RosterEvolverTest {
     void aPlayerBelowTheMinimumMinutesGetsNoResultsStepEvenWithAnExtremeAverage() {
         Squad squad = squadOfAges(4, STABLE_AGE);
         int minutesBelowTheMinimum = profile.results().minimumSeasonMinutes() - 1;
-        Map<PlayerKey, SeasonPerformance> entries = new LinkedHashMap<>();
-        entries.put(new PlayerKey(TEAM, "P0"), performanceOf(1000, 90));
-        entries.put(new PlayerKey(TEAM, "P1"), performanceOf(minutesBelowTheMinimum, 100));
+        Map<PlayerId, SeasonPerformance> entries = new LinkedHashMap<>();
+        entries.put(PlayerId.of(1), performanceOf(1000, 90));
+        entries.put(PlayerId.of(2), performanceOf(minutesBelowTheMinimum, 100));
         RatingLedger ledger = RatingLedger.of(entries);
 
-        RosterEvolution evolution = evolver.evolve(squad, ledger, SEASON_SEED);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), ledger, SEASON_SEED);
 
         assertThat(evolution.evolved().get(1).resultsStep()).isZero();
     }
@@ -207,8 +209,8 @@ class RosterEvolverTest {
         Squad squad = squadOfAges(4, STABLE_AGE);
 
         assertThatNullPointerException().isThrownBy(() -> evolver.evolve(null, RatingLedger.EMPTY, 1L))
-                .withMessageContaining("squad");
-        assertThatNullPointerException().isThrownBy(() -> evolver.evolve(squad, null, 1L))
+                .withMessageContaining("team");
+        assertThatNullPointerException().isThrownBy(() -> evolver.evolve(NumberedTeams.numbered(squad), null, 1L))
                 .withMessageContaining("ledger");
     }
 
@@ -221,7 +223,7 @@ class RosterEvolverTest {
 
         for (long seed = 0; seed < SEEDS; seed++) {
             Set<String> decided = evolver.retirementsOf(squad, RatingLedger.EMPTY, seed);
-            RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, seed);
+            RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, seed);
 
             assertThat(decided).containsExactlyElementsOf(namesOf(evolution.retired()));
         }
@@ -248,7 +250,7 @@ class RosterEvolverTest {
         Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
         Set<String> released = namesInOrder("P9", "P3");
 
-        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, released);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED, released);
 
         List<Player> before = squad.players();
         List<Player> after = evolution.squad().players();
@@ -268,7 +270,7 @@ class RosterEvolverTest {
         Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
         Set<String> released = namesInOrder("P5");
 
-        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, released);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED, released);
 
         for (int position = 0; position < ROSTER_SIZE; position++) {
             if (position != 5) {
@@ -283,7 +285,7 @@ class RosterEvolverTest {
         Squad squad = squadWithOneVeteranAt(5);
         Set<String> released = namesInOrder("P5", "P2");
 
-        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, released);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED, released);
 
         assertThat(namesOf(evolution.retired())).containsExactly("P5");
         assertThat(namesOf(evolution.released())).containsExactly("P2");
@@ -296,7 +298,7 @@ class RosterEvolverTest {
         Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
         Set<String> released = namesInOrder("Nobody");
 
-        assertThatThrownBy(() -> evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, released))
+        assertThatThrownBy(() -> evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED, released))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("released")
                 .hasMessageContaining("Nobody");
@@ -308,7 +310,7 @@ class RosterEvolverTest {
         Set<String> retired = namesInOrder("Nobody");
         Set<String> released = namesInOrder();
 
-        assertThatThrownBy(() -> evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, retired, released))
+        assertThatThrownBy(() -> evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED, retired, released))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("retired")
                 .hasMessageContaining("Nobody");
@@ -320,7 +322,7 @@ class RosterEvolverTest {
         Set<String> retired = namesInOrder("P2");
         Set<String> released = namesInOrder();
 
-        RosterEvolution evolution = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, retired, released);
+        RosterEvolution evolution = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED, retired, released);
 
         assertThat(namesOf(evolution.retired())).containsExactly("P2");
         assertThat(namesOf(evolution.evolved().stream().map(PlayerEvolution::before).toList())).contains("P5");
@@ -333,9 +335,9 @@ class RosterEvolverTest {
         Set<String> noNames = namesInOrder();
         Set<String> decided = evolver.retirementsOf(squad, RatingLedger.EMPTY, SEASON_SEED);
 
-        RosterEvolution plain = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED);
-        RosterEvolution withNoReleases = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, noNames);
-        RosterEvolution withDecided = evolver.evolve(squad, RatingLedger.EMPTY, SEASON_SEED, decided, noNames);
+        RosterEvolution plain = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED);
+        RosterEvolution withNoReleases = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED, noNames);
+        RosterEvolution withDecided = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED, decided, noNames);
 
         assertThat(plain.released()).isEmpty();
         assertThat(withNoReleases).isEqualTo(plain);
@@ -348,13 +350,85 @@ class RosterEvolverTest {
         Set<String> noNames = namesInOrder();
 
         assertThatNullPointerException()
-                .isThrownBy(() -> evolver.evolve(squad, RatingLedger.EMPTY, 1L, null, noNames))
+                .isThrownBy(() -> evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, 1L, null, noNames))
                 .withMessageContaining("retired");
         assertThatNullPointerException()
-                .isThrownBy(() -> evolver.evolve(squad, RatingLedger.EMPTY, 1L, noNames, null))
+                .isThrownBy(() -> evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, 1L, noNames, null))
                 .withMessageContaining("released");
         assertThatNullPointerException().isThrownBy(() -> evolver.retirementsOf(null, RatingLedger.EMPTY, 1L))
                 .withMessageContaining("squad");
+    }
+
+    @Test
+    void withoutReplacementTheReleasedAndRetiredPlayersLeaveAndNobodyTakesTheirPlace() {
+        Squad squad = squadWithOneVeteranAt(5);
+        Set<String> retired = namesInOrder("P5");
+        Set<String> released = namesInOrder("P9", "P3");
+
+        RosterEvolution evolution = evolver.evolveWithoutReplacement(NumberedTeams.numbered(squad),
+                RatingLedger.EMPTY, SEASON_SEED, retired, released);
+
+        assertThat(namesOf(evolution.retired())).containsExactly("P5");
+        assertThat(namesOf(evolution.released())).containsExactly("P3", "P9");
+        assertThat(evolution.arrived()).isEmpty();
+        assertThat(evolution.squad().players()).hasSize(ROSTER_SIZE - 3);
+        assertThat(namesOf(evolution.squad().players())).doesNotContain("P3", "P5", "P9");
+        assertThat(evolution.evolved()).hasSize(ROSTER_SIZE - 3);
+    }
+
+    @Test
+    void withoutReplacementTheSurvivorsKeepTheirOrderAndEvolveAsWithTheReplacement() {
+        Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
+        Set<String> noNames = namesInOrder();
+        Set<String> released = namesInOrder("P4");
+
+        RosterEvolution without = evolver.evolveWithoutReplacement(NumberedTeams.numbered(squad),
+                RatingLedger.EMPTY, SEASON_SEED, noNames, released);
+        RosterEvolution with = evolver.evolve(NumberedTeams.numbered(squad), RatingLedger.EMPTY, SEASON_SEED,
+                noNames, released);
+
+        assertThat(without.evolved()).isEqualTo(with.evolved());
+        List<String> expectedOrder = namesOf(squad.players()).stream()
+                .filter(name -> !name.equals("P4"))
+                .toList();
+        assertThat(namesOf(without.squad().players())).isEqualTo(expectedOrder);
+    }
+
+    @Test
+    void withoutReplacementTheOnlyGoalkeeperWhoLeavesIsReplacedInTheSamePosition() {
+        Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
+        Set<String> noNames = namesInOrder();
+        Set<String> released = namesInOrder("P0", "P1");
+
+        RosterEvolution evolution = evolver.evolveWithoutReplacement(NumberedTeams.numbered(squad),
+                RatingLedger.EMPTY, SEASON_SEED, noNames, released);
+
+        assertThat(namesOf(evolution.released())).containsExactly("P0", "P1");
+        assertThat(evolution.arrived()).hasSize(1);
+        Player keeper = evolution.arrived().getFirst();
+        assertThat(keeper.role()).isEqualTo(Role.GOALKEEPER);
+        assertThat(evolution.squad().players()).hasSize(ROSTER_SIZE - 1);
+        assertThat(evolution.squad().players().getFirst()).isEqualTo(keeper);
+    }
+
+    @Test
+    void withoutReplacementAnUnknownNameIsRejectedAndNullsAreRefused() {
+        Squad squad = squadOfAges(ROSTER_SIZE, STABLE_AGE);
+        Set<String> noNames = namesInOrder();
+        Set<String> unknown = namesInOrder("Nobody");
+
+        assertThatThrownBy(() -> evolver.evolveWithoutReplacement(NumberedTeams.numbered(squad),
+                RatingLedger.EMPTY, SEASON_SEED, noNames, unknown))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("released")
+                .hasMessageContaining("Nobody");
+        assertThatNullPointerException()
+                .isThrownBy(() -> evolver.evolveWithoutReplacement(null, RatingLedger.EMPTY, 1L, noNames, noNames))
+                .withMessageContaining("team");
+        assertThatNullPointerException()
+                .isThrownBy(() -> evolver.evolveWithoutReplacement(NumberedTeams.numbered(squad), RatingLedger.EMPTY,
+                        1L, null, noNames))
+                .withMessageContaining("retired");
     }
 
     private static Set<String> namesInOrder(String... names) {
@@ -363,9 +437,10 @@ class RosterEvolverTest {
 
     private RatingLedger ledgerWithRatings(Squad squad, int firstTenths, int secondTenths) {
         int fullSeasonMinutes = profile.results().minimumSeasonMinutes() + 100;
-        Map<PlayerKey, SeasonPerformance> entries = new LinkedHashMap<>();
-        entries.put(new PlayerKey(TEAM, squad.players().get(0).name()), performanceOf(fullSeasonMinutes, firstTenths));
-        entries.put(new PlayerKey(TEAM, squad.players().get(1).name()), performanceOf(fullSeasonMinutes, secondTenths));
+        LeagueTeam team = NumberedTeams.numbered(squad);
+        Map<PlayerId, SeasonPerformance> entries = new LinkedHashMap<>();
+        entries.put(team.idOf(squad.players().get(0).name()), performanceOf(fullSeasonMinutes, firstTenths));
+        entries.put(team.idOf(squad.players().get(1).name()), performanceOf(fullSeasonMinutes, secondTenths));
         return RatingLedger.of(entries);
     }
 

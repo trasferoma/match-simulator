@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 class LeagueEconomyTest {
 
@@ -16,9 +16,9 @@ class LeagueEconomyTest {
         return new ClubAccount(ClubSize.MEDIUM, balance, List.of());
     }
 
-    private static ContractBook oneContractFor(String team) {
-        Map<PlayerKey, PlayerContract> entries = new LinkedHashMap<>();
-        entries.put(new PlayerKey(team, "Rossi"), new PlayerContract(400, 2));
+    private static ContractBook oneContract() {
+        Map<PlayerId, PlayerContract> entries = new LinkedHashMap<>();
+        entries.put(PlayerId.of(1), new PlayerContract(400, 2));
         return ContractBook.of(entries);
     }
 
@@ -54,17 +54,6 @@ class LeagueEconomyTest {
     }
 
     @Test
-    void everyTeamWithContractsMustHaveAnAccount() {
-        Map<String, ClubAccount> accounts = new LinkedHashMap<>();
-        accounts.put("Blues", account(2));
-        ContractBook contracts = oneContractFor("Reds");
-
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> LeagueEconomy.of(contracts, accounts))
-                .withMessageContaining("team Reds has contracts but no account");
-    }
-
-    @Test
     void anAccountNameMustNotBeBlank() {
         Map<String, ClubAccount> accounts = new LinkedHashMap<>();
         accounts.put(" ", account(2));
@@ -94,20 +83,16 @@ class LeagueEconomyTest {
     }
 
     @Test
-    void withContractsKeepsTheAccountsAndChecksThatEveryTeamHasOne() {
+    void withContractsKeepsTheAccounts() {
         Map<String, ClubAccount> accounts = new LinkedHashMap<>();
         accounts.put("Reds", account(100));
         LeagueEconomy economy = LeagueEconomy.of(ContractBook.EMPTY, accounts);
-        ContractBook redsContracts = oneContractFor("Reds");
-        ContractBook bluesContracts = oneContractFor("Blues");
+        ContractBook contracts = oneContract();
 
-        LeagueEconomy updated = economy.withContracts(redsContracts);
+        LeagueEconomy updated = economy.withContracts(contracts);
 
-        assertThat(updated.contracts()).isEqualTo(redsContracts);
+        assertThat(updated.contracts()).isEqualTo(contracts);
         assertThat(updated.account("Reds").balanceThousands()).isEqualTo(100);
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> economy.withContracts(bluesContracts))
-                .withMessageContaining("team Blues has contracts but no account");
     }
 
     @Test

@@ -26,9 +26,9 @@ import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.TierBand;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
 import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter;
 import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter;
@@ -73,7 +73,7 @@ class SeasonEconomySaveTest {
         Season resumed = roundTrip(season);
 
         assertThat(resumed.economy()).isEqualTo(season.economy());
-        PlayerKey renewed = firstPlayerOfTheUser(season);
+        PlayerId renewed = firstPlayerOfTheUser(season);
         PlayerContract contract = resumed.economy().contracts().contractOf(renewed).orElseThrow();
         assertThat(contract.renewal()).contains(new AgreedRenewal(RENEWAL_SALARY, RENEWAL_YEARS));
         ClubAccount account = resumed.economy().account(season.league().userTeamName());
@@ -224,7 +224,7 @@ class SeasonEconomySaveTest {
     @Test
     void aSeasonWithoutAUserTeamWithTheEconomyIsReadBackEqual() {
         League league = smallGeneratedLeague();
-        Season season = FirstSeasonStarter.standard().start(league);
+        Season season = FirstSeasonStarter.standardWithoutMarket().start(league);
 
         Season resumed = roundTrip(season);
 
@@ -415,12 +415,12 @@ class SeasonEconomySaveTest {
 
     private Season economySeason() {
         League league = smallGeneratedLeagueWithUserTeam();
-        return FirstSeasonStarter.standard().start(league);
+        return FirstSeasonStarter.standardWithoutMarket().start(league);
     }
 
     private LeagueEconomy economyWithARenewalAndARevenue(Season season) {
         LeagueEconomy economy = season.economy();
-        PlayerKey renewed = firstPlayerOfTheUser(season);
+        PlayerId renewed = firstPlayerOfTheUser(season);
         PlayerContract expiring = new PlayerContract(RENEWAL_SALARY - 100, 1);
         AgreedRenewal renewal = new AgreedRenewal(RENEWAL_SALARY, RENEWAL_YEARS);
         ContractBook contracts = economy.contracts().with(renewed, expiring).withRenewal(renewed, renewal);
@@ -435,10 +435,10 @@ class SeasonEconomySaveTest {
         return economy.withContracts(contracts).withAccount(userTeam, credited);
     }
 
-    private PlayerKey firstPlayerOfTheUser(Season season) {
+    private PlayerId firstPlayerOfTheUser(Season season) {
         String userTeam = season.league().userTeamName();
         Player first = season.league().teamNamed(userTeam).squad().players().get(0);
-        return new PlayerKey(userTeam, first.name());
+        return season.league().idOf(userTeam, first.name());
     }
 
     private List<ClubAccount> otherAccountsOf(Season season) {

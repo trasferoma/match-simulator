@@ -25,6 +25,8 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueG
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Management
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Market
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MarketPlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchRatingsSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
@@ -45,10 +47,12 @@ import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
 import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution
+import org.tasktelemetry.matchsimulator.league.model.PlayerId
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
+import org.tasktelemetry.matchsimulator.league.presentation.MarketFilterView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
@@ -56,6 +60,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.SquadGroupView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
+import org.tasktelemetry.matchsimulator.league.presentation.TransferResponseView
 import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
@@ -158,6 +163,19 @@ class LeagueViewModel(
     override fun openManagement() = enqueue(::openManagementScreen)
 
     override fun openFinances() = enqueue(::openFinancesScreen)
+
+    override fun openMarket() = enqueue(::openMarketScreen)
+
+    override fun filterMarket(bandLabelIndex: Int, roleLabelIndex: Int) =
+        enqueue { filterMarketBy(bandLabelIndex, roleLabelIndex) }
+
+    override fun openMarketPlayer(playerId: Int) = enqueue { openMarketPlayerScreen(playerId) }
+
+    override fun buyPlayer() = enqueue(::buyMarketPlayer)
+
+    override fun listPlayer(percent: Int) = enqueue { listSheetPlayer(percent) }
+
+    override fun withdrawPlayer() = enqueue(::withdrawSheetPlayer)
 
     override fun selectTerm(years: Int) = enqueue { selectSheetPlayerTerm(years) }
 
@@ -591,8 +609,10 @@ class LeagueViewModel(
     }
 
     private fun evolutionViewOf(evolved: SeasonEvolution): SeasonEvolutionView? {
-        val userRoster = evolved.userRoster().orElse(null) ?: return null
-        return presenter.seasonEvolution(userRoster)
+        if (evolved.userRoster().isEmpty) {
+            return null
+        }
+        return presenter.seasonEvolution(evolved)
     }
 
     private fun startFollowingSeason() {
@@ -664,6 +684,114 @@ class LeagueViewModel(
         }
         val view = presenter.finances(currentSeason)
         screen.value = Finances(view)
+    }
+
+    private fun openMarketScreen() {
+        if (screen.value !is Home) {
+            return
+        }
+        val currentSeason = requireSeason()
+        if (!currentSeason.market().isOpen) {
+            return
+        }
+        val everything = MarketFilterView.all()
+        screen.value = marketScreenOf(currentSeason, everything)
+    }
+
+    private fun marketScreenOf(currentSeason: Season, filter: MarketFilterView): Market {
+        val view = presenter.market(currentSeason, filter)
+        return Market(view)
+    }
+
+    private fun filterMarketBy(bandLabelIndex: Int, roleLabelIndex: Int) {
+        val current = screen.value as? Market ?: return
+        if (!current.offersLabels(bandLabelIndex, roleLabelIndex)) {
+            return
+        }
+        val filter = current.filterOf(bandLabelIndex, roleLabelIndex)
+        val currentSeason = requireSeason()
+        screen.value = marketScreenOf(currentSeason, filter)
+    }
+
+    private fun openMarketPlayerScreen(playerId: Int) {
+        val current = screen.value as? Market ?: return
+        if (!current.offersPlayer(playerId)) {
+            return
+        }
+        val currentSeason = requireSeason()
+        val id = PlayerId.of(playerId)
+        val player = presenter.marketPlayerDetail(currentSeason, id)
+        screen.value = MarketPlayerSheet(player, playerId, current.view.filter())
+    }
+
+    private fun leaveMarketPlayerSheet(current: MarketPlayerSheet) {
+        val currentSeason = requireSeason()
+        screen.value = marketScreenOf(currentSeason, current.filter)
+    }
+
+    private fun buyMarketPlayer() {
+        val current = screen.value as? MarketPlayerSheet ?: return
+        val currentSeason = requireSeason()
+        val id = PlayerId.of(current.playerId)
+        val response = presenter.buyPlayer(currentSeason, id)
+        saveSeason()
+        screen.value = current.copy(player = response.detail(), response = response.response())
+    }
+
+    private fun listSheetPlayer(percent: Int) {
+        val sheet = screen.value
+        val rosterIndex = rosterIndexOfSheetPlayer(sheet) ?: return
+        val currentSeason = requireSeason()
+        val response = presenter.listPlayer(currentSeason, rosterIndex, percent)
+        saveSeason()
+        screen.value = sheetAfterTransfer(sheet, response)
+    }
+
+    private fun withdrawSheetPlayer() {
+        val sheet = screen.value
+        val rosterIndex = rosterIndexOfSheetPlayer(sheet) ?: return
+        val currentSeason = requireSeason()
+        val response = presenter.withdrawPlayer(currentSeason, rosterIndex)
+        saveSeason()
+        screen.value = sheetAfterTransfer(sheet, response)
+    }
+
+    private fun rosterIndexOfSheetPlayer(sheet: LeagueScreenState): Int? =
+        when (sheet) {
+            is PlayerSheet -> sheet.rosterIndex
+            is MarketPlayerSheet -> rosterIndexOfUserPlayer(sheet.playerId)
+            else -> null
+        }
+
+    private fun rosterIndexOfUserPlayer(playerId: Int): Int? {
+        val league = requireSeason().league()
+        val userTeam = league.teamNamed(league.userTeamName())
+        val id = PlayerId.of(playerId)
+        val rosterIndex = userTeam.playerIds().indexOf(id)
+        if (rosterIndex < 0) {
+            return null
+        }
+        return rosterIndex
+    }
+
+    private fun sheetAfterTransfer(sheet: LeagueScreenState, response: TransferResponseView): LeagueScreenState =
+        when (sheet) {
+            is MarketPlayerSheet -> sheet.copy(player = response.detail(), response = response.response())
+            is PlayerSheet -> sheet.copy(
+                player = response.detail(),
+                returnTo = squadSheetRefreshed(sheet.returnTo),
+                renewalResponse = response.response(),
+                years = 0,
+            )
+            else -> sheet
+        }
+
+    private fun squadSheetRefreshed(returnTo: LeagueScreenState): LeagueScreenState {
+        if (returnTo !is TeamSheet) {
+            return returnTo
+        }
+        val squad = presenter.squad(requireSeason())
+        return returnTo.copy(squad = squad)
     }
 
     private fun selectSheetPlayerTerm(years: Int) {
@@ -820,10 +948,11 @@ class LeagueViewModel(
             is ChoosingTeam -> goBackFromTeamChoice(current)
             is Home -> goBackFromHome(current)
             is PlayerSheet -> screen.value = current.returnTo
+            is MarketPlayerSheet -> leaveMarketPlayerSheet(current)
             is TeamSheet -> screen.value = current.returnTo
             is Lineup -> parkLineupAndShowNextMatch(current)
-            is Standings, is Leaders, is Management, is Finances, is Coach, is History, is CupBoard, is NextMatch,
-            is RoundAvailability, is RoundFailed, is SeasonSummary -> showHome()
+            is Standings, is Leaders, is Management, is Finances, is Market, is Coach, is History, is CupBoard,
+            is NextMatch, is RoundAvailability, is RoundFailed, is SeasonSummary -> showHome()
         }
     }
 

@@ -15,7 +15,9 @@ import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.league.evolution.AgeSteps;
 import org.tasktelemetry.matchsimulator.league.evolution.PlayerEvolution;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
+import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
+import org.tasktelemetry.matchsimulator.league.market.Transfer;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 public final class SeasonEvolutionPresenter {
@@ -24,6 +26,7 @@ public final class SeasonEvolutionPresenter {
     private final RoleWording roleWording;
     private final StarRater starRater;
     private final TraitWording traitWording;
+    private final MoneyFormatter moneyFormatter;
 
     public SeasonEvolutionPresenter(
             UserMessages leagueMessages, RoleWording roleWording, StarRater stars, TraitLevelProfile levels) {
@@ -32,6 +35,7 @@ public final class SeasonEvolutionPresenter {
         this.starRater = Objects.requireNonNull(stars, "star rater must not be null");
         Objects.requireNonNull(levels, "trait levels must not be null");
         this.traitWording = new TraitWording(leagueMessages, levels);
+        this.moneyFormatter = new MoneyFormatter(leagueMessages);
     }
 
     public static SeasonEvolutionPresenter italian() {
@@ -47,6 +51,19 @@ public final class SeasonEvolutionPresenter {
 
     public SeasonEvolutionView viewOf(RosterEvolution evolution) {
         Objects.requireNonNull(evolution, "roster evolution must not be null");
+        List<Transfer> noSales = List.of();
+        return describe(evolution, noSales);
+    }
+
+    public SeasonEvolutionView viewOfSeasonEvolution(SeasonEvolution evolution) {
+        Objects.requireNonNull(evolution, "season evolution must not be null");
+        RosterEvolution userRoster = evolution.userRoster()
+                .orElseThrow(() -> new IllegalArgumentException("the season evolution has no user roster"));
+        List<Transfer> userSales = evolution.userSales();
+        return describe(userRoster, userSales);
+    }
+
+    private SeasonEvolutionView describe(RosterEvolution evolution, List<Transfer> userSales) {
         String title = titleOf(LeagueText.EVOLUTION_TITLE);
         List<EvolutionDelta> deltas = measureDeltas(evolution);
         List<SeasonEvolutionView.EvolvedGroup> stayingGroups = describeStayingGroups(deltas);
@@ -57,8 +74,10 @@ public final class SeasonEvolutionPresenter {
         List<SeasonEvolutionView.ArrivedLine> arrived = describeArrived(evolution);
         String releasedTitle = titleOf(LeagueText.EVOLUTION_RELEASED_TITLE);
         List<String> released = describeReleased(evolution);
+        String soldTitle = titleOf(LeagueText.EVOLUTION_SOLD_TITLE);
+        List<String> sold = describeSold(userSales);
         return new SeasonEvolutionView(title, stayingGroups, unchangedSummary, StarRater.MAX_STARS, retiredTitle,
-                retired, arrivedTitle, arrived, releasedTitle, released);
+                retired, arrivedTitle, arrived, releasedTitle, released, soldTitle, sold);
     }
 
     private String titleOf(LeagueText title) {
@@ -144,6 +163,20 @@ public final class SeasonEvolutionPresenter {
         return evolution.released().stream()
                 .map(this::describeLeavingPlayer)
                 .toList();
+    }
+
+    private List<String> describeSold(List<Transfer> userSales) {
+        return userSales.stream()
+                .map(this::describeSale)
+                .toList();
+    }
+
+    private String describeSale(Transfer sale) {
+        int priceThousands = sale.priceThousands();
+        String price = moneyFormatter.formatPlayerAmount(priceThousands);
+        String playerName = sale.playerName();
+        String buyerTeam = sale.buyerTeam();
+        return messages.text(LeagueText.EVOLUTION_SOLD_LINE, playerName, buyerTeam, price);
     }
 
     private List<SeasonEvolutionView.ArrivedLine> describeArrived(RosterEvolution evolution) {

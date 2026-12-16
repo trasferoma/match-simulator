@@ -238,6 +238,71 @@ class ReplacementPlayerGeneratorTest {
         assertThat(replacement.name()).isNotEqualTo(retired.name());
     }
 
+    @Test
+    void replaceRoleGivesAYoungsterOfTheRequestedRole() {
+        List<Player> survivors = rosterOf(TEAM_STRENGTH, 8);
+
+        for (Role role : Role.values()) {
+            Player youngster = generator.replaceRole(role, survivors, List.of(), request(4L));
+
+            assertThat(youngster.role()).isEqualTo(role);
+            assertThat(youngster.age()).isBetween(profile.minimumAge(), profile.maximumAge());
+        }
+    }
+
+    @Test
+    void replaceRoleGivesTheSamePlayerAsReplaceWhenTheRetiredNameIsAlreadyTaken() {
+        Player retired = playerOf("Retired Player", Role.DEFENDER, 35);
+        List<Player> remaining = rosterOf(TEAM_STRENGTH, 8);
+        List<String> takenWithRetired = List.of("Another Taken", retired.name());
+
+        for (long seed = 0; seed < SEEDS; seed++) {
+            Player replaced = generator.replace(retired, remaining, List.of("Another Taken"), request(seed));
+            Player forRole = generator.replaceRole(Role.DEFENDER, remaining, takenWithRetired, request(seed));
+
+            assertThat(forRole).isEqualTo(replaced);
+        }
+    }
+
+    @Test
+    void replaceRoleChoosesANameFreeFromTheSurvivorsAndTheTakenNames() {
+        NameCatalog small = new NameCatalog(
+                List.of("Valdoria"), List.of("Dragons"), List.of("Marco"), List.of("Abbadessa", "Bellini", "Conti",
+                        "Dorigo"));
+        ReplacementPlayerGenerator smallGenerator = generatorWith(small);
+        List<Player> survivors = List.of(playerOf("Marco Bellini", Role.FORWARD, 25));
+        List<String> takenNames = List.of("Marco Conti", "Marco Abbadessa");
+
+        for (long seed = 0; seed < SEEDS; seed++) {
+            Player youngster = smallGenerator.replaceRole(Role.MIDFIELDER, survivors, takenNames, request(seed));
+
+            assertThat(youngster.name()).isEqualTo("Marco Dorigo");
+        }
+    }
+
+    @Test
+    void replaceRoleWorksWithoutSurvivorsAndIsDeterministic() {
+        Player first = generator.replaceRole(Role.GOALKEEPER, List.of(), List.of(), request(9L));
+        Player second = generator.replaceRole(Role.GOALKEEPER, List.of(), List.of(), request(9L));
+
+        assertThat(second).isEqualTo(first);
+        assertThat(attributeValuesOf(first)).allMatch(ReplacementPlayerGeneratorTest::isInScale);
+    }
+
+    @Test
+    void replaceRoleRejectsMissingArguments() {
+        List<Player> survivors = rosterOf(TEAM_STRENGTH, 4);
+
+        assertThatNullPointerException()
+                .isThrownBy(() -> generator.replaceRole(null, survivors, List.of(), request(1L)));
+        assertThatNullPointerException()
+                .isThrownBy(() -> generator.replaceRole(Role.FORWARD, null, List.of(), request(1L)));
+        assertThatNullPointerException()
+                .isThrownBy(() -> generator.replaceRole(Role.FORWARD, survivors, null, request(1L)));
+        assertThatNullPointerException()
+                .isThrownBy(() -> generator.replaceRole(Role.FORWARD, survivors, List.of(), null));
+    }
+
     private ReplacementPlayerGenerator generatorWith(NameCatalog catalog) {
         NameSelector selector = new NameSelector(catalog, new MatchRandom(1L));
         return new ReplacementPlayerGenerator(profile, roleProfiles, traitsGenerator, selector);

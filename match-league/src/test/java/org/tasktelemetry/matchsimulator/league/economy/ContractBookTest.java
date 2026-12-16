@@ -10,17 +10,21 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 class ContractBookTest {
 
-    private static final PlayerKey REDS_ROSSI = new PlayerKey("Reds", "Rossi");
-    private static final PlayerKey REDS_VERDI = new PlayerKey("Reds", "Verdi");
-    private static final PlayerKey REDS_BIANCHI = new PlayerKey("Reds", "Bianchi");
-    private static final PlayerKey BLUES_NERI = new PlayerKey("Blues", "Neri");
+    private static final PlayerId REDS_ROSSI = PlayerId.of(3);
+    private static final PlayerId REDS_VERDI = PlayerId.of(4);
+    private static final PlayerId REDS_BIANCHI = PlayerId.of(2);
+    private static final PlayerId BLUES_NERI = PlayerId.of(1);
+
+    private static final List<PlayerId> REDS = List.of(REDS_ROSSI, REDS_VERDI, REDS_BIANCHI);
+    private static final List<PlayerId> BLUES = List.of(BLUES_NERI);
+    private static final List<PlayerId> GREENS = List.of(PlayerId.of(98));
 
     private static ContractBook bookWithFourPlayers() {
-        Map<PlayerKey, PlayerContract> entries = new LinkedHashMap<>();
+        Map<PlayerId, PlayerContract> entries = new LinkedHashMap<>();
         entries.put(REDS_ROSSI, new PlayerContract(400, 1));
         entries.put(REDS_VERDI, new PlayerContract(300, 2));
         entries.put(REDS_BIANCHI, new PlayerContract(200, 1));
@@ -29,7 +33,7 @@ class ContractBookTest {
     }
 
     @Test
-    void theEntriesAreOrderedByPlayerKeyWhateverTheInsertionOrder() {
+    void theEntriesAreOrderedByPlayerIdWhateverTheInsertionOrder() {
         ContractBook book = bookWithFourPlayers();
 
         assertThat(book.entries().keySet()).containsExactly(BLUES_NERI, REDS_BIANCHI, REDS_ROSSI, REDS_VERDI);
@@ -45,7 +49,7 @@ class ContractBookTest {
 
     @Test
     void aNullKeyOrContractIsRefused() {
-        Map<PlayerKey, PlayerContract> withNullContract = new LinkedHashMap<>();
+        Map<PlayerId, PlayerContract> withNullContract = new LinkedHashMap<>();
         withNullContract.put(REDS_ROSSI, null);
 
         assertThatNullPointerException()
@@ -53,7 +57,7 @@ class ContractBookTest {
                 .withMessageContaining("null value");
         assertThatNullPointerException()
                 .isThrownBy(() -> ContractBook.EMPTY.with(null, new PlayerContract(1, 1)))
-                .withMessageContaining("player key must not be null");
+                .withMessageContaining("player id must not be null");
     }
 
     @Test
@@ -109,7 +113,7 @@ class ContractBookTest {
     @Test
     void withRenewalRefusesAMissingContract() {
         ContractBook book = bookWithFourPlayers();
-        PlayerKey stranger = new PlayerKey("Reds", "Gialli");
+        PlayerId stranger = PlayerId.of(99);
         AgreedRenewal agreed = new AgreedRenewal(450, 2);
 
         assertThatIllegalArgumentException()
@@ -121,20 +125,20 @@ class ContractBookTest {
     void thePayrollOfATeamSumsTheCurrentSalariesAndNotTheRenewals() {
         ContractBook book = bookWithFourPlayers().withRenewal(REDS_ROSSI, new AgreedRenewal(900, 3));
 
-        assertThat(book.payrollOf("Reds")).isEqualTo(900);
-        assertThat(book.payrollOf("Blues")).isEqualTo(100);
-        assertThat(book.payrollOf("Greens")).isZero();
+        assertThat(book.payrollOf(REDS)).isEqualTo(900);
+        assertThat(book.payrollOf(BLUES)).isEqualTo(100);
+        assertThat(book.payrollOf(GREENS)).isZero();
     }
 
     @Test
     void theExpiringContractsWithoutRenewalOfATeamAreListedInOrder() {
         ContractBook book = bookWithFourPlayers().withRenewal(REDS_ROSSI, new AgreedRenewal(900, 3));
 
-        List<PlayerKey> expiring = book.expiringWithoutRenewal("Reds");
+        List<PlayerId> expiring = book.expiringWithoutRenewal(REDS);
 
         assertThat(expiring).containsExactly(REDS_BIANCHI);
-        assertThat(book.expiringWithoutRenewal("Blues")).containsExactly(BLUES_NERI);
-        assertThat(book.expiringWithoutRenewal("Greens")).isEmpty();
+        assertThat(book.expiringWithoutRenewal(BLUES)).containsExactly(BLUES_NERI);
+        assertThat(book.expiringWithoutRenewal(GREENS)).isEmpty();
     }
 
     @Test

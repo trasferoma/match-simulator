@@ -7,20 +7,20 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 
 class SeasonNegotiationsTest {
 
-    private static final PlayerKey REDS_ROSSI = new PlayerKey("Reds", "Rossi");
+    private static final PlayerId REDS_ROSSI = PlayerId.of(1);
 
     private static TalksBook talksBookWithOnePlayer() {
-        Map<PlayerKey, RenewalTalks> entries = new LinkedHashMap<>();
+        Map<PlayerId, RenewalTalks> entries = new LinkedHashMap<>();
         entries.put(REDS_ROSSI, NegotiationSamples.openTalks());
         return TalksBook.of(entries);
     }
 
     private static AttachmentBook attachmentBookWithOnePlayer() {
-        Map<PlayerKey, Attachment> entries = new LinkedHashMap<>();
+        Map<PlayerId, Attachment> entries = new LinkedHashMap<>();
         entries.put(REDS_ROSSI, new Attachment(80, 5));
         return AttachmentBook.of(entries);
     }

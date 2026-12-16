@@ -11,6 +11,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.CupSeasons;
+import org.tasktelemetry.matchsimulator.league.TestLedgers;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
@@ -21,6 +22,7 @@ import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
@@ -80,8 +82,10 @@ class LeaguePresenterTeamInspectionTest {
 
     @Test
     void theDetailOfAUserPlayerIsTheSameAsTheUserPlayerDetailWithAbsenceAndNoRating() {
-        Absences absences = Absences.none().with(USER, USER_DEFENDER, new Absence(AbsenceCause.INJURED, 5));
-        Season season = new Season(league(USER), List.of(), absences);
+        League league = league(USER);
+        PlayerId absentId = league.idOf(USER, USER_DEFENDER);
+        Absences absences = Absences.none().with(absentId, new Absence(AbsenceCause.INJURED, 5));
+        Season season = new Season(league, List.of(), absences);
 
         PlayerDetailView viewOfTeam = presenter.playerDetailOf(season, USER, DEFENDER_INDEX);
 
@@ -110,8 +114,10 @@ class LeaguePresenterTeamInspectionTest {
 
     @Test
     void theDetailOfAnAbsentOpponentDoesNotShowTheAbsence() {
-        Absences absences = Absences.none().with(OPPONENT, OPPONENT_DEFENDER, new Absence(AbsenceCause.INJURED, 5));
-        Season season = new Season(league(USER), List.of(), absences);
+        League league = league(USER);
+        PlayerId absentId = league.idOf(OPPONENT, OPPONENT_DEFENDER);
+        Absences absences = Absences.none().with(absentId, new Absence(AbsenceCause.INJURED, 5));
+        Season season = new Season(league, List.of(), absences);
 
         PlayerDetailView view = presenter.playerDetailOf(season, OPPONENT, DEFENDER_INDEX);
 
@@ -121,8 +127,9 @@ class LeaguePresenterTeamInspectionTest {
     @Test
     void theDetailOfAnOpponentShowsTheSeasonRatingWhenThereIsOne() {
         PlayerRating rating = new PlayerRating(OPPONENT, OPPONENT_DEFENDER, Role.DEFENDER, 90, 64);
-        RatingLedger ledger = RatingLedger.EMPTY.withMatch(new MatchRatings(List.of(rating), List.of()));
-        Season season = new Season(league(USER), List.of(), Absences.none(), Cup.none(), 1, ledger);
+        League league = league(USER);
+        RatingLedger ledger = TestLedgers.ratingsOfMatch(league, new MatchRatings(List.of(rating), List.of()));
+        Season season = new Season(league, List.of(), Absences.none(), Cup.none(), 1, ledger);
 
         PlayerDetailView view = presenter.playerDetailOf(season, OPPONENT, DEFENDER_INDEX);
 

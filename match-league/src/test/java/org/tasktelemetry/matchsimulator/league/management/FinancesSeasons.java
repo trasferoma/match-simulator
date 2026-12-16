@@ -21,9 +21,9 @@ import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
 import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.presentation.StarScaleDeriver;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 final class FinancesSeasons {
 
@@ -54,10 +54,10 @@ final class FinancesSeasons {
     static void forcePayroll(Season season, int salaryThousandsOfEachPlayer) {
         LeagueEconomy economy = season.economy();
         ContractBook book = economy.contracts();
-        for (PlayerKey key : book.entries().keySet()) {
-            PlayerContract current = book.entries().get(key);
+        for (PlayerId id : book.entries().keySet()) {
+            PlayerContract current = book.entries().get(id);
             PlayerContract forced = new PlayerContract(salaryThousandsOfEachPlayer, current.yearsLeft());
-            book = book.with(key, forced);
+            book = book.with(id, forced);
         }
         LeagueEconomy withForcedPayroll = economy.withContracts(book);
         season.recordEconomy(withForcedPayroll);
@@ -66,17 +66,18 @@ final class FinancesSeasons {
     static void agreeRenewalOfAnExpiringPlayer(Season season, int renewalSalaryThousands) {
         LeagueEconomy economy = season.economy();
         ContractBook book = economy.contracts();
-        PlayerKey key = firstKeyOfAlpha(book);
+        PlayerId id = firstPlayerOfAlpha(season, book);
         PlayerContract expiring = new PlayerContract(100, PlayerContract.EXPIRING_YEARS);
-        ContractBook withExpiring = book.with(key, expiring);
+        ContractBook withExpiring = book.with(id, expiring);
         AgreedRenewal renewal = new AgreedRenewal(renewalSalaryThousands, 1);
-        ContractBook withRenewal = withExpiring.withRenewal(key, renewal);
+        ContractBook withRenewal = withExpiring.withRenewal(id, renewal);
         season.recordEconomy(economy.withContracts(withRenewal));
     }
 
-    private static PlayerKey firstKeyOfAlpha(ContractBook book) {
+    private static PlayerId firstPlayerOfAlpha(Season season, ContractBook book) {
+        List<PlayerId> alphaIds = season.league().teamNamed(ALPHA).playerIds();
         return book.entries().keySet().stream()
-                .filter(key -> key.teamName().equals(ALPHA))
+                .filter(alphaIds::contains)
                 .findFirst()
                 .orElseThrow();
     }

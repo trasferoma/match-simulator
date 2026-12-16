@@ -13,9 +13,11 @@ import java.util.Set;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.generation.ReplacementPlayerGenerator;
 import org.tasktelemetry.matchsimulator.league.generation.ReplacementRequest;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.league.seed.SeedMixer;
@@ -25,6 +27,7 @@ public final class RosterEvolver {
     private static final String RETIREMENT_STREAM = "retirement";
     private static final String EVOLUTION_STREAM = "evolution";
     private static final String REPLACEMENT_STREAM = "roster replacement";
+    private static final List<Integer> NO_POSITIONS = List.of();
 
     private final PlayerEvolver playerEvolver;
     private final RetirementRule retirementRule;
@@ -43,17 +46,18 @@ public final class RosterEvolver {
         this.profile = Objects.requireNonNull(profile, "evolution profile must not be null");
     }
 
-    public RosterEvolution evolve(Squad squad, RatingLedger ledger, long seasonSeed) {
+    public RosterEvolution evolve(LeagueTeam team, RatingLedger ledger, long seasonSeed) {
         Set<String> noReleasedNames = new LinkedHashSet<>();
-        return evolve(squad, ledger, seasonSeed, noReleasedNames);
+        return evolve(team, ledger, seasonSeed, noReleasedNames);
     }
 
-    public RosterEvolution evolve(Squad squad, RatingLedger ledger, long seasonSeed, Set<String> releasedNames) {
-        Objects.requireNonNull(squad, "squad must not be null");
+    public RosterEvolution evolve(LeagueTeam team, RatingLedger ledger, long seasonSeed,
+            Set<String> releasedNames) {
+        Objects.requireNonNull(team, "team must not be null");
         Objects.requireNonNull(ledger, "rating ledger must not be null");
         Objects.requireNonNull(releasedNames, "released names must not be null");
-        Set<String> retiredNames = decidedRetirementsOf(squad, seasonSeed);
-        return evolveLeaving(squad, ledger, seasonSeed, retiredNames, releasedNames);
+        Set<String> retiredNames = decidedRetirementsOf(team.squad(), seasonSeed);
+        return evolveLeaving(team, ledger, seasonSeed, retiredNames, releasedNames);
     }
 
     public Set<String> retirementsOf(Squad squad, RatingLedger ledger, long seasonSeed) {
@@ -62,13 +66,62 @@ public final class RosterEvolver {
         return decidedRetirementsOf(squad, seasonSeed);
     }
 
-    public RosterEvolution evolve(Squad squad, RatingLedger ledger, long seasonSeed, Set<String> retiredNames,
+    public RosterEvolution evolve(LeagueTeam team, RatingLedger ledger, long seasonSeed, Set<String> retiredNames,
             Set<String> releasedNames) {
-        Objects.requireNonNull(squad, "squad must not be null");
+        Objects.requireNonNull(team, "team must not be null");
         Objects.requireNonNull(ledger, "rating ledger must not be null");
         Objects.requireNonNull(retiredNames, "retired names must not be null");
         Objects.requireNonNull(releasedNames, "released names must not be null");
-        return evolveLeaving(squad, ledger, seasonSeed, retiredNames, releasedNames);
+        return evolveLeaving(team, ledger, seasonSeed, retiredNames, releasedNames);
+    }
+
+    public RosterEvolution evolveWithoutReplacement(LeagueTeam team, RatingLedger ledger, long seasonSeed,
+            Set<String> retiredNames, Set<String> releasedNames) {
+        Objects.requireNonNull(team, "team must not be null");
+        Objects.requireNonNull(ledger, "rating ledger must not be null");
+        Objects.requireNonNull(retiredNames, "retired names must not be null");
+        Objects.requireNonNull(releasedNames, "released names must not be null");
+        Squad squad = team.squad();
+        Leaving leaving = leavingOf(squad, retiredNames, releasedNames);
+        List<PlayerEvolution> evolved = evolveSurvivors(team, leaving.positions(), ledger, seasonSeed);
+        List<Player> survivors = playersAfterEvolution(evolved);
+        List<Player> retired = playersAt(squad, leaving.retiredPositions());
+        List<Player> released = playersAt(squad, leaving.releasedPositions());
+        List<Integer> replacedPositions = goalkeeperPositionToReplace(squad, survivors, leaving.positions());
+        List<Player> arrived = replaceLeaving(squad, replacedPositions, survivors, seasonSeed);
+        Squad survivorsSquad = composeSquadKeeping(squad, leaving.positions(), replacedPositions, survivors,
+                arrived);
+        return new RosterEvolution(squad.name(), survivorsSquad, evolved, retired, released, arrived);
+    }
+
+    private static List<Integer> goalkeeperPositionToReplace(Squad squad, List<Player> survivors,
+            List<Integer> leavingPositions) {
+        boolean keepsAGoalkeeper = survivors.stream()
+                .anyMatch(player -> player.role() == Role.GOALKEEPER);
+        if (keepsAGoalkeeper) {
+            return NO_POSITIONS;
+        }
+        List<Player> players = squad.players();
+        return leavingPositions.stream()
+                .filter(position -> players.get(position).role() == Role.GOALKEEPER)
+                .findFirst()
+                .map(List::of)
+                .orElse(NO_POSITIONS);
+    }
+
+    private static Squad composeSquadKeeping(Squad squad, List<Integer> leavingPositions,
+            List<Integer> replacedPositions, List<Player> survivors, List<Player> arrived) {
+        Iterator<Player> survivorsInOrder = survivors.iterator();
+        Iterator<Player> arrivedInOrder = arrived.iterator();
+        List<Player> roster = new ArrayList<>();
+        for (int position = 0; position < squad.players().size(); position++) {
+            if (replacedPositions.contains(position)) {
+                roster.add(arrivedInOrder.next());
+            } else if (!leavingPositions.contains(position)) {
+                roster.add(survivorsInOrder.next());
+            }
+        }
+        return new Squad(squad.name(), squad.coach(), roster);
     }
 
     private Set<String> decidedRetirementsOf(Squad squad, long seasonSeed) {
@@ -76,20 +129,26 @@ public final class RosterEvolver {
         return namesAt(squad, retiredPositions);
     }
 
-    private RosterEvolution evolveLeaving(Squad squad, RatingLedger ledger, long seasonSeed,
+    private RosterEvolution evolveLeaving(LeagueTeam team, RatingLedger ledger, long seasonSeed,
             Set<String> retiredNames, Set<String> releasedNames) {
+        Squad squad = team.squad();
+        Leaving leaving = leavingOf(squad, retiredNames, releasedNames);
+        List<PlayerEvolution> evolved = evolveSurvivors(team, leaving.positions(), ledger, seasonSeed);
+        List<Player> survivors = playersAfterEvolution(evolved);
+        List<Player> retired = playersAt(squad, leaving.retiredPositions());
+        List<Player> released = playersAt(squad, leaving.releasedPositions());
+        List<Player> arrived = replaceLeaving(squad, leaving.positions(), survivors, seasonSeed);
+        Squad evolvedSquad = composeSquad(squad, leaving.positions(), survivors, arrived);
+        return new RosterEvolution(squad.name(), evolvedSquad, evolved, retired, released, arrived);
+    }
+
+    private static Leaving leavingOf(Squad squad, Set<String> retiredNames, Set<String> releasedNames) {
         requireNamesOfThePlayers("retired", squad, retiredNames);
         requireNamesOfThePlayers("released", squad, releasedNames);
         List<Integer> retiredPositions = positionsOf(squad, retiredNames);
         List<Integer> releasedPositions = releasedPositionsOf(squad, releasedNames, retiredPositions);
         List<Integer> leavingPositions = inRosterOrder(retiredPositions, releasedPositions);
-        List<PlayerEvolution> evolved = evolveSurvivors(squad, leavingPositions, ledger, seasonSeed);
-        List<Player> survivors = playersAfterEvolution(evolved);
-        List<Player> retired = playersAt(squad, retiredPositions);
-        List<Player> released = playersAt(squad, releasedPositions);
-        List<Player> arrived = replaceLeaving(squad, leavingPositions, survivors, seasonSeed);
-        Squad evolvedSquad = composeSquad(squad, leavingPositions, survivors, arrived);
-        return new RosterEvolution(squad.name(), evolvedSquad, evolved, retired, released, arrived);
+        return new Leaving(retiredPositions, releasedPositions, leavingPositions);
     }
 
     private static void requireNamesOfThePlayers(String kind, Squad squad, Set<String> names) {
@@ -151,26 +210,26 @@ public final class RosterEvolver {
     }
 
     private List<PlayerEvolution> evolveSurvivors(
-            Squad squad, List<Integer> leavingPositions, RatingLedger ledger, long seasonSeed) {
+            LeagueTeam team, List<Integer> leavingPositions, RatingLedger ledger, long seasonSeed) {
         List<PlayerEvolution> evolved = new ArrayList<>();
-        List<Player> players = squad.players();
+        List<Player> players = team.squad().players();
         for (int position = 0; position < players.size(); position++) {
             if (leavingPositions.contains(position)) {
                 continue;
             }
             Player player = players.get(position);
-            PlayerEvolution evolution = evolvePlayer(squad.name(), player, ledger, seasonSeed);
+            PlayerEvolution evolution = evolvePlayer(team, player, ledger, seasonSeed);
             evolved.add(evolution);
         }
         return evolved;
     }
 
-    private PlayerEvolution evolvePlayer(String teamName, Player player, RatingLedger ledger, long seasonSeed) {
-        MatchRandom random = randomOf(EVOLUTION_STREAM, seasonSeed, teamName, player.name());
-        PlayerKey key = new PlayerKey(teamName, player.name());
-        Optional<SeasonPerformance> performance = ledger.performanceOf(key);
+    private PlayerEvolution evolvePlayer(LeagueTeam team, Player player, RatingLedger ledger, long seasonSeed) {
+        MatchRandom random = randomOf(EVOLUTION_STREAM, seasonSeed, team.name(), player.name());
+        PlayerId id = team.idOf(player.name());
+        Optional<SeasonPerformance> performance = ledger.performanceOf(id);
         int minimumMinutes = profile.results().minimumSeasonMinutes();
-        OptionalInt teamMeanTenths = ledger.teamMeanTenths(teamName, minimumMinutes);
+        OptionalInt teamMeanTenths = ledger.teamMeanTenths(team.playerIds(), minimumMinutes);
         if (performance.isEmpty() || teamMeanTenths.isEmpty()) {
             return playerEvolver.evolveWithoutResults(player, random);
         }
@@ -236,5 +295,9 @@ public final class RosterEvolver {
     private static long mixedWith(long seed, String text) {
         long textId = SeedMixer.ofText(text);
         return SeedMixer.mix(seed, textId);
+    }
+
+    private record Leaving(List<Integer> retiredPositions, List<Integer> releasedPositions,
+            List<Integer> positions) {
     }
 }

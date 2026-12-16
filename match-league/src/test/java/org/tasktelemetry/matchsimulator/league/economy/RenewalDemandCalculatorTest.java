@@ -17,6 +17,7 @@ import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
 import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
 import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 class RenewalDemandCalculatorTest {
@@ -27,6 +28,8 @@ class RenewalDemandCalculatorTest {
     private static final int MIDDLE_AGE = 26;
     private static final String TEAM = "Rovers";
     private static final String PLAYER_NAME = "Rossi";
+    private static final PlayerId PLAYER_ID = PlayerId.of(10);
+    private static final PlayerId OTHER_PLAYER_ID = PlayerId.of(11);
 
     private final EconomyProfile economy = EconomyProfile.defaults();
     private final PlayerValuer valuer = PlayerValuer.of(economy.value(), SCALE);
@@ -129,7 +132,7 @@ class RenewalDemandCalculatorTest {
     @Test
     void theWinnerOfAClassificationAsksMore() {
         Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
-        SeasonPodiums podiums = podiumsWithScorer(1, TEAM, PLAYER_NAME);
+        SeasonPodiums podiums = podiumsWithScorer(1, PLAYER_ID, TEAM);
 
         ContractDemand demand = demandWith(player, 700, 2, podiums);
 
@@ -139,7 +142,7 @@ class RenewalDemandCalculatorTest {
     @Test
     void aPlayerOnThePodiumOfScorersAsksLessThanAWinner() {
         Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
-        SeasonPodiums podiums = podiumsWithScorer(3, TEAM, PLAYER_NAME);
+        SeasonPodiums podiums = podiumsWithScorer(3, PLAYER_ID, TEAM);
 
         ContractDemand demand = demandWith(player, 700, 2, podiums);
 
@@ -149,7 +152,7 @@ class RenewalDemandCalculatorTest {
     @Test
     void aGoalkeeperOnThePodiumOfGoalkeepersCounts() {
         Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
-        SeasonPodiums podiums = podiumsWithGoalkeeper(2, TEAM, PLAYER_NAME);
+        SeasonPodiums podiums = podiumsWithGoalkeeper(2, PLAYER_ID, TEAM);
 
         ContractDemand demand = demandWith(player, 700, 2, podiums);
 
@@ -160,8 +163,8 @@ class RenewalDemandCalculatorTest {
     void theBestPositionAmongTheTwoClassificationsDecidesTheMotive() {
         Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
         PlayerKey key = new PlayerKey(TEAM, PLAYER_NAME);
-        List<ScorerRow> scorers = scorersUpTo(3, key);
-        List<GoalkeeperRow> goalkeepers = goalkeepersUpTo(1, key);
+        List<ScorerRow> scorers = scorersUpTo(3, PLAYER_ID, key);
+        List<GoalkeeperRow> goalkeepers = goalkeepersUpTo(1, PLAYER_ID, key);
         GroupPodium group = new GroupPodium("A", 0, scorers, goalkeepers);
         SeasonPodiums podiums = new SeasonPodiums(List.of(group));
 
@@ -171,13 +174,23 @@ class RenewalDemandCalculatorTest {
     }
 
     @Test
-    void aPlayerWithTheSameNameInAnotherTeamDoesNotCount() {
+    void aDifferentPlayerOfTheSameTeamDoesNotCount() {
         Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
-        SeasonPodiums podiums = podiumsWithScorer(1, "United", PLAYER_NAME);
+        SeasonPodiums podiums = podiumsWithScorer(1, OTHER_PLAYER_ID, TEAM);
 
         ContractDemand demand = demandWith(player, 700, 2, podiums);
 
         assertThat(demand.motives()).isEmpty();
+    }
+
+    @Test
+    void thePodiumMotiveIsFoundByPlayerIdEvenWithAnotherTeam() {
+        Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
+        SeasonPodiums podiums = podiumsWithScorer(1, PLAYER_ID, "United");
+
+        ContractDemand demand = demandWith(player, 700, 2, podiums);
+
+        assertThat(demand.motives()).containsExactly(new DemandMotive(DemandReason.SEASON_WINNER, 8));
     }
 
     @Test
@@ -226,7 +239,7 @@ class RenewalDemandCalculatorTest {
     @Test
     void theMotivesFollowTheOrderOfTheReasons() {
         Player player = playerOf(34, NEUTRAL_GROWTH);
-        SeasonPodiums podiums = podiumsWithScorer(1, TEAM, PLAYER_NAME);
+        SeasonPodiums podiums = podiumsWithScorer(1, PLAYER_ID, TEAM);
 
         ContractDemand demand = demandWith(player, 700, 3, podiums);
 
@@ -247,7 +260,7 @@ class RenewalDemandCalculatorTest {
         Player player = playerOf(34, NEUTRAL_GROWTH);
         PlayerContract contract = new PlayerContract(100, 1);
 
-        ContractDemand demand = cappedCalculator.demandFor(player, contract, 3, SeasonPodiums.none(), TEAM);
+        ContractDemand demand = cappedCalculator.demandFor(player, contract, 3, SeasonPodiums.none(), PLAYER_ID);
 
         assertThat(demand.valueThousands()).isEqualTo(594);
         assertThat(demand.motives()).containsExactly(
@@ -266,9 +279,9 @@ class RenewalDemandCalculatorTest {
         RenewalDemandCalculator cappedCalculator = RenewalDemandCalculator.of(cappedAtFive, valuer);
         Player player = playerOf(MIDDLE_AGE, NEUTRAL_GROWTH);
         PlayerContract contract = new PlayerContract(100, 1);
-        SeasonPodiums podiums = podiumsWithScorer(1, TEAM, PLAYER_NAME);
+        SeasonPodiums podiums = podiumsWithScorer(1, PLAYER_ID, TEAM);
 
-        ContractDemand demand = cappedCalculator.demandFor(player, contract, 2, podiums, TEAM);
+        ContractDemand demand = cappedCalculator.demandFor(player, contract, 2, podiums, PLAYER_ID);
 
         assertThat(demand.motives()).containsExactly(new DemandMotive(DemandReason.SEASON_WINNER, 8));
         assertThat(demand.requestThousands()).isEqualTo(832);
@@ -277,7 +290,7 @@ class RenewalDemandCalculatorTest {
     @Test
     void theRisingTalentComesBeforeTheClassificationMotive() {
         Player player = playerOf(22, 80);
-        SeasonPodiums podiums = podiumsWithScorer(1, TEAM, PLAYER_NAME);
+        SeasonPodiums podiums = podiumsWithScorer(1, PLAYER_ID, TEAM);
 
         ContractDemand demand = demandWith(player, 700, 1, podiums);
 
@@ -307,7 +320,7 @@ class RenewalDemandCalculatorTest {
         Player player = playerOf(20, 40);
         PlayerContract contract = new PlayerContract(700, 1);
 
-        ContractDemand demand = tinyCalculator.demandFor(player, contract, 1, SeasonPodiums.none(), TEAM);
+        ContractDemand demand = tinyCalculator.demandFor(player, contract, 1, SeasonPodiums.none(), PLAYER_ID);
 
         assertThat(demand.motives()).isEmpty();
     }
@@ -351,16 +364,16 @@ class RenewalDemandCalculatorTest {
 
         assertThatNullPointerException().isThrownBy(() -> RenewalDemandCalculator.of(null, valuer));
         assertThatNullPointerException().isThrownBy(() -> RenewalDemandCalculator.of(economy.demand(), null));
-        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(null, contract, 1, podiums, TEAM));
-        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, null, 1, podiums, TEAM));
-        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, contract, 1, null, TEAM));
+        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(null, contract, 1, podiums, PLAYER_ID));
+        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, null, 1, podiums, PLAYER_ID));
+        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, contract, 1, null, PLAYER_ID));
         assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, contract, 1, podiums, null));
     }
 
     @Test
     void theCappedAdditionalMotivesAreAddedToTheOnesOfTheDemandInTheOrderOfTheReasons() {
         Player player = playerOf(22, 80);
-        SeasonPodiums podiums = podiumsWithScorer(1, TEAM, PLAYER_NAME);
+        SeasonPodiums podiums = podiumsWithScorer(1, PLAYER_ID, TEAM);
         DemandMotive outgrown = new DemandMotive(DemandReason.OUTGROWN_TEAM, 3);
         DemandMotive littlePlayingTime = new DemandMotive(DemandReason.LITTLE_PLAYING_TIME, 2);
 
@@ -428,11 +441,11 @@ class RenewalDemandCalculatorTest {
     @Test
     void withoutAdditionalMotivesTheOverloadGivesTheSameDemandAsTheFiveParametersMethod() {
         Player player = playerOf(22, 80);
-        SeasonPodiums podiums = podiumsWithScorer(1, TEAM, PLAYER_NAME);
+        SeasonPodiums podiums = podiumsWithScorer(1, PLAYER_ID, TEAM);
         PlayerContract contract = new PlayerContract(700, 1);
 
-        ContractDemand fiveParameters = calculator.demandFor(player, contract, 2, podiums, TEAM);
-        ContractDemand overload = calculator.demandFor(player, contract, 2, podiums, TEAM, List.of(), List.of());
+        ContractDemand fiveParameters = calculator.demandFor(player, contract, 2, podiums, PLAYER_ID);
+        ContractDemand overload = calculator.demandFor(player, contract, 2, podiums, PLAYER_ID, List.of(), List.of());
 
         assertThat(overload).isEqualTo(fiveParameters);
     }
@@ -443,16 +456,16 @@ class RenewalDemandCalculatorTest {
         PlayerContract contract = new PlayerContract(700, 1);
         SeasonPodiums podiums = SeasonPodiums.none();
 
-        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, contract, 1, podiums, TEAM,
+        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, contract, 1, podiums, PLAYER_ID,
                 null, List.of()));
-        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, contract, 1, podiums, TEAM,
+        assertThatNullPointerException().isThrownBy(() -> calculator.demandFor(player, contract, 1, podiums, PLAYER_ID,
                 List.of(), null));
     }
 
     private ContractDemand demandWithExtras(Player player, int salaryThousands, int years, SeasonPodiums podiums,
             List<DemandMotive> cappedMotives, List<DemandMotive> uncappedMotives) {
         PlayerContract contract = new PlayerContract(salaryThousands, 1);
-        return calculator.demandFor(player, contract, years, podiums, TEAM, cappedMotives, uncappedMotives);
+        return calculator.demandFor(player, contract, years, podiums, PLAYER_ID, cappedMotives, uncappedMotives);
     }
 
     private ContractDemand demandAtSalary(Player player, int salaryThousands, int years) {
@@ -461,43 +474,45 @@ class RenewalDemandCalculatorTest {
 
     private ContractDemand demandWith(Player player, int salaryThousands, int years, SeasonPodiums podiums) {
         PlayerContract contract = new PlayerContract(salaryThousands, 1);
-        return calculator.demandFor(player, contract, years, podiums, TEAM);
+        return calculator.demandFor(player, contract, years, podiums, PLAYER_ID);
     }
 
-    private SeasonPodiums podiumsWithScorer(int position, String teamName, String playerName) {
-        PlayerKey key = new PlayerKey(teamName, playerName);
-        List<ScorerRow> scorers = scorersUpTo(position, key);
+    private SeasonPodiums podiumsWithScorer(int position, PlayerId id, String teamName) {
+        PlayerKey key = new PlayerKey(teamName, PLAYER_NAME);
+        List<ScorerRow> scorers = scorersUpTo(position, id, key);
         GroupPodium group = new GroupPodium("A", 0, scorers, List.of());
         return new SeasonPodiums(List.of(group));
     }
 
-    private SeasonPodiums podiumsWithGoalkeeper(int position, String teamName, String playerName) {
-        PlayerKey key = new PlayerKey(teamName, playerName);
-        List<GoalkeeperRow> goalkeepers = goalkeepersUpTo(position, key);
+    private SeasonPodiums podiumsWithGoalkeeper(int position, PlayerId id, String teamName) {
+        PlayerKey key = new PlayerKey(teamName, PLAYER_NAME);
+        List<GoalkeeperRow> goalkeepers = goalkeepersUpTo(position, id, key);
         GroupPodium group = new GroupPodium("A", 0, List.of(), goalkeepers);
         return new SeasonPodiums(List.of(group));
     }
 
-    private List<ScorerRow> scorersUpTo(int position, PlayerKey key) {
+    private List<ScorerRow> scorersUpTo(int position, PlayerId id, PlayerKey key) {
         return IntStream.rangeClosed(1, position)
-                .mapToObj(place -> scorerRowAt(place, position, key))
+                .mapToObj(place -> scorerRowAt(place, position, id, key))
                 .toList();
     }
 
-    private ScorerRow scorerRowAt(int place, int keyPosition, PlayerKey key) {
+    private ScorerRow scorerRowAt(int place, int keyPosition, PlayerId id, PlayerKey key) {
         PlayerKey owner = place == keyPosition ? key : new PlayerKey("Others", "Scorer" + place);
-        return new ScorerRow(place, owner, 10, 2000, 30);
+        PlayerId ownerId = place == keyPosition ? id : PlayerId.of(1000 + place);
+        return new ScorerRow(place, ownerId, owner, 10, 2000, 30);
     }
 
-    private List<GoalkeeperRow> goalkeepersUpTo(int position, PlayerKey key) {
+    private List<GoalkeeperRow> goalkeepersUpTo(int position, PlayerId id, PlayerKey key) {
         return IntStream.rangeClosed(1, position)
-                .mapToObj(place -> goalkeeperRowAt(place, position, key))
+                .mapToObj(place -> goalkeeperRowAt(place, position, id, key))
                 .toList();
     }
 
-    private GoalkeeperRow goalkeeperRowAt(int place, int keyPosition, PlayerKey key) {
+    private GoalkeeperRow goalkeeperRowAt(int place, int keyPosition, PlayerId id, PlayerKey key) {
         PlayerKey owner = place == keyPosition ? key : new PlayerKey("Others", "Keeper" + place);
-        return new GoalkeeperRow(place, owner, 20, 3000, 60, 30);
+        PlayerId ownerId = place == keyPosition ? id : PlayerId.of(2000 + place);
+        return new GoalkeeperRow(place, ownerId, owner, 20, 3000, 60, 30);
     }
 
     private Player playerOf(int age, int growth) {

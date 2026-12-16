@@ -30,6 +30,7 @@ import org.tasktelemetry.matchsimulator.league.generation.PrimaveraGenerator;
 import org.tasktelemetry.matchsimulator.league.generation.PrimaveraProfile;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.presentation.StarScaleDeriver;
@@ -51,12 +52,12 @@ class NextMatchLineupOpenerTest {
     @Test
     void withAWaitingCupTurnTheSquadIsAssembledWithTheSeedOfTheCupTieOfTheUser() {
         League league = league(USER_TEAM);
-        Squad roster = league.teamNamed(USER_TEAM).squad();
-        Absences absences = nineAbsentStarters(roster);
+        LeagueTeam team = league.teamNamed(USER_TEAM);
+        Absences absences = nineAbsentStarters(team);
         Season season = CupSeasons.firstTurnWaiting(league, absences);
         int round = season.nextRound();
-        MatchSquad withTheCupSeed = assembler.assemble(roster, absences, round, cupSeedOfTheUser(season));
-        MatchSquad withTheLeagueSeed = assembler.assemble(roster, absences, round, leagueSeedOfTheUser(season));
+        MatchSquad withTheCupSeed = assembler.assemble(team, absences, round, cupSeedOfTheUser(season));
+        MatchSquad withTheLeagueSeed = assembler.assemble(team, absences, round, leagueSeedOfTheUser(season));
 
         MatchSquad matchSquad = opener.matchSquadOf(season);
 
@@ -68,10 +69,10 @@ class NextMatchLineupOpenerTest {
     @Test
     void withoutAWaitingTurnTheSquadIsAssembledWithTheSeedOfTheLeagueFixture() {
         League league = league(USER_TEAM);
-        Squad roster = league.teamNamed(USER_TEAM).squad();
-        Absences absences = nineAbsentStarters(roster);
+        LeagueTeam team = league.teamNamed(USER_TEAM);
+        Absences absences = nineAbsentStarters(team);
         Season season = new Season(league, List.of(), absences);
-        MatchSquad expected = assembler.assemble(roster, absences, 1, leagueSeedOfTheUser(season));
+        MatchSquad expected = assembler.assemble(team, absences, 1, leagueSeedOfTheUser(season));
 
         MatchSquad matchSquad = opener.matchSquadOf(season);
 
@@ -81,8 +82,8 @@ class NextMatchLineupOpenerTest {
     @Test
     void theDeskOfTheCupMatchOpensOnTheSquadOfTheCupMatch() {
         League league = league(USER_TEAM);
-        Squad roster = league.teamNamed(USER_TEAM).squad();
-        Absences absences = nineAbsentStarters(roster);
+        LeagueTeam team = league.teamNamed(USER_TEAM);
+        Absences absences = nineAbsentStarters(team);
         Season season = CupSeasons.firstTurnWaiting(league, absences);
 
         LineupDesk desk = opener.open(season);
@@ -113,7 +114,8 @@ class NextMatchLineupOpenerTest {
         return seeds.seedOf(LEAGUE_SEED, season.nextRound(), fixture);
     }
 
-    private static Absences nineAbsentStarters(Squad roster) {
+    private static Absences nineAbsentStarters(LeagueTeam team) {
+        Squad roster = team.squad();
         Absence absence = new Absence(AbsenceCause.INJURED, ABSENT_UNTIL_THE_END);
         Stream<Player> defenders = IntStream.rangeClosed(1, ABSENT_DEFENDERS)
                 .mapToObj(number -> RosterSquads.player(roster, Role.DEFENDER, number));
@@ -122,7 +124,7 @@ class NextMatchLineupOpenerTest {
         List<Player> absent = Stream.concat(defenders, midfielders).toList();
         Absences absences = Absences.none();
         for (Player player : absent) {
-            absences = absences.with(roster.name(), player.name(), absence);
+            absences = absences.with(team.idOf(player.name()), absence);
         }
         return absences;
     }

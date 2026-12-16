@@ -8,24 +8,23 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
-import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 
 class GoalkeepersRankerTest {
 
     private static final int FULL_SEASON_ROUNDS = 38;
-    private static final LeagueGroup FIRST_GROUP = TestSquads.groupOfFour("Serie A", 1, "Reds", "Blues", "Greens",
+    private static final LeagueGroup FIRST_GROUP = LeaderGroups.groupOfFour("Serie A", 1, "Reds", "Blues", "Greens",
             "Yellows");
 
     private final GoalkeepersRanker ranker = new GoalkeepersRanker(LeadersProfile.defaults());
-    private final Map<PlayerKey, SeasonTally> entries = new TreeMap<>();
+    private final Map<PlayerId, SeasonTally> entries = new TreeMap<>();
 
     private void keep(String team, String player, int goalkeeperMinutes, int goalsConceded) {
         SeasonTally tally = new SeasonTally(10, goalkeeperMinutes, 0, goalkeeperMinutes, goalsConceded);
-        entries.put(new PlayerKey(team, player), tally);
+        entries.put(LeaderGroups.idOf(team, player), tally);
     }
 
     private List<GoalkeeperRow> rank(LeagueGroup group, int closedRounds) {
@@ -111,7 +110,7 @@ class GoalkeepersRankerTest {
     void withNoClosedRoundsAtLeastOneGoalkeeperMinuteIsNeeded() {
         keep("Reds", "Rossi", 1, 0);
         SeasonTally outfield = new SeasonTally(3, 270, 2, 0, 0);
-        entries.put(new PlayerKey("Blues", "Verdi"), outfield);
+        entries.put(LeaderGroups.idOf("Blues", "Verdi"), outfield);
 
         assertThat(playerNames(rank(FIRST_GROUP, 0))).containsExactly("Rossi");
     }
@@ -119,7 +118,7 @@ class GoalkeepersRankerTest {
     @Test
     void anOutfieldPlayerWithFewMinutesInGoalIsBelowTheThreshold() {
         SeasonTally outfieldWhoWentInGoal = new SeasonTally(30, 2700, 3, 30, 1);
-        entries.put(new PlayerKey("Reds", "Rossi"), outfieldWhoWentInGoal);
+        entries.put(LeaderGroups.idOf("Reds", "Rossi"), outfieldWhoWentInGoal);
         keep("Blues", "Verdi", 1800, 20);
 
         assertThat(playerNames(rank(FIRST_GROUP, 20))).containsExactly("Verdi");
@@ -127,7 +126,7 @@ class GoalkeepersRankerTest {
 
     @Test
     void onlyThePlayersOfTheGroupAreRanked() {
-        LeagueGroup secondGroup = TestSquads.groupOfFour("Serie A", 2, "Cyans", "Magentas", "Oranges", "Purples");
+        LeagueGroup secondGroup = LeaderGroups.groupOfFour("Serie A", 2, "Cyans", "Magentas", "Oranges", "Purples");
         keep("Reds", "Rossi", 1800, 10);
         keep("Cyans", "Neri", 1800, 5);
 

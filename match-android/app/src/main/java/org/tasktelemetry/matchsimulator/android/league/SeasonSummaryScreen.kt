@@ -69,6 +69,7 @@ private fun EvolutionSection(evolution: SeasonEvolutionView?) {
         EvolvedLines(evolution)
         RetiredLines(evolution)
         ReleasedLines(evolution)
+        SoldLines(evolution)
         ArrivedLines(evolution)
     }
 }
@@ -143,6 +144,15 @@ private fun ReleasedLines(evolution: SeasonEvolutionView) {
     }
     SectionTitle(evolution.releasedTitle(), MaterialTheme.typography.titleSmall)
     evolution.released().forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium) }
+}
+
+@Composable
+private fun SoldLines(evolution: SeasonEvolutionView) {
+    if (evolution.sold().isEmpty()) {
+        return
+    }
+    SectionTitle(evolution.soldTitle(), MaterialTheme.typography.titleSmall)
+    evolution.sold().forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable

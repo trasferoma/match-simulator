@@ -25,6 +25,7 @@ import org.tasktelemetry.matchsimulator.league.economy.ValueProfile;
 import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
 import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 
 class RenewalPricesBuilderTest {
@@ -33,6 +34,7 @@ class RenewalPricesBuilderTest {
     private static final String TEAM = "Rovers";
     private static final String PLAYER_NAME = "Rossi";
     private static final PlayerKey KEY = new PlayerKey(TEAM, PLAYER_NAME);
+    private static final PlayerId ID = PlayerId.of(10);
     private static final int LOWEST_LEVEL = 1;
     private static final int NEUTRAL_GROWTH = 50;
     private static final int TOP_GROWTH = 100;
@@ -113,7 +115,7 @@ class RenewalPricesBuilderTest {
     void withoutAttachmentNoMotiveIsAddedToTheOnesOfTheDemand() {
         Player player = playerOf(YOUNG_AGE, TOP_GROWTH);
         SeasonPodiums podiums = podiumsWithWinner();
-        PlayerKey anotherPlayer = new PlayerKey(TEAM, "Verdi");
+        PlayerId anotherPlayer = PlayerId.of(11);
         AttachmentBook attachmentsOfAnotherPlayer = AttachmentBook.EMPTY.with(anotherPlayer, new Attachment(0, 30));
 
         RenewalPrices withEmptyBook = pricesFor(player, 800, podiums, AttachmentBook.EMPTY);
@@ -230,17 +232,14 @@ class RenewalPricesBuilderTest {
         RenewalPricesBuilder builder = builderWith(negotiation.term());
         SeasonPodiums podiums = SeasonPodiums.none();
 
-        assertThatNullPointerException().isThrownBy(() -> builder.build(null, contract, podiums, TEAM,
-                AttachmentBook.EMPTY, KEY));
-        assertThatNullPointerException().isThrownBy(() -> builder.build(player, null, podiums, TEAM,
-                AttachmentBook.EMPTY, KEY));
-        assertThatNullPointerException().isThrownBy(() -> builder.build(player, contract, null, TEAM,
-                AttachmentBook.EMPTY, KEY));
-        assertThatNullPointerException().isThrownBy(() -> builder.build(player, contract, podiums, null,
-                AttachmentBook.EMPTY, KEY));
-        assertThatNullPointerException().isThrownBy(() -> builder.build(player, contract, podiums, TEAM, null,
-                KEY));
-        assertThatNullPointerException().isThrownBy(() -> builder.build(player, contract, podiums, TEAM,
+        assertThatNullPointerException().isThrownBy(() -> builder.build(null, contract, podiums,
+                AttachmentBook.EMPTY, ID));
+        assertThatNullPointerException().isThrownBy(() -> builder.build(player, null, podiums,
+                AttachmentBook.EMPTY, ID));
+        assertThatNullPointerException().isThrownBy(() -> builder.build(player, contract, null,
+                AttachmentBook.EMPTY, ID));
+        assertThatNullPointerException().isThrownBy(() -> builder.build(player, contract, podiums, null, ID));
+        assertThatNullPointerException().isThrownBy(() -> builder.build(player, contract, podiums,
                 AttachmentBook.EMPTY, null));
     }
 
@@ -266,13 +265,13 @@ class RenewalPricesBuilderTest {
             AttachmentBook attachments) {
         RenewalPricesBuilder builder = builderWith(negotiation.term());
         PlayerContract contract = new PlayerContract(salaryThousands, 1);
-        return builder.build(player, contract, podiums, TEAM, attachments, KEY);
+        return builder.build(player, contract, podiums, attachments, ID);
     }
 
     private RenewalPrices pricesWith(TermDistanceProfile termProfile, Player player, int salaryThousands) {
         RenewalPricesBuilder builder = builderWith(termProfile);
         PlayerContract contract = new PlayerContract(salaryThousands, 1);
-        return builder.build(player, contract, SeasonPodiums.none(), TEAM, AttachmentBook.EMPTY, KEY);
+        return builder.build(player, contract, SeasonPodiums.none(), AttachmentBook.EMPTY, ID);
     }
 
     private RenewalPricesBuilder builderWith(TermDistanceProfile termProfile) {
@@ -293,11 +292,11 @@ class RenewalPricesBuilderTest {
     }
 
     private AttachmentBook attachmentsOf(Attachment attachment) {
-        return AttachmentBook.EMPTY.with(KEY, attachment);
+        return AttachmentBook.EMPTY.with(ID, attachment);
     }
 
     private SeasonPodiums podiumsWithWinner() {
-        ScorerRow winner = new ScorerRow(1, KEY, 10, 2000, 30);
+        ScorerRow winner = new ScorerRow(1, ID, KEY, 10, 2000, 30);
         GroupPodium group = new GroupPodium("A", 0, List.of(winner), List.of());
         return new SeasonPodiums(List.of(group));
     }

@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
+import org.tasktelemetry.matchsimulator.dugout.StarRater;
+import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
@@ -20,11 +22,28 @@ import org.tasktelemetry.matchsimulator.league.availability.TeamIncident;
 import org.tasktelemetry.matchsimulator.league.cup.CupDraw;
 import org.tasktelemetry.matchsimulator.league.cup.CupDrawer;
 import org.tasktelemetry.matchsimulator.league.cup.CupTieReader;
+import org.tasktelemetry.matchsimulator.league.economy.DemandProfile;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyUpdater;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
+import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
+import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
+import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
+import org.tasktelemetry.matchsimulator.league.economy.TermProfile;
+import org.tasktelemetry.matchsimulator.league.economy.ValueProfile;
+import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApprovalUpdater;
+import org.tasktelemetry.matchsimulator.league.market.MarketProfile;
+import org.tasktelemetry.matchsimulator.league.market.PriceProfile;
+import org.tasktelemetry.matchsimulator.league.market.Transfer;
+import org.tasktelemetry.matchsimulator.league.market.TransferExecutor;
+import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
+import org.tasktelemetry.matchsimulator.league.market.TransferPriceRule;
+import org.tasktelemetry.matchsimulator.league.market.computer.ComputerMarketProfile;
+import org.tasktelemetry.matchsimulator.league.market.computer.ComputerMarketRound;
+import org.tasktelemetry.matchsimulator.league.market.computer.ComputerTransferPolicy;
+import org.tasktelemetry.matchsimulator.league.market.computer.MarketTurnSchedule;
 import org.tasktelemetry.matchsimulator.league.model.CupTie;
 import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
@@ -34,6 +53,9 @@ import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.UserMatchMissingException;
+import org.tasktelemetry.matchsimulator.league.presentation.StarScaleDeriver;
+import org.tasktelemetry.matchsimulator.league.roster.RosterLimitRule;
+import org.tasktelemetry.matchsimulator.league.roster.RosterLimitsProfile;
 import org.tasktelemetry.matchsimulator.league.seed.MatchSeedDeriver;
 import org.tasktelemetry.matchsimulator.league.transition.MovementProfile;
 import org.tasktelemetry.matchsimulator.live.LiveMatch;
@@ -49,6 +71,7 @@ import org.tasktelemetry.matchsimulator.summary.MatchTallies;
 public final class LeagueSimulator {
 
     private static final List<CupTie> NO_PLAYED_TIES = List.of();
+    private static final List<Transfer> NO_TRANSFERS = List.of();
 
     private final MatchPreparation preparation;
     private final LiveMatch liveMatch;
@@ -57,6 +80,7 @@ public final class LeagueSimulator {
     private final FixtureSidesAssembler sidesAssembler;
     private final AbsenceRecorder absenceRecorder;
     private final CupDrawer cupDrawer;
+    private final ComputerMarketRound marketRound;
     private final CupTieReader cupTieReader = CupTieReader.standard();
     private final IncidentAttributor incidentAttributor = new IncidentAttributor();
     private final ManagementApprovalUpdater approvalUpdater = ManagementApprovalUpdater.standard();
@@ -69,12 +93,25 @@ public final class LeagueSimulator {
             MatchSeedDeriver seedDeriver,
             FixtureSidesAssembler sidesAssembler,
             AbsenceRecorder absenceRecorder) {
+        this(preparation, liveMatch, summaryCalculator, seedDeriver, sidesAssembler, absenceRecorder,
+                standardMarketRound());
+    }
+
+    public LeagueSimulator(
+            MatchPreparation preparation,
+            LiveMatch liveMatch,
+            MatchSummaryCalculator summaryCalculator,
+            MatchSeedDeriver seedDeriver,
+            FixtureSidesAssembler sidesAssembler,
+            AbsenceRecorder absenceRecorder,
+            ComputerMarketRound marketRound) {
         this.preparation = Objects.requireNonNull(preparation, "match preparation must not be null");
         this.liveMatch = Objects.requireNonNull(liveMatch, "live match must not be null");
         this.summaryCalculator = Objects.requireNonNull(summaryCalculator, "summary calculator must not be null");
         this.seedDeriver = Objects.requireNonNull(seedDeriver, "seed deriver must not be null");
         this.sidesAssembler = Objects.requireNonNull(sidesAssembler, "fixture sides assembler must not be null");
         this.absenceRecorder = Objects.requireNonNull(absenceRecorder, "absence recorder must not be null");
+        this.marketRound = Objects.requireNonNull(marketRound, "computer market round must not be null");
         this.cupDrawer = new CupDrawer(seedDeriver);
     }
 
@@ -101,6 +138,31 @@ public final class LeagueSimulator {
         MovementProfile movementProfile = MovementProfile.defaults();
         int promotedPerBoundary = movementProfile.promotedPerBoundary();
         return EconomyUpdater.of(economyProfile, promotedPerBoundary);
+    }
+
+    private static ComputerMarketRound standardMarketRound() {
+        MarketProfile marketProfile = MarketProfile.defaults();
+        EconomyProfile economyProfile = EconomyProfile.defaults();
+        LeagueProfile leagueProfile = LeagueProfile.defaults();
+        StarScaleDeriver scaleDeriver = StarScaleDeriver.standard();
+        StarScale scale = scaleDeriver.derive(leagueProfile);
+        ValueProfile valueProfile = economyProfile.value();
+        TermProfile termProfile = economyProfile.term();
+        DemandProfile demandProfile = economyProfile.demand();
+        PriceProfile priceProfile = marketProfile.price();
+        RosterLimitsProfile rosterProfile = marketProfile.roster();
+        ComputerMarketProfile computerProfile = marketProfile.computer();
+        PlayerValuer valuer = PlayerValuer.of(valueProfile, scale);
+        PreferredTermRule termRule = PreferredTermRule.of(termProfile, valuer);
+        RenewalDemandCalculator demandCalculator = RenewalDemandCalculator.of(demandProfile, valuer);
+        TransferPriceRule priceRule = TransferPriceRule.of(priceProfile, valuer);
+        TransferExecutor executor = TransferExecutor.of(economyProfile, termRule, demandCalculator, priceRule);
+        RosterLimitRule rosterRule = RosterLimitRule.of(rosterProfile);
+        StarRater starRater = new StarRater(scale);
+        ComputerTransferPolicy policy = ComputerTransferPolicy.of(marketProfile, valuer, priceRule, rosterRule,
+                starRater, executor);
+        MarketTurnSchedule schedule = MarketTurnSchedule.of(computerProfile);
+        return ComputerMarketRound.of(schedule, policy, executor, rosterRule);
     }
 
     public MatchResult simulateFixture(League league, int round, Fixture fixture) {
@@ -187,7 +249,9 @@ public final class LeagueSimulator {
         List<MatchTallies> tallies = talliesOf(played);
         Absences updatedAbsences = recordAbsences(season, round, incidents);
         closeRoundWith(season, results, updatedAbsences, ratings, tallies);
+        forgetLastTransfers(season);
         updateEconomyAfterRound(season);
+        moveComputerClubsOnTheMarket(season);
         updateApprovalAfterRound(season);
     }
 
@@ -306,8 +370,9 @@ public final class LeagueSimulator {
     }
 
     private Absences recordAbsences(Season season, int round, List<TeamIncident> incidents) {
+        League league = season.league();
         Absences current = season.absences();
-        return absenceRecorder.record(current, round, incidents);
+        return absenceRecorder.record(league, current, round, incidents);
     }
 
     private void closeRoundWith(Season season, List<MatchResult> results, Absences absences,
@@ -321,6 +386,22 @@ public final class LeagueSimulator {
         }
         LeagueEconomy economy = economyUpdater.afterRound(season);
         season.recordEconomy(economy);
+    }
+
+    private void forgetLastTransfers(Season season) {
+        TransferMarket market = season.market();
+        if (!market.isOpen()) {
+            return;
+        }
+        TransferMarket withoutLastTransfers = market.withLastTransfers(NO_TRANSFERS);
+        season.recordMarket(withoutLastTransfers);
+    }
+
+    private void moveComputerClubsOnTheMarket(Season season) {
+        if (!season.market().isOpen() || season.isOver()) {
+            return;
+        }
+        marketRound.afterRound(season);
     }
 
     private void updateApprovalAfterRound(Season season) {

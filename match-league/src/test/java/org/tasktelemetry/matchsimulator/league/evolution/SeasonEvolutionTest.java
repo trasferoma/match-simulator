@@ -2,12 +2,18 @@ package org.tasktelemetry.matchsimulator.league.evolution;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.league.market.Transfer;
+import org.tasktelemetry.matchsimulator.league.market.TransferReason;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.Season;
@@ -43,8 +49,31 @@ class SeasonEvolutionTest {
     }
 
     @Test
+    void theConstructorsOfBeforeHaveNoSales() {
+        Season season = season();
+        RosterEvolution roster = new RosterEvolution("a1", SQUAD, List.of(), List.of(), List.of());
+
+        assertThat(new SeasonEvolution(season).userSales()).isEmpty();
+        assertThat(new SeasonEvolution(season, roster).userSales()).isEmpty();
+    }
+
+    @Test
+    void theSalesAreKeptInADefensiveCopy() {
+        Transfer sale = new Transfer(PlayerId.of(3), "Rossi", Optional.of("a1"), "a2", 800,
+                TransferReason.BARGAIN);
+        List<Transfer> sales = new ArrayList<>(List.of(sale));
+
+        SeasonEvolution evolution = new SeasonEvolution(season(), null, sales);
+        sales.clear();
+
+        assertThat(evolution.userSales()).containsExactly(sale);
+        assertThatThrownBy(() -> evolution.userSales().clear()).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
     void aMissingSeasonIsRejected() {
         assertThatNullPointerException().isThrownBy(() -> new SeasonEvolution(null));
         assertThatNullPointerException().isThrownBy(() -> new SeasonEvolution(null, null));
+        assertThatNullPointerException().isThrownBy(() -> new SeasonEvolution(season(), null, null));
     }
 }

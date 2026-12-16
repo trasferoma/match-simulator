@@ -1,5 +1,7 @@
 package org.tasktelemetry.matchsimulator.league.evolution;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
@@ -27,5 +29,17 @@ public record RosterEvolution(String teamName, Squad squad, List<PlayerEvolution
     public RosterEvolution(String teamName, Squad squad, List<PlayerEvolution> evolved, List<Player> retired,
             List<Player> arrived) {
         this(teamName, squad, evolved, retired, NO_RELEASED, arrived);
+    }
+
+    public RosterEvolution afterMarket(Squad finalSquad, Collection<String> soldNames, List<Player> youngsters) {
+        Objects.requireNonNull(finalSquad, "final squad must not be null");
+        Objects.requireNonNull(soldNames, "sold names must not be null");
+        Objects.requireNonNull(youngsters, "youngsters must not be null");
+        List<PlayerEvolution> notSold = evolved.stream()
+                .filter(evolution -> !soldNames.contains(evolution.after().name()))
+                .toList();
+        List<Player> allArrived = new ArrayList<>(arrived);
+        allArrived.addAll(youngsters);
+        return new RosterEvolution(teamName, finalSquad, notSold, retired, released, allArrived);
     }
 }
