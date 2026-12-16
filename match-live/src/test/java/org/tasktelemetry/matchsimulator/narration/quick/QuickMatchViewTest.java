@@ -156,6 +156,21 @@ class QuickMatchViewTest {
     }
 
     @Test
+    void whenTheDugoutOpensAtHalfTimeTheEndOfTheFirstHalfDoesNotStopAndWaitsForTheCatchUp() {
+        MatchEvent halfTime = fixture.add(EventType.FIRST_HALF_END, MatchSide.HOME, ZoneRole.MIDFIELD,
+                Participants.nobody(), EventDetail.none());
+        QuickMatchView view = newViewOpeningTheDugoutAtHalfTime(MatchSide.HOME);
+
+        view.eventsHappened(List.of(halfTime));
+
+        assertThat(listener.stops()).isEmpty();
+
+        view.catchUpForPause();
+
+        assertThat(listener.chronicles().get(0).lines()).isEqualTo(linesOf(halfTime));
+    }
+
+    @Test
     void successiveStopsKeepTheScoreOfTheWholeMatch() {
         MatchEvent firstGoal = homeGoal(FIRST_GOAL_SECONDS, GoalContext.TAKES_THE_LEAD);
         MatchEvent equaliser = awayGoal(SECOND_GOAL_SECONDS, GoalContext.EQUALISER);
@@ -391,6 +406,12 @@ class QuickMatchViewTest {
 
     private QuickMatchView newView(MatchSide userSide) {
         return newView(userSide, listener);
+    }
+
+    private QuickMatchView newViewOpeningTheDugoutAtHalfTime(MatchSide userSide) {
+        QuickMatchView.Opening opening = new QuickMatchView.Opening(TEAM_NAMES, OPENING_SETUPS);
+        QuickStopDetector detector = new QuickStopDetector(QuickStopConfig.defaults(), userSide);
+        return new QuickMatchView(newWording(), opening, detector, () -> dugoutPending, true, listener);
     }
 
     private QuickMatchView newView(MatchSide userSide, QuickStopListener target) {

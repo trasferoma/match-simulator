@@ -24,6 +24,8 @@ class PhoneDugout(
 
     override fun isPauseRequested(): Boolean = pauseRequest.get()
 
+    override fun opensAtHalfTime(): Boolean = true
+
     override fun prepareForPause() = alignChronicle()
 
     override fun open(sheet: TeamSheet, plannedMoves: PlannedMoves): List<Intervention> {

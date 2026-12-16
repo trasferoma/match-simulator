@@ -182,9 +182,13 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
 
     private fun catchUpTheChronicle(chronicle: QuickChronicle) {
         val current = screen.value
-        check(current is MatchScreenState.Playing) { "the chronicle caught up while the match was not running" }
+        check(current is MatchScreenState.Starting || current is MatchScreenState.Playing) {
+            "the chronicle caught up while the match was not running"
+        }
         val told = current.lines + chronicle.lines
-        screen.value = current.copy(pitch = chronicle.view, lines = told)
+        val request = gate.currentRequest()
+        screen.value = (current as? MatchScreenState.Playing)?.copy(pitch = chronicle.view, lines = told)
+            ?: MatchScreenState.Playing(chronicle.view, told, request)
     }
 
     private fun closeDugout() {

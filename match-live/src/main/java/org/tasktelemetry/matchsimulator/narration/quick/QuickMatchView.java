@@ -28,12 +28,18 @@ public final class QuickMatchView implements MatchObserver {
     private final Opening opening;
     private final QuickStopDetector detector;
     private final BooleanSupplier dugoutPending;
+    private final boolean dugoutOpensAtHalfTime;
     private final QuickStopListener listener;
     private final List<MatchEvent> happenedEvents = new ArrayList<>();
     private final List<List<MatchEvent>> heldBackDeliveries = new ArrayList<>();
 
     public QuickMatchView(Wording wording, Opening opening, QuickStopDetector detector,
             BooleanSupplier dugoutPending, QuickStopListener listener) {
+        this(wording, opening, detector, dugoutPending, false, listener);
+    }
+
+    public QuickMatchView(Wording wording, Opening opening, QuickStopDetector detector,
+            BooleanSupplier dugoutPending, boolean dugoutOpensAtHalfTime, QuickStopListener listener) {
         Objects.requireNonNull(wording, "wording must not be null");
         this.narrator = wording.narrator();
         this.pitchDrawing = wording.pitchDrawing();
@@ -42,6 +48,7 @@ public final class QuickMatchView implements MatchObserver {
         this.opening = Objects.requireNonNull(opening, "opening must not be null");
         this.detector = Objects.requireNonNull(detector, "detector must not be null");
         this.dugoutPending = Objects.requireNonNull(dugoutPending, "dugout pending must not be null");
+        this.dugoutOpensAtHalfTime = dugoutOpensAtHalfTime;
         this.listener = Objects.requireNonNull(listener, "listener must not be null");
     }
 
@@ -56,7 +63,7 @@ public final class QuickMatchView implements MatchObserver {
             return;
         }
         Optional<QuickStopReason> reason = findStoppingReason(newEvents);
-        if (reason.isEmpty() || isDugoutPending()) {
+        if (reason.isEmpty() || isDugoutPending() || isHalfTimeHandedToTheDugout(reason.get())) {
             holdBack(newEvents);
             return;
         }
@@ -90,6 +97,10 @@ public final class QuickMatchView implements MatchObserver {
 
     private Optional<QuickStopReason> findStoppingReason(List<MatchEvent> delivery) {
         return detector.reasonOf(delivery);
+    }
+
+    private boolean isHalfTimeHandedToTheDugout(QuickStopReason reason) {
+        return dugoutOpensAtHalfTime && reason == QuickStopReason.HALF_TIME;
     }
 
     private boolean isDugoutPending() {

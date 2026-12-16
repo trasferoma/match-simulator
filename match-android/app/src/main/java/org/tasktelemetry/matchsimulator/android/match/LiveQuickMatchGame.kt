@@ -32,7 +32,7 @@ class LiveQuickMatchGame(
         dugoutPending: BooleanSupplier,
     ): MatchSummary {
         val prepared = prepare(home, away, selections.home, selections.away)
-        val view = match.createView(prepared, control.side, dugoutPending, listener)
+        val view = match.createView(prepared, control.side, dugoutPending, true, listener)
         val playable = handControl(prepared, control, view)
         return playInTheFormat(playable, seed, view)
     }

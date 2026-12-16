@@ -9,6 +9,7 @@ import org.tasktelemetry.matchsimulator.coach.TieBreakDraw;
 import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
 import org.tasktelemetry.matchsimulator.coach.lineup.PreMatchDecision;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
+import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.intervention.Intervention;
 import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult;
@@ -49,7 +50,7 @@ public final class HumanCoach implements Coach {
         Objects.requireNonNull(moment, "match moment must not be null");
         TeamSheet before = requireOpenMatch();
         sheet = sheetReader.advance(before, newEvents);
-        if (!isTimeForThePause(moment)) {
+        if (!isTimeForThePause(newEvents, moment)) {
             return List.of();
         }
         return holdThePause(moment);
@@ -72,8 +73,14 @@ public final class HumanCoach implements Coach {
         return sheet;
     }
 
-    private boolean isTimeForThePause(MatchMoment moment) {
-        return session.isPauseRequested() && !moment.ballLive();
+    private boolean isTimeForThePause(List<MatchEvent> newEvents, MatchMoment moment) {
+        boolean pauseWanted = session.isPauseRequested() || isHalfTimeTheSessionOpensAt(newEvents);
+        return pauseWanted && !moment.ballLive();
+    }
+
+    private boolean isHalfTimeTheSessionOpensAt(List<MatchEvent> newEvents) {
+        return session.opensAtHalfTime() && newEvents.stream()
+                .anyMatch(event -> event.type() == EventType.FIRST_HALF_END);
     }
 
     private List<Intervention> holdThePause(MatchMoment moment) {

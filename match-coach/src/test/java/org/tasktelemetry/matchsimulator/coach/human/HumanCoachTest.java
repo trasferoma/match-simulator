@@ -37,6 +37,7 @@ class HumanCoachTest {
 
         private final List<String> calls = new ArrayList<>();
         private int pauseRequests;
+        private boolean opensAtHalfTime;
         private TeamSheet sheetOfTheOpening;
         private List<Intervention> shownMoves;
         private List<InterventionResult> shownResults;
@@ -49,6 +50,11 @@ class HumanCoachTest {
         @Override
         public boolean isPauseRequested() {
             return pauseRequests > 0;
+        }
+
+        @Override
+        public boolean opensAtHalfTime() {
+            return opensAtHalfTime;
         }
 
         @Override
@@ -113,6 +119,26 @@ class HumanCoachTest {
         assertThat(callsWhileInPlay).isEmpty();
         assertThat(atTheDeadBall).isEmpty();
         assertThat(dugout.calls).containsExactly("prepare", "open");
+    }
+
+    @Test
+    void aSessionThatOpensAtHalfTimeOpensAtTheEndOfTheFirstHalfWithoutAnyRequest() {
+        dugout.opensAtHalfTime = true;
+        openCoach();
+
+        coach.decide(List.of(events.pass(HOME, 40, 0)), deadBall);
+        coach.decide(List.of(events.firstHalfEnd(0)), deadBall);
+
+        assertThat(dugout.calls).containsExactly("prepare", "open");
+    }
+
+    @Test
+    void withoutTheOptInTheEndOfTheFirstHalfOpensNothing() {
+        openCoach();
+
+        coach.decide(List.of(events.firstHalfEnd(0)), deadBall);
+
+        assertThat(dugout.calls).isEmpty();
     }
 
     @Test

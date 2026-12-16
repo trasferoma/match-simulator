@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
@@ -27,6 +28,8 @@ import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
+
+private val ROLE_SYMBOL_CELL_WIDTH = 48.dp
 
 @Composable
 fun SquadScreen(state: LeagueScreenState.TeamSheet, controls: LeagueControls) {
@@ -72,7 +75,7 @@ private fun PlayerRow(player: SquadPlayerView, maxStars: Int, controls: LeagueCo
     val boardText = MatchTheme.colors.boardText
     val rowClick = rowClickOf(player, controls)
     val nameCell = @Composable { cellModifier: Modifier -> SquadNameCell(player, boardText, cellModifier) }
-    SquadCellsRow(rowClick, nameCell, player.roleLabel(), boardText) {
+    SquadCellsRow(rowClick, nameCell, player.roleSymbol(), boardText) {
         PlayerStarsCell(player, maxStars)
     }
 }
@@ -134,7 +137,7 @@ private fun SquadCellsRow(
 ) {
     val dimensions = MatchTheme.dimensions
     val rowModifier = modifier.fillMaxWidth().padding(vertical = dimensions.smallSpacing)
-    val roleModifier = Modifier.width(dimensions.squadRoleWidth)
+    val roleModifier = Modifier.width(ROLE_SYMBOL_CELL_WIDTH)
     Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
         val nameModifier = Modifier.weight(1f)
         nameCell(nameModifier)

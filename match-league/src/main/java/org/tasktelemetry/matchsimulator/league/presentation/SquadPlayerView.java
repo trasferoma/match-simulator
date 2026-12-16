@@ -13,12 +13,14 @@ public record SquadPlayerView(
         boolean selectable,
         boolean youth,
         String contractMark,
-        String saleMark) {
+        String saleMark,
+        String roleSymbol) {
 
     public static final int MIN_STARS = 1;
 
     private static final String NO_CONTRACT_MARK = "";
     private static final String NO_SALE_MARK = "";
+    private static final String NO_ROLE_SYMBOL = "";
 
     public SquadPlayerView(
             int index,
@@ -49,6 +51,22 @@ public record SquadPlayerView(
                 NO_SALE_MARK);
     }
 
+    public SquadPlayerView(
+            int index,
+            String name,
+            String roleLabel,
+            int stars,
+            String letter,
+            boolean outOfPosition,
+            String statusLabel,
+            boolean selectable,
+            boolean youth,
+            String contractMark,
+            String saleMark) {
+        this(index, name, roleLabel, stars, letter, outOfPosition, statusLabel, selectable, youth, contractMark,
+                saleMark, NO_ROLE_SYMBOL);
+    }
+
     public SquadPlayerView {
         Objects.requireNonNull(name, "squad player name must not be null");
         Objects.requireNonNull(roleLabel, "squad player role label must not be null");
@@ -56,13 +74,19 @@ public record SquadPlayerView(
         Objects.requireNonNull(statusLabel, "squad player status label must not be null");
         Objects.requireNonNull(contractMark, "squad player contract mark must not be null");
         Objects.requireNonNull(saleMark, "squad player sale mark must not be null");
+        Objects.requireNonNull(roleSymbol, "squad player role symbol must not be null");
         requireAtLeastMinimumStars(name, stars);
         requireNonNegativeIndex(name, index);
     }
 
     public SquadPlayerView withSaleMark(String newSaleMark) {
         return new SquadPlayerView(index, name, roleLabel, stars, letter, outOfPosition, statusLabel, selectable,
-                youth, contractMark, newSaleMark);
+                youth, contractMark, newSaleMark, roleSymbol);
+    }
+
+    public SquadPlayerView withRoleSymbol(String newRoleSymbol) {
+        return new SquadPlayerView(index, name, roleLabel, stars, letter, outOfPosition, statusLabel, selectable,
+                youth, contractMark, saleMark, newRoleSymbol);
     }
 
     private static void requireAtLeastMinimumStars(String name, int stars) {

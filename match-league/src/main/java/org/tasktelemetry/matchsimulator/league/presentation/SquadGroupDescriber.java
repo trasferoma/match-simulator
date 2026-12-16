@@ -73,7 +73,7 @@ final class SquadGroupDescriber {
         String roleLabel = roleWording.describe(player.role());
         int stars = starRater.starsOf(player);
         SquadPlayerView view = new SquadPlayerView(index, player.name(), roleLabel, stars, NO_TEXT, false, NO_TEXT,
-                true, false);
+                true, false).withRoleSymbol(roleSymbolOf(player));
         return new SquadEntry(player.role(), view);
     }
 
@@ -99,8 +99,12 @@ final class SquadGroupDescriber {
         String statusLabel = describeStatus(player, unavailable, youth, unavailableStatusOf);
         String contractMark = contractMarkOf.apply(player);
         SquadPlayerView view = new SquadPlayerView(index, player.name(), roleLabel, stars, letter, outOfPosition,
-                statusLabel, !unavailable, youth, contractMark);
+                statusLabel, !unavailable, youth, contractMark).withRoleSymbol(roleSymbolOf(player));
         return new SquadEntry(player.role(), view);
+    }
+
+    private String roleSymbolOf(Player player) {
+        return symbolOf(LineupLetter.of(player.role()));
     }
 
     private String describeLetterOf(LineupDraft draft, Player player) {

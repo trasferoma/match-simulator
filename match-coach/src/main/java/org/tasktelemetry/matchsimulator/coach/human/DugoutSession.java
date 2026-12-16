@@ -9,6 +9,10 @@ public interface DugoutSession {
 
     boolean isPauseRequested();
 
+    default boolean opensAtHalfTime() {
+        return false;
+    }
+
     void prepareForPause();
 
     List<Intervention> open(TeamSheet sheet, PlannedMoves plannedMoves);

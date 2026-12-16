@@ -51,11 +51,16 @@ public final class LiveQuickMatch {
 
     public QuickMatchView createView(PreparedMatch match, MatchSide userSide, BooleanSupplier dugoutPending,
             QuickStopListener listener) {
+        return createView(match, userSide, dugoutPending, false, listener);
+    }
+
+    public QuickMatchView createView(PreparedMatch match, MatchSide userSide, BooleanSupplier dugoutPending,
+            boolean dugoutOpensAtHalfTime, QuickStopListener listener) {
         TeamNames teamNames = match.names();
         MatchSetups openingSetups = match.openingSetups();
         QuickMatchView.Opening opening = new QuickMatchView.Opening(teamNames, openingSetups);
         QuickStopDetector detector = new QuickStopDetector(config, userSide);
-        return new QuickMatchView(wording, opening, detector, dugoutPending, listener);
+        return new QuickMatchView(wording, opening, detector, dugoutPending, dugoutOpensAtHalfTime, listener);
     }
 
     public MatchSummary play(PreparedMatch match, long seed, QuickMatchView view) {

@@ -43,6 +43,7 @@ internal val LETTER_CELL_WIDTH = 28.dp
 internal val MARK_SLOT_WIDTH = 20.dp
 internal val MARKS_CELL_WIDTH = MARK_SLOT_WIDTH * 3
 private const val OUT_OF_POSITION_MARK = "!"
+private const val UNAVAILABLE_LETTER = "I"
 
 @Composable
 fun LineupScreen(state: LeagueScreenState.Lineup, controls: LeagueControls) {
@@ -156,23 +157,20 @@ private fun LineupPlayerRow(
     val tapModifier = tapModifierOf(player, controls)
     val openDetail = detailOpenerOf(player, onPlayerDetail)
     val rowModifier = tapModifier.fillMaxWidth().padding(vertical = MatchTheme.dimensions.smallSpacing)
-    val roleModifier = Modifier.width(MatchTheme.dimensions.squadRoleWidth)
     Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
-        PlayerNameCell(player, textColor, Modifier.weight(1f))
+        val letter = if (player.selectable()) player.letter() else UNAVAILABLE_LETTER
+        val letterColor = if (player.selectable()) textColor else MaterialTheme.colorScheme.error
+        PlayerNameCell(player, textColor, Modifier.weight(1f), roleAndStatusOf(player), letter, letterColor)
         PlayerMarksCell(player)
-        Text(
-            player.roleLabel(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = textColor,
-            maxLines = 1,
-            modifier = roleModifier,
-        )
         PlayerStarsCell(player, maxStars)
         if (openDetail != null) {
             DetailAction(openDetail)
         }
     }
 }
+
+private fun roleAndStatusOf(player: SquadPlayerView): String =
+    listOf(player.roleSymbol(), player.statusLabel()).filter(String::isNotBlank).joinToString(" · ")
 
 private fun tapModifierOf(player: SquadPlayerView, controls: LineupControls): Modifier {
     if (!player.selectable()) {
@@ -200,15 +198,22 @@ internal fun SquadGroupTitle(title: String) {
 }
 
 @Composable
-internal fun PlayerNameCell(player: SquadPlayerView, textColor: Color, modifier: Modifier) {
+internal fun PlayerNameCell(
+    player: SquadPlayerView,
+    textColor: Color,
+    modifier: Modifier,
+    detail: String = player.statusLabel(),
+    letter: String = player.letter(),
+    letterColor: Color = textColor,
+) {
     val letterModifier = Modifier.width(LETTER_CELL_WIDTH)
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val nameModifier = Modifier.weight(1f, fill = false)
             Text(
-                player.letter(),
+                letter,
                 fontWeight = FontWeight.Bold,
-                color = textColor,
+                color = letterColor,
                 maxLines = 1,
                 modifier = letterModifier,
             )
@@ -221,7 +226,7 @@ internal fun PlayerNameCell(player: SquadPlayerView, textColor: Color, modifier:
                 modifier = nameModifier,
             )
         }
-        StatusLine(player.statusLabel())
+        StatusLine(detail)
     }
 }
 
@@ -268,5 +273,12 @@ private fun StatusLine(status: String) {
     }
     val statusModifier = Modifier.padding(start = LETTER_CELL_WIDTH)
     val style = MaterialTheme.typography.bodySmall
-    Text(status, style = style, color = MatchTheme.colors.mutedText, modifier = statusModifier)
+    Text(
+        status,
+        style = style,
+        color = MatchTheme.colors.mutedText,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = statusModifier,
+    )
 }
