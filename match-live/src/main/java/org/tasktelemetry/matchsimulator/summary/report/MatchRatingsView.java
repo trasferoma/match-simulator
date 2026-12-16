@@ -24,7 +24,12 @@ public record MatchRatingsView(Team home, Team away, String emptyText) {
         }
     }
 
-    public record Line(String playerName, String roleText, String minutesText, String ratingText, boolean best) {
+    public record Line(String playerName, String roleText, String minutesText, String ratingText, boolean best,
+            boolean bestOfTeam) {
+
+        public Line(String playerName, String roleText, String minutesText, String ratingText, boolean best) {
+            this(playerName, roleText, minutesText, ratingText, best, best);
+        }
 
         public Line {
             Objects.requireNonNull(playerName, "ratings view player name must not be null");

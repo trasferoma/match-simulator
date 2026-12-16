@@ -1,7 +1,9 @@
 package org.tasktelemetry.matchsimulator.summary.report;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.dugout.RoleWording;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -39,18 +41,29 @@ public final class MatchRatingsPresenter {
 
     private MatchRatingsView.Team describeTeam(String teamName, List<PlayerRating> teamRatings,
             List<PlayerRating> bestPlayers) {
+        PlayerRating teamBest = bestOfTheTeam(teamRatings, bestPlayers);
         List<MatchRatingsView.Line> lines = teamRatings.stream()
-                .map(rating -> describeLine(rating, bestPlayers))
+                .map(rating -> describeLine(rating, bestPlayers, rating.equals(teamBest)))
                 .toList();
         return new MatchRatingsView.Team(teamName, lines);
     }
 
-    private MatchRatingsView.Line describeLine(PlayerRating rating, List<PlayerRating> bestPlayers) {
+    private PlayerRating bestOfTheTeam(List<PlayerRating> teamRatings, List<PlayerRating> bestPlayers) {
+        Optional<PlayerRating> matchBestInTheTeam = teamRatings.stream()
+                .filter(bestPlayers::contains)
+                .findFirst();
+        return matchBestInTheTeam.orElseGet(() -> teamRatings.stream()
+                .max(Comparator.comparingInt(PlayerRating::ratingTenths))
+                .orElse(null));
+    }
+
+    private MatchRatingsView.Line describeLine(PlayerRating rating, List<PlayerRating> bestPlayers,
+            boolean bestOfTeam) {
         String roleText = describeRole(rating);
         String minutesText = describeMinutes(rating);
         String ratingText = describeRatingValue(rating.ratingTenths());
         boolean best = bestPlayers.contains(rating);
-        return new MatchRatingsView.Line(rating.playerName(), roleText, minutesText, ratingText, best);
+        return new MatchRatingsView.Line(rating.playerName(), roleText, minutesText, ratingText, best, bestOfTeam);
     }
 
     private String describeRole(PlayerRating rating) {

@@ -80,6 +80,21 @@ class MatchRatingsPresenterTest {
     }
 
     @Test
+    void eachTeamHasItsOwnBestPlayerAndOnlyTheMatchBestIsTheBestOfTheMatch() {
+        PlayerRating homeBest = rating(HOME, "Rossi", Role.FORWARD, 90, 90);
+        PlayerRating homeOther = rating(HOME, "Bianchi", Role.MIDFIELDER, 90, 70);
+        PlayerRating awayBest = rating(AWAY, "Verdi", Role.FORWARD, 90, 80);
+        PlayerRating awayOther = rating(AWAY, "Neri", Role.DEFENDER, 90, 60);
+        MatchRatings ratings = new MatchRatings(List.of(homeOther, homeBest), List.of(awayOther, awayBest));
+
+        MatchRatingsView view = presenter.ratingsOf(ratings, HOME, AWAY);
+
+        assertThat(view.home().lines()).extracting(MatchRatingsView.Line::bestOfTeam).containsExactly(false, true);
+        assertThat(view.away().lines()).extracting(MatchRatingsView.Line::bestOfTeam).containsExactly(false, true);
+        assertThat(view.away().lines()).extracting(MatchRatingsView.Line::best).containsExactly(false, false);
+    }
+
+    @Test
     void thePlayersOfTheOtherSideAreHighlightedToo() {
         PlayerRating homeOther = rating(HOME, "Bianchi", Role.MIDFIELDER, 90, 60);
         PlayerRating awayBest = rating(AWAY, "Verdi", Role.FORWARD, 90, 95);
