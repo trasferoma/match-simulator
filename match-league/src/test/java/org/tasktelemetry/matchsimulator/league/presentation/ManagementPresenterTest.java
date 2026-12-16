@@ -27,6 +27,7 @@ import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
+import org.tasktelemetry.matchsimulator.league.transition.MovementProfile;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 class ManagementPresenterTest {
@@ -220,7 +221,7 @@ class ManagementPresenterTest {
 
         String line = presenter.objectiveLineOf(season);
 
-        assertThat(line).isEqualTo("Obiettivo: entro il 4° posto · Coppa: Semifinali");
+        assertThat(line).isEqualTo("Obiettivo: entro il 2° posto · Coppa: Semifinali");
     }
 
     @Test
@@ -230,7 +231,7 @@ class ManagementPresenterTest {
         String line = presenter.objectiveLineOf(season);
 
         assertThat(season.isOver()).isTrue();
-        assertThat(line).isEqualTo("Obiettivo: entro il 4° posto · Coppa: Semifinali");
+        assertThat(line).isEqualTo("Obiettivo: entro il 2° posto · Coppa: Semifinali");
     }
 
     @Test
@@ -470,7 +471,7 @@ class ManagementPresenterTest {
         ManagementProfile profile = new ManagementProfile(defaults.scale(), defaults.matchImpact(), customStandings,
                 defaults.streak(), defaults.milestones());
         ExpectedPositionRanker ranker = ExpectedPositionRanker.standard();
-        SeasonObjectiveRule seasonObjectiveRule = new SeasonObjectiveRule(ranker, customStandings);
+        SeasonObjectiveRule seasonObjectiveRule = new SeasonObjectiveRule(ranker, customStandings, MovementProfile.defaults());
         CupObjectiveRule cupObjectiveRule = CupObjectiveRule.standard();
         StandingsCalculator calculator = new StandingsCalculator();
         return new ManagementPresenter(messages, profile, seasonObjectiveRule, cupObjectiveRule, calculator);

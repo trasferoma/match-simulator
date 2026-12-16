@@ -118,7 +118,7 @@ public final class NegotiationPresenter {
     }
 
     private String describeReply(TalksReply reply) {
-        String amount = moneyFormatter.format(reply.amountThousands());
+        String amount = moneyFormatter.formatPlayerAmount(reply.amountThousands());
         return messages.text(reply.outcome(), amount);
     }
 
@@ -183,7 +183,7 @@ public final class NegotiationPresenter {
     }
 
     private String describeRequest(int request) {
-        String amount = moneyFormatter.format(request);
+        String amount = moneyFormatter.formatPlayerAmount(request);
         return messages.text(LeagueText.CONTRACT_DEMAND_LINE, amount);
     }
 
@@ -195,7 +195,7 @@ public final class NegotiationPresenter {
 
     private TermOptionView describeTermOption(RenewalTalks talks, int years, int selectedYears) {
         int request = requestFor(talks, years);
-        String price = moneyFormatter.format(request);
+        String price = moneyFormatter.formatPlayerAmount(request);
         String label = describeTermLabel(years, price);
         boolean selected = years == selectedYears;
         return new TermOptionView(years, label, selected);
@@ -239,7 +239,7 @@ public final class NegotiationPresenter {
     }
 
     private OfferOptionView describeOffer(OfferStep step) {
-        String amount = moneyFormatter.format(step.amountThousands());
+        String amount = moneyFormatter.formatPlayerAmount(step.amountThousands());
         String label = describeOfferLabel(step.percent(), amount);
         return new OfferOptionView(label, step.amountThousands());
     }

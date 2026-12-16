@@ -99,24 +99,25 @@ class SeasonReviewViewTest {
         MovementLineView line = new MovementLineView("a3", "a3 scende in Serie B");
         List<MovementLineView> lines = new ArrayList<>(List.of(line));
 
-        SeasonReviewView view = new SeasonReviewView("Fine stagione", "posizione", "movimento", "", lines);
+        SeasonReviewView view = new SeasonReviewView("Fine stagione", "posizione", "movimento", "", "Classifiche",
+                List.of("riga"), lines);
         lines.clear();
 
         assertThat(view.movementLines()).containsExactly(line);
         assertThatNullPointerException()
-                .isThrownBy(() -> new SeasonReviewView(null, "p", "m", "", List.of()))
+                .isThrownBy(() -> new SeasonReviewView(null, "p", "m", "", "l", List.of(), List.of()))
                 .withMessageContaining("title");
         assertThatNullPointerException()
-                .isThrownBy(() -> new SeasonReviewView("t", null, "m", "", List.of()))
+                .isThrownBy(() -> new SeasonReviewView("t", null, "m", "", "l", List.of(), List.of()))
                 .withMessageContaining("position line");
         assertThatNullPointerException()
-                .isThrownBy(() -> new SeasonReviewView("t", "p", null, "", List.of()))
+                .isThrownBy(() -> new SeasonReviewView("t", "p", null, "", "l", List.of(), List.of()))
                 .withMessageContaining("movement line");
         assertThatNullPointerException()
-                .isThrownBy(() -> new SeasonReviewView("t", "p", "m", null, List.of()))
+                .isThrownBy(() -> new SeasonReviewView("t", "p", "m", null, "l", List.of(), List.of()))
                 .withMessageContaining("cup line");
         assertThatNullPointerException()
-                .isThrownBy(() -> new SeasonReviewView("t", "p", "m", "", null))
+                .isThrownBy(() -> new SeasonReviewView("t", "p", "m", "", "l", List.of(), null))
                 .withMessageContaining("movement lines");
     }
 

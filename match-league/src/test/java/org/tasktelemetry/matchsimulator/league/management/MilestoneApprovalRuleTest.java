@@ -189,23 +189,13 @@ class MilestoneApprovalRuleTest {
     }
 
     @Test
-    void losingTheFirstTurnWhenTheTargetIsTheFirstTurnIsInLineWithTheExpectations() {
+    void withoutACupObjectiveBecauseTheTargetWouldBeJustTakingPartNothingIsRecorded() {
         MilestoneApprovalRule firstTurnAsTarget = ruleWithMinReachProbability(0.9);
         CupTurnResult firstTurn = turnWon(1, OTHER);
 
         Optional<ApprovalChange> change = firstTurnAsTarget.ofCupObjective(league, twoTurnCup, firstTurn, userTieOf(firstTurn), USER);
 
-        assertThat(change).contains(new ApprovalChange(ApprovalReason.CUP_TARGET_ON, 2, List.of("4", "4")));
-    }
-
-    @Test
-    void losingTheFinalWhenTheTargetIsTheFirstTurnIsAboveTheExpectations() {
-        MilestoneApprovalRule firstTurnAsTarget = ruleWithMinReachProbability(0.9);
-        CupTurnResult cupFinal = turnWon(2, OTHER);
-
-        Optional<ApprovalChange> change = firstTurnAsTarget.ofCupObjective(league, twoTurnCup, cupFinal, userTieOf(cupFinal), USER);
-
-        assertThat(change).contains(new ApprovalChange(ApprovalReason.CUP_TARGET_ABOVE, 30, List.of("2", "4")));
+        assertThat(change).isEmpty();
     }
 
     @Test

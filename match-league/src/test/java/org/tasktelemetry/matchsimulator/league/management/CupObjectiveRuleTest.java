@@ -108,13 +108,14 @@ class CupObjectiveRuleTest {
     }
 
     @Test
-    void inACupOfTwoTeamsAWeakerTeamHasTheFirstTurnAsTargetWithCertainty() {
+    void aTeamWhoseTargetWouldBeJustTakingPartInTheFirstTurnHasNoObjective() {
         League league = leagueOfTwo(58, 64);
 
-        CupObjective objective = objectiveOf(league, cupOf(2));
+        Optional<CupObjective> objective = rule.objectiveOf(league, cupOf(2), USER);
+        Optional<CupObjective> computed = rule.computedObjectiveOf(league, cupOf(2), USER);
 
-        assertThat(objective.targetTurn()).isEqualTo(1);
-        assertThat(objective.targetReachProbability()).isEqualTo(1.0);
+        assertThat(objective).isEmpty();
+        assertThat(computed.orElseThrow().targetTurn()).isEqualTo(1);
     }
 
     @Test
@@ -148,11 +149,10 @@ class CupObjectiveRuleTest {
         CupObjectiveRule demanding = ruleWithMinReachProbability(0.6);
         CupObjectiveRule easygoing = ruleWithMinReachProbability(0.2);
 
-        CupObjective withHighThreshold = demanding.objectiveOf(league, cupOf(60), USER).orElseThrow();
+        Optional<CupObjective> withHighThreshold = demanding.objectiveOf(league, cupOf(60), USER);
         CupObjective withLowThreshold = easygoing.objectiveOf(league, cupOf(60), USER).orElseThrow();
 
-        assertThat(withHighThreshold.targetTurn()).isEqualTo(1);
-        assertThat(withHighThreshold.targetReachProbability()).isEqualTo(1.0);
+        assertThat(withHighThreshold).isEmpty();
         assertThat(withLowThreshold.targetTurn()).isEqualTo(3);
     }
 

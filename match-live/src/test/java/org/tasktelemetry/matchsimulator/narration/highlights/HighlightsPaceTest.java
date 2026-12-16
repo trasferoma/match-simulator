@@ -39,6 +39,7 @@ import org.tasktelemetry.matchsimulator.narration.TeamSetup;
 import org.tasktelemetry.matchsimulator.narration.field.FieldPace;
 import org.tasktelemetry.matchsimulator.narration.field.PitchPoint;
 import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparation;
 
 class HighlightsPaceTest {
 
@@ -51,6 +52,7 @@ class HighlightsPaceTest {
     private static final Duration STEP = Duration.ofMillis(102);
     private static final Duration OPENING = Duration.ofMillis(103);
     private static final Duration AFTER_CHANCE = Duration.ofMillis(104);
+    private static final Duration SET_PIECE = Duration.ofMillis(105);
     private static final FieldPace FIELD_PACE = new FieldPace(32.0, Duration.ofMillis(250),
             Duration.ofMillis(1500), MOVE, STEP, OPENING, AFTER_CHANCE);
     private static final TeamSetup SETUP = new TeamSetup(new Deployment(4, 4, 2), PlayStyle.BALANCED);
@@ -253,6 +255,36 @@ class HighlightsPaceTest {
                 new HighlightBeat.FieldShown(scene(0)), new HighlightBeat.Wait(OPENING),
                 lineShow("goal"), new HighlightBeat.FieldMove(scene(1), MOVE), scoreUpdateShow(),
                 new HighlightBeat.Wait(AFTER_GOAL), new HighlightBeat.FieldHidden());
+    }
+
+    @Test
+    void aDecisiveSetPieceMovesToItsPreparationAndHoldsItBeforeTheLineOfTheEvent() {
+        NarratedSegment replay = replay(List.of(), 0, List.of(
+                stepAfterPreparation(1, 50, true, chanceLine("corner")),
+                step(2, NarratedSegment.ReplayMovement.PACED, chanceLine("shot"))), List.of());
+
+        List<HighlightBeat> beats = replayPace.beatsOf(replay);
+
+        assertThat(beats).containsExactly(
+                new HighlightBeat.FieldShown(scene(0)), new HighlightBeat.Wait(OPENING),
+                new HighlightBeat.FieldMove(scene(50), MOVE), new HighlightBeat.Wait(SET_PIECE),
+                lineShow("corner"), new HighlightBeat.FieldMove(scene(1), MOVE), new HighlightBeat.Wait(STEP),
+                lineShow("shot"), new HighlightBeat.FieldMove(scene(2), MOVE), new HighlightBeat.Wait(AFTER_CHANCE),
+                new HighlightBeat.FieldHidden());
+    }
+
+    @Test
+    void aRoutineSetPieceMovesToItsPreparationWithoutHoldingIt() {
+        NarratedSegment replay = replay(List.of(), 0, List.of(
+                stepAfterPreparation(1, 50, false, chanceLine("goal kick")),
+                step(2, NarratedSegment.ReplayMovement.PACED, chanceLine("shot"))), List.of());
+
+        List<HighlightBeat> beats = replayPace.beatsOf(replay);
+
+        assertThat(beats).containsSubsequence(
+                new HighlightBeat.FieldMove(scene(50), MOVE), lineShow("goal kick"),
+                new HighlightBeat.FieldMove(scene(1), MOVE));
+        assertThat(beats).doesNotContain(new HighlightBeat.Wait(SET_PIECE));
     }
 
     @Test
@@ -470,6 +502,13 @@ class HighlightsPaceTest {
         return new NarratedSegment.ReplayStep(scene(sceneIndex), movement, List.of(lines));
     }
 
+    private static NarratedSegment.ReplayStep stepAfterPreparation(int sceneIndex, int preparationSceneIndex,
+            boolean decisive, NarratedLine... lines) {
+        SetPiecePreparation preparation = new SetPiecePreparation(scene(preparationSceneIndex), decisive);
+        return new NarratedSegment.ReplayStep(scene(sceneIndex), NarratedSegment.ReplayMovement.PACED,
+                List.of(lines), null, preparation);
+    }
+
     private static NarratedSegment.ReplayStep goalStep(int sceneIndex, NarratedLine... lines) {
         NarratedSegment.ScoreUpdate scoreUpdate = new NarratedSegment.ScoreUpdate("score field", VIEW_AFTER_GOAL);
         return new NarratedSegment.ReplayStep(scene(sceneIndex), NarratedSegment.ReplayMovement.PACED,
@@ -508,6 +547,6 @@ class HighlightsPaceTest {
         HighlightsConfig defaults = new HighlightsConfigReader().readDefault();
         return new HighlightsConfig(defaults.treatments(), defaults.alsoStopsInZones(),
                 defaults.maxPreparationLines(), defaults.consequenceWindow(), FRAME, EVENT_LINE, CHANCE_LINE,
-                AFTER_GOAL, RESUME, Duration.ofMillis(66));
+                AFTER_GOAL, RESUME, Duration.ofMillis(66), RESUME, SET_PIECE);
     }
 }

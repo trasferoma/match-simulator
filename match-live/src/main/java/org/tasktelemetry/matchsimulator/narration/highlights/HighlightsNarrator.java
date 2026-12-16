@@ -20,6 +20,8 @@ import org.tasktelemetry.matchsimulator.narration.PitchView;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
 import org.tasktelemetry.matchsimulator.narration.UserInjuryMarker;
 import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparation;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparations;
 
 public final class HighlightsNarrator {
 
@@ -63,14 +65,22 @@ public final class HighlightsNarrator {
 
     public List<NarratedSegment> narrate(List<HighlightSegment> segments, List<MatchEvent> events,
             TeamNames teamNames, MatchSetups openingSetups, List<PitchScene> scenes, UserInjuryMarker injuryMarker) {
+        SetPiecePreparations noPreparations = SetPiecePreparations.none();
+        return narrate(segments, events, teamNames, openingSetups, scenes, injuryMarker, noPreparations);
+    }
+
+    public List<NarratedSegment> narrate(List<HighlightSegment> segments, List<MatchEvent> events,
+            TeamNames teamNames, MatchSetups openingSetups, List<PitchScene> scenes, UserInjuryMarker injuryMarker,
+            SetPiecePreparations preparations) {
         Objects.requireNonNull(segments, "segments must not be null");
         Objects.requireNonNull(events, "events must not be null");
         Objects.requireNonNull(teamNames, "team names must not be null");
         Objects.requireNonNull(openingSetups, "opening setups must not be null");
         Objects.requireNonNull(scenes, "scenes must not be null");
         Objects.requireNonNull(injuryMarker, "injury marker must not be null");
+        Objects.requireNonNull(preparations, "set piece preparations must not be null");
         NarrationContext context = new NarrationContext(events, teamNames, openingSetups);
-        MatchScenes matchScenes = MatchScenes.of(events, scenes);
+        MatchScenes matchScenes = MatchScenes.of(events, scenes, preparations);
         Set<Integer> injuryGroupOrders = injuryMarker.groupOrdersOf(events);
         MatchNarration narration = new MatchNarration(context, injuryMarker, injuryGroupOrders);
         return segments.stream()
@@ -163,18 +173,20 @@ public final class HighlightsNarrator {
             MatchNarration narration, MatchScenes scenes) {
         PitchScene sceneAfter = scenes.after(event);
         NarratedSegment.ReplayMovement movement = movementOf(event);
+        SetPiecePreparation preparation = scenes.preparationBefore(event);
         if (stop.isSilent(event)) {
-            return new NarratedSegment.ReplayStep(sceneAfter, movement, List.of());
+            List<NarratedLine> noLines = List.of();
+            return new NarratedSegment.ReplayStep(sceneAfter, movement, noLines, null, preparation);
         }
         NarrationContext context = narration.context();
         PitchView viewAfter = viewAt(event, event, context);
         PitchView viewShown = event.type() == EventType.GOAL ? viewBeforeGoal(event, context) : viewAfter;
         List<NarratedLine> lines = tellEventShowing(event, viewShown, viewAfter, IN_A_CHANCE_STOP, narration);
         if (event.type() != EventType.GOAL) {
-            return new NarratedSegment.ReplayStep(sceneAfter, movement, lines);
+            return new NarratedSegment.ReplayStep(sceneAfter, movement, lines, null, preparation);
         }
         NarratedSegment.ScoreUpdate scoreUpdate = scoreUpdateOf(viewAfter, context);
-        return new NarratedSegment.ReplayStep(sceneAfter, movement, lines, scoreUpdate);
+        return new NarratedSegment.ReplayStep(sceneAfter, movement, lines, scoreUpdate, preparation);
     }
 
     private PitchView viewBeforeGoal(MatchEvent goal, NarrationContext context) {
@@ -260,11 +272,14 @@ public final class HighlightsNarrator {
         return stopContainsChance ? LinePause.CHANCE_LINE : LinePause.EVENT_LINE;
     }
 
-    private record MatchScenes(Map<Integer, Integer> indexByOrder, List<PitchScene> scenes) {
+    private record MatchScenes(Map<Integer, Integer> indexByOrder, List<PitchScene> scenes,
+            SetPiecePreparations preparations) {
 
-        static MatchScenes of(List<MatchEvent> events, List<PitchScene> scenes) {
+        static MatchScenes of(List<MatchEvent> events, List<PitchScene> scenes, SetPiecePreparations preparations) {
             if (scenes.isEmpty()) {
-                return new MatchScenes(Map.of(), scenes);
+                Map<Integer, Integer> noIndexes = Map.of();
+                SetPiecePreparations noPreparations = SetPiecePreparations.none();
+                return new MatchScenes(noIndexes, scenes, noPreparations);
             }
             int expectedScenes = events.size() + 1;
             if (scenes.size() != expectedScenes) {
@@ -276,7 +291,11 @@ public final class HighlightsNarrator {
                 int order = events.get(index).order();
                 indexByOrder.put(order, index);
             }
-            return new MatchScenes(indexByOrder, scenes);
+            return new MatchScenes(indexByOrder, scenes, preparations);
+        }
+
+        SetPiecePreparation preparationBefore(MatchEvent event) {
+            return preparations.of(event).orElse(null);
         }
 
         PitchScene before(MatchEvent event) {

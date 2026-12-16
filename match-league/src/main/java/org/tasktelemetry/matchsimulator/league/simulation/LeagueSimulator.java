@@ -27,9 +27,7 @@ import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyUpdater;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
-import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
-import org.tasktelemetry.matchsimulator.league.economy.TermProfile;
 import org.tasktelemetry.matchsimulator.league.economy.ValueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
@@ -147,16 +145,14 @@ public final class LeagueSimulator {
         StarScaleDeriver scaleDeriver = StarScaleDeriver.standard();
         StarScale scale = scaleDeriver.derive(leagueProfile);
         ValueProfile valueProfile = economyProfile.value();
-        TermProfile termProfile = economyProfile.term();
         DemandProfile demandProfile = economyProfile.demand();
         PriceProfile priceProfile = marketProfile.price();
         RosterLimitsProfile rosterProfile = marketProfile.roster();
         ComputerMarketProfile computerProfile = marketProfile.computer();
         PlayerValuer valuer = PlayerValuer.of(valueProfile, scale);
-        PreferredTermRule termRule = PreferredTermRule.of(termProfile, valuer);
         RenewalDemandCalculator demandCalculator = RenewalDemandCalculator.of(demandProfile, valuer);
         TransferPriceRule priceRule = TransferPriceRule.of(priceProfile, valuer);
-        TransferExecutor executor = TransferExecutor.of(economyProfile, termRule, demandCalculator, priceRule);
+        TransferExecutor executor = TransferExecutor.of(economyProfile, demandCalculator, priceRule);
         RosterLimitRule rosterRule = RosterLimitRule.of(rosterProfile);
         StarRater starRater = new StarRater(scale);
         ComputerTransferPolicy policy = ComputerTransferPolicy.of(marketProfile, valuer, priceRule, rosterRule,

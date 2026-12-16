@@ -71,7 +71,7 @@ public final class ManagementObjectivesMeasurer {
 
     private TeamObjectives objectivesOf(League league, Cup cup, String teamName) {
         SeasonObjective standings = seasonObjectiveRule.objectiveOf(league, teamName);
-        Optional<CupObjective> cupObjective = cupObjectiveRule.objectiveOf(league, cup, teamName);
+        Optional<CupObjective> cupObjective = cupObjectiveRule.computedObjectiveOf(league, cup, teamName);
         CupObjective cupTarget = cupObjective.orElseThrow(
                 () -> new IllegalStateException("the cup of a bench season is always scheduled"));
         return new TeamObjectives(teamName, standings, cupTarget);

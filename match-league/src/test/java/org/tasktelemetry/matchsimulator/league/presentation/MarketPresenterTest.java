@@ -14,7 +14,10 @@ import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.economy.ClubAccount;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
+import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
+import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
 import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
@@ -39,8 +42,8 @@ class MarketPresenterTest {
 
     private static final long LEAGUE_SEED = 77L;
     private static final int BANDS = 4;
-    private static final int[] BAND_LOWER_BOUNDS = {0, 250, 1000, 3000};
-    private static final int[] BAND_UPPER_BOUNDS = {250, 1000, 3000, Integer.MAX_VALUE};
+    private static final int[] BAND_LOWER_BOUNDS = {0, 150, 400, 800};
+    private static final int[] BAND_UPPER_BOUNDS = {150, 400, 800, Integer.MAX_VALUE};
     private static final int FULL_PERCENT = 100;
     private static final int NEW_LISTING = 0;
 
@@ -60,8 +63,8 @@ class MarketPresenterTest {
         MarketView view = presenter.viewOf(season, MarketFilterView.all());
 
         assertThat(view.title()).isEqualTo("Mercato");
-        assertThat(view.bandLabels()).containsExactly("Tutte le fasce", "Fino a 250K", "Da 250K a 1.000K",
-                "Da 1.000K a 3.000K", "Oltre 3.000K");
+        assertThat(view.bandLabels()).containsExactly("Tutte le fasce", "Fino a 150K", "Da 150K a 400K",
+                "Da 400K a 800K", "Oltre 800K");
         assertThat(view.roleLabels()).containsExactly("Tutti i reparti", roleWording.describe(Role.GOALKEEPER),
                 roleWording.describe(Role.DEFENDER), roleWording.describe(Role.MIDFIELDER),
                 roleWording.describe(Role.FORWARD));
@@ -150,7 +153,7 @@ class MarketPresenterTest {
         Player player = freeAgentOf(season, line.playerId()).player();
         assertThat(line.name()).isEqualTo(player.name());
         assertThat(line.roleLabel()).isEqualTo(roleWording.describe(player.role()));
-        assertThat(line.ageLine()).isEqualTo("Età: " + player.age() + " anni");
+        assertThat(line.detailLine()).isEqualTo("Età: " + player.age() + " anni · Svincolato");
         assertThat(line.stars()).isEqualTo(starRater.starsOf(player));
         assertThat(line.maxStars()).isEqualTo(StarRater.MAX_STARS);
         assertThat(line.saleMark()).isEmpty();
@@ -187,6 +190,33 @@ class MarketPresenterTest {
         assertThat(marked).extracting(MarketLineView::playerId).containsExactly(userListed.value());
         assertThat(marked.getFirst().saleMark()).isEqualTo("V");
         assertThat(view.lines()).extracting(MarketLineView::playerId).contains(otherListed.value());
+    }
+
+    @Test
+    void aListedPlayerShowsTheSeriesOfTheSellingClub() {
+        Season season = seasonWithFreeAgentsOnly();
+        League league = season.league();
+        LeagueTeam upperTeam = league.groups().getFirst().teams().get(1);
+        LeagueTeam lowerTeam = league.groups().getLast().teams().getFirst();
+        PlayerId upperListed = upperTeam.playerIds().getFirst();
+        PlayerId lowerListed = lowerTeam.playerIds().getFirst();
+        listForSale(season, upperListed, upperTeam.name());
+        listForSale(season, lowerListed, lowerTeam.name());
+
+        MarketView view = presenter.viewOf(season, MarketFilterView.all());
+
+        assertThat(detailLineOf(view, upperListed)).endsWith(" · Serie A");
+        assertThat(detailLineOf(view, lowerListed)).endsWith(" · Serie B");
+    }
+
+    @Test
+    void theScreenShowsTheCashOfTheUserClub() {
+        Season season = seasonWithFreeAgentsOnly();
+        forceUserBalance(season, 1500);
+
+        MarketView view = presenter.viewOf(season, MarketFilterView.all());
+
+        assertThat(view.balanceLine()).isEqualTo("Cassa: 1.500K");
     }
 
     @Test
@@ -228,6 +258,23 @@ class MarketPresenterTest {
         SaleListing listing = new SaleListing(id, seller, FULL_PERCENT, NEW_LISTING);
         TransferMarket withListing = season.market().withListing(listing);
         season.recordMarket(withListing);
+    }
+
+    private String detailLineOf(MarketView view, PlayerId id) {
+        return view.lines().stream()
+                .filter(line -> line.playerId() == id.value())
+                .findFirst()
+                .orElseThrow()
+                .detailLine();
+    }
+
+    private void forceUserBalance(Season season, int balanceThousands) {
+        LeagueEconomy economy = season.economy();
+        String userTeam = season.league().userTeamName();
+        ClubAccount opened = economy.account(userTeam);
+        List<FinancialMovement> noMovements = List.of();
+        ClubAccount forced = new ClubAccount(opened.size(), balanceThousands, noMovements);
+        season.recordEconomy(economy.withAccount(userTeam, forced));
     }
 
     private FreeAgent freeAgentOf(Season season, int playerId) {

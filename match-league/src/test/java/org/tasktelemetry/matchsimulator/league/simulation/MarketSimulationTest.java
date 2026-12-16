@@ -18,7 +18,6 @@ import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.MovementCause;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
-import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
@@ -406,10 +405,9 @@ class MarketSimulationTest {
         LeagueProfile leagueProfile = LeagueProfile.defaults();
         StarScale scale = StarScaleDeriver.standard().derive(leagueProfile);
         PlayerValuer valuer = PlayerValuer.of(economyProfile.value(), scale);
-        PreferredTermRule termRule = PreferredTermRule.of(economyProfile.term(), valuer);
         RenewalDemandCalculator demandCalculator = RenewalDemandCalculator.of(economyProfile.demand(), valuer);
         TransferPriceRule priceRule = TransferPriceRule.of(marketProfile.price(), valuer);
-        return TransferExecutor.of(economyProfile, termRule, demandCalculator, priceRule);
+        return TransferExecutor.of(economyProfile, demandCalculator, priceRule);
     }
 
     private static League leagueWithUser() {

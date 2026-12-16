@@ -80,7 +80,7 @@ public final class SeasonEconomyTransition {
         NextSeasonEconomyBuilder economyBuilder = NextSeasonEconomyBuilder.of(profile, contractGenerator);
         MarketProfile marketProfile = MarketProfile.defaults();
         TransferPriceRule priceRule = TransferPriceRule.of(marketProfile.price(), valuer);
-        TransferExecutor executor = TransferExecutor.of(profile, termRule, demandCalculator, priceRule);
+        TransferExecutor executor = TransferExecutor.of(profile, demandCalculator, priceRule);
         RosterLimitRule rosterRule = RosterLimitRule.of(marketProfile.roster());
         StarRater starRater = new StarRater(scale);
         ComputerTransferPolicy policy = ComputerTransferPolicy.of(marketProfile, valuer, priceRule, rosterRule,

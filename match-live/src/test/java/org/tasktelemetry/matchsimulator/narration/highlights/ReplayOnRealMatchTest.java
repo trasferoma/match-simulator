@@ -23,6 +23,7 @@ import org.tasktelemetry.matchsimulator.narration.field.ChoreographyConfig;
 import org.tasktelemetry.matchsimulator.narration.field.FieldChoreographer;
 import org.tasktelemetry.matchsimulator.narration.field.FieldPace;
 import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparations;
 
 class ReplayOnRealMatchTest {
 
@@ -44,7 +45,23 @@ class ReplayOnRealMatchTest {
         LiveHighlights liveHighlights = wiring.createLiveHighlights(realMatch.match(), listener);
         wiring.play(realMatch.match(), seed, liveHighlights);
 
-        assertThat(listener.segments).isEqualTo(realMatch.narratedWithReplays());
+        assertThat(listener.segments).isEqualTo(narratedWithPreparations(realMatch));
+    }
+
+    @Test
+    void theReferenceSeedsHaveReplaysWhoseSetPiecesAreMovedToTheirPreparation() {
+        long preparedSteps = 0;
+        for (long seed : REFERENCE_SEEDS) {
+            RealMatch realMatch = playRealMatch(seed);
+            preparedSteps += narratedWithPreparations(realMatch).stream()
+                    .filter(NarratedSegment.ReplayStop.class::isInstance)
+                    .map(NarratedSegment.ReplayStop.class::cast)
+                    .flatMap(replay -> replay.steps().stream())
+                    .filter(NarratedSegment.ReplayStep::hasPreparation)
+                    .count();
+        }
+
+        assertThat(preparedSteps).isPositive();
     }
 
     @ParameterizedTest
@@ -253,6 +270,15 @@ class ReplayOnRealMatchTest {
 
         assertThat(outsideTheReplays).isNotEmpty();
         assertThat(realMatch.narratedWithoutReplays()).containsAll(outsideTheReplays);
+    }
+
+    private List<NarratedSegment> narratedWithPreparations(RealMatch realMatch) {
+        FieldChoreographer choreographer = new FieldChoreographer(ChoreographyConfig.defaults());
+        SetPiecePreparations preparations = choreographer.preparationsOf(realMatch.match().home(),
+                realMatch.match().away(), realMatch.events(), realMatch.scenes());
+        return HighlightsNarrator.italian().narrate(realMatch.selectedWithReplays(), realMatch.events(),
+                realMatch.match().names(), realMatch.match().openingSetups(), realMatch.scenes(),
+                HighlightsNarrator.NO_USER_INJURY, preparations);
     }
 
     private RealMatch playRealMatch(long seed) {

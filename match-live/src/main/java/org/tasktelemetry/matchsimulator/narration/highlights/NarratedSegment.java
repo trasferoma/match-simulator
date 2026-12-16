@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.narration.PitchView;
 import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparation;
 
 public sealed interface NarratedSegment {
 
@@ -66,7 +67,7 @@ public sealed interface NarratedSegment {
     }
 
     record ReplayStep(PitchScene scene, ReplayMovement movement, List<NarratedLine> lines,
-            ScoreUpdate closingScoreUpdate) {
+            ScoreUpdate closingScoreUpdate, SetPiecePreparation preparation) {
 
         public ReplayStep {
             Objects.requireNonNull(scene, "replay step scene must not be null");
@@ -79,8 +80,17 @@ public sealed interface NarratedSegment {
             this(scene, movement, lines, null);
         }
 
+        public ReplayStep(PitchScene scene, ReplayMovement movement, List<NarratedLine> lines,
+                ScoreUpdate closingScoreUpdate) {
+            this(scene, movement, lines, closingScoreUpdate, null);
+        }
+
         public boolean hasScoreUpdate() {
             return closingScoreUpdate != null;
+        }
+
+        public boolean hasPreparation() {
+            return preparation != null;
         }
 
         public boolean isNarrated() {

@@ -30,6 +30,7 @@ public final class FieldChoreographer {
     private final ChoreographyConfig config;
     private final Formation formation;
     private final ContestantPlacer contestantPlacer;
+    private final SetPieceStager setPieceStager;
     private final NearestOpponentFinder nearestOpponentFinder = new NearestOpponentFinder();
 
     public FieldChoreographer(ChoreographyConfig config) {
@@ -37,6 +38,7 @@ public final class FieldChoreographer {
         this.config = config;
         this.formation = new Formation(config);
         this.contestantPlacer = new ContestantPlacer(config);
+        this.setPieceStager = new SetPieceStager(config, formation, contestantPlacer);
     }
 
     public List<PitchScene> scenesOf(Team home, Team away, List<MatchEvent> events) {
@@ -54,6 +56,24 @@ public final class FieldChoreographer {
             scenes.add(scene);
         }
         return List.copyOf(scenes);
+    }
+
+    public SetPiecePreparations preparationsOf(Team home, Team away, List<MatchEvent> events,
+            List<PitchScene> scenes) {
+        Objects.requireNonNull(home, "home team must not be null");
+        Objects.requireNonNull(away, "away team must not be null");
+        Objects.requireNonNull(events, "events must not be null");
+        Objects.requireNonNull(scenes, "scenes must not be null");
+        requireOneSceneBeforeAndAfterEachEvent(events, scenes);
+        return setPieceStager.prepare(home, away, events, scenes);
+    }
+
+    private static void requireOneSceneBeforeAndAfterEachEvent(List<MatchEvent> events, List<PitchScene> scenes) {
+        int expectedScenes = events.size() + 1;
+        if (scenes.size() != expectedScenes) {
+            throw new IllegalArgumentException("the scenes must be one before the first event and one after each of the "
+                    + events.size() + " events, was " + scenes.size());
+        }
     }
 
     private PitchScene sceneAfter(MatchEvent event, FieldLineups before, FieldLineups after, PitchScene previous) {
@@ -342,7 +362,7 @@ public final class FieldChoreographer {
         }
     }
 
-    private static final class Formation {
+    static final class Formation {
 
         private static final double NO_DROP = 0.0;
 
@@ -360,6 +380,16 @@ public final class FieldChoreographer {
 
         Map<FieldPlayer, PitchPoint> openPlay(FieldLineups lineups, MatchSide attackers, PitchPoint ball) {
             Map<MatchSide, Shape> shapes = openPlayShapes(attackers, ball);
+            return spotsOf(lineups, shapes, ball);
+        }
+
+        Map<FieldPlayer, PitchPoint> openPlayWithAttackers(FieldLineups lineups, MatchSide attackers, PitchPoint ball,
+                SectorHeights attackerHeights, double attackerWidth) {
+            MatchSide defenders = attackers.opposite();
+            Shape attacking = new Shape(attackerHeights, attackerWidth);
+            Posture defendingPosture = config.withoutBall();
+            Shape defending = shapeOf(defendingPosture, defenders, ball);
+            Map<MatchSide, Shape> shapes = Map.of(attackers, attacking, defenders, defending);
             return spotsOf(lineups, shapes, ball);
         }
 

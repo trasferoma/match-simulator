@@ -48,6 +48,30 @@ class ChoreographyConfigTest {
     }
 
     @Test
+    void theDefaultSetPieceDistancesAreTheOnesOfTheLawsOfTheGame() {
+        SetPieceStaging staging = defaults.setPieceStaging();
+
+        assertThat(staging.goalKick().ballMetres()).isEqualTo(5.5);
+        assertThat(staging.wall().distanceMetres()).isEqualTo(9.15);
+        assertThat(staging.penalty().spotMetres()).isEqualTo(11.0);
+        assertThat(staging.wall().size()).isBetween(3, 4);
+    }
+
+    @Test
+    void aWallWithoutPlayersAndALineBeyondThePitchAreRefusedNamingTheirParameters() {
+        SetPieceStaging staging = defaults.setPieceStaging();
+        SetPieceStaging.Penalty tooFar = new SetPieceStaging.Penalty(11.0, 200.0, 22.0, 0.7, 0.01);
+
+        assertThatThrownBy(() -> new SetPieceStaging.FreeKickWall(9.15, 0, 1.4))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("wall.size");
+        assertThatThrownBy(() -> new SetPieceStaging(staging.pitchLengthMetres(), staging.pitchWidthMetres(),
+                staging.goalKick(), staging.takerBehindBall(), staging.cornerCentralBand(), staging.wall(), tooFar))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("penalty.defendersLineMetres");
+    }
+
+    @Test
     void aLineSlideFollowsTheBallAndStaysBetweenItsLimits() {
         LineSlide slide = defaults.defenceSlide();
 
@@ -210,7 +234,7 @@ class ChoreographyConfigTest {
                 defaults.kickOffWidth(), goalkeeperSlide, defenceSlide, defaults.lateralShift(),
                 defaults.sideMargin(), defaults.minLineHeight(), defaults.maxLineHeight(),
                 defaults.forwardsDistanceFromLastLine(), defaults.opponentBesideBall(), defaults.ballBesideShooter(),
-                defaults.specialPoints());
+                defaults.specialPoints(), defaults.setPieceStaging());
     }
 
     private ChoreographyConfig configWithKickOffWidth(double kickOffWidth) {
@@ -218,14 +242,15 @@ class ChoreographyConfigTest {
                 kickOffWidth, defaults.goalkeeperSlide(), defaults.defenceSlide(), defaults.lateralShift(),
                 defaults.sideMargin(), defaults.minLineHeight(), defaults.maxLineHeight(),
                 defaults.forwardsDistanceFromLastLine(), defaults.opponentBesideBall(), defaults.ballBesideShooter(),
-                defaults.specialPoints());
+                defaults.specialPoints(), defaults.setPieceStaging());
     }
 
     private ChoreographyConfig configWithPostures(Posture withBall, Posture withoutBall) {
         return new ChoreographyConfig(withBall, withoutBall, defaults.kickOffHeights(), defaults.kickOffWidth(),
                 defaults.goalkeeperSlide(), defaults.defenceSlide(), defaults.lateralShift(), defaults.sideMargin(),
                 defaults.minLineHeight(), defaults.maxLineHeight(), defaults.forwardsDistanceFromLastLine(),
-                defaults.opponentBesideBall(), defaults.ballBesideShooter(), defaults.specialPoints());
+                defaults.opponentBesideBall(), defaults.ballBesideShooter(), defaults.specialPoints(),
+                defaults.setPieceStaging());
     }
 
     private ChoreographyConfig configWithMargins(double lateralShift, double sideMargin, double minLineHeight,
@@ -233,6 +258,7 @@ class ChoreographyConfigTest {
         return new ChoreographyConfig(defaults.withBall(), defaults.withoutBall(), defaults.kickOffHeights(),
                 defaults.kickOffWidth(), defaults.goalkeeperSlide(), defaults.defenceSlide(), lateralShift,
                 sideMargin, minLineHeight, maxLineHeight, forwardsDistanceFromLastLine,
-                defaults.opponentBesideBall(), defaults.ballBesideShooter(), defaults.specialPoints());
+                defaults.opponentBesideBall(), defaults.ballBesideShooter(), defaults.specialPoints(),
+                defaults.setPieceStaging());
     }
 }

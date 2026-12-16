@@ -54,7 +54,8 @@ public final class LiveFullMatch {
         FieldPace fieldPace = FieldPace.defaults();
         Duration afterGoalPause = config.afterGoalPause();
         Duration userInjuryPause = config.userInjuryPause();
-        FullMatchView.Pace pace = new FullMatchView.Pace(fieldPace, afterGoalPause, userInjuryPause);
+        Duration setPiecePause = config.setPiecePause();
+        FullMatchView.Pace pace = new FullMatchView.Pace(fieldPace, afterGoalPause, userInjuryPause, setPiecePause);
         MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
         return new LiveFullMatch(liveMatch, wording, choreographer, pace, summaryCalculator);
     }
@@ -71,7 +72,8 @@ public final class LiveFullMatch {
         MatchSetups openingSetups = match.openingSetups();
         FullMatchView.Opening opening = new FullMatchView.Opening(teamNames, openingSetups);
         Function<List<MatchEvent>, List<PitchScene>> scenesOf = events -> findScenesOf(match, events);
-        return new FullMatchView(wording, opening, scenesOf, pace, listener, injuryMarker);
+        SetPiecePreparer preparer = (events, scenes) -> findPreparationsOf(match, events, scenes);
+        return new FullMatchView(wording, opening, scenesOf, pace, listener, injuryMarker, preparer);
     }
 
     public MatchSummary play(PreparedMatch match, long seed, FullMatchView view) {
@@ -88,5 +90,12 @@ public final class LiveFullMatch {
         Team home = match.home();
         Team away = match.away();
         return choreographer.scenesOf(home, away, events);
+    }
+
+    private SetPiecePreparations findPreparationsOf(PreparedMatch match, List<MatchEvent> events,
+            List<PitchScene> scenes) {
+        Team home = match.home();
+        Team away = match.away();
+        return choreographer.preparationsOf(home, away, events, scenes);
     }
 }

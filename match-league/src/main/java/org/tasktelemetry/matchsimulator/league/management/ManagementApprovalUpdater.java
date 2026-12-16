@@ -16,6 +16,7 @@ import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.transition.MovementPlanner;
+import org.tasktelemetry.matchsimulator.league.transition.MovementProfile;
 import org.tasktelemetry.matchsimulator.league.transition.SeasonMovements;
 
 public final class ManagementApprovalUpdater {
@@ -60,7 +61,8 @@ public final class ManagementApprovalUpdater {
         MatchApprovalRule matchRule = new MatchApprovalRule(strengthMeter, expectedResultModel, matchImpact);
         ExpectedPositionRanker positionRanker = new ExpectedPositionRanker(strengthMeter);
         StandingsImpactProfile standingsImpact = profile.standingsImpact();
-        SeasonObjectiveRule objectiveRule = new SeasonObjectiveRule(positionRanker, standingsImpact);
+        MovementProfile movementProfile = MovementProfile.defaults();
+        SeasonObjectiveRule objectiveRule = new SeasonObjectiveRule(positionRanker, standingsImpact, movementProfile);
         StandingsCalculator standingsCalculator = new StandingsCalculator();
         StandingsApprovalRule standingsRule = new StandingsApprovalRule(objectiveRule, standingsCalculator,
                 standingsImpact);

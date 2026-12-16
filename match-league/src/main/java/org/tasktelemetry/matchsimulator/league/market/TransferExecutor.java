@@ -18,7 +18,6 @@ import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.MovementCause;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
-import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.economy.negotiation.Attachment;
 import org.tasktelemetry.matchsimulator.league.economy.negotiation.AttachmentBook;
@@ -34,27 +33,26 @@ import org.tasktelemetry.matchsimulator.league.model.Season;
 
 public final class TransferExecutor {
 
-    private final PreferredTermRule termRule;
+    public static final int PURCHASE_CONTRACT_YEARS = 2;
+
     private final RenewalDemandCalculator demandCalculator;
     private final TransferPriceRule priceRule;
     private final int keptMovements;
 
-    private TransferExecutor(PreferredTermRule termRule, RenewalDemandCalculator demandCalculator,
-            TransferPriceRule priceRule, int keptMovements) {
-        this.termRule = termRule;
+    private TransferExecutor(RenewalDemandCalculator demandCalculator, TransferPriceRule priceRule,
+            int keptMovements) {
         this.demandCalculator = demandCalculator;
         this.priceRule = priceRule;
         this.keptMovements = keptMovements;
     }
 
-    public static TransferExecutor of(EconomyProfile profile, PreferredTermRule termRule,
-            RenewalDemandCalculator demandCalculator, TransferPriceRule priceRule) {
+    public static TransferExecutor of(EconomyProfile profile, RenewalDemandCalculator demandCalculator,
+            TransferPriceRule priceRule) {
         Objects.requireNonNull(profile, "economy profile must not be null");
-        Objects.requireNonNull(termRule, "preferred term rule must not be null");
         Objects.requireNonNull(demandCalculator, "demand calculator must not be null");
         Objects.requireNonNull(priceRule, "transfer price rule must not be null");
         int keptMovements = profile.clubs().keptMovements();
-        return new TransferExecutor(termRule, demandCalculator, priceRule, keptMovements);
+        return new TransferExecutor(demandCalculator, priceRule, keptMovements);
     }
 
     public PurchaseTerms termsOf(Season season, PlayerId id) {
@@ -126,9 +124,8 @@ public final class TransferExecutor {
     }
 
     private PlayerContract demandedContractOf(Season season, PlayerId id, Player player, PlayerContract current) {
-        int years = termRule.yearsFor(player);
         SeasonPodiums podiums = podiumsOfTheLastSeason(season);
-        ContractDemand demand = demandCalculator.demandFor(player, current, years, podiums, id);
+        ContractDemand demand = demandCalculator.demandFor(player, current, PURCHASE_CONTRACT_YEARS, podiums, id);
         return new PlayerContract(demand.requestThousands(), demand.years());
     }
 

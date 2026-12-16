@@ -17,7 +17,6 @@ import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.availability.MissedRoundsLedger;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
-import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
@@ -502,10 +501,9 @@ class SeasonMarketSaveTest {
         StarScaleDeriver scaleDeriver = StarScaleDeriver.standard();
         StarScale scale = scaleDeriver.derive(leagueProfile);
         PlayerValuer valuer = PlayerValuer.of(economy.value(), scale);
-        PreferredTermRule termRule = PreferredTermRule.of(economy.term(), valuer);
         RenewalDemandCalculator demandCalculator = RenewalDemandCalculator.of(economy.demand(), valuer);
         TransferPriceRule priceRule = TransferPriceRule.of(market.price(), valuer);
-        return TransferExecutor.of(economy, termRule, demandCalculator, priceRule);
+        return TransferExecutor.of(economy, demandCalculator, priceRule);
     }
 
     private void addListingsOfTheComputerClub(ObjectNode save, int alreadyListed) {

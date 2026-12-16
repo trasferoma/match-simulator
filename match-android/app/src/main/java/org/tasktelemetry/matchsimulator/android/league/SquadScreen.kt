@@ -117,8 +117,8 @@ private fun rowClickOf(player: SquadPlayerView, controls: LeagueControls): Modif
 
 @Composable
 private fun HeaderNameCell(name: String, color: Color, modifier: Modifier) {
-    val headerModifier = Modifier.weight(1f).padding(start = LETTER_CELL_WIDTH)
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        val headerModifier = Modifier.weight(1f).padding(start = LETTER_CELL_WIDTH)
         Text(name, style = MaterialTheme.typography.bodyMedium, color = color, maxLines = 1, modifier = headerModifier)
         Spacer(Modifier.width(MARKS_CELL_WIDTH))
     }

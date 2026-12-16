@@ -52,7 +52,7 @@ class TransferDeskTest {
     }
 
     @Test
-    void theBuyerTakesTheContractAtTheRequestWithThePreferredTermAndTheSellerKeepsNoRefund() {
+    void theBuyerTakesTheContractAtTheRequestForTwoYearsAndTheSellerKeepsNoRefund() {
         Season season = standardSeason(MID_SEASON_ROUNDS, RICH);
         PlayerId id = listedByBravo(season, 1);
 
@@ -60,7 +60,7 @@ class TransferDeskTest {
 
         PlayerContract contract = season.economy().contracts().contractOf(id).orElseThrow();
         assertThat(contract.salaryThousands()).isEqualTo(SALARY);
-        assertThat(contract.yearsLeft()).isEqualTo(3);
+        assertThat(contract.yearsLeft()).isEqualTo(2);
         assertThat(season.economy().account(BRAVO).movements()).isEmpty();
         assertThat(balanceOf(season, BRAVO)).isEqualTo(OTHER_BALANCE + PRICE);
     }
@@ -127,7 +127,7 @@ class TransferDeskTest {
         assertThat(quote.refusal()).isEmpty();
         assertThat(quote.priceThousands()).isEqualTo(PRICE);
         assertThat(quote.salaryThousands()).isEqualTo(SALARY);
-        assertThat(quote.years()).isEqualTo(3);
+        assertThat(quote.years()).isEqualTo(2);
         assertThat(quote.remainingSalaryThousands()).isEqualTo(REMAINING_SALARY);
         assertThat(quote.totalThousands()).isEqualTo(TOTAL);
         assertThat(RICH - balanceOf(season, USER)).isEqualTo(quote.totalThousands());

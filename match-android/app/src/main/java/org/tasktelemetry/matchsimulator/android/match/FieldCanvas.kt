@@ -24,6 +24,7 @@ import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.narration.field.FieldPlayer
 import org.tasktelemetry.matchsimulator.narration.field.PitchPoint
 import org.tasktelemetry.matchsimulator.narration.field.PitchScene
+import kotlin.math.acos
 
 private const val PITCH_LENGTH_METERS = 105f
 private const val PITCH_WIDTH_METERS = 68f
@@ -32,6 +33,10 @@ private const val PENALTY_AREA_WIDTH_METERS = 40.32f
 private const val GOAL_AREA_DEPTH_METERS = 5.5f
 private const val GOAL_AREA_WIDTH_METERS = 18.32f
 private const val CENTER_CIRCLE_RADIUS_METERS = 9.15f
+private const val PENALTY_SPOT_DISTANCE_METERS = 11f
+private const val PENALTY_ARC_RADIUS_METERS = 9.15f
+private const val ARC_POINTING_DOWN_DEGREES = 90f
+private const val ARC_POINTING_UP_DEGREES = 270f
 private const val STRIPE_COUNT = 10
 
 @Composable
@@ -70,7 +75,9 @@ private class FieldSketch(private val from: PitchScene, private val to: PitchSce
 
     val spots = to.players()
 
-    val holder: FieldPlayer? = to.holder().orElse(null)
+    private val ballHasArrived = progress >= 1f
+
+    val holder: FieldPlayer? = (if (ballHasArrived) to else from).holder().orElse(null)
 
     fun positionOf(player: FieldPlayer): PitchPoint {
         val target = to.positionOf(player).orElseThrow()
@@ -130,6 +137,8 @@ private fun DrawScope.drawPitchMarkings(colors: MatchColors, dimensions: MatchDi
     drawCenterCircle(markings)
     drawAreasAtGoal(markings, atTop = true)
     drawAreasAtGoal(markings, atTop = false)
+    drawPenaltyMarksAtGoal(markings, atTop = true)
+    drawPenaltyMarksAtGoal(markings, atTop = false)
 }
 
 private fun DrawScope.markingsOf(colors: MatchColors, dimensions: MatchDimensions): Markings {
@@ -173,4 +182,31 @@ private fun DrawScope.drawAreaAtGoal(markings: Markings, widthMeters: Float, dep
     val left = (size.width - area.width) / 2
     val top = if (atTop) 0f else size.height - area.height
     drawRect(markings.color, Offset(left, top), area, style = markings.stroke)
+}
+
+private fun DrawScope.drawPenaltyMarksAtGoal(markings: Markings, atTop: Boolean) {
+    val spot = penaltySpotOf(markings, atTop)
+    drawCircle(markings.color, markings.stroke.width, spot)
+    drawPenaltyArc(markings, spot, atTop)
+}
+
+private fun DrawScope.penaltySpotOf(markings: Markings, atTop: Boolean): Offset {
+    val distanceFromGoalLine = PENALTY_SPOT_DISTANCE_METERS * markings.metersY
+    val spotY = if (atTop) distanceFromGoalLine else size.height - distanceFromGoalLine
+    return Offset(size.width / 2, spotY)
+}
+
+private fun DrawScope.drawPenaltyArc(markings: Markings, spot: Offset, atTop: Boolean) {
+    val radius = PENALTY_ARC_RADIUS_METERS * markings.metersY
+    val halfSweep = penaltyArcHalfSweepDegrees()
+    val middleOfTheArc = if (atTop) ARC_POINTING_DOWN_DEGREES else ARC_POINTING_UP_DEGREES
+    val topLeft = Offset(spot.x - radius, spot.y - radius)
+    val box = Size(radius * 2, radius * 2)
+    drawArc(markings.color, middleOfTheArc - halfSweep, halfSweep * 2, false, topLeft, box, style = markings.stroke)
+}
+
+private fun penaltyArcHalfSweepDegrees(): Float {
+    val spotToAreaEdgeMeters = PENALTY_AREA_DEPTH_METERS - PENALTY_SPOT_DISTANCE_METERS
+    val cosine = spotToAreaEdgeMeters / PENALTY_ARC_RADIUS_METERS
+    return Math.toDegrees(acos(cosine.toDouble())).toFloat()
 }

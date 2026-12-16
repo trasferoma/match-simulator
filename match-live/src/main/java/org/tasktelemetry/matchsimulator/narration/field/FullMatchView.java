@@ -25,12 +25,14 @@ import org.tasktelemetry.matchsimulator.narration.highlights.HighlightBeat;
 public final class FullMatchView implements MatchObserver {
 
     private static final String WORD_SEPARATOR = " ";
+    private static final SetPiecePreparer NO_PREPARATIONS = SetPiecePreparer.none();
 
     private final Narrator narrator;
     private final PitchDrawing pitchDrawing;
     private final PossessionWording possessionWording;
     private final Opening opening;
     private final Function<List<MatchEvent>, List<PitchScene>> scenesOf;
+    private final SetPiecePreparer preparer;
     private final Pace pace;
     private final FullMatchListener listener;
     private final UserInjuryMarker injuryMarker;
@@ -43,12 +45,18 @@ public final class FullMatchView implements MatchObserver {
 
     public FullMatchView(Wording wording, Opening opening, Function<List<MatchEvent>, List<PitchScene>> scenesOf,
             Pace pace, FullMatchListener listener, UserInjuryMarker injuryMarker) {
+        this(wording, opening, scenesOf, pace, listener, injuryMarker, NO_PREPARATIONS);
+    }
+
+    public FullMatchView(Wording wording, Opening opening, Function<List<MatchEvent>, List<PitchScene>> scenesOf,
+            Pace pace, FullMatchListener listener, UserInjuryMarker injuryMarker, SetPiecePreparer preparer) {
         Objects.requireNonNull(wording, "wording must not be null");
         this.narrator = wording.narrator();
         this.pitchDrawing = wording.pitchDrawing();
         this.possessionWording = wording.possessionWording();
         this.opening = Objects.requireNonNull(opening, "opening must not be null");
         this.scenesOf = Objects.requireNonNull(scenesOf, "scenes function must not be null");
+        this.preparer = Objects.requireNonNull(preparer, "set piece preparer must not be null");
         this.pace = Objects.requireNonNull(pace, "pace must not be null");
         this.listener = Objects.requireNonNull(listener, "listener must not be null");
         this.injuryMarker = Objects.requireNonNull(injuryMarker, "injury marker must not be null");
@@ -69,10 +77,12 @@ public final class FullMatchView implements MatchObserver {
         rememberHappened(newEvents);
         List<MatchEvent> eventsSoFar = findHappenedSoFar();
         List<PitchScene> scenes = findScenesOf(eventsSoFar);
+        SetPiecePreparations preparations = findPreparationsOf(eventsSoFar, scenes);
         NarrationContext context = readContext(eventsSoFar);
         List<HighlightBeat> openingBeats = showStartingSceneOnTheFirstDelivery(firstNewIndex, scenes);
         Set<Integer> injuryGroup = findInjuryGroup(eventsSoFar);
-        List<HighlightBeat> eventBeats = animateEvents(newEvents, firstNewIndex, scenes, context, injuryGroup);
+        List<HighlightBeat> eventBeats = animateEvents(newEvents, firstNewIndex, scenes, preparations, context,
+                injuryGroup);
         List<HighlightBeat> beats = joinInSequence(openingBeats, eventBeats);
         announceBeats(beats);
     }
@@ -110,6 +120,10 @@ public final class FullMatchView implements MatchObserver {
         return scenesOf.apply(eventsSoFar);
     }
 
+    private SetPiecePreparations findPreparationsOf(List<MatchEvent> eventsSoFar, List<PitchScene> scenes) {
+        return preparer.prepare(eventsSoFar, scenes);
+    }
+
     private Set<Integer> findInjuryGroup(List<MatchEvent> eventsSoFar) {
         return injuryMarker.groupOrdersOf(eventsSoFar);
     }
@@ -138,14 +152,16 @@ public final class FullMatchView implements MatchObserver {
     }
 
     private List<HighlightBeat> animateEvents(List<MatchEvent> newEvents, int firstNewIndex,
-            List<PitchScene> scenes, NarrationContext context, Set<Integer> injuryGroup) {
+            List<PitchScene> scenes, SetPiecePreparations preparations, NarrationContext context,
+            Set<Integer> injuryGroup) {
         List<HighlightBeat> beats = new ArrayList<>();
         for (int offset = 0; offset < newEvents.size(); offset++) {
             MatchEvent event = newEvents.get(offset);
             int globalIndex = firstNewIndex + offset;
             PitchScene sceneAfter = scenes.get(globalIndex + 1);
             boolean endsInjuryGroup = endsInjuryGroup(newEvents, offset, injuryGroup);
-            List<HighlightBeat> eventBeats = animateEvent(event, sceneAfter, context, endsInjuryGroup);
+            List<HighlightBeat> eventBeats = animateEvent(event, sceneAfter, preparations, context,
+                    endsInjuryGroup);
             beats.addAll(eventBeats);
         }
         return beats;
@@ -164,17 +180,40 @@ public final class FullMatchView implements MatchObserver {
         return !injuryGroup.contains(nextOrder);
     }
 
-    private List<HighlightBeat> animateEvent(MatchEvent event, PitchScene sceneAfter, NarrationContext context,
-            boolean endsInjuryGroup) {
+    private List<HighlightBeat> animateEvent(MatchEvent event, PitchScene sceneAfter,
+            SetPiecePreparations preparations, NarrationContext context, boolean endsInjuryGroup) {
         PitchView view = findViewAfter(event, context);
         String fieldLine = drawFieldLine(view);
+        List<HighlightBeat> beforeTheEvent = animateSetPiecePreparation(event, preparations);
         HighlightBeat eventShow = showEvent(event, fieldLine, view, sceneAfter, context);
         HighlightBeat move = moveTo(sceneAfter, event);
         List<HighlightBeat> afterTheMove = animateGoalAftermath(event, fieldLine, view, context);
         List<HighlightBeat> afterTheInjuryGroup = waitAfterInjuryGroup(endsInjuryGroup);
         List<HighlightBeat> eventAndMove = List.of(eventShow, move);
-        List<HighlightBeat> eventAndAftermath = joinInSequence(eventAndMove, afterTheMove);
+        List<HighlightBeat> preparedEvent = joinInSequence(beforeTheEvent, eventAndMove);
+        List<HighlightBeat> eventAndAftermath = joinInSequence(preparedEvent, afterTheMove);
         return joinInSequence(eventAndAftermath, afterTheInjuryGroup);
+    }
+
+    private List<HighlightBeat> animateSetPiecePreparation(MatchEvent event, SetPiecePreparations preparations) {
+        Optional<SetPiecePreparation> found = preparations.of(event);
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        SetPiecePreparation preparation = found.get();
+        PitchScene preparedScene = preparation.scene();
+        FieldPace fieldPace = pace.fieldPace();
+        if (!preparation.decisive()) {
+            Duration quickMove = fieldPace.fullMatchMoveMinimum();
+            HighlightBeat quickReposition = new HighlightBeat.FieldMove(preparedScene, quickMove);
+            return List.of(quickReposition);
+        }
+        int eventSeconds = event.durationSeconds();
+        Duration moveDuration = fieldPace.fullMatchMoveOf(eventSeconds);
+        HighlightBeat moveToPosition = new HighlightBeat.FieldMove(preparedScene, moveDuration);
+        Duration hold = pace.setPiecePause();
+        HighlightBeat holdThePosition = new HighlightBeat.Wait(hold);
+        return List.of(moveToPosition, holdThePosition);
     }
 
     private List<HighlightBeat> waitAfterInjuryGroup(boolean endsInjuryGroup) {
@@ -257,16 +296,22 @@ public final class FullMatchView implements MatchObserver {
         }
     }
 
-    public record Pace(FieldPace fieldPace, Duration afterGoalPause, Duration userInjuryPause) {
+    public record Pace(FieldPace fieldPace, Duration afterGoalPause, Duration userInjuryPause,
+            Duration setPiecePause) {
 
         public Pace(FieldPace fieldPace, Duration afterGoalPause) {
             this(fieldPace, afterGoalPause, Duration.ZERO);
+        }
+
+        public Pace(FieldPace fieldPace, Duration afterGoalPause, Duration userInjuryPause) {
+            this(fieldPace, afterGoalPause, userInjuryPause, Duration.ZERO);
         }
 
         public Pace {
             Objects.requireNonNull(fieldPace, "field pace must not be null");
             Objects.requireNonNull(afterGoalPause, "after goal pause must not be null");
             Objects.requireNonNull(userInjuryPause, "user injury pause must not be null");
+            Objects.requireNonNull(setPiecePause, "set piece pause must not be null");
             if (afterGoalPause.isNegative()) {
                 throw new IllegalArgumentException(
                         "after goal pause must not be negative, was " + afterGoalPause.toMillis());
@@ -274,6 +319,10 @@ public final class FullMatchView implements MatchObserver {
             if (userInjuryPause.isNegative()) {
                 throw new IllegalArgumentException(
                         "user injury pause must not be negative, was " + userInjuryPause.toMillis());
+            }
+            if (setPiecePause.isNegative()) {
+                throw new IllegalArgumentException(
+                        "set piece pause must not be negative, was " + setPiecePause.toMillis());
             }
         }
     }

@@ -74,6 +74,7 @@ public final class LeaguePresenter {
     private final AmbitionClassifier ambitionClassifier;
     private final ManagementPresenter managementPresenter;
     private final LeadersPresenter leadersPresenter;
+    private final UserLeadersPresenter userLeadersPresenter;
     private final CoachPresenter coachPresenter;
     private final PastRatingsPresenter pastRatingsPresenter;
     private final SeasonHistoryPresenter historyPresenter;
@@ -118,6 +119,7 @@ public final class LeaguePresenter {
         this.ambitionClassifier = AmbitionClassifier.standard();
         this.managementPresenter = ManagementPresenter.standard(leagueMessages);
         this.leadersPresenter = LeadersPresenter.standard(leagueMessages);
+        this.userLeadersPresenter = UserLeadersPresenter.standard(leagueMessages);
         DepartmentGrader departmentGrader = new DepartmentGrader(stars);
         this.coachPresenter = new CoachPresenter(leagueMessages, departmentGrader);
         this.pastRatingsPresenter = new PastRatingsPresenter(leagueMessages);
@@ -287,8 +289,11 @@ public final class LeaguePresenter {
         String positionLine = describeFinalPosition(finished, review.userTeamName());
         String movementLine = seasonProgress.userMovementLineOf(review);
         String cupLine = seasonProgress.cupResultLineOf(review);
+        String leadersTitle = userLeadersPresenter.titleOf();
+        List<String> leadersLines = userLeadersPresenter.linesOf(finished, review.userTeamName());
         List<MovementLineView> movementLines = seasonProgress.movementLinesOf(review);
-        return new SeasonReviewView(title, positionLine, movementLine, cupLine, movementLines);
+        return new SeasonReviewView(title, positionLine, movementLine, cupLine, leadersTitle, leadersLines,
+                movementLines);
     }
 
     public StandingsBoardView standings(Season season) {

@@ -30,6 +30,17 @@ final class ContestantPlacer {
         return facing(side, beside);
     }
 
+    PitchPoint behindThePoint(MatchSide side, PitchPoint point, Offset offset) {
+        PitchPoint inTeamFrame = facing(side, point);
+        double margin = config.sideMargin();
+        double shiftedX = inTeamFrame.x() - offset.lateral();
+        double shiftedY = inTeamFrame.y() - offset.ahead();
+        double x = clamp(shiftedX, margin, 1.0 - margin);
+        double y = clamp(shiftedY, 0.0, 1.0);
+        PitchPoint behind = new PitchPoint(x, y);
+        return facing(side, behind);
+    }
+
     static PitchPoint facing(MatchSide side, PitchPoint point) {
         return switch (side) {
             case HOME -> point;

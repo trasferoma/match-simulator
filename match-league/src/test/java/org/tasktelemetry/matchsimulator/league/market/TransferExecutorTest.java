@@ -59,8 +59,8 @@ class TransferExecutorTest {
     private static final int RICH = 5000;
     private static final int PRICE = 800;
     private static final int LOW_SALARY = 500;
-    private static final int REQUEST_WITHOUT_PODIUM = 675;
-    private static final int REQUEST_WITH_WINNER_PODIUM = 752;
+    private static final int REQUEST_WITHOUT_PODIUM = 714;
+    private static final int REQUEST_WITH_WINNER_PODIUM = 790;
     private static final int SECOND_SEASON = 2;
     private static final int YOUNG_AGE = 22;
 
@@ -253,20 +253,19 @@ class TransferExecutorTest {
     }
 
     @Test
-    void theContractHasThePreferredTermAndTheCurrentSeasonCountsAsItsFirstYear() {
+    void aBoughtPlayerAlwaysSignsForTwoYearsAndTheCurrentSeasonCountsAsTheFirst() {
         League league = MarketSeasons.standardLeague();
         Season season = MarketSeasons.season(league, MID_SEASON_ROUNDS, RICH);
         PlayerId id = MarketSeasons.freeAgentId(league, 1);
         Player young = MarketSeasons.playerOf("Young Free Agent", Role.FORWARD, YOUNG_AGE);
         MarketSeasons.addFreeAgent(season, id, young, LOW_SALARY);
-        int preferredYears = MarketSeasons.termRule().yearsFor(young);
 
         MarketChange change = executor.execute(season, id, USER, TransferReason.USER_PURCHASE, true);
 
         PlayerContract contract = change.economy().contracts().contractOf(id).orElseThrow();
-        assertThat(contract.yearsLeft()).isEqualTo(preferredYears);
-        assertThat(contract.yearsLeft()).isEqualTo(1);
-        assertThat(contract.isExpiring()).isTrue();
+        assertThat(contract.yearsLeft()).isEqualTo(TransferExecutor.PURCHASE_CONTRACT_YEARS);
+        assertThat(contract.yearsLeft()).isEqualTo(2);
+        assertThat(contract.isExpiring()).isFalse();
     }
 
     @Test

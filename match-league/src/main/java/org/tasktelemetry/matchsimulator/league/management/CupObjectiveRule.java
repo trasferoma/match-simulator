@@ -38,6 +38,11 @@ public final class CupObjectiveRule {
     }
 
     public Optional<CupObjective> objectiveOf(League league, Cup cup, String userTeam) {
+        Optional<CupObjective> computed = computedObjectiveOf(league, cup, userTeam);
+        return computed.filter(objective -> !isOnlyTakingPart(objective));
+    }
+
+    public Optional<CupObjective> computedObjectiveOf(League league, Cup cup, String userTeam) {
         Objects.requireNonNull(league, "league must not be null");
         Objects.requireNonNull(cup, "cup must not be null");
         Objects.requireNonNull(userTeam, "user team must not be null");
@@ -67,6 +72,10 @@ public final class CupObjectiveRule {
                 .isPresent();
         int turnAfterTheFinal = cup.turnCount() + 1;
         return userWonTheCup ? OptionalInt.of(turnAfterTheFinal) : OptionalInt.empty();
+    }
+
+    private boolean isOnlyTakingPart(CupObjective objective) {
+        return objective.targetTurn() == FIRST_TURN;
     }
 
     private Squad squadOf(League league, String teamName) {

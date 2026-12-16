@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.InfoBar
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
+import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
@@ -36,6 +38,7 @@ fun SeasonSummaryScreen(state: LeagueScreenState.SeasonSummary, controls: League
         TitleBar(review.title(), review.positionLine())
         InfoBar(review.movementLine())
         CupLine(review.cupLine())
+        LeadersBoard(review.leadersTitle(), review.leadersLines())
         Column(modifier = scrollModifier) {
             review.movementLines().forEach { line -> MovementLine(line, controls) }
             EvolutionSection(state.evolution)
@@ -56,6 +59,29 @@ private fun CupLine(line: String) {
         return
     }
     InfoBar(line)
+}
+
+@Composable
+private fun LeadersBoard(title: String, lines: List<String>) {
+    if (lines.isEmpty()) {
+        return
+    }
+    RetroBoard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MatchTheme.colors.boardText,
+        )
+        lines.forEach { line ->
+            Text(
+                line,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MatchTheme.colors.boardText,
+                modifier = Modifier.padding(vertical = MatchTheme.dimensions.smallSpacing),
+            )
+        }
+    }
 }
 
 @Composable

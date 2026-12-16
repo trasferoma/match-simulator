@@ -5,6 +5,7 @@ import java.util.Objects;
 
 public record MarketView(
         String title,
+        String balanceLine,
         List<String> bandLabels,
         List<String> roleLabels,
         MarketFilterView filter,
@@ -14,6 +15,7 @@ public record MarketView(
 
     public MarketView {
         Objects.requireNonNull(title, "market title must not be null");
+        Objects.requireNonNull(balanceLine, "market balance line must not be null");
         Objects.requireNonNull(bandLabels, "market band labels must not be null");
         Objects.requireNonNull(roleLabels, "market role labels must not be null");
         Objects.requireNonNull(filter, "market filter must not be null");

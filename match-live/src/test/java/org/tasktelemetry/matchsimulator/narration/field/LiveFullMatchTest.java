@@ -44,8 +44,11 @@ class LiveFullMatchTest {
         assertThat(beats.get(0)).isEqualTo(new HighlightBeat.FieldShown(scenes.get(0)));
         assertThat(beats).filteredOn(HighlightBeat.FieldShown.class::isInstance).hasSize(1);
         assertThat(beats).noneMatch(HighlightBeat.FieldHidden.class::isInstance);
-        assertThat(scenesOfTheMoves(beats)).isEqualTo(scenes.subList(1, scenes.size()));
-        assertThat(beats).filteredOn(HighlightBeat.Wait.class::isInstance).hasSize(countGoals(events));
+        SetPiecePreparations preparations = choreographer.preparationsOf(match.home(), match.away(), events, scenes);
+        assertThat(preparations.byEventOrder()).isNotEmpty();
+        assertThat(scenesOfTheMoves(beats)).isEqualTo(scenesWithPreparations(events, scenes, preparations));
+        assertThat(beats).filteredOn(HighlightBeat.Wait.class::isInstance)
+                .hasSize(countGoals(events) + countDecisivePreparations(preparations));
         assertThat(listener.deliveries()).noneMatch(List::isEmpty);
         assertThat(listener.finishedCount).isEqualTo(1);
         assertThat(listener.pausedCount).isZero();
@@ -80,6 +83,22 @@ class LiveFullMatchTest {
                 .map(HighlightBeat.FieldMove.class::cast)
                 .map(HighlightBeat.FieldMove::scene)
                 .toList();
+    }
+
+    private List<PitchScene> scenesWithPreparations(List<MatchEvent> events, List<PitchScene> scenes,
+            SetPiecePreparations preparations) {
+        List<PitchScene> expected = new ArrayList<>();
+        for (int index = 0; index < events.size(); index++) {
+            preparations.of(events.get(index)).ifPresent(preparation -> expected.add(preparation.scene()));
+            expected.add(scenes.get(index + 1));
+        }
+        return expected;
+    }
+
+    private int countDecisivePreparations(SetPiecePreparations preparations) {
+        return (int) preparations.byEventOrder().values().stream()
+                .filter(SetPiecePreparation::decisive)
+                .count();
     }
 
     private int countGoals(List<MatchEvent> events) {

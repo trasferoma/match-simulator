@@ -36,6 +36,7 @@ import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 import org.tasktelemetry.matchsimulator.league.transition.MovementPlanner;
+import org.tasktelemetry.matchsimulator.league.transition.MovementProfile;
 
 class ManagementApprovalUpdaterTest {
 
@@ -840,7 +841,7 @@ class ManagementApprovalUpdaterTest {
 
     private StandingsApprovalRule standingsRuleOf(ManagementProfile profile) {
         SeasonObjectiveRule objectiveRule = new SeasonObjectiveRule(ExpectedPositionRanker.standard(),
-                profile.standingsImpact());
+                profile.standingsImpact(), MovementProfile.defaults());
         StandingsCalculator calculator = new StandingsCalculator();
         return new StandingsApprovalRule(objectiveRule, calculator, profile.standingsImpact());
     }

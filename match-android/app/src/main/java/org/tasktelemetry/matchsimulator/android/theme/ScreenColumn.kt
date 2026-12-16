@@ -1,5 +1,7 @@
 package org.tasktelemetry.matchsimulator.android.theme
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,6 +16,17 @@ fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
     val dimensions = MatchTheme.dimensions
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(dimensions.screenPadding),
+        verticalArrangement = Arrangement.spacedBy(dimensions.spacing),
+        content = content,
+    )
+}
+
+@Composable
+fun ScrollableScreenColumn(content: @Composable ColumnScope.() -> Unit) {
+    val dimensions = MatchTheme.dimensions
+    val scrollState = rememberScrollState()
+    Column(
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(scrollState).padding(dimensions.screenPadding),
         verticalArrangement = Arrangement.spacedBy(dimensions.spacing),
         content = content,
     )

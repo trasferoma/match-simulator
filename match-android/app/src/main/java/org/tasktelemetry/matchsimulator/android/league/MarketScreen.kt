@@ -40,6 +40,7 @@ fun MarketScreen(state: LeagueScreenState.Market, controls: LeagueControls) {
     ScreenColumn {
         val boardModifier = Modifier.weight(1f).fillMaxWidth()
         TitleBar(view.title(), null)
+        InfoBar(view.balanceLine())
         ClosedNotice(view.closedLine())
         FilterTabs(view.bandLabels(), selectedBand) { index -> controls.filterMarket(index, selectedRole) }
         FilterTabs(view.roleLabels(), selectedRole) { index -> controls.filterMarket(selectedBand, index) }
@@ -119,6 +120,6 @@ private fun MarketNameCell(line: MarketLineView, textColor: Color, modifier: Mod
             )
             SaleMark(line.saleMark())
         }
-        Text(line.ageLine(), style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
+        Text(line.detailLine(), style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
     }
 }

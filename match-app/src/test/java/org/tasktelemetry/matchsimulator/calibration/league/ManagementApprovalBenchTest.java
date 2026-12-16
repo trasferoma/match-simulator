@@ -151,7 +151,9 @@ class ManagementApprovalBenchTest {
             String teamName = row.userTeam().name();
             SeasonObjective expectedStandings = SeasonObjectiveRule.standard().objectiveOf(league, teamName);
             Cup cup = Season.started(league).cup();
-            CupObjective expectedCup = CupObjectiveRule.standard().objectiveOf(league, cup, teamName).orElseThrow();
+            CupObjective expectedCup = CupObjectiveRule.standard()
+                    .computedObjectiveOf(league, cup, teamName)
+                    .orElseThrow();
 
             TeamObjectives objectives = row.objectives().objectives();
 
@@ -215,7 +217,7 @@ class ManagementApprovalBenchTest {
             for (TeamObjectives team : group.teams()) {
                 SeasonObjective expectedStandings = SeasonObjectiveRule.standard().objectiveOf(league, team.teamName());
                 CupObjective expectedCup = CupObjectiveRule.standard()
-                        .objectiveOf(league, cup, team.teamName())
+                        .computedObjectiveOf(league, cup, team.teamName())
                         .orElseThrow();
 
                 assertThat(team.standings()).isEqualTo(expectedStandings);

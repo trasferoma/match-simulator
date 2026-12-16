@@ -58,7 +58,7 @@ class MarketProfileTest {
         assertThat(price.userStepPercent()).isEqualTo(10);
         assertThat(price.bargainBelowPercent()).isEqualTo(70);
         assertThat(price.minimumPriceThousands()).isEqualTo(1);
-        assertThat(price.priceBandUpperBoundsThousands()).containsExactly(250, 1000, 3000);
+        assertThat(price.priceBandUpperBoundsThousands()).containsExactly(150, 400, 800);
     }
 
     @Test

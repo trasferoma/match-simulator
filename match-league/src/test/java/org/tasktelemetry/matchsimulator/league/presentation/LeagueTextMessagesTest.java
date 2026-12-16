@@ -250,8 +250,8 @@ class LeagueTextMessagesTest {
         assertThat(italian.text(LeagueText.MARKET_BAND_BETWEEN, "250 mila", "1,0 mln"))
                 .isEqualTo("Da 250 mila a 1,0 mln");
         assertThat(italian.text(LeagueText.MARKET_LISTED_LINE_MANY_ROUNDS, 4)).isEqualTo("In vendita da 4 giornate");
-        assertThat(italian.text(LeagueText.MARKET_CONTRACT_LINE_ONE_YEAR, "420 mila"))
-                .isEqualTo("Contratto: 420 mila l'anno, fino a fine stagione");
+        assertThat(italian.text(LeagueText.MARKET_CONTRACT_LINE_MANY_YEARS, "420 mila", 2))
+                .isEqualTo("Contratto: 420 mila l'anno per 2 anni");
         assertThat(italian.text(LeagueText.MARKET_BUY_BUTTON)).isEqualTo("Compra");
         assertThat(italian.text(LeagueText.SALE_BUTTON)).isEqualTo("Metti in vendita");
         assertThat(italian.text(LeagueText.SALE_WITHDRAW_BUTTON)).isEqualTo("Ritira dal mercato");

@@ -11,6 +11,7 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.event.BallPosition;
@@ -18,11 +19,15 @@ import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
+import org.tasktelemetry.matchsimulator.engine.event.GoalContext;
 import org.tasktelemetry.matchsimulator.engine.event.InjuryOrigin;
 import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
+import org.tasktelemetry.matchsimulator.engine.event.ShotKind;
+import org.tasktelemetry.matchsimulator.engine.event.ShotProfile;
+import org.tasktelemetry.matchsimulator.engine.event.ShotQuality;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
 import org.tasktelemetry.matchsimulator.engine.pitch.ZoneRole;
 import org.tasktelemetry.matchsimulator.engine.state.PlayPhase;
@@ -43,6 +48,9 @@ class FieldChoreographerTest {
     private static final int FIRST_FORWARD = 9;
     private static final int SECOND_FORWARD = 10;
     private static final double TOLERANCE = 1e-9;
+    private static final PitchPoint FREE_KICK_SPOT = new PitchPoint(0.3, 0.8);
+    private static final double SMALL_AREA_LINE = 5.5 / 105.0;
+    private static final double PENALTY_AREA_LINE = 16.5 / 105.0;
     private static final Deployment DEPLOYMENT = new Deployment(4, 4, 2);
     private static final Team HOME = buildTeam("H");
     private static final Team AWAY = buildTeam("A");
@@ -670,6 +678,185 @@ class FieldChoreographerTest {
         assertThat(playersOf(lastScene, MatchSide.HOME)).hasSize(10);
     }
 
+    @ParameterizedTest
+    @EnumSource(MatchSide.class)
+    void aGoalKickIsPreparedWithTheKeeperOnTheBallOnTheSmallAreaLineAndTheOpponentsAdvanced(MatchSide side) {
+        MatchEvent goalKick = playedBy(1, EventType.GOAL_KICK, side, ZoneRole.OWN_BOX, GOALKEEPER);
+
+        SetPiecePreparation preparation = preparationOf(goalKick);
+
+        PitchScene scene = preparation.scene();
+        FieldPlayer keeper = fieldPlayer(side, GOALKEEPER);
+        PitchPoint ball = inFrameOf(side, scene.ball());
+        assertThat(ball.x()).isCloseTo(0.5, within(TOLERANCE));
+        assertThat(ball.y()).isCloseTo(SMALL_AREA_LINE, within(TOLERANCE));
+        assertThat(scene.holder()).contains(keeper);
+        assertThat(positionOf(scene, keeper)).isEqualTo(scene.ball());
+        assertThat(pointsOf(scene, side, FIRST_DEFENDER, LAST_DEFENDER))
+                .allSatisfy(point -> assertThat(inFrameOf(side, point).y()).isCloseTo(PENALTY_AREA_LINE,
+                        within(TOLERANCE)));
+        assertThat(pointsOf(scene, side.opposite(), FIRST_DEFENDER, SECOND_FORWARD))
+                .allSatisfy(point -> assertThat(inFrameOf(side, point).y()).isGreaterThan(PENALTY_AREA_LINE));
+        assertThat(preparation.decisive()).isFalse();
+    }
+
+    @Test
+    void aCornerIsPreparedWithTheTakerOnTheBallAtTheFlagAndTheOthersAroundTheBox() {
+        MatchEvent corner = playedBy(2, EventType.CORNER_KICK, MatchSide.HOME, ZoneRole.OPPONENT_BOX,
+                SECOND_MIDFIELDER);
+
+        SetPiecePreparation preparation = preparationOf(corner);
+
+        PitchScene scene = preparation.scene();
+        FieldPlayer taker = fieldPlayer(MatchSide.HOME, SECOND_MIDFIELDER);
+        assertThat(scene.ball()).isEqualTo(CONFIG.specialPoints().cornerFlag());
+        assertThat(scene.holder()).contains(taker);
+        assertThat(positionOf(scene, taker)).isEqualTo(scene.ball());
+        assertThat(positionOf(scene, fieldPlayer(MatchSide.HOME, FIRST_FORWARD)).y()).isGreaterThan(0.8);
+        assertThat(positionOf(scene, fieldPlayer(MatchSide.AWAY, FIRST_DEFENDER)).y()).isGreaterThan(0.8);
+        assertThat(preparation.decisive()).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0.1, 1, 0.0", "0.9, 1, 1.0", "0.5, 2, 1.0", "0.5, 3, 0.0"})
+    void theCornerFlagIsTheOneNearestToWhereTheBallLeftAndTheyAlternateWhenItLeftFromTheCentre(
+            double lastBallX, int order, double expectedFlagX) {
+        MatchEvent corner = playedBy(order, EventType.CORNER_KICK, MatchSide.HOME, ZoneRole.OPPONENT_BOX,
+                SECOND_MIDFIELDER);
+        List<PitchScene> scenes = scenesOf(corner);
+        PitchScene beforeTheCorner = scenes.get(0);
+        PitchScene ballLeftAt = new PitchScene(beforeTheCorner.players(), new PitchPoint(lastBallX, 0.9),
+                beforeTheCorner.holder());
+
+        SetPiecePreparations preparations = choreographer.preparationsOf(HOME, AWAY, List.of(corner),
+                List.of(ballLeftAt, scenes.get(1)));
+
+        PitchPoint flag = preparations.of(corner).orElseThrow().scene().ball();
+        assertThat(flag).isEqualTo(new PitchPoint(expectedFlagX, 1.0));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EventType.class, names = {"FREE_KICK", "FREE_KICK_CROSS", "OFFSIDE_FREE_KICK"})
+    void aFreeKickWithoutADirectShotIsPreparedWithTheBallStillAndTheTakerBehindItAndNoWall(EventType type) {
+        MatchEvent freeKick = playedBy(1, type, MatchSide.HOME, ZoneRole.ATTACKING_THIRD, SECOND_MIDFIELDER);
+
+        SetPiecePreparation preparation = preparationWithTheBallAt(freeKick, FREE_KICK_SPOT);
+
+        PitchScene scene = preparation.scene();
+        FieldPlayer taker = fieldPlayer(MatchSide.HOME, SECOND_MIDFIELDER);
+        assertThat(scene.ball()).isEqualTo(FREE_KICK_SPOT);
+        assertThat(scene.holder()).contains(taker);
+        assertThat(positionOf(scene, taker).y()).isCloseTo(FREE_KICK_SPOT.y() - CONFIG.setPieceStaging()
+                .takerBehindBall().ahead(), within(TOLERANCE));
+        assertThat(preparation.decisive()).isFalse();
+    }
+
+    @Test
+    void aDirectFreeKickAddsAWallOfFourAtNineMetresOnTheLineBetweenTheBallAndTheGoal() {
+        MatchEvent plainKick = playedBy(1, EventType.FREE_KICK, MatchSide.HOME, ZoneRole.ATTACKING_THIRD,
+                SECOND_MIDFIELDER);
+        MatchEvent directShot = shotFrom(1, EventType.SHOT_OFF_TARGET, ShotProfile.ofShot(0.1,
+                ShotKind.DIRECT_FREE_KICK, ShotQuality.ATTEMPT), MatchSide.HOME, SECOND_MIDFIELDER);
+
+        PitchScene withoutWall = preparationWithTheBallAt(plainKick, FREE_KICK_SPOT).scene();
+        SetPiecePreparation direct = preparationWithTheBallAt(directShot, FREE_KICK_SPOT);
+
+        PitchScene scene = direct.scene();
+        List<PlayerSpot> wall = scene.players().stream()
+                .filter(spot -> !withoutWall.players().contains(spot))
+                .toList();
+        assertThat(wall).hasSize(4).allSatisfy(spot -> assertThat(spot.player().side()).isEqualTo(MatchSide.AWAY));
+        assertThat(wall).extracting(PlayerSpot::player)
+                .doesNotContain(fieldPlayer(MatchSide.AWAY, GOALKEEPER));
+        PitchPoint wallCentre = centreOf(wall);
+        assertThat(distanceInMetres(wallCentre, FREE_KICK_SPOT)).isCloseTo(9.15, within(0.01));
+        assertThat(isOnTheLineToTheGoal(wallCentre, FREE_KICK_SPOT)).isTrue();
+        assertThat(scene.ball()).isEqualTo(FREE_KICK_SPOT);
+        assertThat(scene.holder()).contains(fieldPlayer(MatchSide.HOME, SECOND_MIDFIELDER));
+        assertThat(direct.decisive()).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(MatchSide.class)
+    void aPenaltyPutsTheBallOnTheSpotTheTakerBehindItTheKeeperOnTheLineAndEveryoneElseOutsideTheArc(
+            MatchSide side) {
+        MatchEvent penalty = shotFrom(1, EventType.GOAL, ShotProfile.ofPenalty(0.79, ShotQuality.BIG_CHANCE), side,
+                SECOND_FORWARD);
+
+        SetPiecePreparation preparation = preparationOf(penalty);
+
+        PitchScene scene = preparation.scene();
+        FieldPlayer taker = fieldPlayer(side, SECOND_FORWARD);
+        FieldPlayer keeper = fieldPlayer(side.opposite(), GOALKEEPER);
+        PitchPoint spot = inFrameOf(side, scene.ball());
+        assertThat(spot.x()).isCloseTo(0.5, within(TOLERANCE));
+        assertThat(spot.y()).isCloseTo(1.0 - 11.0 / 105.0, within(TOLERANCE));
+        assertThat(scene.holder()).contains(taker);
+        assertThat(inFrameOf(side, positionOf(scene, taker)).y()).isLessThan(spot.y());
+        PitchPoint keeperSpot = inFrameOf(side.opposite(), positionOf(scene, keeper));
+        assertThat(keeperSpot.y()).isCloseTo(CONFIG.setPieceStaging().penalty().goalkeeperHeight(),
+                within(TOLERANCE));
+        assertThat(scene.players())
+                .filteredOn(other -> !other.player().equals(taker) && !other.player().equals(keeper))
+                .hasSize(20)
+                .allSatisfy(waiting -> assertThat(distanceInMetres(waiting.position(), scene.ball()))
+                        .isGreaterThanOrEqualTo(9.15));
+        assertThat(preparation.decisive()).isTrue();
+    }
+
+    @Test
+    void aShotFromOpenPlayHasNoPreparation() {
+        MatchEvent openPlayShot = shotFrom(1, EventType.GOAL, ShotProfile.ofShot(0.2, ShotKind.FOOT,
+                ShotQuality.HALF_CHANCE), MatchSide.HOME, FIRST_FORWARD);
+        List<PitchScene> scenes = scenesOf(openPlayShot);
+
+        SetPiecePreparations preparations = choreographer.preparationsOf(HOME, AWAY, List.of(openPlayShot), scenes);
+
+        assertThat(preparations.of(openPlayShot)).isEmpty();
+    }
+
+    @Test
+    void anAwayCornerIsPreparedAtTheMirroredFlag() {
+        MatchEvent corner = playedBy(2, EventType.CORNER_KICK, MatchSide.AWAY, ZoneRole.OPPONENT_BOX,
+                SECOND_MIDFIELDER);
+
+        PitchPoint flag = preparationOf(corner).scene().ball();
+
+        PitchPoint homeFlag = CONFIG.specialPoints().cornerFlag();
+        assertThat(flag.x()).isCloseTo(1.0 - homeFlag.x(), within(TOLERANCE));
+        assertThat(flag.y()).isCloseTo(1.0 - homeFlag.y(), within(TOLERANCE));
+    }
+
+    @Test
+    void onlySetPiecesHaveAPreparationAndTheSameEventsGiveTheSamePreparations() {
+        MatchEvent pass = pass(1, MatchSide.HOME, ZoneRole.MIDFIELD, FIRST_MIDFIELDER, FIRST_FORWARD);
+        MatchEvent goalKick = playedBy(2, EventType.GOAL_KICK, MatchSide.AWAY, ZoneRole.OWN_BOX, GOALKEEPER);
+        MatchEvent corner = playedBy(3, EventType.CORNER_KICK, MatchSide.HOME, ZoneRole.OPPONENT_BOX,
+                SECOND_MIDFIELDER);
+        List<MatchEvent> events = List.of(pass, goalKick, corner);
+        List<PitchScene> scenes = choreographer.scenesOf(HOME, AWAY, events);
+
+        SetPiecePreparations preparations = choreographer.preparationsOf(HOME, AWAY, events, scenes);
+        SetPiecePreparations again = new FieldChoreographer(ChoreographyConfig.defaults())
+                .preparationsOf(HOME, AWAY, events, scenes);
+
+        assertThat(preparations.of(pass)).isEmpty();
+        assertThat(preparations.of(goalKick)).isPresent();
+        assertThat(preparations.of(corner)).isPresent();
+        assertThat(again).isEqualTo(preparations);
+    }
+
+    @Test
+    void preparationsOfScenesThatDoNotMatchTheEventsAreRefused() {
+        MatchEvent corner = playedBy(1, EventType.CORNER_KICK, MatchSide.HOME, ZoneRole.OPPONENT_BOX,
+                SECOND_MIDFIELDER);
+        List<PitchScene> oneSceneTooMany = choreographer.scenesOf(HOME, AWAY, List.of(corner, corner));
+
+        assertThatThrownBy(() -> choreographer.preparationsOf(HOME, AWAY, List.of(corner), oneSceneTooMany))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("one before the first event");
+    }
+
     @Test
     void theArgumentsMustNotBeNull() {
         assertThatThrownBy(() -> new FieldChoreographer(null)).isInstanceOf(NullPointerException.class);
@@ -704,6 +891,49 @@ class FieldChoreographerTest {
         events.add(shot(16, EventType.SHOT_OFF_TARGET, MatchSide.AWAY, FIRST_DEFENDER, MatchSide.AWAY,
                 SECOND_FORWARD));
         return events;
+    }
+
+    private SetPiecePreparation preparationWithTheBallAt(MatchEvent event, PitchPoint ball) {
+        List<PitchScene> scenes = scenesOf(event);
+        PitchScene before = scenes.get(0);
+        PitchScene ballLeftAt = new PitchScene(before.players(), ball, before.holder());
+        SetPiecePreparations preparations = choreographer.preparationsOf(HOME, AWAY, List.of(event),
+                List.of(ballLeftAt, scenes.get(1)));
+        return preparations.of(event).orElseThrow();
+    }
+
+    private static PitchPoint centreOf(List<PlayerSpot> spots) {
+        double x = spots.stream().mapToDouble(spot -> spot.position().x()).average().orElseThrow();
+        double y = spots.stream().mapToDouble(spot -> spot.position().y()).average().orElseThrow();
+        return new PitchPoint(x, y);
+    }
+
+    private static boolean isOnTheLineToTheGoal(PitchPoint point, PitchPoint ball) {
+        double towardsPointX = (point.x() - ball.x()) * 68.0;
+        double towardsPointY = (point.y() - ball.y()) * 105.0;
+        double towardsGoalX = (0.5 - ball.x()) * 68.0;
+        double towardsGoalY = (1.0 - ball.y()) * 105.0;
+        double crossProduct = towardsPointX * towardsGoalY - towardsPointY * towardsGoalX;
+        return Math.abs(crossProduct) < 1e-6;
+    }
+
+    private static MatchEvent shotFrom(int order, EventType type, ShotProfile profile, MatchSide side,
+            int shooterIndex) {
+        Participants participants = Participants.of(player(side, shooterIndex), side);
+        EventDetail detail = type == EventType.GOAL
+                ? EventDetail.goal(profile, GoalContext.TAKES_THE_LEAD)
+                : EventDetail.shot(profile);
+        return event(order, type, side, ZoneRole.ATTACKING_THIRD, participants, detail);
+    }
+
+    private SetPiecePreparation preparationOf(MatchEvent event) {
+        List<PitchScene> scenes = scenesOf(event);
+        SetPiecePreparations preparations = choreographer.preparationsOf(HOME, AWAY, List.of(event), scenes);
+        return preparations.of(event).orElseThrow();
+    }
+
+    private static PitchPoint inFrameOf(MatchSide side, PitchPoint point) {
+        return side == MatchSide.HOME ? point : new PitchPoint(1.0 - point.x(), 1.0 - point.y());
     }
 
     private List<PitchScene> scenesOf(MatchEvent... events) {

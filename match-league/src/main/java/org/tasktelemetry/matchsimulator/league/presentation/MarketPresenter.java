@@ -22,6 +22,7 @@ import org.tasktelemetry.matchsimulator.league.market.PriceProfile;
 import org.tasktelemetry.matchsimulator.league.market.SaleListing;
 import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
 import org.tasktelemetry.matchsimulator.league.market.TransferPriceRule;
+import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -81,9 +82,17 @@ public final class MarketPresenter {
                 .map(this::describeLine)
                 .toList();
         String title = messages.text(LeagueText.MARKET_TITLE);
+        String balanceLine = describeBalance(season);
         String emptyLine = describeEmpty(lines);
         String closedLine = describeClosed(season);
-        return new MarketView(title, bandLabels, roleLabels, filter, lines, emptyLine, closedLine);
+        return new MarketView(title, balanceLine, bandLabels, roleLabels, filter, lines, emptyLine, closedLine);
+    }
+
+    private String describeBalance(Season season) {
+        String userTeam = season.league().userTeamName();
+        int balanceThousands = season.economy().account(userTeam).balanceThousands();
+        String balance = moneyFormatter.formatPlayerAmount(balanceThousands);
+        return messages.text(LeagueText.MARKET_BALANCE_LINE, balance);
     }
 
     private void requireOpenMarket(Season season) {
@@ -117,7 +126,8 @@ public final class MarketPresenter {
         int price = priceRule.freeAgentPriceOf(player);
         int value = valuer.valueOf(player);
         PlayerId id = freeAgent.id();
-        return new MarketOffer(id, player, value, price, NO_TEXT);
+        String seriesLabel = messages.text(LeagueText.MARKET_FREE_AGENT_SERIES);
+        return new MarketOffer(id, player, value, price, NO_TEXT, seriesLabel);
     }
 
     private MarketOffer describeListed(Season season, SaleListing listing) {
@@ -129,7 +139,17 @@ public final class MarketPresenter {
         int price = priceRule.priceOf(player, percent);
         int value = valuer.valueOf(player);
         String saleMark = saleMarkOf(season, listing);
-        return new MarketOffer(id, player, value, price, saleMark);
+        String seriesLabel = seriesLabelOf(season, listing.sellerTeam());
+        return new MarketOffer(id, player, value, price, saleMark, seriesLabel);
+    }
+
+    private String seriesLabelOf(Season season, String teamName) {
+        LeagueGroup group = season.league().groups().stream()
+                .filter(candidate -> candidate.teamNames().contains(teamName))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("no group of the league has the team " + teamName));
+        String division = group.division();
+        return messages.text(LeagueText.DIVISION_TITLE, division);
     }
 
     private String saleMarkOf(Season season, SaleListing listing) {
@@ -168,7 +188,8 @@ public final class MarketPresenter {
         int playerId = offer.id().value();
         String name = player.name();
         String saleMark = offer.saleMark();
-        return new MarketLineView(playerId, name, roleLabel, ageLine, stars, StarRater.MAX_STARS, saleMark);
+        String detailLine = messages.text(LeagueText.MARKET_DETAIL_LINE, ageLine, offer.seriesLabel());
+        return new MarketLineView(playerId, name, roleLabel, detailLine, stars, StarRater.MAX_STARS, saleMark);
     }
 
     private List<String> describeBands() {
@@ -221,6 +242,7 @@ public final class MarketPresenter {
         return NO_TEXT;
     }
 
-    private record MarketOffer(PlayerId id, Player player, int value, int priceThousands, String saleMark) {
+    private record MarketOffer(PlayerId id, Player player, int value, int priceThousands, String saleMark,
+            String seriesLabel) {
     }
 }

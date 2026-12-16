@@ -12,9 +12,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.economy.DemandProfile;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
-import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
-import org.tasktelemetry.matchsimulator.league.economy.TermProfile;
 import org.tasktelemetry.matchsimulator.league.economy.ValueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.market.ListingOutcome;
@@ -35,7 +33,6 @@ import org.tasktelemetry.matchsimulator.message.UserMessages;
 public final class TransferPresenter {
 
     private static final String NO_TEXT = "";
-    private static final int ONE_YEAR = 1;
     private static final int ONE_ROUND = 1;
 
     private final UserMessages messages;
@@ -66,14 +63,12 @@ public final class TransferPresenter {
         StarScale scale = StarScaleDeriver.standard().derive(leagueProfile);
         PriceProfile priceProfile = marketProfile.price();
         ValueProfile valueProfile = economyProfile.value();
-        TermProfile termProfile = economyProfile.term();
         DemandProfile demandProfile = economyProfile.demand();
         RosterLimitsProfile rosterProfile = marketProfile.roster();
         PlayerValuer valuer = PlayerValuer.of(valueProfile, scale);
-        PreferredTermRule termRule = PreferredTermRule.of(termProfile, valuer);
         RenewalDemandCalculator demandCalculator = RenewalDemandCalculator.of(demandProfile, valuer);
         TransferPriceRule priceRule = TransferPriceRule.of(priceProfile, valuer);
-        TransferExecutor executor = TransferExecutor.of(economyProfile, termRule, demandCalculator, priceRule);
+        TransferExecutor executor = TransferExecutor.of(economyProfile, demandCalculator, priceRule);
         RosterLimitRule rosterRule = RosterLimitRule.of(rosterProfile);
         TransferDesk desk = TransferDesk.of(executor, rosterRule, priceProfile);
         return new TransferPresenter(leagueMessages, roleWording, desk, priceRule, priceProfile);
@@ -235,9 +230,6 @@ public final class TransferPresenter {
         int salaryThousands = quote.salaryThousands();
         String salary = moneyFormatter.formatPlayerAmount(salaryThousands);
         int years = quote.years();
-        if (years == ONE_YEAR) {
-            return messages.text(LeagueText.MARKET_CONTRACT_LINE_ONE_YEAR, salary);
-        }
         return messages.text(LeagueText.MARKET_CONTRACT_LINE_MANY_YEARS, salary, years);
     }
 

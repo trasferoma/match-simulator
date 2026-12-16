@@ -18,7 +18,8 @@ public record ChoreographyConfig(
         double forwardsDistanceFromLastLine,
         Offset opponentBesideBall,
         Offset ballBesideShooter,
-        SpecialPoints specialPoints) {
+        SpecialPoints specialPoints,
+        SetPieceStaging setPieceStaging) {
 
     private static final double MAX_SIDE_MARGIN = 0.5;
 
@@ -31,6 +32,7 @@ public record ChoreographyConfig(
         requireNotNull("opponentBesideBall", opponentBesideBall);
         requireNotNull("ballBesideShooter", ballBesideShooter);
         requireNotNull("specialPoints", specialPoints);
+        requireNotNull("setPieceStaging", setPieceStaging);
         requireWidth("kickOffWidth", kickOffWidth);
         requireWithin("lateralShift", lateralShift, 0.0, 1.0);
         requireWithin("sideMargin", sideMargin, 0.0, MAX_SIDE_MARGIN);
@@ -58,9 +60,10 @@ public record ChoreographyConfig(
         Offset opponentBesideBall = defaultOpponentBesideBall();
         Offset ballBesideShooter = defaultBallBesideShooter();
         SpecialPoints specialPoints = defaultSpecialPoints();
+        SetPieceStaging setPieceStaging = SetPieceStaging.defaults();
         return new ChoreographyConfig(withBall, withoutBall, kickOffHeights, kickOffWidth, goalkeeperSlide,
                 defenceSlide, lateralShift, sideMargin, minLineHeight, maxLineHeight, forwardsDistanceFromLastLine,
-                opponentBesideBall, ballBesideShooter, specialPoints);
+                opponentBesideBall, ballBesideShooter, specialPoints, setPieceStaging);
     }
 
     private static Posture defaultPostureWithBall() {
@@ -125,11 +128,11 @@ public record ChoreographyConfig(
         return new SpecialPoints(goalMouth, wideOfGoal, cornerFlag, boxCentre, savedBall);
     }
 
-    private static void requireNotNull(String parameter, Object value) {
+    static void requireNotNull(String parameter, Object value) {
         Objects.requireNonNull(value, "choreography parameter " + parameter + " must not be null");
     }
 
-    private static void requireWithin(String parameter, double value, double lowest, double highest) {
+    static void requireWithin(String parameter, double value, double lowest, double highest) {
         boolean isWithin = value >= lowest && value <= highest;
         if (!isWithin) {
             throw new IllegalArgumentException("choreography parameter " + parameter + " must be finite and within ["
@@ -137,7 +140,7 @@ public record ChoreographyConfig(
         }
     }
 
-    private static void requireWidth(String parameter, double width) {
+    static void requireWidth(String parameter, double width) {
         boolean isAboveZeroUpToTheFullPitch = width > 0.0 && width <= 1.0;
         if (!isAboveZeroUpToTheFullPitch) {
             throw new IllegalArgumentException("choreography parameter " + parameter

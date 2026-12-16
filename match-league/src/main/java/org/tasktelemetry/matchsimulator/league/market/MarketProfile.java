@@ -38,7 +38,7 @@ public record MarketProfile(
         int userStepPercent = 10;
         int bargainBelowPercent = 70;
         int minimumPriceThousands = 1;
-        List<Integer> priceBandUpperBoundsThousands = List.of(250, 1000, 3000);
+        List<Integer> priceBandUpperBoundsThousands = List.of(150, 400, 800);
         return new PriceProfile(priceMultiplier, freeAgentPercent, userMinimumPercent, userMaximumPercent,
                 userStepPercent, bargainBelowPercent, minimumPriceThousands, priceBandUpperBoundsThousands);
     }

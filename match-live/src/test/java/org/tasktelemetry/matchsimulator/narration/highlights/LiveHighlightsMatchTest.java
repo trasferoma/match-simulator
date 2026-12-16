@@ -14,6 +14,7 @@ import org.tasktelemetry.matchsimulator.narration.ReferenceChronicle;
 import org.tasktelemetry.matchsimulator.narration.field.ChoreographyConfig;
 import org.tasktelemetry.matchsimulator.narration.field.FieldChoreographer;
 import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparations;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
 import org.tasktelemetry.matchsimulator.summary.MatchSummaryCalculator;
 
@@ -61,8 +62,9 @@ class LiveHighlightsMatchTest {
         HighlightsSelector selector = HighlightsSelector.withReplays(config, new NarratedEventFilter());
         FieldChoreographer choreographer = new FieldChoreographer(ChoreographyConfig.defaults());
         List<PitchScene> scenes = choreographer.scenesOf(match.home(), match.away(), events);
-        List<NarratedSegment> expected = HighlightsNarrator.italian()
-                .narrate(selector.select(events), events, match.names(), match.openingSetups(), scenes);
+        SetPiecePreparations preparations = choreographer.preparationsOf(match.home(), match.away(), events, scenes);
+        List<NarratedSegment> expected = HighlightsNarrator.italian().narrate(selector.select(events), events,
+                match.names(), match.openingSetups(), scenes, HighlightsNarrator.NO_USER_INJURY, preparations);
         assertThat(expected).anyMatch(NarratedSegment.ReplayStop.class::isInstance);
         assertThat(listener.segments).isEqualTo(expected);
         assertThat(listener.finishedCount).isEqualTo(1);

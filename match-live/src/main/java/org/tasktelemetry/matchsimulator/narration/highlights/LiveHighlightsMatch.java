@@ -20,6 +20,8 @@ import org.tasktelemetry.matchsimulator.narration.UserInjuryMarker;
 import org.tasktelemetry.matchsimulator.narration.field.ChoreographyConfig;
 import org.tasktelemetry.matchsimulator.narration.field.FieldChoreographer;
 import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparations;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparer;
 import org.tasktelemetry.matchsimulator.summary.MatchSummary;
 import org.tasktelemetry.matchsimulator.summary.MatchSummaryCalculator;
 
@@ -86,7 +88,9 @@ public final class LiveHighlightsMatch {
         TeamNames teamNames = match.names();
         MatchSetups openingSetups = match.openingSetups();
         Function<List<MatchEvent>, List<PitchScene>> scenesOf = events -> findScenesOf(match, events);
-        return new LiveHighlights(selector, narrator, teamNames, openingSetups, listener, scenesOf, injuryMarker);
+        SetPiecePreparer preparer = (events, scenes) -> findPreparationsOf(match, events, scenes);
+        return new LiveHighlights(selector, narrator, teamNames, openingSetups, listener, scenesOf, injuryMarker,
+                preparer);
     }
 
     private UserInjuryMarker injuryMarkerFor(Optional<MatchSide> userSide) {
@@ -112,5 +116,12 @@ public final class LiveHighlightsMatch {
         Team home = match.home();
         Team away = match.away();
         return choreographer.scenesOf(home, away, events);
+    }
+
+    private SetPiecePreparations findPreparationsOf(PreparedMatch match, List<MatchEvent> events,
+            List<PitchScene> scenes) {
+        Team home = match.home();
+        Team away = match.away();
+        return choreographer.preparationsOf(home, away, events, scenes);
     }
 }

@@ -24,6 +24,7 @@ import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
+import org.tasktelemetry.matchsimulator.league.transition.MovementProfile;
 
 class StandingsApprovalRuleTest {
 
@@ -168,7 +169,7 @@ class StandingsApprovalRuleTest {
 
     private StandingsApprovalRule ruleWith(StandingsImpactProfile standingsProfile) {
         SeasonObjectiveRule objectiveRule = new SeasonObjectiveRule(ExpectedPositionRanker.standard(),
-                standingsProfile);
+                standingsProfile, MovementProfile.defaults());
         return new StandingsApprovalRule(objectiveRule, new StandingsCalculator(), standingsProfile);
     }
 

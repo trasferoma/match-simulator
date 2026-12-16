@@ -23,7 +23,6 @@ import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
-import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.economy.ValueProfile;
 import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
@@ -125,9 +124,8 @@ final class ComputerSeasons {
 
     static TransferExecutor executor(MarketProfile market) {
         EconomyProfile economy = economy();
-        PreferredTermRule termRule = PreferredTermRule.of(economy.term(), valuer());
         RenewalDemandCalculator demandCalculator = RenewalDemandCalculator.of(economy.demand(), valuer());
-        return TransferExecutor.of(economy, termRule, demandCalculator, priceRule(market));
+        return TransferExecutor.of(economy, demandCalculator, priceRule(market));
     }
 
     static Player player(String name, Role role, int age, int level) {

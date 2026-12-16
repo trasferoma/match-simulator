@@ -15,10 +15,24 @@ class SeasonObjectiveTest {
     }
 
     @Test
-    void aTargetBeforeTheExpectedPositionIsRejected() {
+    void aTargetMoreThanOnePlaceBeforeTheExpectedPositionIsRejected() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new SeasonObjective(5, 4, 20))
-                .withMessageContaining("target position must not be before the expected position 5");
+                .isThrownBy(() -> new SeasonObjective(5, 3, 20))
+                .withMessageContaining("more than one place before the expected position 5");
+    }
+
+    @Test
+    void aTargetOnePlaceBeforeTheExpectedPositionIsAccepted() {
+        SeasonObjective objective = new SeasonObjective(5, 4, 20);
+
+        assertThat(objective.targetPosition()).isEqualTo(4);
+    }
+
+    @Test
+    void aTargetBelowOneIsRejected() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new SeasonObjective(1, 0, 20))
+                .withMessageContaining("target position must be at least 1");
     }
 
     @Test

@@ -6,7 +6,7 @@ public record MarketLineView(
         int playerId,
         String name,
         String roleLabel,
-        String ageLine,
+        String detailLine,
         int stars,
         int maxStars,
         String saleMark) {
@@ -14,7 +14,7 @@ public record MarketLineView(
     public MarketLineView {
         Objects.requireNonNull(name, "market line name must not be null");
         Objects.requireNonNull(roleLabel, "market line role label must not be null");
-        Objects.requireNonNull(ageLine, "market line age line must not be null");
+        Objects.requireNonNull(detailLine, "market line detail line must not be null");
         Objects.requireNonNull(saleMark, "market line sale mark must not be null");
         requirePositivePlayerId(playerId);
         requireStarsWithinMaxStars(name, stars, maxStars);

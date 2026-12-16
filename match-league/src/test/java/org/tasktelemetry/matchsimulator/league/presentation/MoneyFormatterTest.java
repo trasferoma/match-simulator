@@ -37,6 +37,19 @@ class MoneyFormatterTest {
     }
 
     @Test
+    void aPlayerAmountIsWrittenInThousandsWithTheItalianGroupingSeparator() {
+        assertThat(formatter.formatPlayerAmount(150)).isEqualTo("150K");
+        assertThat(formatter.formatPlayerAmount(0)).isEqualTo("0K");
+        assertThat(formatter.formatPlayerAmount(2_500)).isEqualTo("2.500K");
+        assertThat(formatter.formatPlayerAmount(12_400)).isEqualTo("12.400K");
+    }
+
+    @Test
+    void aNegativePlayerAmountGetsTheMinusInFront() {
+        assertThat(formatter.formatPlayerAmount(-2_500)).isEqualTo("-2.500K");
+    }
+
+    @Test
     void missingMessagesAreRefused() {
         assertThatNullPointerException()
                 .isThrownBy(() -> new MoneyFormatter(null))

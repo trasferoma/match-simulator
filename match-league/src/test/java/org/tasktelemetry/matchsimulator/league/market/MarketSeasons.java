@@ -21,7 +21,6 @@ import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
-import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.economy.ValueProfile;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
@@ -69,10 +68,6 @@ final class MarketSeasons {
         return PlayerValuer.of(profile, SCALE);
     }
 
-    static PreferredTermRule termRule() {
-        return PreferredTermRule.of(ECONOMY.term(), valuer());
-    }
-
     static RenewalDemandCalculator demandCalculator() {
         return RenewalDemandCalculator.of(ECONOMY.demand(), valuer());
     }
@@ -86,7 +81,7 @@ final class MarketSeasons {
     }
 
     static TransferExecutor executor() {
-        return TransferExecutor.of(ECONOMY, termRule(), demandCalculator(), priceRule());
+        return TransferExecutor.of(ECONOMY, demandCalculator(), priceRule());
     }
 
     static TransferDesk desk() {

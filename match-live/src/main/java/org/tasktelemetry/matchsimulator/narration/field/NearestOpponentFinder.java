@@ -28,6 +28,17 @@ final class NearestOpponentFinder {
                 .findFirst();
     }
 
+    List<FieldPlayer> closestOutfieldPlayersToBall(Placement placement, MatchSide side, FieldLineups lineups,
+            int count) {
+        Comparator<FieldPlayer> byDistance = Comparator.comparingDouble(player -> distanceToBall(placement, player));
+        return placement.positions().keySet().stream()
+                .filter(player -> player.side() == side)
+                .filter(player -> isOutfieldPlayer(lineups, player))
+                .sorted(byDistance)
+                .limit(count)
+                .toList();
+    }
+
     private static boolean isOutfieldPlayer(FieldLineups lineups, FieldPlayer player) {
         Optional<Role> sector = lineups.sectorOf(player);
         return sector.isPresent() && sector.get() != Role.GOALKEEPER;

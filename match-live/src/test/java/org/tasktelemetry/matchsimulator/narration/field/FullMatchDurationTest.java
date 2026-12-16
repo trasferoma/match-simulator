@@ -18,13 +18,13 @@ import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfigRea
 class FullMatchDurationTest {
 
     private static final Duration MINIMUM_DURATION = Duration.ofSeconds(150);
-    private static final Duration MAXIMUM_DURATION = Duration.ofSeconds(210);
+    private static final Duration MAXIMUM_DURATION = Duration.ofSeconds(225);
 
     private final HighlightsConfig config = new HighlightsConfigReader().readDefault();
 
     @ParameterizedTest
     @ValueSource(longs = {1, 2, 3, 4, 5, 42})
-    void theWholeMatchAnimatesForAboutThreeMinutes(long seed) {
+    void theWholeMatchAnimatesWithinTheAcceptedDuration(long seed) {
         Path homeFile = ReferenceChronicle.homeTeamFile();
         Path awayFile = ReferenceChronicle.awayTeamFile();
         PreparedMatch match = ReferenceChronicle.prepare(homeFile, awayFile);

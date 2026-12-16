@@ -15,7 +15,6 @@ import org.tasktelemetry.matchsimulator.league.economy.ContractBook;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
-import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.market.MarketProfile;
@@ -78,10 +77,9 @@ public final class MarketSeasonMeasurer {
 
     private static TransferExecutor standardExecutor(EconomyProfile profile, MarketProfile marketProfile,
             PlayerValuer valuer) {
-        PreferredTermRule termRule = PreferredTermRule.of(profile.term(), valuer);
         RenewalDemandCalculator demandCalculator = RenewalDemandCalculator.of(profile.demand(), valuer);
         TransferPriceRule priceRule = TransferPriceRule.of(marketProfile.price(), valuer);
-        return TransferExecutor.of(profile, termRule, demandCalculator, priceRule);
+        return TransferExecutor.of(profile, demandCalculator, priceRule);
     }
 
     public SeasonObserver startObserving(Season season) {

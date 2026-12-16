@@ -1,6 +1,5 @@
 package org.tasktelemetry.matchsimulator.android.league
 
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -11,7 +10,7 @@ import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.InfoBar
 import org.tasktelemetry.matchsimulator.android.theme.RetroDialog
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
-import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
+import org.tasktelemetry.matchsimulator.android.theme.ScrollableScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TileRow
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
 import org.tasktelemetry.matchsimulator.android.theme.tileCell
@@ -39,8 +38,7 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
     if (state.exitWithoutSaveRequested) {
         ExitWithoutSaveDialog(failureCause, controls)
     }
-    ScreenColumn {
-        val filler = Modifier.weight(1f)
+    ScrollableScreenColumn {
         TitleBar(view.teamName(), view.roundHeading())
         if (seasonOver) {
             RetroTile(seasonEndLabel, controls::openSeasonSummary, fullWidth)
@@ -72,7 +70,6 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
             RetroTile(cupLabel, controls::openCup, fullWidth)
         }
         RetroTile(exitLabel, controls::back, fullWidth)
-        Spacer(filler)
         InfoBar(view.objectiveLine())
         InfoBar(view.nextMatchLine())
         if (saveFailure != null) {

@@ -1,5 +1,6 @@
 package org.tasktelemetry.matchsimulator.league.presentation;
 
+import java.util.Locale;
 import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -11,6 +12,7 @@ public final class MoneyFormatter {
     private static final int HALF_TENTH_OF_MILLION = 50;
     private static final int TENTHS_PER_MILLION = 10;
     private static final String DECIMAL_SEPARATOR = ",";
+    private static final String GROUPED_INTEGER = "%,d";
 
     private final UserMessages messages;
 
@@ -21,6 +23,16 @@ public final class MoneyFormatter {
     public String format(int thousands) {
         int magnitude = Math.abs(thousands);
         String magnitudeText = formatMagnitude(magnitude);
+        if (thousands < 0) {
+            return messages.text(LeagueText.MONEY_MINUS, magnitudeText);
+        }
+        return magnitudeText;
+    }
+
+    public String formatPlayerAmount(int thousands) {
+        int magnitude = Math.abs(thousands);
+        String groupedMagnitude = String.format(Locale.ITALY, GROUPED_INTEGER, magnitude);
+        String magnitudeText = messages.text(LeagueText.MONEY_K, groupedMagnitude);
         if (thousands < 0) {
             return messages.text(LeagueText.MONEY_MINUS, magnitudeText);
         }

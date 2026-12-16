@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.tasktelemetry.matchsimulator.android.R
@@ -39,6 +40,8 @@ import org.tasktelemetry.matchsimulator.league.presentation.SquadGroupView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
 
 internal val LETTER_CELL_WIDTH = 28.dp
+internal val MARK_SLOT_WIDTH = 20.dp
+internal val MARKS_CELL_WIDTH = MARK_SLOT_WIDTH * 3
 private const val OUT_OF_POSITION_MARK = "!"
 
 @Composable
@@ -156,6 +159,7 @@ private fun LineupPlayerRow(
     val roleModifier = Modifier.width(MatchTheme.dimensions.squadRoleWidth)
     Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
         PlayerNameCell(player, textColor, Modifier.weight(1f))
+        PlayerMarksCell(player)
         Text(
             player.roleLabel(),
             style = MaterialTheme.typography.bodyMedium,
@@ -197,10 +201,6 @@ internal fun SquadGroupTitle(title: String) {
 
 @Composable
 internal fun PlayerNameCell(player: SquadPlayerView, textColor: Color, modifier: Modifier) {
-    val outOfPositionDescription = stringResource(R.string.dugout_out_of_position)
-    val outOfPositionModifier = Modifier.semantics { contentDescription = outOfPositionDescription }
-    val contractDescription = stringResource(R.string.league_contract_expiring_description)
-    val contractModifier = Modifier.semantics { contentDescription = contractDescription }
     val letterModifier = Modifier.width(LETTER_CELL_WIDTH)
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -220,25 +220,45 @@ internal fun PlayerNameCell(player: SquadPlayerView, textColor: Color, modifier:
                 overflow = TextOverflow.Ellipsis,
                 modifier = nameModifier,
             )
-            if (player.outOfPosition()) {
-                Text(
-                    " $OUT_OF_POSITION_MARK",
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = outOfPositionModifier,
-                )
-            }
-            if (player.contractMark().isNotBlank()) {
-                Text(
-                    " ${player.contractMark()}",
-                    fontWeight = FontWeight.Bold,
-                    color = MatchTheme.colors.mutedText,
-                    modifier = contractModifier,
-                )
-            }
         }
         StatusLine(player.statusLabel())
     }
+}
+
+@Composable
+internal fun PlayerMarksCell(player: SquadPlayerView) {
+    val outOfPositionMark = if (player.outOfPosition()) OUT_OF_POSITION_MARK else ""
+    val outOfPositionDescription = stringResource(R.string.dugout_out_of_position)
+    val contractDescription = stringResource(R.string.league_contract_expiring_description)
+    val primary = MaterialTheme.colorScheme.primary
+    val error = MaterialTheme.colorScheme.error
+    val muted = MatchTheme.colors.mutedText
+    Row(modifier = Modifier.width(MARKS_CELL_WIDTH)) {
+        MarkSlot(outOfPositionMark, error, outOfPositionDescription)
+        MarkSlot(player.contractMark(), muted, contractDescription)
+        MarkSlot(player.saleMark(), primary, null)
+    }
+}
+
+@Composable
+private fun MarkSlot(mark: String, color: Color, description: String?) {
+    val describedModifier = describedModifierOf(mark, description)
+    val slotModifier = describedModifier.width(MARK_SLOT_WIDTH)
+    Text(
+        mark,
+        fontWeight = FontWeight.Bold,
+        color = color,
+        maxLines = 1,
+        textAlign = TextAlign.Center,
+        modifier = slotModifier,
+    )
+}
+
+private fun describedModifierOf(mark: String, description: String?): Modifier {
+    if (mark.isBlank() || description == null) {
+        return Modifier
+    }
+    return Modifier.semantics { contentDescription = description }
 }
 
 @Composable

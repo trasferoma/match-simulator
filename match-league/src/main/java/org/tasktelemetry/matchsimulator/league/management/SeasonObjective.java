@@ -4,7 +4,8 @@ public record SeasonObjective(int expectedPosition, int targetPosition, int grou
 
     public SeasonObjective {
         requireExpectedPositionAtLeastOne(expectedPosition);
-        requireTargetNotBeforeExpected(targetPosition, expectedPosition);
+        requireTargetAtMostOneBeforeExpected(targetPosition, expectedPosition);
+        requireTargetAtLeastOne(targetPosition);
         requireGroupAtLeastTarget(groupSize, targetPosition);
     }
 
@@ -19,10 +20,16 @@ public record SeasonObjective(int expectedPosition, int targetPosition, int grou
         }
     }
 
-    private static void requireTargetNotBeforeExpected(int targetPosition, int expectedPosition) {
-        if (targetPosition < expectedPosition) {
-            throw new IllegalArgumentException("target position must not be before the expected position "
-                    + expectedPosition + ", found " + targetPosition);
+    private static void requireTargetAtMostOneBeforeExpected(int targetPosition, int expectedPosition) {
+        if (targetPosition < expectedPosition - 1) {
+            throw new IllegalArgumentException("target position must not be more than one place before the "
+                    + "expected position " + expectedPosition + ", found " + targetPosition);
+        }
+    }
+
+    private static void requireTargetAtLeastOne(int targetPosition) {
+        if (targetPosition < 1) {
+            throw new IllegalArgumentException("target position must be at least 1, found " + targetPosition);
         }
     }
 

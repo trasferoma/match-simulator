@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.narration.field.FieldPace;
+import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparation;
 
 public final class HighlightsPace {
 
@@ -160,7 +162,8 @@ public final class HighlightsPace {
 
     private List<HighlightBeat> beatsOfStep(NarratedSegment.ReplayStep step, Duration pauseAfterEvent,
             LineSequence sequence) {
-        List<HighlightBeat> beats = new ArrayList<>();
+        List<HighlightBeat> preparationBeats = beatsOfPreparation(step);
+        List<HighlightBeat> beats = new ArrayList<>(preparationBeats);
         List<NarratedLine> lines = step.lines();
         if (step.isNarrated()) {
             TimedLine eventLine = sequence.next();
@@ -181,6 +184,22 @@ public final class HighlightsPace {
         List<HighlightBeat> afterTheMove = beatsAfterTheMove(lines, pauseAfterEvent, sequence);
         beats.addAll(afterTheMove);
         return beats;
+    }
+
+    private List<HighlightBeat> beatsOfPreparation(NarratedSegment.ReplayStep step) {
+        if (!step.hasPreparation()) {
+            return List.of();
+        }
+        SetPiecePreparation preparation = step.preparation();
+        PitchScene preparedScene = preparation.scene();
+        Duration moveDuration = fieldPace.replayEventMove();
+        HighlightBeat moveToPosition = new HighlightBeat.FieldMove(preparedScene, moveDuration);
+        if (!preparation.decisive()) {
+            return List.of(moveToPosition);
+        }
+        Duration hold = config.setPiecePause();
+        HighlightBeat holdThePosition = new HighlightBeat.Wait(hold);
+        return List.of(moveToPosition, holdThePosition);
     }
 
     private List<HighlightBeat> beatsAfterTheMove(List<NarratedLine> stepLines, Duration pauseAfterEvent,

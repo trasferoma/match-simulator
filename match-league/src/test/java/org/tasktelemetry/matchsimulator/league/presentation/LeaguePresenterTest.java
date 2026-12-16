@@ -399,7 +399,7 @@ class LeaguePresenterTest {
 
         LeagueHomeView view = presenter.home(finished);
 
-        assertThat(view.objectiveLine()).isEqualTo("Obiettivo: entro il 4° posto · Coppa: Semifinali");
+        assertThat(view.objectiveLine()).isEqualTo("Obiettivo: entro il 2° posto · Coppa: Semifinali");
     }
 
     @Test

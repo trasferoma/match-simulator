@@ -11,10 +11,13 @@ import org.tasktelemetry.matchsimulator.narration.MatchSetups;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
 import org.tasktelemetry.matchsimulator.narration.UserInjuryMarker;
 import org.tasktelemetry.matchsimulator.narration.field.PitchScene;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparations;
+import org.tasktelemetry.matchsimulator.narration.field.SetPiecePreparer;
 
 public final class LiveHighlights implements MatchObserver {
 
     private static final int NOTHING_NARRATED = -1;
+    private static final SetPiecePreparer NO_PREPARATIONS = SetPiecePreparer.none();
     private static final Function<List<MatchEvent>, List<PitchScene>> NO_SCENES = events -> List.of();
 
     private final HighlightsSelector selector;
@@ -24,6 +27,7 @@ public final class LiveHighlights implements MatchObserver {
     private final HighlightsListener listener;
     private final Function<List<MatchEvent>, List<PitchScene>> scenesOf;
     private final UserInjuryMarker injuryMarker;
+    private final SetPiecePreparer preparer;
     private final List<MatchEvent> happenedEvents = new ArrayList<>();
     private int lastNarratedPosition = NOTHING_NARRATED;
     private int selectionStart;
@@ -42,6 +46,14 @@ public final class LiveHighlights implements MatchObserver {
     public LiveHighlights(HighlightsSelector selector, HighlightsNarrator narrator, TeamNames teamNames,
             MatchSetups openingSetups, HighlightsListener listener,
             Function<List<MatchEvent>, List<PitchScene>> scenesOf, UserInjuryMarker injuryMarker) {
+        this(selector, narrator, teamNames, openingSetups, listener, scenesOf, injuryMarker,
+                NO_PREPARATIONS);
+    }
+
+    public LiveHighlights(HighlightsSelector selector, HighlightsNarrator narrator, TeamNames teamNames,
+            MatchSetups openingSetups, HighlightsListener listener,
+            Function<List<MatchEvent>, List<PitchScene>> scenesOf, UserInjuryMarker injuryMarker,
+            SetPiecePreparer preparer) {
         this.selector = Objects.requireNonNull(selector, "selector must not be null");
         this.narrator = Objects.requireNonNull(narrator, "narrator must not be null");
         this.teamNames = Objects.requireNonNull(teamNames, "team names must not be null");
@@ -49,6 +61,7 @@ public final class LiveHighlights implements MatchObserver {
         this.listener = Objects.requireNonNull(listener, "listener must not be null");
         this.scenesOf = Objects.requireNonNull(scenesOf, "scenes function must not be null");
         this.injuryMarker = Objects.requireNonNull(injuryMarker, "injury marker must not be null");
+        this.preparer = Objects.requireNonNull(preparer, "set piece preparer must not be null");
     }
 
     @Override
@@ -125,8 +138,9 @@ public final class LiveHighlights implements MatchObserver {
     private void deliverTheNotDelivered(List<HighlightSegment> decided, List<MatchEvent> eventsSoFar) {
         List<HighlightSegment> notDelivered = dropAlreadyNarrated(decided);
         List<PitchScene> scenes = findScenesForReplays(notDelivered, eventsSoFar);
+        SetPiecePreparations preparations = findPreparationsFor(eventsSoFar, scenes);
         List<NarratedSegment> narrated = narrator.narrate(notDelivered, eventsSoFar, teamNames, openingSetups,
-                scenes, injuryMarker);
+                scenes, injuryMarker, preparations);
         lastNarratedPosition = selectionStart + countEvents(decided) - 1;
         narrated.forEach(listener::segmentNarrated);
     }
@@ -137,6 +151,13 @@ public final class LiveHighlights implements MatchObserver {
             return List.of();
         }
         return scenesOf.apply(eventsSoFar);
+    }
+
+    private SetPiecePreparations findPreparationsFor(List<MatchEvent> eventsSoFar, List<PitchScene> scenes) {
+        if (scenes.isEmpty()) {
+            return SetPiecePreparations.none();
+        }
+        return preparer.prepare(eventsSoFar, scenes);
     }
 
     private List<HighlightSegment> dropAlreadyNarrated(List<HighlightSegment> segments) {

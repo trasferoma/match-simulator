@@ -10,6 +10,7 @@ import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.TEAM_NA
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
@@ -30,12 +31,16 @@ import org.tasktelemetry.matchsimulator.narration.NarrationEvents;
 import org.tasktelemetry.matchsimulator.narration.Narrator;
 import org.tasktelemetry.matchsimulator.narration.PitchDrawing;
 import org.tasktelemetry.matchsimulator.narration.PitchView;
+import org.tasktelemetry.matchsimulator.narration.UserInjuryMarker;
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightBeat;
 
 class FullMatchViewTest {
 
     private static final Duration AFTER_GOAL_PAUSE = Duration.ofMillis(3500);
+    private static final Duration MINIMUM_MOVE = Duration.ofMillis(220);
+    private static final Duration SET_PIECE_PAUSE = Duration.ofMillis(1200);
     private static final Duration MOVE_OF_TWENTY_SECONDS = Duration.ofMillis(560);
+    private static final int PREPARATION_TAG = 77;
     private static final String LOOSE_BALL = "Palla libera";
     private static final String BEATS = "beats";
     private static final String FINISHED = "finished";
@@ -130,6 +135,37 @@ class FullMatchViewTest {
                 expectedShow(events, 0),
                 new HighlightBeat.FieldMove(taggedScene(1), MOVE_OF_TWENTY_SECONDS),
                 new HighlightBeat.Wait(AFTER_GOAL_PAUSE));
+    }
+
+    @Test
+    void aDecisiveSetPieceFirstMovesToItsPreparationAndHoldsItBeforeTheEventLine() {
+        fixture.add(EventType.CORNER_KICK, MatchSide.HOME, HOME_MIDFIELDER);
+        List<MatchEvent> events = fixture.list();
+        FullMatchView view = viewPreparing(events, true);
+
+        view.eventsHappened(events);
+
+        assertThat(listener.beats()).containsExactly(
+                new HighlightBeat.FieldShown(taggedScene(0)),
+                new HighlightBeat.FieldMove(taggedScene(PREPARATION_TAG), MOVE_OF_TWENTY_SECONDS),
+                new HighlightBeat.Wait(SET_PIECE_PAUSE),
+                expectedShow(events, 0),
+                new HighlightBeat.FieldMove(taggedScene(1), MOVE_OF_TWENTY_SECONDS));
+    }
+
+    @Test
+    void aRoutineSetPieceMovesQuicklyToItsPreparationWithoutAnyPause() {
+        fixture.add(EventType.GOAL_KICK, MatchSide.HOME, HOME_MIDFIELDER);
+        List<MatchEvent> events = fixture.list();
+        FullMatchView view = viewPreparing(events, false);
+
+        view.eventsHappened(events);
+
+        assertThat(listener.beats()).containsExactly(
+                new HighlightBeat.FieldShown(taggedScene(0)),
+                new HighlightBeat.FieldMove(taggedScene(PREPARATION_TAG), MINIMUM_MOVE),
+                expectedShow(events, 0),
+                new HighlightBeat.FieldMove(taggedScene(1), MOVE_OF_TWENTY_SECONDS));
     }
 
     @Test
@@ -237,6 +273,21 @@ class FullMatchViewTest {
     private FullMatchView newView(FullMatchListener target) {
         FullMatchView.Opening opening = new FullMatchView.Opening(TEAM_NAMES, OPENING_SETUPS);
         return new FullMatchView(wording(), opening, this::taggedScenesOf, pace(), target);
+    }
+
+    private FullMatchView viewPreparing(List<MatchEvent> events, boolean decisive) {
+        FullMatchView.Opening opening = new FullMatchView.Opening(TEAM_NAMES, OPENING_SETUPS);
+        SetPiecePreparation preparation = new SetPiecePreparation(taggedScene(PREPARATION_TAG), decisive);
+        SetPiecePreparations preparations = new SetPiecePreparations(Map.of(events.get(0).order(), preparation));
+        FullMatchView.Pace pace = new FullMatchView.Pace(FieldPace.defaults(), AFTER_GOAL_PAUSE, Duration.ZERO,
+                SET_PIECE_PAUSE);
+        return new FullMatchView(wording(), opening, this::taggedScenesOf, pace, listener, noInjuryMarker(),
+                (happened, scenes) -> preparations);
+    }
+
+    private UserInjuryMarker noInjuryMarker() {
+        Optional<MatchSide> noUserSide = Optional.empty();
+        return new UserInjuryMarker(noUserSide, UserMessages.italian());
     }
 
     private FullMatchView.Wording wording() {

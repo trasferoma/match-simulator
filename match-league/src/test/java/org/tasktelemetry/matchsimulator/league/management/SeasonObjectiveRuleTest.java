@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.tasktelemetry.matchsimulator.coach.squad.CoachAttributes;
 import org.tasktelemetry.matchsimulator.coach.squad.CoachProfile;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
@@ -16,13 +19,17 @@ import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
+import org.tasktelemetry.matchsimulator.league.transition.MovementProfile;
 
 class SeasonObjectiveRuleTest {
 
     private static final int DEFAULT_MARGIN = 2;
+    private static final int GROUP_SIZE = 20;
+    private static final int RELEGATED = 3;
 
     private final StandingsImpactProfile defaultProfile = ManagementProfile.defaults().standingsImpact();
     private final SeasonObjectiveRule rule = SeasonObjectiveRule.standard();
@@ -98,8 +105,31 @@ class SeasonObjectiveRuleTest {
         SeasonObjective inTheMiddle = rule.objectiveOf(league, "B-1-55");
         SeasonObjective inTheBottom = rule.objectiveOf(league, "C-1-30");
 
-        assertThat(inTheMiddle).isEqualTo(new SeasonObjective(2, 4, 4));
+        assertThat(inTheMiddle).isEqualTo(new SeasonObjective(2, 2, 4));
         assertThat(inTheBottom).isEqualTo(new SeasonObjective(1, 3, 4));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"8, 10", "15, 17", "17, 17", "18, 17", "19, 18", "20, 19"})
+    void aTeamInASeriesThatRelegatesTargetsTheMarginCutAtTheLastSafePositionButNotBelowOneBeforeItsExpectedOne(
+            int expectedPosition, int expectedTarget) {
+        League league = leagueOf(largeGroup("A"), largeGroup("B"));
+        SeasonObjectiveRule threeRelegated = ruleWithRelegated(RELEGATED);
+
+        SeasonObjective objective = threeRelegated.objectiveOf(league, teamName("A", expectedPosition));
+
+        assertThat(objective).isEqualTo(new SeasonObjective(expectedPosition, expectedTarget, GROUP_SIZE));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"8, 10", "19, 20", "20, 20"})
+    void aTeamInTheLowestSeriesTargetsTheMarginCutAtTheGroupSize(int expectedPosition, int expectedTarget) {
+        League league = leagueOf(largeGroup("A"), largeGroup("B"));
+        SeasonObjectiveRule threeRelegated = ruleWithRelegated(RELEGATED);
+
+        SeasonObjective objective = threeRelegated.objectiveOf(league, teamName("B", expectedPosition));
+
+        assertThat(objective).isEqualTo(new SeasonObjective(expectedPosition, expectedTarget, GROUP_SIZE));
     }
 
     @Test
@@ -123,7 +153,32 @@ class SeasonObjectiveRuleTest {
         StandingsImpactProfile withMargin = new StandingsImpactProfile(defaultProfile.roundsBeforeJudging(),
                 defaultProfile.roundsToFullInfluence(), margin, defaultProfile.missedPaceTenths(),
                 defaultProfile.reachedPaceTenths());
-        return new SeasonObjectiveRule(ExpectedPositionRanker.standard(), withMargin);
+        return new SeasonObjectiveRule(ExpectedPositionRanker.standard(), withMargin, MovementProfile.defaults());
+    }
+
+    private SeasonObjectiveRule ruleWithRelegated(int relegated) {
+        MovementProfile defaults = MovementProfile.defaults();
+        MovementProfile movement = new MovementProfile(relegated, defaults.tierOfPromoted(),
+                defaults.tierOfRelegated());
+        return new SeasonObjectiveRule(ExpectedPositionRanker.standard(), defaultProfile, movement);
+    }
+
+    private String teamName(String division, int position) {
+        return division + "-1-" + position;
+    }
+
+    private LeagueGroup largeGroup(String division) {
+        List<LeagueTeam> teams = new ArrayList<>();
+        List<Fixture> round = new ArrayList<>();
+        for (int position = 1; position <= GROUP_SIZE; position++) {
+            Squad squad = squadOfRating(teamName(division, position), 100 - position);
+            teams.add(new LeagueTeam(squad, TeamTier.MEDIUM));
+        }
+        for (int position = 1; position < GROUP_SIZE; position += 2) {
+            round.add(new Fixture(teamName(division, position), teamName(division, position + 1)));
+        }
+        SeasonCalendar calendar = new SeasonCalendar(List.of(round));
+        return new LeagueGroup(division, 1, teams, calendar);
     }
 
     private League leagueOf(LeagueGroup... groups) {

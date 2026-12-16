@@ -44,7 +44,7 @@ class MarketViewsTest {
         List<String> roles = new ArrayList<>(List.of("Tutti"));
         List<MarketLineView> lines = new ArrayList<>(List.of(line(4)));
 
-        MarketView view = new MarketView("Mercato", bands, roles, MarketFilterView.all(), lines, "", "");
+        MarketView view = new MarketView("Mercato", "Cassa: 900K", bands, roles, MarketFilterView.all(), lines, "", "");
         bands.clear();
         roles.clear();
         lines.clear();
@@ -61,13 +61,22 @@ class MarketViewsTest {
         List<MarketLineView> noLines = List.of();
         MarketFilterView all = MarketFilterView.all();
 
-        assertThatNullPointerException().isThrownBy(() -> new MarketView(null, labels, labels, all, noLines, "", ""));
-        assertThatNullPointerException().isThrownBy(() -> new MarketView("M", null, labels, all, noLines, "", ""));
-        assertThatNullPointerException().isThrownBy(() -> new MarketView("M", labels, null, all, noLines, "", ""));
-        assertThatNullPointerException().isThrownBy(() -> new MarketView("M", labels, labels, null, noLines, "", ""));
-        assertThatNullPointerException().isThrownBy(() -> new MarketView("M", labels, labels, all, null, "", ""));
-        assertThatNullPointerException().isThrownBy(() -> new MarketView("M", labels, labels, all, noLines, null, ""));
-        assertThatNullPointerException().isThrownBy(() -> new MarketView("M", labels, labels, all, noLines, "", null));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new MarketView(null, "", labels, labels, all, noLines, "", ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new MarketView("M", null, labels, labels, all, noLines, "", ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new MarketView("M", "", null, labels, all, noLines, "", ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new MarketView("M", "", labels, null, all, noLines, "", ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new MarketView("M", "", labels, labels, null, noLines, "", ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new MarketView("M", "", labels, labels, all, null, "", ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new MarketView("M", "", labels, labels, all, noLines, null, ""));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new MarketView("M", "", labels, labels, all, noLines, "", null));
     }
 
     @Test

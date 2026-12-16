@@ -3,8 +3,6 @@ package org.tasktelemetry.matchsimulator.league.presentation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
@@ -17,7 +15,6 @@ import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
-import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
@@ -92,29 +89,15 @@ class TransferPresenterTest {
     }
 
     @Test
-    void aOneYearContractIsWrittenAsUntilTheEndOfTheSeason() {
+    void theContractIsWrittenWithItsTwoYears() {
         Season season = seasonWithRichUser();
-        Optional<FreeAgent> agent = freeAgentWhere(season, quote -> quote.years() == 1);
-        assertThat(agent).isPresent();
-        PurchaseQuote quote = desk.quoteOf(season, agent.get().id());
+        FreeAgent agent = season.market().freeAgents().getFirst();
+        PurchaseQuote quote = desk.quoteOf(season, agent.id());
 
-        TransferSectionView section = presenter.transferOf(season, agent.get().id());
-
-        assertThat(section.contractLine())
-                .isEqualTo("Contratto: " + money.formatPlayerAmount(quote.salaryThousands()) + " l'anno, fino a fine stagione");
-    }
-
-    @Test
-    void aLongerContractIsWrittenWithItsYears() {
-        Season season = seasonWithRichUser();
-        Optional<FreeAgent> agent = freeAgentWhere(season, quote -> quote.years() > 1);
-        assertThat(agent).isPresent();
-        PurchaseQuote quote = desk.quoteOf(season, agent.get().id());
-
-        TransferSectionView section = presenter.transferOf(season, agent.get().id());
+        TransferSectionView section = presenter.transferOf(season, agent.id());
 
         assertThat(section.contractLine()).isEqualTo("Contratto: " + money.formatPlayerAmount(quote.salaryThousands())
-                + " l'anno per " + quote.years() + " anni");
+                + " l'anno per 2 anni");
     }
 
     @Test
@@ -353,12 +336,6 @@ class TransferPresenterTest {
         assertThat(presenter.saleMarkOf(season, notListed)).isEmpty();
     }
 
-    private Optional<FreeAgent> freeAgentWhere(Season season, Predicate<PurchaseQuote> condition) {
-        return season.market().freeAgents().stream()
-                .filter(agent -> condition.test(desk.quoteOf(season, agent.id())))
-                .findFirst();
-    }
-
     private Season seasonWithRichUser() {
         Season season = starter.start(leagueWithUser());
         List<FreeAgent> freeAgents = season.market().freeAgents();
@@ -429,9 +406,8 @@ class TransferPresenterTest {
     }
 
     private TransferExecutor standardExecutor() {
-        PreferredTermRule termRule = PreferredTermRule.of(economyProfile.term(), valuer);
         RenewalDemandCalculator demandCalculator = RenewalDemandCalculator.of(economyProfile.demand(), valuer);
-        return TransferExecutor.of(economyProfile, termRule, demandCalculator, priceRule);
+        return TransferExecutor.of(economyProfile, demandCalculator, priceRule);
     }
 
     private static League leagueWithUser() {
