@@ -45,7 +45,7 @@ public final class LiveQuickMatch {
         NarratedEventFilter eventFilter = new NarratedEventFilter();
         QuickMatchView.Wording wording = new QuickMatchView.Wording(narrator, pitchDrawing, eventFilter, messages);
         QuickStopConfig config = QuickStopConfig.defaults();
-        MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
+        MatchSummaryCalculator summaryCalculator = MatchSummaryCalculator.withAnalysis();
         return new LiveQuickMatch(liveMatch, wording, config, summaryCalculator);
     }
 

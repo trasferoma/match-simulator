@@ -14,6 +14,8 @@ import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResultReader;
 import org.tasktelemetry.matchsimulator.engine.state.PlayPhase;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Team;
+import org.tasktelemetry.matchsimulator.summary.analysis.MatchAnalysis;
+import org.tasktelemetry.matchsimulator.summary.analysis.MatchAnalysisCalculator;
 
 public final class MatchSummaryCalculator {
 
@@ -32,16 +34,30 @@ public final class MatchSummaryCalculator {
     private static final Set<EventType> OFFSIDE_TYPES = EnumSet.of(EventType.OFFSIDE);
     private static final Set<EventType> INJURY_TYPES = EnumSet.of(EventType.INJURY);
 
+    private static final MatchAnalysisCalculator WITHOUT_ANALYSIS = null;
+
     private final KnockoutResultReader knockoutResultReader = new KnockoutResultReader();
     private final MatchTallyCalculator tallyCalculator = new MatchTallyCalculator();
     private final MatchRatingCalculator ratingCalculator;
+    private final MatchAnalysisCalculator analysisCalculator;
 
     public MatchSummaryCalculator() {
         this(MatchRatingCalculator.standard());
     }
 
     public MatchSummaryCalculator(MatchRatingCalculator ratingCalculator) {
+        this(ratingCalculator, WITHOUT_ANALYSIS);
+    }
+
+    private MatchSummaryCalculator(MatchRatingCalculator ratingCalculator, MatchAnalysisCalculator analysisCalculator) {
         this.ratingCalculator = Objects.requireNonNull(ratingCalculator, "rating calculator must not be null");
+        this.analysisCalculator = analysisCalculator;
+    }
+
+    public static MatchSummaryCalculator withAnalysis() {
+        MatchRatingCalculator ratingCalculator = MatchRatingCalculator.standard();
+        MatchAnalysisCalculator analysisCalculator = MatchAnalysisCalculator.standard();
+        return new MatchSummaryCalculator(ratingCalculator, analysisCalculator);
     }
 
     public MatchSummary summarizeKnockout(List<MatchEvent> events, Team home, Team away) {
@@ -74,7 +90,12 @@ public final class MatchSummaryCalculator {
     private MatchSummary withRatingsAndTallies(MatchSummary summary, List<MatchEvent> events, Team home, Team away) {
         MatchRatings ratings = ratingCalculator.calculate(events, home, away);
         MatchTallies tallies = tallyCalculator.calculate(events, home, away);
-        return summary.withRatings(ratings).withTallies(tallies);
+        MatchSummary withRatingsAndTallies = summary.withRatings(ratings).withTallies(tallies);
+        if (analysisCalculator == WITHOUT_ANALYSIS) {
+            return withRatingsAndTallies;
+        }
+        MatchAnalysis analysis = analysisCalculator.analyze(withRatingsAndTallies, events, home, away);
+        return withRatingsAndTallies.withAnalysis(analysis);
     }
 
     private List<TimedOccurrence> listOccurrences(List<MatchEvent> events) {

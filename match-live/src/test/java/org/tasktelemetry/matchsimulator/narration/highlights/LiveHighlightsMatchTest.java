@@ -41,7 +41,7 @@ class LiveHighlightsMatchTest {
         assertThat(expected).isNotEmpty();
         assertThat(listener.segments).isEqualTo(expected);
         assertThat(listener.finishedCount).isEqualTo(1);
-        assertThat(summary).isEqualTo(new MatchSummaryCalculator().summarize(events, match.home(), match.away()));
+        assertThat(summary).isEqualTo(MatchSummaryCalculator.withAnalysis().summarize(events, match.home(), match.away()));
         assertThat(summary.ratings().home()).isNotEmpty();
         assertThat(summary.ratings().away()).isNotEmpty();
     }
@@ -68,7 +68,7 @@ class LiveHighlightsMatchTest {
         assertThat(expected).anyMatch(NarratedSegment.ReplayStop.class::isInstance);
         assertThat(listener.segments).isEqualTo(expected);
         assertThat(listener.finishedCount).isEqualTo(1);
-        assertThat(summary).isEqualTo(new MatchSummaryCalculator().summarize(events, match.home(), match.away()));
+        assertThat(summary).isEqualTo(MatchSummaryCalculator.withAnalysis().summarize(events, match.home(), match.away()));
         assertThat(summary.ratings().home()).isNotEmpty();
         assertThat(summary.ratings().away()).isNotEmpty();
     }

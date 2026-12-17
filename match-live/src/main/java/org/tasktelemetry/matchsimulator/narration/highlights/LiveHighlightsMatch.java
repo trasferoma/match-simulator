@@ -71,7 +71,7 @@ public final class LiveHighlightsMatch {
 
     private static LiveHighlightsMatch assemble(LiveMatch liveMatch, HighlightsSelector selector) {
         HighlightsNarrator narrator = HighlightsNarrator.italian();
-        MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
+        MatchSummaryCalculator summaryCalculator = MatchSummaryCalculator.withAnalysis();
         ChoreographyConfig choreographyConfig = ChoreographyConfig.defaults();
         FieldChoreographer choreographer = new FieldChoreographer(choreographyConfig);
         return new LiveHighlightsMatch(liveMatch, selector, narrator, summaryCalculator, choreographer);

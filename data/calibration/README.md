@@ -163,3 +163,69 @@ Il contratto d'uso (*StatsBomb Public Data User Agreement*, versione dell'8 sett
 - **Falli:** StatsBomb registra circa 30 falli a partita, football-data circa 26, perché le definizioni sono diverse. Per i falli e i cartellini fa fede la sezione 2.
 - **Controllo incrociato con la sezione 2:** tiri a partita 25,0 (football-data 25,3); gialli 4,40 (forbice football-data 3,35–5,03). Gol nelle stesse partite: 2,63 a partita, contro 2,47 di xG.
 - **Una sola stagione,** e ormai datata: il calcio di oggi ha in media più passaggi e più possesso consolidato. È il limite dei dati aperti disponibili.
+
+# 4. Soglie e tabella degli stili dell'analisi della partita (distribuzioni del simulatore)
+
+## Fonte
+
+Nessuna fonte esterna: i valori sono misurati sul simulatore stesso con `AnalysisBench` (modulo `match-app`) e scritti nei valori di default di `AnalysisConfig` (modulo `match-live`). Non ci sono dati di terzi e nessun vincolo di licenza.
+
+## Metodo
+
+**Prima passata, la tabella degli stili e il margine di rumore.** Per ogni coppia di stili (A, B) si gioca A contro B e B contro A sulle stesse squadre, con lo stesso seme e lo stesso campo; si prende metà della differenza fra le due differenze reti, così la qualità delle squadre si elide. Squadre di pari forza, allenatori fermi, formazione scelta dall'allenatore automatico. Dieci coppie misurate: la diagonale vale 0 e la tabella è antisimmetrica per costruzione. Il margine di rumore è 2 volte l'errore standard massimo.
+
+- Comando: `java -cp match-app/target/match-app-1.0-SNAPSHOT.jar org.tasktelemetry.matchsimulator.calibration.analysis.AnalysisBench matrix [campioni] [seme]`
+- Parametri: 2000 campioni appaiati per coppia, forza 68, seme 42. Durata circa 6 minuti.
+
+**Seconda passata, le soglie di gravità.** Si simula un campionato per stagione (10 stagioni, 3800 partite, 7600 analisi, una per lato), con la tabella degli stili già nei default. Per ogni divario (`IndicatorGap`) si prende il valore assoluto di un campione per lato; per i divari `EFFECT_*` un campione per evento misurato, di entrambi i lati. Le tre soglie (moderata, forte, estrema) sono i **percentili 90, 95 e 99** della distribuzione, per rango più vicino, arrotondati a 4 decimali. Una distribuzione "a gradino" (soglie non strettamente crescenti) non dà soglie valide e la soglia si decide sul valore reale.
+
+- Comando: `java -cp match-app/target/match-app-1.0-SNAPSHOT.jar org.tasktelemetry.matchsimulator.calibration.analysis.AnalysisBench distributions [stagioni] [seme]`
+- Parametri: 10 stagioni, seme 42. Durata circa 90 secondi.
+- I divari non dipendono dalle soglie: rilanciando la passata con le soglie nei default, le soglie proposte restano identiche. Dipende invece dalle soglie la frequenza delle cause scelte.
+
+## Valori
+
+**Tabella degli stili** (differenza reti media per partita, riga contro colonna, positivo = vince la riga):
+
+| | BALANCED | ATTACKING | DEFENSIVE | POSSESSION | COUNTER_ATTACK |
+|---|---|---|---|---|---|
+| BALANCED | 0 | 0,008 | 0,009 | -0,071 | 0,044 |
+| ATTACKING | -0,008 | 0 | -0,003 | -0,094 | 0,030 |
+| DEFENSIVE | -0,009 | 0,003 | 0 | -0,068 | 0,045 |
+| POSSESSION | 0,071 | 0,094 | 0,068 | 0 | 0,186 |
+| COUNTER_ATTACK | -0,044 | -0,030 | -0,045 | -0,186 | 0 |
+
+Errore standard della differenza reti media: da 0,010 a 0,023. Margine di rumore (`styleAdvantageNoiseMargin`): 0,047. Un vantaggio di stile entro il margine non è una causa.
+
+**Soglie** (moderata / forte / estrema, valore assoluto del divario; percentili 90 / 95 / 99):
+
+| Divario | Moderata | Forte | Estrema |
+|---|---|---|---|
+| MEN_DEFENCE, MEN_ATTACK | 0,2702 | 0,4997 | 0,8251 |
+| MEN_MIDFIELD | 0,1373 | 0,246 | 0,5474 |
+| QUALITY_DEFENCE, QUALITY_ATTACK | 18,2485 | 20,7944 | 24,4551 |
+| QUALITY_MIDFIELD | 18,0476 | 20,6527 | 24,1905 |
+| DUELS_DEFENCE, DUELS_ATTACK | 0,381 | 0,4359 | 0,5417 |
+| DUELS_MIDFIELD | 0,2982 | 0,3585 | 0,45 |
+| POSSESSION_DEFENCE, POSSESSION_ATTACK | 0,2951 | 0,3273 | 0,3916 |
+| POSSESSION_MIDFIELD | 0,1461 | 0,1711 | 0,2236 |
+| XG_TOTAL | 2,2234 | 2,6987 | 3,5435 |
+| XG_COUNTER_ATTACK | 0,1364 | 0,1437 | 0,265 |
+| XG_SET_PIECE | 0,9354 | 1,058 | 1,7668 |
+| XG_HEADER_FROM_PLAY | 0,2501 | 0,2813 | 0,3814 |
+| LUCK | 2,5016 | 2,997 | 4,0417 |
+| EFFECT_DISMISSAL | 0,5027 | 0,6294 | 0,9234 |
+| EFFECT_INJURY | 0,4938 | 0,6179 | 0,9036 |
+| EFFECT_STYLE_CHANGE | 0,5275 | 0,6722 | 0,9315 |
+| STYLE_ADVANTAGE | 0,06 | 0,09 | 0,18 |
+
+## Avvertenze
+
+- **STYLE_ADVANTAGE è a gradino:** i valori possibili sono solo i dieci della tabella, quindi i percentili 90, 95 e 99 coincidono tutti con 0,186. Le soglie sono scelte a mano, appena sotto i valori misurati: 0,06 (sopra il margine di rumore) isola il possesso contro difensivo ed equilibrato (0,068 e 0,071), 0,09 il possesso contro attaccante (0,094), 0,18 il possesso contro contropiede (0,186).
+- **Uomini rispetto al riferimento:** `MEN_*` si misura sul 4-4-2 di riferimento (`referenceMen` in `AnalysisConfig`: difensori 4, centrocampisti 4, attaccanti 2, lo stesso valore della formazione di riferimento del motore per la superiorità numerica): è l'eccesso di uomini di un lato sul riferimento nel suo reparto, meno l'eccesso dell'altro lato nel reparto che gli sta di fronte. Un 4-4-2 contro un 4-4-2 dà 0 in ogni reparto. Senza il centramento i divari `MEN_DEFENCE` e `MEN_ATTACK` valevano in media 2,0 (mai 0) già fra due 4-4-2, perché confrontavano difensori con attaccanti: la causa riconosceva un verso solo, con soglie 2,1421 / 2,4589 / 2,8111. Con il centramento: 25,2% dei campioni a 0, media 0,108, soglie 0,2702 / 0,4997 / 0,8251 (distribuzione continua, nessun gradino). `MEN_MIDFIELD` non cambia.
+- **Minimo di 10 minuti per misurare l'effetto di un evento:** un'espulsione, un infortunio o un cambio di stile si misura solo se prima e dopo ci sono almeno 10 minuti di gioco (`effectMinimumMinutes`, prima 5; la finestra resta di 15). Deciso dopo l'esame a occhio di 16 partite. Con 10 minuti gli eventi misurati sono 1014 espulsioni, 2151 infortuni e 12629 cambi di stile (prima 1128, 2445 e 16897) e le soglie `EFFECT_*` scendono un poco (tabella sopra). Le altre soglie non cambiano.
+- **Fortuna solo contro il bilancio di xG:** `LUCK` è una causa solo se il verdetto va contro il bilancio di xG del lato in esame: vittoria con meno xG dell'avversario, sconfitta con più xG, pareggio con xG diversi (beneficiario il lato con meno xG). Una vittoria larga nella direzione del gioco, per esempio 7-0 con 2,91 xG contro 0,32, non è fortuna anche se il divario fra reti e xG supera la soglia.
+- **Cause d'azione solo con gol:** `COUNTER_ATTACKS`, `SET_PIECES` e `HEADERS_FROM_PLAY` scattano solo se il beneficiario ha segnato da quell'azione almeno `minimumGoalsForActionCause` gol (default 1). Un vantaggio di xG senza gol non è una causa del risultato.
+- **Frequenza delle cause** con questi valori, su 7600 analisi: nessuna causa 70,6%; una 22,0%; due 5,3%; tre 1,6%; quattro 0,6%. Per tipo: SECTOR_NUMBERS 4,1%; SECTOR_QUALITY 4,9%; OPPONENT_STYLE 0,7%; COUNTER_ATTACKS 1,2%; SET_PIECES 8,5%; HEADERS_FROM_PLAY 2,5%; DISMISSAL 1,4%; INJURY 2,9%; STYLE_CHANGE 5,5%; LUCK 5,1%. Prima dei due vincoli e del minimo di 10 minuti: nessuna causa 58,0%; una 28,1%; due 9,3%; tre 3,1%; quattro 1,6%; COUNTER_ATTACKS 8,2%; SET_PIECES 9,4%; HEADERS_FROM_PLAY 8,6%; DISMISSAL 1,6%; INJURY 3,4%; STYLE_CHANGE 7,4%; LUCK 9,8%.
+- Con le soglie provvisorie precedenti le analisi senza causa erano lo 0% e SECTOR_NUMBERS compariva nel 99,5%: i percentili di un indicatore con divario strutturale vanno riletti a occhio, non applicati alla cieca.
+- Cambiando il motore, le formazioni o gli allenatori le due passate vanno rifatte.

@@ -1,0 +1,20 @@
+package org.tasktelemetry.matchsimulator.summary.analysis;
+
+public enum FigureName {
+    MEN_BENEFICIARY,
+    MEN_OTHER,
+    QUALITY_BENEFICIARY,
+    QUALITY_OTHER,
+    DUELS_WON_BENEFICIARY,
+    DUELS_WON_OTHER,
+    POSSESSION_BENEFICIARY,
+    POSSESSION_OTHER,
+    XG_BENEFICIARY,
+    XG_OTHER,
+    GOALS_BENEFICIARY,
+    GOALS_OTHER,
+    MINUTE,
+    GAP_PER_10_BEFORE,
+    GAP_PER_10_AFTER,
+    STYLE_ADVANTAGE
+}

@@ -44,6 +44,8 @@ interface LeagueControls : LineupControls {
 
     fun showRatings()
 
+    fun showAnalysis()
+
     fun abandonMatch()
 
     fun openSeasonSummary()

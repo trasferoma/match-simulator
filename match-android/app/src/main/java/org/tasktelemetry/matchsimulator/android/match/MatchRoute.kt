@@ -61,7 +61,9 @@ private fun currentScoreLine(request: MatchRequest, inDugout: MatchScreenState.I
 @Composable
 private fun FinishedMatch(request: MatchRequest, result: MatchResult, exit: MatchExit, viewModel: MatchViewModel) {
     val ratingsAction = ratingsActionOf(exit, result)
-    ResultScreen(request, result, exit.finishedActionLabel, exit.resultPendingNotice, ratingsAction) {
+    val analysisAction = analysisActionOf(request, exit, result)
+    val detailActions = ResultDetailActions(ratingsAction, analysisAction)
+    ResultScreen(request, result, exit.finishedActionLabel, exit.resultPendingNotice, detailActions) {
         leaveResult(viewModel, exit)
     }
 }
@@ -77,6 +79,14 @@ private fun goBack(viewModel: MatchViewModel, exit: MatchExit, state: MatchScree
 private fun ratingsActionOf(exit: MatchExit, result: MatchResult): (() -> Unit)? {
     val showRatings = exit.onShowRatings ?: return null
     return { showRatings(result) }
+}
+
+private fun analysisActionOf(request: MatchRequest, exit: MatchExit, result: MatchResult): (() -> Unit)? {
+    val showAnalysis = exit.onShowAnalysis ?: return null
+    if (!offersAnalysis(result.summary, request.controlledSide)) {
+        return null
+    }
+    return { showAnalysis(result) }
 }
 
 private fun leaveResult(viewModel: MatchViewModel, exit: MatchExit) {

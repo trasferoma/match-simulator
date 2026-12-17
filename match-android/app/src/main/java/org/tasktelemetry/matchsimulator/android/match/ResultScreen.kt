@@ -34,13 +34,15 @@ import org.tasktelemetry.matchsimulator.summary.report.MatchReportPresenter
 import org.tasktelemetry.matchsimulator.summary.report.MatchReportView
 import org.tasktelemetry.matchsimulator.summary.report.ReportSection
 
+data class ResultDetailActions(val onShowRatings: (() -> Unit)?, val onShowAnalysis: (() -> Unit)?)
+
 @Composable
 fun ResultScreen(
     request: MatchRequest,
     result: MatchResult,
     @StringRes actionLabel: Int,
     @StringRes pendingNotice: Int?,
-    onShowRatings: (() -> Unit)?,
+    detailActions: ResultDetailActions,
     onAction: () -> Unit,
 ) {
     val summary = result.summary
@@ -66,7 +68,8 @@ fun ResultScreen(
             Text(seedNotEnough, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
         }
         pendingNotice?.let { PendingNotice(it) }
-        onShowRatings?.let { RatingsButton(it) }
+        detailActions.onShowRatings?.let { RatingsButton(it) }
+        detailActions.onShowAnalysis?.let { AnalysisButton(it) }
         Button(onClick = onAction, enabled = pendingNotice == null, modifier = Modifier.fillMaxWidth()) {
             Text(actionText)
         }
@@ -78,6 +81,14 @@ private fun RatingsButton(onShowRatings: () -> Unit) {
     val ratingsLabel = stringResource(R.string.result_ratings)
     Button(onClick = onShowRatings, modifier = Modifier.fillMaxWidth()) {
         Text(ratingsLabel)
+    }
+}
+
+@Composable
+private fun AnalysisButton(onShowAnalysis: () -> Unit) {
+    val analysisLabel = stringResource(R.string.result_analysis)
+    Button(onClick = onShowAnalysis, modifier = Modifier.fillMaxWidth()) {
+        Text(analysisLabel)
     }
 }
 

@@ -27,6 +27,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFai
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Management
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Market
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MarketPlayerSheet
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchAnalysisSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchRatingsSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
@@ -38,6 +39,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonS
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standings
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
+import org.tasktelemetry.matchsimulator.android.match.offersAnalysis
 import org.tasktelemetry.matchsimulator.android.selection.InMemoryViewModePreference
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.android.selection.ViewModePreference
@@ -141,6 +143,8 @@ class LeagueViewModel(
     override fun leaveResult() = enqueue(::leaveMatch)
 
     override fun showRatings() = enqueue(::showRatingsSheet)
+
+    override fun showAnalysis() = enqueue(::showAnalysisSheet)
 
     override fun abandonMatch() = enqueue(::leaveMatch)
 
@@ -513,6 +517,19 @@ class LeagueViewModel(
         val league = leagueInUse()
         val inspectable = presenter.inspectablePlayers(league, ratings)
         screen.value = MatchRatingsSheet(ratings, homeName, awayName, current, inspectable)
+    }
+
+    private fun showAnalysisSheet() {
+        val current = screen.value as? Playing ?: return
+        val summary = finishedSummary ?: return
+        val viewpoint = current.match.userSide()
+        if (!offersAnalysis(summary, viewpoint)) {
+            return
+        }
+        val analysis = summary.analysis().get()
+        val homeName = current.match.home().name()
+        val awayName = current.match.away().name()
+        screen.value = MatchAnalysisSheet(analysis, viewpoint, homeName, awayName, current)
     }
 
     private fun plannedUserMatch(): UserMatch? {
@@ -944,6 +961,7 @@ class LeagueViewModel(
         when (val current = screen.value) {
             is Start, is Preparing, is LeagueGenerated, is Playing -> Unit
             is MatchRatingsSheet -> screen.value = current.returnTo
+            is MatchAnalysisSheet -> screen.value = current.returnTo
             is LoadFailed, is LeagueFailed -> returnToStart()
             is ChoosingTeam -> goBackFromTeamChoice(current)
             is Home -> goBackFromHome(current)

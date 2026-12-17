@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.tasktelemetry.matchsimulator.android.league.LeagueRoute
 import org.tasktelemetry.matchsimulator.android.league.LineupScreen
 import org.tasktelemetry.matchsimulator.android.league.SeasonRepository
+import org.tasktelemetry.matchsimulator.android.match.AnalysisScreen
 import org.tasktelemetry.matchsimulator.android.match.MatchExit
 import org.tasktelemetry.matchsimulator.android.match.MatchNavigationViewModel
 import org.tasktelemetry.matchsimulator.android.match.MatchResult
@@ -56,6 +57,7 @@ private fun FriendlyApp(
     }
     var seedRejected by rememberSaveable { mutableStateOf(false) }
     var ratingsShown by remember { mutableStateOf<MatchResult?>(null) }
+    var analysisShown by remember { mutableStateOf<MatchResult?>(null) }
     val navigation = viewModel<MatchNavigationViewModel>()
     val lineupModel = viewModel<FriendlyLineupViewModel> { FriendlyLineupViewModel.standard() }
     val playing = navigation.match.collectAsState().value
@@ -101,8 +103,21 @@ private fun FriendlyApp(
         RatingsScreen(ratings, homeName, awayName) { ratingsShown = null }
         return
     }
+    val shownAnalysis = analysisShown
+    val viewpoint = request.controlledSide
+    val analysis = shownAnalysis?.summary?.analysis()?.orElse(null)
+    if (analysis != null && viewpoint != null) {
+        val homeName = request.home.name()
+        val awayName = request.away.name()
+        BackHandler { analysisShown = null }
+        AnalysisScreen(analysis, viewpoint, homeName, awayName) { analysisShown = null }
+        return
+    }
     val friendlyExit = MatchExit.friendly(navigation::backToSelection)
-    val exit = friendlyExit.copy(onShowRatings = { result -> ratingsShown = result })
+    val exit = friendlyExit.copy(
+        onShowRatings = { result -> ratingsShown = result },
+        onShowAnalysis = { result -> analysisShown = result },
+    )
     MatchRoute(request, playing.key, setupDescription, exit)
 }
 

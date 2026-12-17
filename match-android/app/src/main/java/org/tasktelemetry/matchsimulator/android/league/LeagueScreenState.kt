@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import java.util.Optional
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.engine.team.Role
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
 import org.tasktelemetry.matchsimulator.league.presentation.CoachView
@@ -25,6 +26,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.summary.MatchRatings
+import org.tasktelemetry.matchsimulator.summary.analysis.MatchAnalysis
 
 enum class Preparation {
     GENERATING,
@@ -168,6 +170,14 @@ sealed interface LeagueScreenState {
         val awayName: String,
         val returnTo: Playing,
         val inspectable: Set<PlayerKey>,
+    ) : LeagueScreenState
+
+    data class MatchAnalysisSheet(
+        val analysis: MatchAnalysis,
+        val viewpoint: MatchSide,
+        val homeName: String,
+        val awayName: String,
+        val returnTo: Playing,
     ) : LeagueScreenState
 
     data class RoundAvailability(val view: RoundAvailabilityView) : LeagueScreenState

@@ -31,7 +31,7 @@ class LiveQuickMatchTest {
     private final LiveQuickMatch quick = LiveQuickMatch.standard();
     private final LiveMatch liveMatch = new LiveMatch(new MatchEngine(EngineConfig.defaults()));
     private final QuickStopDetector detector = new QuickStopDetector(QuickStopConfig.defaults(), USER);
-    private final MatchSummaryCalculator calculator = new MatchSummaryCalculator();
+    private final MatchSummaryCalculator calculator = MatchSummaryCalculator.withAnalysis();
 
     @ParameterizedTest
     @ValueSource(longs = {42, 7, 99, 2024})

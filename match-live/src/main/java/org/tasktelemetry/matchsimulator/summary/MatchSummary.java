@@ -7,10 +7,12 @@ import java.util.Optional;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResult;
 import org.tasktelemetry.matchsimulator.engine.state.Score;
+import org.tasktelemetry.matchsimulator.summary.analysis.MatchAnalysis;
 
 public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away,
         Suspension suspension, List<MatchIncident> incidents, List<TimedOccurrence> occurrences,
-        KnockoutResult knockoutOutcome, MatchRatings ratings, MatchTallies tallies) {
+        KnockoutResult knockoutOutcome, MatchRatings ratings, MatchTallies tallies,
+        MatchAnalysis matchAnalysis) {
 
     private static final List<MatchIncident> NO_INCIDENTS = List.of();
     private static final List<TimedOccurrence> NO_OCCURRENCES = List.of();
@@ -18,6 +20,7 @@ public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStat
     private static final List<PlayerRating> NO_PLAYER_RATINGS = List.of();
     private static final MatchRatings NO_RATINGS = new MatchRatings(NO_PLAYER_RATINGS, NO_PLAYER_RATINGS);
     private static final MatchTallies NO_TALLIES = MatchTallies.none();
+    private static final MatchAnalysis NO_ANALYSIS = null;
 
     public MatchSummary {
         Objects.requireNonNull(goals, "goals must not be null");
@@ -30,6 +33,12 @@ public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStat
         goals = List.copyOf(goals);
         incidents = List.copyOf(incidents);
         occurrences = List.copyOf(occurrences);
+    }
+
+    public MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away, Suspension suspension,
+            List<MatchIncident> incidents, List<TimedOccurrence> occurrences, KnockoutResult knockoutOutcome,
+            MatchRatings ratings, MatchTallies tallies) {
+        this(goals, home, away, suspension, incidents, occurrences, knockoutOutcome, ratings, tallies, NO_ANALYSIS);
     }
 
     public MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStatistics away, Suspension suspension,
@@ -63,19 +72,26 @@ public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStat
 
     public MatchSummary withKnockoutResult(KnockoutResult result) {
         Objects.requireNonNull(result, "knockout result must not be null");
-        return new MatchSummary(goals, home, away, suspension, incidents, occurrences, result, ratings, tallies);
+        return new MatchSummary(goals, home, away, suspension, incidents, occurrences, result, ratings, tallies,
+                matchAnalysis);
     }
 
     public MatchSummary withRatings(MatchRatings newRatings) {
         Objects.requireNonNull(newRatings, "ratings must not be null");
         return new MatchSummary(goals, home, away, suspension, incidents, occurrences, knockoutOutcome, newRatings,
-                tallies);
+                tallies, matchAnalysis);
     }
 
     public MatchSummary withTallies(MatchTallies newTallies) {
         Objects.requireNonNull(newTallies, "tallies must not be null");
         return new MatchSummary(goals, home, away, suspension, incidents, occurrences, knockoutOutcome, ratings,
-                newTallies);
+                newTallies, matchAnalysis);
+    }
+
+    public MatchSummary withAnalysis(MatchAnalysis analysis) {
+        Objects.requireNonNull(analysis, "analysis must not be null");
+        return new MatchSummary(goals, home, away, suspension, incidents, occurrences, knockoutOutcome, ratings,
+                tallies, analysis);
     }
 
     public boolean isSuspended() {
@@ -84,6 +100,10 @@ public record MatchSummary(List<ScoredGoal> goals, TeamStatistics home, TeamStat
 
     public Optional<KnockoutResult> knockoutResult() {
         return Optional.ofNullable(knockoutOutcome);
+    }
+
+    public Optional<MatchAnalysis> analysis() {
+        return Optional.ofNullable(matchAnalysis);
     }
 
     public Optional<Score> shootoutScore() {

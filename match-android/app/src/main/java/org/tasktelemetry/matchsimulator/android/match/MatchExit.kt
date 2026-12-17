@@ -11,6 +11,7 @@ data class MatchExit(
     val onAbandoned: () -> Unit,
     @StringRes val resultPendingNotice: Int? = null,
     val onShowRatings: ((MatchResult) -> Unit)? = null,
+    val onShowAnalysis: ((MatchResult) -> Unit)? = null,
 ) {
 
     fun acceptsBack(state: MatchScreenState): Boolean = !isResultWaiting(state)

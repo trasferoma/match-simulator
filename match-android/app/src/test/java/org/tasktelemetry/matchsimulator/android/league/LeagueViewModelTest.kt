@@ -21,6 +21,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueF
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchAnalysisSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchRatingsSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
@@ -31,6 +32,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standin
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
 import org.tasktelemetry.matchsimulator.android.match.MatchNavigationViewModel
+import org.tasktelemetry.matchsimulator.android.match.analysedSummary
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
@@ -1413,6 +1415,58 @@ class LeagueViewModelTest {
             settle()
 
             assertThat(state()).isEqualTo(nextMatch)
+        }
+    }
+
+    @Nested
+    @Timeout(120)
+    inner class ShowingTheMatchAnalysis {
+
+        @Test
+        fun theAnalysisOfAFinishedMatchOpensFromTheUserSideAndBackReturnsToTheMatch() {
+            val playing = openPlaying()
+            model.finishMatch(playing.matchKey, analysedSummary())
+            settle()
+            val finished = state()
+
+            model.showAnalysis()
+            settle()
+
+            val sheet = stateAs<MatchAnalysisSheet>()
+            assertThat(sheet.viewpoint).isEqualTo(playing.match.userSide())
+            assertThat(sheet.homeName).isEqualTo(playing.match.home().name())
+            assertThat(sheet.awayName).isEqualTo(playing.match.away().name())
+
+            model.back()
+            settle()
+
+            assertThat(state()).isEqualTo(finished)
+        }
+
+        @Test
+        fun theAnalysisDoesNotOpenForASuspendedMatch() {
+            val playing = openPlaying()
+            model.finishMatch(playing.matchKey, analysedSummary(suspended = true))
+            settle()
+            val finished = state()
+
+            model.showAnalysis()
+            settle()
+
+            assertThat(state()).isEqualTo(finished)
+        }
+
+        @Test
+        fun theAnalysisDoesNotOpenWhenTheFinishedMatchHasNone() {
+            val playing = openPlaying()
+            model.finishMatch(playing.matchKey, summaryOf(Score(1, 0)))
+            settle()
+            val finished = state()
+
+            model.showAnalysis()
+            settle()
+
+            assertThat(state()).isEqualTo(finished)
         }
     }
 
