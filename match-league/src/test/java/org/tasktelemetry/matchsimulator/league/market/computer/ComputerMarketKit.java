@@ -12,7 +12,7 @@ record ComputerMarketKit(TransferExecutor executor, TransferPriceRule priceRule,
         TransferDesk desk) {
 
     static ComputerMarketKit standard() {
-        return of(MarketProfile.defaults());
+        return of(ComputerSeasons.marketWithPriceMultiplier(1.0));
     }
 
     static ComputerMarketKit of(MarketProfile market) {

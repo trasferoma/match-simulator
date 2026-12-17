@@ -42,8 +42,8 @@ class MarketPresenterTest {
 
     private static final long LEAGUE_SEED = 77L;
     private static final int BANDS = 4;
-    private static final int[] BAND_LOWER_BOUNDS = {0, 150, 400, 800};
-    private static final int[] BAND_UPPER_BOUNDS = {150, 400, 800, Integer.MAX_VALUE};
+    private static final int[] BAND_LOWER_BOUNDS = {0, 600, 1600, 3200};
+    private static final int[] BAND_UPPER_BOUNDS = {600, 1600, 3200, Integer.MAX_VALUE};
     private static final int FULL_PERCENT = 100;
     private static final int NEW_LISTING = 0;
 
@@ -63,8 +63,8 @@ class MarketPresenterTest {
         MarketView view = presenter.viewOf(season, MarketFilterView.all());
 
         assertThat(view.title()).isEqualTo("Mercato");
-        assertThat(view.bandLabels()).containsExactly("Tutte le fasce", "Fino a 150K", "Da 150K a 400K",
-                "Da 400K a 800K", "Oltre 800K");
+        assertThat(view.bandLabels()).containsExactly("Tutte le fasce", "Fino a 600K", "Da 600K a 1.600K",
+                "Da 1.600K a 3.200K", "Oltre 3.200K");
         assertThat(view.roleLabels()).containsExactly("Tutti i reparti", roleWording.describe(Role.GOALKEEPER),
                 roleWording.describe(Role.DEFENDER), roleWording.describe(Role.MIDFIELDER),
                 roleWording.describe(Role.FORWARD));

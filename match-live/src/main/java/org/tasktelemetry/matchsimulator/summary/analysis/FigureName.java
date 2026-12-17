@@ -16,5 +16,7 @@ public enum FigureName {
     MINUTE,
     GAP_PER_10_BEFORE,
     GAP_PER_10_AFTER,
-    STYLE_ADVANTAGE
+    STYLE_ADVANTAGE,
+    MARGIN_NORMAL,
+    MARGIN_REAL
 }

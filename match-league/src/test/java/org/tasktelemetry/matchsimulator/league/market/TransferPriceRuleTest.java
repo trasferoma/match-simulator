@@ -26,7 +26,7 @@ class TransferPriceRuleTest {
     private static final int LOWEST_USER_PERCENT = 30;
     private static final int HIGHEST_PERCENT = 100;
 
-    private final PriceProfile profile = MarketProfile.defaults().price();
+    private final PriceProfile profile = withMultiplier(1.0);
 
     @Test
     void aPlayerOfValue1200ListedAtSixtyPercentCostsTheSpecExampleAndIsABargain() {
@@ -115,14 +115,22 @@ class TransferPriceRuleTest {
 
     @Test
     void aMultiplierAboveOneRaisesThePrice() {
-        PriceProfile doubled = new PriceProfile(2.0, profile.freeAgentPercent(), profile.userMinimumPercent(),
-                profile.userMaximumPercent(), profile.userStepPercent(), profile.bargainBelowPercent(),
-                profile.minimumPriceThousands(), profile.priceBandUpperBoundsThousands());
-        TransferPriceRule rule = TransferPriceRule.of(doubled, valuerWorth(1200));
+        TransferPriceRule rule = TransferPriceRule.of(withMultiplier(2.0), valuerWorth(1200));
 
         int price = rule.priceOf(primePlayer(), 60);
 
         assertThat(price).isEqualTo(1440);
+    }
+
+    @Test
+    void theBargainLimitIsRelativeToTheFullPriceWhenTheMultiplierIsNotOne() {
+        TransferPriceRule rule = TransferPriceRule.of(withMultiplier(4.0), valuerWorth(1200));
+        Player player = primePlayer();
+
+        assertThat(rule.isBargain(player, rule.priceOf(player, 60))).isTrue();
+        assertThat(rule.isBargain(player, rule.priceOf(player, 70))).isFalse();
+        assertThat(rule.isBargain(player, 3359)).isTrue();
+        assertThat(rule.isBargain(player, 3360)).isFalse();
     }
 
     @Test
@@ -159,6 +167,13 @@ class TransferPriceRuleTest {
 
             assertThat(price).isLessThanOrEqualTo(Math.max(value, profile.minimumPriceThousands()));
         }
+    }
+
+    private static PriceProfile withMultiplier(double multiplier) {
+        PriceProfile defaults = MarketProfile.defaults().price();
+        return new PriceProfile(multiplier, defaults.freeAgentPercent(), defaults.userMinimumPercent(),
+                defaults.userMaximumPercent(), defaults.userStepPercent(), defaults.bargainBelowPercent(),
+                defaults.minimumPriceThousands(), defaults.priceBandUpperBoundsThousands());
     }
 
     private TransferPriceRule ruleForPlayersWorth(int value) {

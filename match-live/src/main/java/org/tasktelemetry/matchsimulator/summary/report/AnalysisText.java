@@ -6,6 +6,7 @@ import org.tasktelemetry.matchsimulator.summary.analysis.CauseKind;
 import org.tasktelemetry.matchsimulator.summary.analysis.CoachAdvice;
 import org.tasktelemetry.matchsimulator.summary.analysis.MatchCause;
 import org.tasktelemetry.matchsimulator.summary.analysis.MatchVerdict;
+import org.tasktelemetry.matchsimulator.summary.analysis.OpposingSector;
 
 enum AnalysisText {
     TITLE,
@@ -44,6 +45,42 @@ enum AnalysisText {
     SECTOR_NUMBERS_OPPONENT_STRONG_FIGURES,
     SECTOR_NUMBERS_OPPONENT_EXTREME_TITLE,
     SECTOR_NUMBERS_OPPONENT_EXTREME_FIGURES,
+    SECTOR_MARGIN_DEFENCE_YOU_MODERATE_TITLE,
+    SECTOR_MARGIN_DEFENCE_YOU_MODERATE_FIGURES,
+    SECTOR_MARGIN_DEFENCE_YOU_STRONG_TITLE,
+    SECTOR_MARGIN_DEFENCE_YOU_STRONG_FIGURES,
+    SECTOR_MARGIN_DEFENCE_YOU_EXTREME_TITLE,
+    SECTOR_MARGIN_DEFENCE_YOU_EXTREME_FIGURES,
+    SECTOR_MARGIN_DEFENCE_OPPONENT_MODERATE_TITLE,
+    SECTOR_MARGIN_DEFENCE_OPPONENT_MODERATE_FIGURES,
+    SECTOR_MARGIN_DEFENCE_OPPONENT_STRONG_TITLE,
+    SECTOR_MARGIN_DEFENCE_OPPONENT_STRONG_FIGURES,
+    SECTOR_MARGIN_DEFENCE_OPPONENT_EXTREME_TITLE,
+    SECTOR_MARGIN_DEFENCE_OPPONENT_EXTREME_FIGURES,
+    SECTOR_MARGIN_ATTACK_YOU_MODERATE_TITLE,
+    SECTOR_MARGIN_ATTACK_YOU_MODERATE_FIGURES,
+    SECTOR_MARGIN_ATTACK_YOU_STRONG_TITLE,
+    SECTOR_MARGIN_ATTACK_YOU_STRONG_FIGURES,
+    SECTOR_MARGIN_ATTACK_YOU_EXTREME_TITLE,
+    SECTOR_MARGIN_ATTACK_YOU_EXTREME_FIGURES,
+    SECTOR_MARGIN_ATTACK_OPPONENT_MODERATE_TITLE,
+    SECTOR_MARGIN_ATTACK_OPPONENT_MODERATE_FIGURES,
+    SECTOR_MARGIN_ATTACK_OPPONENT_STRONG_TITLE,
+    SECTOR_MARGIN_ATTACK_OPPONENT_STRONG_FIGURES,
+    SECTOR_MARGIN_ATTACK_OPPONENT_EXTREME_TITLE,
+    SECTOR_MARGIN_ATTACK_OPPONENT_EXTREME_FIGURES,
+    COUNT_TWO,
+    COUNT_THREE,
+    COUNT_FOUR,
+    COUNT_FIVE,
+    MARGIN_MORE_ONE,
+    MARGIN_MORE_MANY,
+    MARGIN_NONE,
+    MARGIN_LESS_ONE,
+    MARGIN_LESS_MANY,
+    MEN_NONE,
+    MEN_ONE,
+    MEN_MANY,
     SECTOR_QUALITY_YOU_MODERATE_TITLE,
     SECTOR_QUALITY_YOU_MODERATE_FIGURES,
     SECTOR_QUALITY_YOU_STRONG_TITLE,
@@ -189,6 +226,9 @@ enum AnalysisText {
     private static final String HIT_SEPARATOR = "_HIT_";
     private static final String TITLE_PART = "TITLE";
     private static final String FIGURES_PART = "FIGURES";
+    private static final String MARGIN_PART = "SECTOR_MARGIN";
+    private static final String DEFENCE_PART = "DEFENCE";
+    private static final String ATTACK_PART = "ATTACK";
 
     static AnalysisText titleOf(MatchCause cause, MatchSide viewpoint) {
         return causeText(cause, viewpoint, TITLE_PART);
@@ -231,9 +271,29 @@ enum AnalysisText {
         };
     }
 
+    static boolean tellsMargin(MatchCause cause) {
+        boolean isNumbersCause = cause.kind() == CauseKind.SECTOR_NUMBERS;
+        boolean isDefenceOrAttack = cause.sector()
+                .filter(sector -> sector == Role.DEFENDER || sector == Role.FORWARD)
+                .isPresent();
+        return isNumbersCause && isDefenceOrAttack;
+    }
+
     private static AnalysisText causeText(MatchCause cause, MatchSide viewpoint, String part) {
-        String kindPart = cause.kind().name();
+        String kindPart = kindPartOf(cause, viewpoint);
         return namedText(kindPart, cause, viewpoint, part);
+    }
+
+    private static String kindPartOf(MatchCause cause, MatchSide viewpoint) {
+        if (!tellsMargin(cause)) {
+            return cause.kind().name();
+        }
+        Role beneficiarySector = cause.sector().orElseThrow();
+        boolean isViewpointTheBeneficiary = cause.beneficiary() == viewpoint;
+        Role viewpointSector = isViewpointTheBeneficiary ? beneficiarySector
+                : OpposingSector.of(beneficiarySector);
+        String sectorPart = viewpointSector == Role.DEFENDER ? DEFENCE_PART : ATTACK_PART;
+        return MARGIN_PART + "_" + sectorPart;
     }
 
     private static AnalysisText namedText(String kindPart, MatchCause cause, MatchSide viewpoint, String part) {

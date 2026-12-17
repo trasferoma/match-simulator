@@ -56,9 +56,18 @@ final class MarketSeasons {
     private static final int COACH_READING = 50;
     private static final long SEED = 21L;
     private static final EconomyProfile ECONOMY = EconomyProfile.defaults();
-    private static final MarketProfile MARKET = MarketProfile.defaults();
+    private static final MarketProfile MARKET = marketWithNeutralPrices();
 
     private MarketSeasons() {
+    }
+
+    private static MarketProfile marketWithNeutralPrices() {
+        MarketProfile defaults = MarketProfile.defaults();
+        PriceProfile price = defaults.price();
+        PriceProfile neutral = new PriceProfile(1.0, price.freeAgentPercent(), price.userMinimumPercent(),
+                price.userMaximumPercent(), price.userStepPercent(), price.bargainBelowPercent(),
+                price.minimumPriceThousands(), price.priceBandUpperBoundsThousands());
+        return new MarketProfile(neutral, defaults.size(), defaults.computer(), defaults.roster());
     }
 
     static PlayerValuer valuer() {

@@ -92,8 +92,8 @@ class MatchAnalysisPresenterTest {
 
     @Test
     void aSectorCauseSaysWhichSectorFacesWhichAndAdvisesReinforcingTheSectorOfTheViewpoint() {
-        MatchCause ownDefence = sectorNumbers(MatchSide.HOME, Role.DEFENDER, Optional.empty());
-        MatchCause opponentAttack = sectorNumbers(MatchSide.AWAY, Role.FORWARD,
+        MatchCause ownDefence = defenceOrAttackNumbers(MatchSide.HOME, Role.DEFENDER, 5.0, 2.0, Optional.empty());
+        MatchCause opponentAttack = defenceOrAttackNumbers(MatchSide.AWAY, Role.FORWARD, 3.0, 4.0,
                 Optional.of(CoachAdvice.REINFORCE_SECTOR_NUMBERS));
         MatchAnalysis analysis = analysis(new Score(1, 1), false, MatchVerdict.DRAW,
                 List.of(ownDefence, opponentAttack));
@@ -101,16 +101,72 @@ class MatchAnalysisPresenterTest {
         MatchAnalysisView view = presenter.analysisOf(analysis, MatchSide.HOME, HOME, AWAY);
 
         MatchAnalysisView.Cause own = view.causes().get(0);
+        assertThat(own.title()).isEqualTo("Difesa molto più coperta del solito");
         assertThat(own.figureLines()).containsExactly(
-                "Avevi in media 4,0 difensori contro 3,0 attaccanti avversari, vincevi il 59% dei duelli in difesa"
+                "Avevi in media 5,0 difensori contro 2,0 attaccanti avversari. Di solito la difesa ha due uomini in"
+                        + " più dei loro attaccanti, qui ben tre in più. Vincevi il 59% dei duelli in difesa"
                         + " contro il 41% e tenevi il 56% del possesso contro il 44%. Un vantaggio netto.");
         MatchAnalysisView.Cause opponent = view.causes().get(1);
-        assertThat(opponent.title()).isEqualTo("Netta inferiorità numerica in difesa");
+        assertThat(opponent.title()).isEqualTo("Difesa molto meno coperta del solito");
         assertThat(opponent.figureLines()).containsExactly(
-                "L'avversario aveva in media 4,0 attaccanti contro 3,0 tuoi difensori, vinceva il 59% dei duelli in"
+                "Avevi in media 4,0 difensori contro 3,0 attaccanti avversari. Di solito la difesa ha due uomini in"
+                        + " più dei loro attaccanti, qui uno in più. L'avversario vinceva il 59% dei duelli in"
                         + " attacco contro il 41% e teneva il 56% del possesso contro il 44%. Uno svantaggio netto.");
         assertThat(opponent.adviceText())
                 .isEqualTo("Consiglio: rinforza il reparto con un uomo in più in difesa.");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '"', value = {
+            "your 4-4-2 against a 4-3-3: the defence is less covered|AWAY|FORWARD|3.0|4.0|Difesa molto meno coperta"
+                    + " del solito|Avevi in media 4,0 difensori contro 3,0 attaccanti avversari. Di solito la difesa"
+                    + " ha due uomini in più dei loro attaccanti, qui uno in più. L'avversario vinceva il 59% dei"
+                    + " duelli in attacco contro il 41% e teneva il 56% del possesso contro il 44%."
+                    + " Uno svantaggio netto.",
+            "your 4-3-3 against a 4-4-2: the attack is stronger|HOME|FORWARD|3.0|4.0|Attacco molto più forte del"
+                    + " solito|Avevi in media 3,0 attaccanti contro 4,0 difensori avversari. Di solito i difensori"
+                    + " avversari sono due uomini in più dei tuoi attaccanti, qui uno in più. Vincevi il 59% dei"
+                    + " duelli in attacco contro il 41% e tenevi il 56% del possesso contro il 44%."
+                    + " Un vantaggio netto.",
+            "your 3-5-2 against a 5-3-2: the defence is less covered|AWAY|FORWARD|2.0|3.0|Difesa molto meno coperta"
+                    + " del solito|Avevi in media 3,0 difensori contro 2,0 attaccanti avversari. Di solito la difesa"
+                    + " ha due uomini in più dei loro attaccanti, qui uno in più. L'avversario vinceva il 59% dei"
+                    + " duelli in attacco contro il 41% e teneva il 56% del possesso contro il 44%."
+                    + " Uno svantaggio netto.",
+            "your 5-3-2 against a 3-5-2: the attack is stronger|HOME|FORWARD|2.0|3.0|Attacco molto più forte del"
+                    + " solito|Avevi in media 2,0 attaccanti contro 3,0 difensori avversari. Di solito i difensori"
+                    + " avversari sono due uomini in più dei tuoi attaccanti, qui uno in più. Vincevi il 59% dei"
+                    + " duelli in attacco contro il 41% e tenevi il 56% del possesso contro il 44%."
+                    + " Un vantaggio netto.",
+            "your 5-3-2 against a 3-5-2: the defence is more covered|HOME|DEFENDER|5.0|2.0|Difesa molto più coperta"
+                    + " del solito|Avevi in media 5,0 difensori contro 2,0 attaccanti avversari. Di solito la difesa"
+                    + " ha due uomini in più dei loro attaccanti, qui ben tre in più. Vincevi il 59% dei duelli in"
+                    + " difesa contro il 41% e tenevi il 56% del possesso contro il 44%. Un vantaggio netto.",
+            "their 5-3-2 against your 3-5-2: the attack is more contrasted|AWAY|DEFENDER|5.0|2.0|Attacco molto più"
+                    + " contrastato del solito|Avevi in media 2,0 attaccanti contro 5,0 difensori avversari. Di"
+                    + " solito i difensori avversari sono due uomini in più dei tuoi attaccanti, qui ben tre in più."
+                    + " L'avversario vinceva il 59% dei duelli in difesa contro il 41% e teneva il 56% del possesso"
+                    + " contro il 44%. Uno svantaggio netto.",
+            "a margin that is not a whole number is told in numbers|AWAY|FORWARD|2.6|4.0|Difesa molto meno coperta"
+                    + " del solito|Avevi in media 4,0 difensori contro 2,6 attaccanti avversari. Di solito la difesa"
+                    + " ha 2 uomini in più dei loro attaccanti, qui 1,4 in più. L'avversario vinceva il 59% dei"
+                    + " duelli in attacco contro il 41% e teneva il 56% del possesso contro il 44%."
+                    + " Uno svantaggio netto.",
+            "your 4-4-2 against a 4-4-2 with the same men: the defence has no extra man|AWAY|FORWARD|4.0|4.0|Difesa molto meno coperta del solito|Avevi in media 4,0 difensori contro 4,0 attaccanti avversari. Di solito la difesa ha due uomini in più dei loro attaccanti, qui nessuno in più. L'avversario vinceva il 59% dei duelli in attacco contro il 41% e teneva il 56% del possesso contro il 44%. Uno svantaggio netto.",
+            "a defence with one man less than their attackers|AWAY|FORWARD|5.0|4.0|Difesa molto meno coperta del solito|Avevi in media 4,0 difensori contro 5,0 attaccanti avversari. Di solito la difesa ha due uomini in più dei loro attaccanti, qui uno in meno. L'avversario vinceva il 59% dei duelli in attacco contro il 41% e teneva il 56% del possesso contro il 44%. Uno svantaggio netto.",
+            "a defence with a decimal number of men less than their attackers|AWAY|FORWARD|6.4|4.0|Difesa molto meno coperta del solito|Avevi in media 4,0 difensori contro 6,4 attaccanti avversari. Di solito la difesa ha 2 uomini in più dei loro attaccanti, qui 2,4 in meno. L'avversario vinceva il 59% dei duelli in attacco contro il 41% e teneva il 56% del possesso contro il 44%. Uno svantaggio netto.",
+            "an attack with one attacker more than the defenders|HOME|FORWARD|5.0|4.0|Attacco molto più forte del solito|Avevi in media 5,0 attaccanti contro 4,0 difensori avversari. Di solito i difensori avversari sono due uomini in più dei tuoi attaccanti, qui uno in meno. Vincevi il 59% dei duelli in attacco contro il 41% e tenevi il 56% del possesso contro il 44%. Un vantaggio netto." })
+    void defenceAndAttackNumbersAreToldAsAMarginOfDefendersOverAttackersNeverAsNumericalSuperiority(
+            String scenario, MatchSide beneficiary, Role sector, double beneficiaryMen, double otherMen,
+            String expectedTitle, String expectedFigureLine) {
+        MatchCause cause = defenceOrAttackNumbers(beneficiary, sector, beneficiaryMen, otherMen, Optional.empty());
+        MatchAnalysis analysis = analysis(new Score(1, 1), false, MatchVerdict.DRAW, List.of(cause));
+
+        MatchAnalysisView view = presenter.analysisOf(analysis, MatchSide.HOME, HOME, AWAY);
+
+        MatchAnalysisView.Cause told = view.causes().get(0);
+        assertThat(told.title()).isEqualTo(expectedTitle);
+        assertThat(told.figureLines()).containsExactly(expectedFigureLine);
     }
 
     @Test
@@ -313,13 +369,17 @@ class MatchAnalysisPresenterTest {
                 Optional.of(CoachAdvice.REINFORCE_SECTOR_NUMBERS), Optional.empty(), Optional.empty());
     }
 
-    private MatchCause sectorNumbers(MatchSide beneficiary, Role sector, Optional<CoachAdvice> advice) {
+    private MatchCause defenceOrAttackNumbers(MatchSide beneficiary, Role sector, double beneficiaryMen,
+            double otherMen, Optional<CoachAdvice> advice) {
+        boolean isBeneficiaryTheDefence = sector == Role.DEFENDER;
+        double realMargin = isBeneficiaryTheDefence ? beneficiaryMen - otherMen : otherMen - beneficiaryMen;
         return new MatchCause(CauseKind.SECTOR_NUMBERS, beneficiary, CauseSeverity.STRONG, Optional.of(sector),
                 Optional.empty(), Optional.empty(),
-                List.of(figure(FigureName.MEN_BENEFICIARY, 4.0), figure(FigureName.MEN_OTHER, 3.0),
+                List.of(figure(FigureName.MEN_BENEFICIARY, beneficiaryMen), figure(FigureName.MEN_OTHER, otherMen),
                         figure(FigureName.DUELS_WON_BENEFICIARY, 0.59), figure(FigureName.DUELS_WON_OTHER, 0.41),
                         figure(FigureName.POSSESSION_BENEFICIARY, 0.56),
-                        figure(FigureName.POSSESSION_OTHER, 0.44)),
+                        figure(FigureName.POSSESSION_OTHER, 0.44), figure(FigureName.MARGIN_NORMAL, 2.0),
+                        figure(FigureName.MARGIN_REAL, realMargin)),
                 advice, Optional.empty(), Optional.empty());
     }
 

@@ -101,7 +101,7 @@ final class ComputerSeasons {
     }
 
     static MarketProfile marketWithTurnEvery(int rounds) {
-        MarketProfile defaults = MarketProfile.defaults();
+        MarketProfile defaults = marketWithPriceMultiplier(1.0);
         ComputerMarketProfile computer = defaults.computer();
         ComputerMarketProfile withTurn = new ComputerMarketProfile(rounds, computer.reservePercentOfPayroll(),
                 computer.maximumListingsPerClub(), computer.startersByRole(),

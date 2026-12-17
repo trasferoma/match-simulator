@@ -36,10 +36,18 @@ public final class MatchAnalysisPresenter {
     private static final Set<Long> MINUTES_READ_WITH_A_VOWEL = Set.of(1L, 8L, 11L);
     private static final long FIRST_MINUTE_OF_THE_EIGHTIES = 80L;
     private static final long LAST_MINUTE_OF_THE_EIGHTIES = 89L;
+    private static final double WHOLE_COUNT_TOLERANCE = 0.05;
+    private static final long FIRST_SPELLED_OUT_COUNT = 2L;
+    private static final List<AnalysisText> SPELLED_OUT_COUNTS = List.of(AnalysisText.COUNT_TWO,
+            AnalysisText.COUNT_THREE, AnalysisText.COUNT_FOUR, AnalysisText.COUNT_FIVE);
 
     private static final List<FigureName> SECTOR_NUMBERS_FIGURES = List.of(FigureName.MEN_BENEFICIARY,
             FigureName.MEN_OTHER, FigureName.DUELS_WON_BENEFICIARY, FigureName.DUELS_WON_OTHER,
             FigureName.POSSESSION_BENEFICIARY, FigureName.POSSESSION_OTHER);
+    private static final List<FigureName> SECTOR_MARGIN_FIGURES = List.of(FigureName.MEN_BENEFICIARY,
+            FigureName.MEN_OTHER, FigureName.DUELS_WON_BENEFICIARY, FigureName.DUELS_WON_OTHER,
+            FigureName.POSSESSION_BENEFICIARY, FigureName.POSSESSION_OTHER, FigureName.MARGIN_NORMAL,
+            FigureName.MARGIN_REAL);
     private static final List<FigureName> SECTOR_QUALITY_FIGURES = List.of(FigureName.QUALITY_BENEFICIARY,
             FigureName.QUALITY_OTHER, FigureName.DUELS_WON_BENEFICIARY, FigureName.DUELS_WON_OTHER,
             FigureName.POSSESSION_BENEFICIARY, FigureName.POSSESSION_OTHER);
@@ -238,7 +246,7 @@ public final class MatchAnalysisPresenter {
 
     private String describeFigures(MatchCause cause, MatchSide viewpoint, MatchVerdict verdict) {
         AnalysisText figuresText = chooseFiguresText(cause, viewpoint, verdict);
-        List<FigureName> names = figureNamesOf(cause.kind());
+        List<FigureName> names = figureNamesOf(cause);
         List<String> figureValues = names.stream()
                 .map(name -> formatFigure(cause, name))
                 .toList();
@@ -262,9 +270,9 @@ public final class MatchAnalysisPresenter {
         return List.of(beneficiaryPlayers, opposingPlayers, zone);
     }
 
-    private List<FigureName> figureNamesOf(CauseKind kind) {
-        return switch (kind) {
-            case SECTOR_NUMBERS -> SECTOR_NUMBERS_FIGURES;
+    private List<FigureName> figureNamesOf(MatchCause cause) {
+        return switch (cause.kind()) {
+            case SECTOR_NUMBERS -> AnalysisText.tellsMargin(cause) ? SECTOR_MARGIN_FIGURES : SECTOR_NUMBERS_FIGURES;
             case SECTOR_QUALITY -> SECTOR_QUALITY_FIGURES;
             case OPPONENT_STYLE -> OPPONENT_STYLE_FIGURES;
             case COUNTER_ATTACKS, SET_PIECES, HEADERS_FROM_PLAY -> CHANCE_FIGURES;
@@ -282,6 +290,8 @@ public final class MatchAnalysisPresenter {
             case XG_BENEFICIARY, XG_OTHER, GAP_PER_10_BEFORE, GAP_PER_10_AFTER, STYLE_ADVANTAGE ->
                     formatDecimal(value, TWO_DECIMALS);
             case GOALS_BENEFICIARY, GOALS_OTHER -> formatWhole(value);
+            case MARGIN_NORMAL -> describeNormalMargin(cause, value);
+            case MARGIN_REAL -> describeRealMargin(value);
             case MINUTE -> describeAtMinute(value);
         };
     }
@@ -310,6 +320,52 @@ public final class MatchAnalysisPresenter {
     private boolean isReadWithAVowel(long minute) {
         boolean isInTheEighties = minute >= FIRST_MINUTE_OF_THE_EIGHTIES && minute <= LAST_MINUTE_OF_THE_EIGHTIES;
         return isInTheEighties || MINUTES_READ_WITH_A_VOWEL.contains(minute);
+    }
+
+    private String describeNormalMargin(MatchCause cause, double normalMargin) {
+        long men = Math.round(normalMargin);
+        if (men == 0) {
+            return messages.text(AnalysisText.MEN_NONE);
+        }
+        if (men == 1) {
+            return messages.text(AnalysisText.MEN_ONE);
+        }
+        double realMargin = valueOf(cause, FigureName.MARGIN_REAL);
+        String count = isWholeCount(realMargin) ? spellOut(men) : String.valueOf(men);
+        return messages.text(AnalysisText.MEN_MANY, count);
+    }
+
+    private String describeRealMargin(double realMargin) {
+        boolean isWhole = isWholeCount(realMargin);
+        long rounded = Math.round(realMargin);
+        long magnitude = Math.abs(rounded);
+        boolean isMore = realMargin > 0;
+        if (isWhole && magnitude == 0) {
+            return messages.text(AnalysisText.MARGIN_NONE);
+        }
+        if (isWhole && magnitude == 1) {
+            AnalysisText unit = isMore ? AnalysisText.MARGIN_MORE_ONE : AnalysisText.MARGIN_LESS_ONE;
+            return messages.text(unit);
+        }
+        double decimalMagnitude = Math.abs(realMargin);
+        String count = isWhole ? spellOut(magnitude) : formatDecimal(decimalMagnitude, ONE_DECIMAL);
+        AnalysisText many = isMore ? AnalysisText.MARGIN_MORE_MANY : AnalysisText.MARGIN_LESS_MANY;
+        return messages.text(many, count);
+    }
+
+    private boolean isWholeCount(double value) {
+        long rounded = Math.round(value);
+        return Math.abs(value - rounded) < WHOLE_COUNT_TOLERANCE;
+    }
+
+    private String spellOut(long count) {
+        boolean isSpelledOut = count >= FIRST_SPELLED_OUT_COUNT
+                && count < FIRST_SPELLED_OUT_COUNT + SPELLED_OUT_COUNTS.size();
+        if (!isSpelledOut) {
+            return String.valueOf(count);
+        }
+        AnalysisText spelledOut = SPELLED_OUT_COUNTS.get((int) (count - FIRST_SPELLED_OUT_COUNT));
+        return messages.text(spelledOut);
     }
 
     private String formatWhole(double value) {

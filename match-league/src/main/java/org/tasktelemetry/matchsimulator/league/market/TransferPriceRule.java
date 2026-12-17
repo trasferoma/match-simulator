@@ -44,8 +44,9 @@ public final class TransferPriceRule {
     public boolean isBargain(Player player, int priceThousands) {
         Objects.requireNonNull(player, "player must not be null");
         long value = valuer.valueOf(player);
-        long scaledPrice = (long) priceThousands * PERCENT_SCALE;
-        long bargainLimit = value * profile.bargainBelowPercent();
+        double fullPrice = value * profile.priceMultiplier();
+        double scaledPrice = (double) priceThousands * PERCENT_SCALE;
+        double bargainLimit = fullPrice * profile.bargainBelowPercent();
         return scaledPrice < bargainLimit;
     }
 

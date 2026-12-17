@@ -418,7 +418,24 @@ class CauseSelectorTest {
         MatchCause cause = causeOf(CauseKind.SECTOR_NUMBERS, causes);
         assertEquals(VIEWPOINT, cause.beneficiary());
         assertEquals(Optional.of(Role.DEFENDER), cause.sector());
-        assertArrayEquals(new double[] {5.0, 2.0, 0.75, 0.25, 0.5, 0.5}, figureValuesOf(cause), 1e-9);
+        assertArrayEquals(new double[] {5.0, 2.0, 0.75, 0.25, 0.5, 0.5, 2.0, 3.0}, figureValuesOf(cause), 1e-9);
+    }
+
+    @Test
+    void sectorCauseOfTheAttackShowsTheMarginOfTheOpposingDefenceOverIt() {
+        AnalysisTestGaps scenario = AnalysisTestGaps.seenBy(VIEWPOINT)
+                .men(Role.FORWARD, 3.0, 2.0)
+                .duelsWon(Role.FORWARD, 0.75, 0.5)
+                .duelsWon(Role.DEFENDER, 0.5, 0.25);
+
+        List<MatchCause> causes = select(scenario, MatchVerdict.WIN);
+
+        MatchCause cause = causeOf(CauseKind.SECTOR_NUMBERS, causes);
+        assertEquals(Optional.of(Role.FORWARD), cause.sector());
+        assertEquals(List.of(FigureName.MEN_BENEFICIARY, FigureName.MEN_OTHER, FigureName.DUELS_WON_BENEFICIARY,
+                FigureName.DUELS_WON_OTHER, FigureName.POSSESSION_BENEFICIARY, FigureName.POSSESSION_OTHER,
+                FigureName.MARGIN_NORMAL, FigureName.MARGIN_REAL), figureNamesOf(cause));
+        assertArrayEquals(new double[] {3.0, 4.0, 0.75, 0.25, 0.5, 0.5, 2.0, 1.0}, figureValuesOf(cause), 1e-9);
     }
 
     @Test

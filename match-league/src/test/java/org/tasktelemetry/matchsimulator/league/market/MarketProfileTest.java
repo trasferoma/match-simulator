@@ -51,14 +51,14 @@ class MarketProfileTest {
     void theDefaultPricesAreTheStartingValuesOfTheSpecification() {
         PriceProfile price = defaults.price();
 
-        assertThat(price.priceMultiplier()).isEqualTo(1.0);
+        assertThat(price.priceMultiplier()).isEqualTo(4.0);
         assertThat(price.freeAgentPercent()).isEqualTo(50);
         assertThat(price.userMinimumPercent()).isEqualTo(30);
         assertThat(price.userMaximumPercent()).isEqualTo(100);
         assertThat(price.userStepPercent()).isEqualTo(10);
         assertThat(price.bargainBelowPercent()).isEqualTo(70);
         assertThat(price.minimumPriceThousands()).isEqualTo(1);
-        assertThat(price.priceBandUpperBoundsThousands()).containsExactly(150, 400, 800);
+        assertThat(price.priceBandUpperBoundsThousands()).containsExactly(600, 1600, 3200);
     }
 
     @Test

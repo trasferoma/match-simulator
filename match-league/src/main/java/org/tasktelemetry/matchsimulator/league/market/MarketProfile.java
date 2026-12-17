@@ -31,14 +31,14 @@ public record MarketProfile(
     }
 
     private static PriceProfile defaultPrice() {
-        double priceMultiplier = 1.0;
+        double priceMultiplier = 4.0;
         int freeAgentPercent = 50;
         int userMinimumPercent = 30;
         int userMaximumPercent = 100;
         int userStepPercent = 10;
         int bargainBelowPercent = 70;
         int minimumPriceThousands = 1;
-        List<Integer> priceBandUpperBoundsThousands = List.of(150, 400, 800);
+        List<Integer> priceBandUpperBoundsThousands = List.of(600, 1600, 3200);
         return new PriceProfile(priceMultiplier, freeAgentPercent, userMinimumPercent, userMaximumPercent,
                 userStepPercent, bargainBelowPercent, minimumPriceThousands, priceBandUpperBoundsThousands);
     }

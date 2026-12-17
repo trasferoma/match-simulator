@@ -118,6 +118,7 @@ public final class CauseSelector {
         List<Figure> figures = new ArrayList<>();
         addPaperAdvantage(figures, kind, beneficiarySector, opposingSector, sides);
         addObservedDominance(figures, beneficiarySector, opposingSector, sides);
+        addMarginOfDefenceOverAttack(figures, kind, beneficiarySector, opposingSector, sides);
         Qualifiers qualifiers = Qualifiers.ofSector(beneficiarySector);
         return buildCandidate(kind, reading, figures, qualifiers);
     }
@@ -155,6 +156,27 @@ public final class CauseSelector {
         double otherPossession = sides.other().possessionShare().get(opposingSector);
         addPair(figures, FigureName.POSSESSION_BENEFICIARY, beneficiaryPossession, FigureName.POSSESSION_OTHER,
                 otherPossession);
+    }
+
+    private void addMarginOfDefenceOverAttack(List<Figure> figures, CauseKind kind, Role beneficiarySector,
+            Role opposingSector, Sides sides) {
+        boolean hasMargin = kind == CauseKind.SECTOR_NUMBERS && beneficiarySector != Role.MIDFIELDER;
+        if (!hasMargin) {
+            return;
+        }
+        double beneficiaryMen = sides.beneficiary().averageMen().get(beneficiarySector);
+        double otherMen = sides.other().averageMen().get(opposingSector);
+        boolean isBeneficiaryTheDefence = beneficiarySector == Role.DEFENDER;
+        double defenceMen = isBeneficiaryTheDefence ? beneficiaryMen : otherMen;
+        double attackMen = isBeneficiaryTheDefence ? otherMen : beneficiaryMen;
+        double realMargin = defenceMen - attackMen;
+        int referenceDefenders = config.referenceMen().get(Role.DEFENDER);
+        int referenceForwards = config.referenceMen().get(Role.FORWARD);
+        double normalMargin = referenceDefenders - referenceForwards;
+        Figure normalMarginFigure = new Figure(FigureName.MARGIN_NORMAL, normalMargin);
+        figures.add(normalMarginFigure);
+        Figure realMarginFigure = new Figure(FigureName.MARGIN_REAL, realMargin);
+        figures.add(realMarginFigure);
     }
 
     private List<CauseCandidate> findOpponentStyleCauses(IndicatorGaps gaps, MatchIndicators indicators) {

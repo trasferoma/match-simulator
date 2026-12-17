@@ -633,6 +633,21 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Alternative:** una quota del saldo da non spendere; limitare gli acquisti d'affare dei club sotto una soglia di saldo; lasciare, perché è il comportamento voluto di un club che investe.
 - **Dal:** 2026-12-15.
 
+### I club ricchi accumulano soldi che non hanno dove spendere
+- **Oggi:** nel banco del mercato (un seme, 10 stagioni) il quarto più ricco dei club arriva a circa 130-175 milioni di saldo a stagione 10, cioè diversi anni di entrate, con prezzi di cartellino a 1 o a 4 volte il valore. Il prezzo non li frena e non c'è un uso dei soldi oltre agli acquisti.
+- **Alternative:** spese che crescono con la dimensione del club; acquisti dei ricchi più frequenti o più ambiziosi; un tetto o una quota del saldo che torna alla dirigenza; lasciare.
+- **Dal:** 2026-12-17.
+
+### Ogni svincolato è un affare
+- **Oggi:** lo svincolato costa il 50% del prezzo pieno e l'affare è un prezzo sotto il 70%, quindi ogni svincolato è un affare: nel banco circa il 70% degli acquisti del computer è un «affare», quasi tutti svincolati, mentre le inserzioni sotto prezzo sono rarissime.
+- **Alternative:** escludere gli svincolati dagli affari; abbassare la soglia dell'affare sotto il prezzo degli svincolati; lasciare.
+- **Dal:** 2026-12-17.
+
+### Le fasce di prezzo sopra il milione si leggono in migliaia
+- **Oggi:** con i prezzi a 4 volte il valore le fasce del mercato si mostrano come «Da 1.600K a 3.200K», perché gli importi dei giocatori si formattano sempre in K.
+- **Alternative:** mostrare i milioni sopra 1.000K (per esempio «1,6M»); lasciare.
+- **Dal:** 2026-12-17.
+
 ### Le inserzioni non scadono e il bacino degli svincolati cresce
 - **Oggi:** un'inserzione resta finché qualcuno non compra o il venditore non la ritira (nel banco la più vecchia arriva a circa 300 giornate). Gli svincolati passano da 120 a oltre 400 in dieci stagioni, perché ne escono dalle rose più di quanti ne comprino i club.
 - **Alternative:** scadenza dell'inserzione; più uscite dal mercato per stagione; lasciare.
