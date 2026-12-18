@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.narration.field;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.AWAY_GOALKEEPER;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.HOME_BENCH;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.HOME_FORWARD;
 import static org.tasktelemetry.matchsimulator.narration.NarrationEvents.HOME_MIDFIELDER;
@@ -23,6 +24,7 @@ import org.tasktelemetry.matchsimulator.engine.event.GoalContext;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
+import org.tasktelemetry.matchsimulator.engine.knockout.ShootoutKickOutcome;
 import org.tasktelemetry.matchsimulator.engine.pitch.ZoneRole;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -40,6 +42,7 @@ class FullMatchViewTest {
     private static final Duration MINIMUM_MOVE = Duration.ofMillis(220);
     private static final Duration SET_PIECE_PAUSE = Duration.ofMillis(1200);
     private static final Duration MOVE_OF_TWENTY_SECONDS = Duration.ofMillis(560);
+    private static final Duration SHOOTOUT_STEP_PAUSE = Duration.ofMillis(1700);
     private static final int PREPARATION_TAG = 77;
     private static final String LOOSE_BALL = "Palla libera";
     private static final String BEATS = "beats";
@@ -169,6 +172,23 @@ class FullMatchViewTest {
     }
 
     @Test
+    void aShootoutKickIsFollowedByTheShootoutStepPauseBeforeTheNextEvent() {
+        Participants taker = Participants.of(HOME_FORWARD, MatchSide.HOME, AWAY_GOALKEEPER, MatchSide.AWAY);
+        EventDetail kick = EventDetail.shootoutKick(ShootoutKickOutcome.SCORED, 1, 0, 1);
+        fixture.add(EventType.SHOOTOUT_KICK, MatchSide.HOME, ZoneRole.OPPONENT_BOX, taker, kick);
+        List<MatchEvent> events = withDurations(fixture.list(), 0);
+        FullMatchView view = viewWithShootoutStepPause();
+
+        view.eventsHappened(events);
+
+        assertThat(listener.beats()).containsExactly(
+                new HighlightBeat.FieldShown(taggedScene(0)),
+                expectedShow(events, 0),
+                new HighlightBeat.FieldMove(taggedScene(1), MINIMUM_MOVE),
+                new HighlightBeat.Wait(SHOOTOUT_STEP_PAUSE));
+    }
+
+    @Test
     void anEventOfZeroSecondsMovesForTheMinimumAndALongOneForTheMaximum() {
         fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
         fixture.add(EventType.PASS_COMPLETED, MatchSide.HOME, HOME_MIDFIELDER);
@@ -283,6 +303,13 @@ class FullMatchViewTest {
                 SET_PIECE_PAUSE);
         return new FullMatchView(wording(), opening, this::taggedScenesOf, pace, listener, noInjuryMarker(),
                 (happened, scenes) -> preparations);
+    }
+
+    private FullMatchView viewWithShootoutStepPause() {
+        FullMatchView.Opening opening = new FullMatchView.Opening(TEAM_NAMES, OPENING_SETUPS);
+        FullMatchView.Pace pace = new FullMatchView.Pace(FieldPace.defaults(), AFTER_GOAL_PAUSE, Duration.ZERO,
+                Duration.ZERO, SHOOTOUT_STEP_PAUSE);
+        return new FullMatchView(wording(), opening, this::taggedScenesOf, pace, listener);
     }
 
     private UserInjuryMarker noInjuryMarker() {

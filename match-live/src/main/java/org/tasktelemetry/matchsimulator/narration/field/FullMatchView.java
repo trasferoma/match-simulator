@@ -189,10 +189,12 @@ public final class FullMatchView implements MatchObserver {
         HighlightBeat move = moveTo(sceneAfter, event);
         List<HighlightBeat> afterTheMove = animateGoalAftermath(event, fieldLine, view, context);
         List<HighlightBeat> afterTheInjuryGroup = waitAfterInjuryGroup(endsInjuryGroup);
+        List<HighlightBeat> afterTheShootoutStep = waitAfterShootoutStep(event);
         List<HighlightBeat> eventAndMove = List.of(eventShow, move);
         List<HighlightBeat> preparedEvent = joinInSequence(beforeTheEvent, eventAndMove);
         List<HighlightBeat> eventAndAftermath = joinInSequence(preparedEvent, afterTheMove);
-        return joinInSequence(eventAndAftermath, afterTheInjuryGroup);
+        List<HighlightBeat> withInjuryPause = joinInSequence(eventAndAftermath, afterTheInjuryGroup);
+        return joinInSequence(withInjuryPause, afterTheShootoutStep);
     }
 
     private List<HighlightBeat> animateSetPiecePreparation(MatchEvent event, SetPiecePreparations preparations) {
@@ -223,6 +225,15 @@ public final class FullMatchView implements MatchObserver {
         Duration userInjuryPause = pace.userInjuryPause();
         HighlightBeat waitAfterInjury = new HighlightBeat.Wait(userInjuryPause);
         return List.of(waitAfterInjury);
+    }
+
+    private List<HighlightBeat> waitAfterShootoutStep(MatchEvent event) {
+        if (!event.type().isShootout()) {
+            return List.of();
+        }
+        Duration shootoutStepPause = pace.shootoutStepPause();
+        HighlightBeat waitAfterStep = new HighlightBeat.Wait(shootoutStepPause);
+        return List.of(waitAfterStep);
     }
 
     private HighlightBeat showEvent(MatchEvent event, String fieldLine, PitchView view, PitchScene sceneAfter,
@@ -297,7 +308,12 @@ public final class FullMatchView implements MatchObserver {
     }
 
     public record Pace(FieldPace fieldPace, Duration afterGoalPause, Duration userInjuryPause,
-            Duration setPiecePause) {
+            Duration setPiecePause, Duration shootoutStepPause) {
+
+        public Pace(FieldPace fieldPace, Duration afterGoalPause, Duration userInjuryPause,
+                Duration setPiecePause) {
+            this(fieldPace, afterGoalPause, userInjuryPause, setPiecePause, Duration.ZERO);
+        }
 
         public Pace(FieldPace fieldPace, Duration afterGoalPause) {
             this(fieldPace, afterGoalPause, Duration.ZERO);
@@ -312,6 +328,7 @@ public final class FullMatchView implements MatchObserver {
             Objects.requireNonNull(afterGoalPause, "after goal pause must not be null");
             Objects.requireNonNull(userInjuryPause, "user injury pause must not be null");
             Objects.requireNonNull(setPiecePause, "set piece pause must not be null");
+            Objects.requireNonNull(shootoutStepPause, "shootout step pause must not be null");
             if (afterGoalPause.isNegative()) {
                 throw new IllegalArgumentException(
                         "after goal pause must not be negative, was " + afterGoalPause.toMillis());
@@ -323,6 +340,10 @@ public final class FullMatchView implements MatchObserver {
             if (setPiecePause.isNegative()) {
                 throw new IllegalArgumentException(
                         "set piece pause must not be negative, was " + setPiecePause.toMillis());
+            }
+            if (shootoutStepPause.isNegative()) {
+                throw new IllegalArgumentException(
+                        "shootout step pause must not be negative, was " + shootoutStepPause.toMillis());
             }
         }
     }

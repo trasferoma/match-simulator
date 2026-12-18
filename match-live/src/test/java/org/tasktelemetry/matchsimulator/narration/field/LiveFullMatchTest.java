@@ -77,6 +77,54 @@ class LiveFullMatchTest {
         assertThat(listener.beats()).isEqualTo(withoutPauses.beats());
     }
 
+    @Test
+    void everyStepOfAShootoutHoldsTheScreenForTheEventLinePauseOfTheConfiguration() {
+        long seed = findSeedOfAKnockoutDecidedByAShootout();
+        PreparedMatch match = ReferenceChronicle.prepare(ReferenceChronicle.homeTeamFile(),
+                ReferenceChronicle.awayTeamFile());
+        LiveFullMatch wiring = LiveFullMatch.standard(config);
+        FullMatchView view = wiring.createView(match, listener);
+
+        wiring.playKnockout(match, seed, view);
+
+        HighlightBeat.Wait shootoutStepPause = new HighlightBeat.Wait(config.eventLinePause());
+        PreparedMatch sameMatch = ReferenceChronicle.prepare(ReferenceChronicle.homeTeamFile(),
+                ReferenceChronicle.awayTeamFile());
+        List<MatchEvent> events = new LiveMatch(new MatchEngine(EngineConfig.defaults()))
+                .playKnockout(sameMatch, seed, new SilentObserver());
+        assertThat(listener.beats()).filteredOn(shootoutStepPause::equals).hasSize(countShootoutEvents(events));
+    }
+
+    private long findSeedOfAKnockoutDecidedByAShootout() {
+        LiveMatch liveMatch = new LiveMatch(new MatchEngine(EngineConfig.defaults()));
+        for (long seed = 1; seed < 601; seed++) {
+            PreparedMatch candidate = ReferenceChronicle.prepare(ReferenceChronicle.homeTeamFile(),
+                    ReferenceChronicle.awayTeamFile());
+            List<MatchEvent> events = liveMatch.playKnockout(candidate, seed, new SilentObserver());
+            if (countShootoutEvents(events) > 0) {
+                return seed;
+            }
+        }
+        throw new AssertionError("no knockout match decided by a shootout in 600 seeds");
+    }
+
+    private int countShootoutEvents(List<MatchEvent> events) {
+        return (int) events.stream()
+                .filter(event -> event.type().isShootout())
+                .count();
+    }
+
+    private static final class SilentObserver implements MatchObserver {
+
+        @Override
+        public void eventsHappened(List<MatchEvent> newEvents) {
+        }
+
+        @Override
+        public void matchFinished() {
+        }
+    }
+
     private List<PitchScene> scenesOfTheMoves(List<HighlightBeat> beats) {
         return beats.stream()
                 .filter(HighlightBeat.FieldMove.class::isInstance)

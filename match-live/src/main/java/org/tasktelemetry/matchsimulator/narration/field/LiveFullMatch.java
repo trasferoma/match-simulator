@@ -55,7 +55,9 @@ public final class LiveFullMatch {
         Duration afterGoalPause = config.afterGoalPause();
         Duration userInjuryPause = config.userInjuryPause();
         Duration setPiecePause = config.setPiecePause();
-        FullMatchView.Pace pace = new FullMatchView.Pace(fieldPace, afterGoalPause, userInjuryPause, setPiecePause);
+        Duration shootoutStepPause = config.eventLinePause();
+        FullMatchView.Pace pace = new FullMatchView.Pace(fieldPace, afterGoalPause, userInjuryPause, setPiecePause,
+                shootoutStepPause);
         MatchSummaryCalculator summaryCalculator = MatchSummaryCalculator.withAnalysis();
         return new LiveFullMatch(liveMatch, wording, choreographer, pace, summaryCalculator);
     }
