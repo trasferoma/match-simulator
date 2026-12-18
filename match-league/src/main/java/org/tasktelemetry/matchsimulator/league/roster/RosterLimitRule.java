@@ -41,13 +41,6 @@ public final class RosterLimitRule {
         return Optional.empty();
     }
 
-    public Optional<Role> refusedRole(Squad squad, List<String> leavingNames) {
-        Objects.requireNonNull(squad, "squad must not be null");
-        Objects.requireNonNull(leavingNames, "leaving names must not be null");
-        List<Player> leaving = findLeavingPlayers(squad, leavingNames);
-        return findRoleShortAfterExit(squad, leaving);
-    }
-
     public Optional<PurchaseOutcome> entryRefusal(Squad squad) {
         if (isAtMaximum(squad)) {
             return Optional.of(PurchaseOutcome.ROSTER_FULL);

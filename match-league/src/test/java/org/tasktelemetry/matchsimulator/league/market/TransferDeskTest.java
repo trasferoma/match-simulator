@@ -319,35 +319,16 @@ class TransferDeskTest {
     }
 
     @Test
-    void aListingThatWouldTakeTheRosterBelowTheMinimumIsRefusedCountingTheOnesAlreadyListed() {
-        Squad nineteen = MarketSeasons.squad(USER, 2, 6, 6, 5);
-        League league = MarketSeasons.league(nineteen, MarketSeasons.minimumSquad(BRAVO));
-        Season season = MarketSeasons.season(league, MID_SEASON_ROUNDS, RICH);
-        PlayerId first = userForward(season, 1);
-        PlayerId second = userForward(season, 2);
-
-        ListingOutcome firstOutcome = desk.list(season, first, 100);
-        TransferMarket marketAfterTheFirst = season.market();
-        ListingOutcome secondOutcome = desk.list(season, second, 100);
-
-        assertThat(firstOutcome).isEqualTo(ListingOutcome.LISTED);
-        assertThat(secondOutcome).isEqualTo(ListingOutcome.BELOW_ROSTER_MINIMUM);
-        assertThat(season.market()).isSameAs(marketAfterTheFirst);
-    }
-
-    @Test
-    void aListingThatWouldTakeARoleBelowItsMinimumIsRefusedCountingTheOnesAlreadyListed() {
+    void theUserCanListEveryPlayerOfTheRosterWithoutMinimumLimits() {
         Season season = seasonWithUserRosterOf21();
-        PlayerId goalkeeper = season.league().idOf(USER, MarketSeasons.nameOf(USER, Role.GOALKEEPER, 1));
-        PlayerId firstForward = userForward(season, 1);
-        PlayerId secondForward = userForward(season, 2);
-        PlayerId thirdForward = userForward(season, 3);
+        List<PlayerId> everyPlayer = season.league().teamNamed(USER).playerIds();
 
-        assertThat(desk.list(season, goalkeeper, 100)).isEqualTo(ListingOutcome.BELOW_ROLE_MINIMUM);
-        assertThat(desk.list(season, firstForward, 100)).isEqualTo(ListingOutcome.LISTED);
-        assertThat(desk.list(season, secondForward, 100)).isEqualTo(ListingOutcome.BELOW_ROLE_MINIMUM);
-        assertThat(desk.list(season, thirdForward, 100)).isEqualTo(ListingOutcome.BELOW_ROLE_MINIMUM);
-        assertThat(season.market().listings()).hasSize(1);
+        List<ListingOutcome> outcomes = everyPlayer.stream()
+                .map(id -> desk.list(season, id, 100))
+                .toList();
+
+        assertThat(outcomes).containsOnly(ListingOutcome.LISTED);
+        assertThat(season.market().listings()).hasSize(everyPlayer.size());
     }
 
     @Test

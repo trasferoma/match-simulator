@@ -58,7 +58,7 @@ public final class ContractPresenter {
     public String contractMarkOf(Season season, Player player) {
         Optional<PlayerContract> contract = contractOf(season, player);
         boolean expiring = contract
-                .map(PlayerContract::isExpiring)
+                .map(this::isExpiringWithoutRenewal)
                 .orElse(false);
         if (expiring) {
             return messages.text(LeagueText.CONTRACT_MARK);
@@ -77,6 +77,10 @@ public final class ContractPresenter {
         String teamName = season.league().userTeamName();
         Optional<PlayerId> id = season.league().findIdOf(teamName, player.name());
         return id.flatMap(season.economy().contracts()::contractOf);
+    }
+
+    private boolean isExpiringWithoutRenewal(PlayerContract contract) {
+        return contract.isExpiring() && contract.renewal().isEmpty();
     }
 
     private ContractView describeContract(Season season, PlayerContract contract) {

@@ -26,7 +26,6 @@ class RosterLimitRuleTest {
         String leaving = nameOf(squad, Role.MIDFIELDER, 1);
 
         assertThat(rule.exitRefusal(squad, List.of(leaving))).contains(ListingOutcome.BELOW_ROSTER_MINIMUM);
-        assertThat(rule.refusedRole(squad, List.of(leaving))).isEmpty();
     }
 
     @Test
@@ -35,7 +34,6 @@ class RosterLimitRuleTest {
         List<String> twoGoalkeepers = List.of(nameOf(squad, Role.GOALKEEPER, 1), nameOf(squad, Role.GOALKEEPER, 2));
 
         assertThat(rule.exitRefusal(squad, twoGoalkeepers)).contains(ListingOutcome.BELOW_ROLE_MINIMUM);
-        assertThat(rule.refusedRole(squad, twoGoalkeepers)).contains(Role.GOALKEEPER);
     }
 
     @Test
@@ -63,7 +61,6 @@ class RosterLimitRuleTest {
         List<String> defender = List.of(nameOf(squad, Role.DEFENDER, 1));
 
         assertThat(rule.exitRefusal(squad, defender)).isEmpty();
-        assertThat(rule.refusedRole(squad, defender)).isEmpty();
     }
 
     @Test
@@ -72,7 +69,6 @@ class RosterLimitRuleTest {
         List<String> defender = List.of(nameOf(squad, Role.DEFENDER, 1));
 
         assertThat(rule.exitRefusal(squad, defender)).isEmpty();
-        assertThat(rule.refusedRole(squad, defender)).isEmpty();
     }
 
     @Test
@@ -80,7 +76,6 @@ class RosterLimitRuleTest {
         Squad squad = RosterSquads.squad(CLUB, 1, 3, 3, 2);
 
         assertThat(rule.exitRefusal(squad, List.of())).isEmpty();
-        assertThat(rule.refusedRole(squad, List.of())).isEmpty();
     }
 
     @Test
@@ -89,9 +84,6 @@ class RosterLimitRuleTest {
 
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> rule.exitRefusal(squad, List.of("Nobody Here")))
-                .withMessageContaining("Nobody Here");
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> rule.refusedRole(squad, List.of("Nobody Here")))
                 .withMessageContaining("Nobody Here");
     }
 

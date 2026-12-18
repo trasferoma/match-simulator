@@ -135,7 +135,7 @@ public final class LeaguePresenter {
         this.contractPresenter = ContractPresenter.standard(leagueMessages);
         this.negotiationPresenter = NegotiationPresenter.standard(leagueMessages);
         this.marketPresenter = MarketPresenter.standard(leagueMessages, roleWording, stars);
-        this.transferPresenter = TransferPresenter.standard(leagueMessages, roleWording);
+        this.transferPresenter = TransferPresenter.standard(leagueMessages);
     }
 
     public static LeaguePresenter italian() {

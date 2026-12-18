@@ -1,16 +1,11 @@
 package org.tasktelemetry.matchsimulator.league.market;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
-import org.tasktelemetry.matchsimulator.engine.team.Player;
-import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.market.TransferExecutor.PurchaseTerms;
-import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.roster.RosterLimitRule;
@@ -170,8 +165,7 @@ public final class TransferDesk {
         }
         requireUserPlayer(season, id);
         return percentRefusalOf(percent)
-                .or(() -> alreadyListedRefusalOf(season, id))
-                .or(() -> rosterLimitRefusalOf(season, id));
+                .or(() -> alreadyListedRefusalOf(season, id));
     }
 
     private Optional<ListingOutcome> percentRefusalOf(int percent) {
@@ -189,33 +183,6 @@ public final class TransferDesk {
             return Optional.of(ListingOutcome.ALREADY_LISTED);
         }
         return Optional.empty();
-    }
-
-    public Optional<ListingOutcome> rosterLimitRefusalOf(Season season, PlayerId id) {
-        Squad userSquad = userSquadOf(season);
-        List<String> leavingNames = namesLeavingWith(season, id);
-        return rosterRule.exitRefusal(userSquad, leavingNames);
-    }
-
-    public Optional<Role> refusedRoleOf(Season season, PlayerId id) {
-        Squad userSquad = userSquadOf(season);
-        List<String> leavingNames = namesLeavingWith(season, id);
-        return rosterRule.refusedRole(userSquad, leavingNames);
-    }
-
-    private List<String> namesLeavingWith(Season season, PlayerId id) {
-        League league = season.league();
-        String userTeam = league.userTeamName();
-        Stream<PlayerId> alreadyListed = season.market().listings().stream()
-                .filter(listing -> listing.sellerTeam().equals(userTeam))
-                .map(SaleListing::id);
-        Stream<PlayerId> candidate = Stream.of(id);
-        Stream<PlayerId> leaving = Stream.concat(alreadyListed, candidate);
-        return leaving
-                .map(league::playerOf)
-                .flatMap(Optional::stream)
-                .map(Player::name)
-                .toList();
     }
 
     private void registerListing(Season season, PlayerId id, int percent) {

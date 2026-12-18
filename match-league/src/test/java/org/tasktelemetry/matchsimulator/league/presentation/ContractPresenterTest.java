@@ -159,14 +159,14 @@ class ContractPresenterTest {
     }
 
     @Test
-    void theMarkStaysOnAnExpiringPlayerWithAnAgreedRenewal() {
+    void theMarkGoesAwayOnceTheRenewalIsAgreed() {
         Season season = seasonWithContractOfFirstPlayer(new PlayerContract(SALARY, 1));
         ContractSeasons.giveUserPlayerAContract(season, FIRST_PLAYER,
                 new PlayerContract(SALARY, 1, new AgreedRenewal(500, 2)));
 
         String mark = presenter.contractMarkOf(season, userPlayer(season, FIRST_PLAYER));
 
-        assertThat(mark).isEqualTo("C");
+        assertThat(mark).isEmpty();
     }
 
     @Test

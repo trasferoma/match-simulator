@@ -5,10 +5,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
-import org.tasktelemetry.matchsimulator.dugout.RoleWording;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
-import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.economy.DemandProfile;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
@@ -36,7 +34,6 @@ public final class TransferPresenter {
     private static final int ONE_ROUND = 1;
 
     private final UserMessages messages;
-    private final RoleWording roleWording;
     private final TransferDesk desk;
     private final TransferPriceRule priceRule;
     private final PriceProfile priceProfile;
@@ -44,19 +41,17 @@ public final class TransferPresenter {
 
     public TransferPresenter(
             UserMessages leagueMessages,
-            RoleWording roleWording,
             TransferDesk desk,
             TransferPriceRule priceRule,
             PriceProfile priceProfile) {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
-        this.roleWording = Objects.requireNonNull(roleWording, "role wording must not be null");
         this.desk = Objects.requireNonNull(desk, "transfer desk must not be null");
         this.priceRule = Objects.requireNonNull(priceRule, "transfer price rule must not be null");
         this.priceProfile = Objects.requireNonNull(priceProfile, "price profile must not be null");
         this.moneyFormatter = new MoneyFormatter(leagueMessages);
     }
 
-    public static TransferPresenter standard(UserMessages leagueMessages, RoleWording roleWording) {
+    public static TransferPresenter standard(UserMessages leagueMessages) {
         EconomyProfile economyProfile = EconomyProfile.defaults();
         MarketProfile marketProfile = MarketProfile.defaults();
         LeagueProfile leagueProfile = LeagueProfile.defaults();
@@ -71,7 +66,7 @@ public final class TransferPresenter {
         TransferExecutor executor = TransferExecutor.of(economyProfile, demandCalculator, priceRule);
         RosterLimitRule rosterRule = RosterLimitRule.of(rosterProfile);
         TransferDesk desk = TransferDesk.of(executor, rosterRule, priceProfile);
-        return new TransferPresenter(leagueMessages, roleWording, desk, priceRule, priceProfile);
+        return new TransferPresenter(leagueMessages, desk, priceRule, priceProfile);
     }
 
     public TransferSectionView transferOf(Season season, PlayerId id) {
@@ -120,7 +115,7 @@ public final class TransferPresenter {
             SaleListing listed = listing.get();
             return listedSale(player, listed);
         }
-        return unlistedSale(season, player, id);
+        return unlistedSale(player);
     }
 
     public String saleMarkOf(Season season, PlayerId id) {
@@ -138,12 +133,12 @@ public final class TransferPresenter {
 
     public String list(Season season, PlayerId id, int percent) {
         ListingOutcome outcome = desk.list(season, id, percent);
-        return describeListingOutcome(season, id, outcome);
+        return messages.text(outcome);
     }
 
     public String withdraw(Season season, PlayerId id) {
         ListingOutcome outcome = desk.withdraw(season, id);
-        return describeListingOutcome(season, id, outcome);
+        return messages.text(outcome);
     }
 
     private SaleSectionView closedSale(Player player, Optional<SaleListing> listing) {
@@ -163,14 +158,7 @@ public final class TransferPresenter {
         return new SaleSectionView(false, noOptions, NO_TEXT, true, listedLine, withdrawLabel);
     }
 
-    private SaleSectionView unlistedSale(Season season, Player player, PlayerId id) {
-        Optional<ListingOutcome> refusal = desk.rosterLimitRefusalOf(season, id);
-        if (refusal.isPresent()) {
-            ListingOutcome refused = refusal.get();
-            String refusalLine = describeListingOutcome(season, id, refused);
-            List<SaleOptionView> noOptions = noOptions();
-            return new SaleSectionView(false, noOptions, refusalLine, false, NO_TEXT, NO_TEXT);
-        }
+    private SaleSectionView unlistedSale(Player player) {
         List<SaleOptionView> options = optionsOf(player);
         return new SaleSectionView(true, options, NO_TEXT, false, NO_TEXT, NO_TEXT);
     }
@@ -242,17 +230,6 @@ public final class TransferPresenter {
 
     private String describePurchaseOutcome(PurchaseOutcome outcome) {
         return messages.text(outcome);
-    }
-
-    private String describeListingOutcome(Season season, PlayerId id, ListingOutcome outcome) {
-        if (outcome != ListingOutcome.BELOW_ROLE_MINIMUM) {
-            return messages.text(outcome);
-        }
-        Optional<Role> refusedRole = desk.refusedRoleOf(season, id);
-        String roleLabel = refusedRole
-                .map(roleWording::describe)
-                .orElse(NO_TEXT);
-        return messages.text(outcome, roleLabel);
     }
 
     private Optional<SaleListing> userListingOf(Season season, PlayerId id) {

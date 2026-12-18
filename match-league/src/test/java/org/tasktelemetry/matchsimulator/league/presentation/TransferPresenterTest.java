@@ -5,8 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.tasktelemetry.matchsimulator.coach.squad.Squad;
-import org.tasktelemetry.matchsimulator.dugout.RoleWording;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
@@ -23,7 +21,6 @@ import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.SquadGenerator;
 import org.tasktelemetry.matchsimulator.league.generation.TierBand;
 import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
-import org.tasktelemetry.matchsimulator.league.market.MarketChange;
 import org.tasktelemetry.matchsimulator.league.market.MarketProfile;
 import org.tasktelemetry.matchsimulator.league.market.PurchaseQuote;
 import org.tasktelemetry.matchsimulator.league.market.SaleListing;
@@ -31,7 +28,6 @@ import org.tasktelemetry.matchsimulator.league.market.TransferDesk;
 import org.tasktelemetry.matchsimulator.league.market.TransferExecutor;
 import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
 import org.tasktelemetry.matchsimulator.league.market.TransferPriceRule;
-import org.tasktelemetry.matchsimulator.league.market.TransferReason;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.PlayerId;
@@ -55,8 +51,7 @@ class TransferPresenterTest {
     private static final int THREE_ROUNDS = 3;
 
     private final UserMessages messages = LeaguePresenter.italianMessages();
-    private final RoleWording roleWording = new RoleWording(UserMessages.italian());
-    private final TransferPresenter presenter = TransferPresenter.standard(messages, roleWording);
+    private final TransferPresenter presenter = TransferPresenter.standard(messages);
     private final MoneyFormatter money = new MoneyFormatter(messages);
     private final StarScale scale = StarScaleDeriver.standard().derive(LeagueProfile.defaults());
     private final EconomyProfile economyProfile = EconomyProfile.defaults();
@@ -225,34 +220,6 @@ class TransferPresenterTest {
     }
 
     @Test
-    void aSaleThatEmptiesADepartmentIsRefusedWithTheDepartmentName() {
-        Season season = seasonWithRichUser();
-        LeagueTeam user = userTeamOf(season);
-        PlayerId goalkeeper = user.playerIds().get(indexOfFirst(user, Role.GOALKEEPER));
-        String expected = "Il reparto " + roleWording.describe(Role.GOALKEEPER) + " scenderebbe sotto il suo minimo";
-
-        SaleSectionView sale = presenter.saleOf(season, goalkeeper);
-        String response = presenter.list(season, goalkeeper, FULL_PERCENT);
-
-        assertThat(sale.saleOffered()).isFalse();
-        assertThat(sale.refusalLine()).isEqualTo(expected);
-        assertThat(response).isEqualTo(expected);
-    }
-
-    @Test
-    void aSaleBelowTheRosterMinimumIsRefusedWithItsOwnText() {
-        Season season = seasonWithRichUser();
-        shrinkUserRosterTo(season, marketProfile.roster().minimumPlayers());
-        LeagueTeam user = userTeamOf(season);
-        PlayerId extra = playerWithSurplusOf(season, user);
-
-        SaleSectionView sale = presenter.saleOf(season, extra);
-
-        assertThat(sale.saleOffered()).isFalse();
-        assertThat(sale.refusalLine()).isEqualTo("La rosa scenderebbe sotto il minimo di giocatori");
-    }
-
-    @Test
     void buyingTakesThePlayerIntoTheRosterAndSaysSo() {
         Season season = seasonWithRichUser();
         FreeAgent agent = season.market().freeAgents().getFirst();
@@ -359,27 +326,6 @@ class TransferPresenterTest {
         TransferMarket withoutListing = season.market().withoutListing(id);
         TransferMarket withListing = withoutListing.withListing(listing);
         season.recordMarket(withListing);
-    }
-
-    private void shrinkUserRosterTo(Season season, int size) {
-        String buyer = otherClub(season).name();
-        while (userTeamOf(season).squad().players().size() > size) {
-            PlayerId id = playerWithSurplusOf(season, userTeamOf(season));
-            listForSale(season, id, season.league().userTeamName(), FULL_PERCENT, NEW_LISTING);
-            MarketChange change = executor.execute(season, id, buyer, TransferReason.USER_PURCHASE, false);
-            season.recordMarketChange(change);
-        }
-    }
-
-    private PlayerId playerWithSurplusOf(Season season, LeagueTeam user) {
-        Squad squad = user.squad();
-        List<Player> players = squad.players();
-        for (int index = 0; index < players.size(); index++) {
-            if (rosterRule.surplusOverMinimum(squad, players.get(index).role()) > 0) {
-                return user.playerIds().get(index);
-            }
-        }
-        throw new IllegalStateException("the user roster has no department above its minimum");
     }
 
     private int indexOfFirst(LeagueTeam team, Role role) {
