@@ -14,6 +14,8 @@ import org.tasktelemetry.matchsimulator.league.lineup.LineupNotice;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalBand;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
 import org.tasktelemetry.matchsimulator.league.management.ObjectiveVerdict;
+import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageMood;
+import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageReason;
 import org.tasktelemetry.matchsimulator.league.market.ListingOutcome;
 import org.tasktelemetry.matchsimulator.league.market.PurchaseOutcome;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
@@ -170,6 +172,20 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everyManagementMessageReasonHasItsItalianMessage() {
+        for (ManagementMessageReason reason : ManagementMessageReason.values()) {
+            assertThat(italian.has(reason)).as(reason.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyManagementMessageMoodHasItsItalianMessage() {
+        for (ManagementMessageMood mood : ManagementMessageMood.values()) {
+            assertThat(italian.has(mood)).as(mood.name()).isTrue();
+        }
+    }
+
+    @Test
     void everyMessageIsFilledWithoutLeavingPlaceholders() {
         for (LeagueText text : LeagueText.values()) {
             assertThat(italian.text(text, FIVE_ARGUMENTS)).as(text.name()).doesNotContain("{");
@@ -186,7 +202,8 @@ class LeagueTextMessagesTest {
                 + ObjectiveVerdict.values().length + MovementCause.values().length
                 + DemandReason.values().length + RenewalOutcome.values().length
                 + TalksMood.values().length + TalksOutcome.values().length
-                + PurchaseOutcome.values().length + ListingOutcome.values().length;
+                + PurchaseOutcome.values().length + ListingOutcome.values().length
+                + ManagementMessageReason.values().length + ManagementMessageMood.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
     }

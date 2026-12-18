@@ -667,3 +667,30 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** un test del banco di taratura (generazione della lega) è rosso da prima del mercato: il catalogo ha la formazione con cinque attaccanti e le rose generate ne hanno quattro.
 - **Alternative:** togliere la formazione dal catalogo; portare a cinque gli attaccanti della rosa generata; rilassare il test.
 - **Dal:** 2026-12-15.
+
+## Messaggio della dirigenza
+
+### Le soglie del messaggio non hanno una fonte reale e quelle in uso non sono state misurate
+- **Oggi:** la sorpresa di una partita scatta a 0,75, i momenti-svolta di campionato a 0,90 e quelli di coppa a 1,3; la capolista conta con 10 posizioni di distanza dopo 5 giornate. Il banco `ManagementMessageBench` è stato misurato con 0,80 / 1,0, 0,70 / 0,90 e 0,65 / 0,80 (la squadra più forte passa da 0,9 a 2,5 a 3,6 messaggi a stagione, la più debole da 0,2 a 0,5 a 1,2), ma non con 0,75 / 0,90: la misura la rifà l'utente. Una sola soglia per vittorie e sconfitte non basta a rientrare in tutte e tre le squadre: per la più forte quasi ogni messaggio in più è una sconfitta inattesa in campionato.
+- **Alternative:** soglie separate per vittoria e sconfitta (cambia la forma del profilo e la specifica); lasciare i valori dopo la misura.
+- **Dal:** 2026-12-18.
+
+### Il messaggio della dirigenza non si salva
+- **Oggi:** se l'app viene chiusa fra la chiusura della partita e «Continua», alla ripresa si riparte dalla home senza messaggio; il picco resta visibile in «Dirigenza».
+- **Alternative:** salvare il messaggio da mostrare (cambia il formato del salvataggio); lasciare.
+- **Dal:** 2026-12-18.
+
+### La finale di coppa persa non dà messaggio
+- **Oggi:** la finale persa non registra picchi di gradimento, quindi il messaggio di disappunto non può nascere da lì.
+- **Alternative:** far registrare un picco alla finale persa (tocca le regole del gradimento); lasciare.
+- **Dal:** 2026-12-18.
+
+### Lo smistamento coppa del messaggio non ha un test nel ViewModel dell'app
+- **Oggi:** il ViewModel sceglie tra il messaggio dopo la giornata e dopo il turno di coppa secondo la competizione della partita; il ramo campionato è provato, quello coppa no (il selettore è provato a parte). Se i due rami fossero scambiati nessun test lo vedrebbe.
+- **Alternative:** un test con un incontro di coppa dell'utente e un picco di coppa registrato; lasciare.
+- **Dal:** 2026-12-18.
+
+### Dalla schermata Pagelle o Analisi, il ritorno può saltare il messaggio
+- **Oggi:** `showRatings` e `showAnalysis` salvano il risultato con la chiusura del turno ancora in corso se aperte subito; il ritorno salterebbe messaggio e pagina delle assenze, come già avveniva per le assenze. Non verificato sul telefono.
+- **Da decidere:** se va impedito aprirle prima della fine della chiusura.
+- **Dal:** 2026-12-18.

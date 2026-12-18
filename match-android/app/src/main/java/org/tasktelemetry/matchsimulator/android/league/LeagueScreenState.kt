@@ -12,6 +12,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.FinancesView
 import org.tasktelemetry.matchsimulator.league.presentation.LeadersBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.LeagueHomeView
 import org.tasktelemetry.matchsimulator.league.presentation.LineupView
+import org.tasktelemetry.matchsimulator.league.presentation.ManagementMessageView
 import org.tasktelemetry.matchsimulator.league.presentation.ManagementView
 import org.tasktelemetry.matchsimulator.league.presentation.MarketFilterView
 import org.tasktelemetry.matchsimulator.league.presentation.MarketView
@@ -179,6 +180,8 @@ sealed interface LeagueScreenState {
         val awayName: String,
         val returnTo: Playing,
     ) : LeagueScreenState
+
+    data class ManagementMessageSheet(val view: ManagementMessageView, val next: LeagueScreenState) : LeagueScreenState
 
     data class RoundAvailability(val view: RoundAvailabilityView) : LeagueScreenState
 

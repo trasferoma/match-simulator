@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import androidx.lifecycle.ViewModel
+import java.util.Optional
 import java.util.concurrent.Executors
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
@@ -25,6 +26,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueG
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Management
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ManagementMessageSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Market
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MarketPlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchAnalysisSheet
@@ -54,6 +56,7 @@ import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
+import org.tasktelemetry.matchsimulator.league.presentation.ManagementMessageView
 import org.tasktelemetry.matchsimulator.league.presentation.MarketFilterView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityView
@@ -141,6 +144,8 @@ class LeagueViewModel(
         enqueue { closeRoundAndSave(matchKey, summary) }
 
     override fun leaveResult() = enqueue(::leaveMatch)
+
+    override fun continueAfterManagementMessage() = enqueue(::leaveManagementMessage)
 
     override fun showRatings() = enqueue(::showRatingsSheet)
 
@@ -604,11 +609,36 @@ class LeagueViewModel(
             val reason = requireClosingFailure()
             return RoundFailed(reason)
         }
+        val destination = destinationWithoutMessageAfter(playing)
+        if (playing.roundClosing != RoundClosing.DONE) {
+            return destination
+        }
+        val message = managementMessageAfter(playing.match)
+        if (message.isEmpty) {
+            return destination
+        }
+        return ManagementMessageSheet(message.get(), destination)
+    }
+
+    private fun destinationWithoutMessageAfter(playing: Playing): LeagueScreenState {
         val availability = roundAvailability
         if (playing.roundClosing == RoundClosing.DONE && availability != null) {
             return RoundAvailability(availability)
         }
         return homeScreen()
+    }
+
+    private fun managementMessageAfter(match: UserMatch): Optional<ManagementMessageView> {
+        val closedSeason = requireSeason()
+        return when (match.competition()) {
+            MatchCompetition.LEAGUE -> presenter.managementMessageAfterRound(closedSeason)
+            MatchCompetition.CUP -> presenter.managementMessageAfterCupTurn(closedSeason)
+        }
+    }
+
+    private fun leaveManagementMessage() {
+        val current = screen.value as? ManagementMessageSheet ?: return
+        screen.value = current.next
     }
 
     private fun openSeasonSummaryScreen() {
@@ -962,6 +992,7 @@ class LeagueViewModel(
             is Start, is Preparing, is LeagueGenerated, is Playing -> Unit
             is MatchRatingsSheet -> screen.value = current.returnTo
             is MatchAnalysisSheet -> screen.value = current.returnTo
+            is ManagementMessageSheet -> screen.value = current.next
             is LoadFailed, is LeagueFailed -> returnToStart()
             is ChoosingTeam -> goBackFromTeamChoice(current)
             is Home -> goBackFromHome(current)

@@ -62,6 +62,7 @@ Negli esempi sotto si omette il prefisso `JAVA_HOME=...`, ma serve in ogni coman
 | Test del banco di taratura (solo il tag `calibration`, lenti) | `mvn verify -Pcalibration` |
 | Riga di comando | `java -jar match-app/target/match-app-1.0-SNAPSHOT.jar <squadra-casa> <squadra-ospite> [--seed 42] [--full] [--stepByStep] [--highlights] [--animate]` (esempio: `data/teams/esempio-casa.json data/teams/esempio-ospite.json`) |
 | Banco di taratura (dalla Fase 7) | `java -cp match-app/target/match-app-1.0-SNAPSHOT.jar org.tasktelemetry.matchsimulator.calibration.CalibrationBench [cartella-dati]` |
+| Frequenza del messaggio della dirigenza (30 stagioni per squadra, circa 30 minuti; soglie con `--surprise=`, `--league-milestone=`, `--cup-milestone=`) | `java -cp match-app/target/match-app-1.0-SNAPSHOT.jar org.tasktelemetry.matchsimulator.calibration.league.ManagementMessageBench [stagioni [semi...]]` |
 | Effetto di stili e moduli (confronto appaiato contro equilibrato 4-4-2, allenatori fermi; circa 25 s con i default) | `java -cp match-app/target/match-app-1.0-SNAPSHOT.jar org.tasktelemetry.matchsimulator.calibration.tactics.TacticsBench [campioni] [forza] [seme]` |
 
 - Il tag `calibration` si esclude tramite la proprietà `test.excludedGroups`, sovrascrivibile da riga di comando (`-Dtest.excludedGroups=...`).

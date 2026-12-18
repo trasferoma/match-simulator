@@ -28,6 +28,8 @@ import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
 import org.tasktelemetry.matchsimulator.league.management.AmbitionClassifier;
 import org.tasktelemetry.matchsimulator.league.management.DepartmentGrader;
+import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessage;
+import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageSelector;
 import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
@@ -73,6 +75,8 @@ public final class LeaguePresenter {
     private final CupBoardPresenter cupBoardPresenter;
     private final AmbitionClassifier ambitionClassifier;
     private final ManagementPresenter managementPresenter;
+    private final ManagementMessageSelector messageSelector;
+    private final ManagementMessagePresenter messagePresenter;
     private final LeadersPresenter leadersPresenter;
     private final UserLeadersPresenter userLeadersPresenter;
     private final CoachPresenter coachPresenter;
@@ -118,6 +122,8 @@ public final class LeaguePresenter {
         this.cupBoardPresenter = CupBoardPresenter.standard(leagueMessages);
         this.ambitionClassifier = AmbitionClassifier.standard();
         this.managementPresenter = ManagementPresenter.standard(leagueMessages);
+        this.messageSelector = ManagementMessageSelector.standard();
+        this.messagePresenter = ManagementMessagePresenter.standard(leagueMessages);
         this.leadersPresenter = LeadersPresenter.standard(leagueMessages);
         this.userLeadersPresenter = UserLeadersPresenter.standard(leagueMessages);
         DepartmentGrader departmentGrader = new DepartmentGrader(stars);
@@ -201,6 +207,16 @@ public final class LeaguePresenter {
 
     public ManagementView management(Season season) {
         return managementPresenter.viewOf(season);
+    }
+
+    public Optional<ManagementMessageView> managementMessageAfterRound(Season season) {
+        Optional<ManagementMessage> message = messageSelector.afterRound(season);
+        return message.map(messagePresenter::viewOf);
+    }
+
+    public Optional<ManagementMessageView> managementMessageAfterCupTurn(Season season) {
+        Optional<ManagementMessage> message = messageSelector.afterCupTurn(season);
+        return message.map(messagePresenter::viewOf);
     }
 
     public FinancesView finances(Season season) {

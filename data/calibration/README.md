@@ -229,3 +229,34 @@ Errore standard della differenza reti media: da 0,010 a 0,023. Margine di rumore
 - **Frequenza delle cause** con questi valori, su 7600 analisi: nessuna causa 70,6%; una 22,0%; due 5,3%; tre 1,6%; quattro 0,6%. Per tipo: SECTOR_NUMBERS 4,1%; SECTOR_QUALITY 4,9%; OPPONENT_STYLE 0,7%; COUNTER_ATTACKS 1,2%; SET_PIECES 8,5%; HEADERS_FROM_PLAY 2,5%; DISMISSAL 1,4%; INJURY 2,9%; STYLE_CHANGE 5,5%; LUCK 5,1%. Prima dei due vincoli e del minimo di 10 minuti: nessuna causa 58,0%; una 28,1%; due 9,3%; tre 3,1%; quattro 1,6%; COUNTER_ATTACKS 8,2%; SET_PIECES 9,4%; HEADERS_FROM_PLAY 8,6%; DISMISSAL 1,6%; INJURY 3,4%; STYLE_CHANGE 7,4%; LUCK 9,8%.
 - Con le soglie provvisorie precedenti le analisi senza causa erano lo 0% e SECTOR_NUMBERS compariva nel 99,5%: i percentili di un indicatore con divario strutturale vanno riletti a occhio, non applicati alla cieca.
 - Cambiando il motore, le formazioni o gli allenatori le due passate vanno rifatte.
+
+# 5. Soglie del messaggio della dirigenza (distribuzioni del simulatore)
+
+## Fonte
+
+Nessuna fonte esterna: l'obiettivo di frequenza è di orientamento e nasce dalla SPEC del messaggio della dirigenza, non da dati reali. Le soglie si misurano sul simulatore con `ManagementMessageBench`.
+
+## Metodo
+
+`ManagementMessageBench` (match-app, package `calibration.league`) simula catene di stagioni con l'utente nelle tre squadre del banco del gradimento (la più forte, una media, la più debole del primo girone) e, dopo ogni giornata o turno di coppa, chiede il messaggio al selettore vero. Default: 10 stagioni di fila per catena su 3 semi (20261206, 20261208, 20261210), cioè 30 stagioni per squadra; un giro dura circa 30 minuti. Le tre soglie si cambiano da riga di comando con `--surprise`, `--league-milestone` e `--cup-milestone`. Obiettivo: media fra 0,5 e 1,5 messaggi a stagione per squadra, massimo 4 in una stagione, almeno il 20% delle stagioni senza messaggi; nessuna soglia di arresto.
+
+## Valori
+
+Soglie in `ManagementMessageProfile.defaults()`: sorpresa di una partita 0,75, momenti-svolta di campionato (promozione, retrocessione) 0,90, momenti-svolta di coppa (finale raggiunta, coppa vinta) 1,3, capolista battuta con almeno 10 posizioni di distanza dopo almeno 5 giornate.
+
+Misure fatte (messaggi a stagione: più forte / media / più debole):
+
+| Soglie partita / campionato / coppa | Più forte | Media | Più debole |
+|---|---|---|---|
+| 0,80 / 1,0 / 1,3 | 0,90 (max 4) | 0,33 | 0,20 |
+| 0,70 / 0,90 / 1,3 | 2,50 (max 7) | 0,80 | 0,47 |
+| 0,65 / 0,80 / 1,3 | 3,57 (max 7) | 1,53 | 1,20 |
+
+I valori scelti (0,75 / 0,90 / 1,3) sono stati decisi dall'utente fra la seconda e la terza riga e **non sono stati misurati** con il banco al momento della scelta: la misura la rifà l'utente.
+
+## Avvertenze
+
+- **Una soglia sola per vittorie e sconfitte non basta a rientrare in tutte e tre le squadre:** per la squadra più forte quasi ogni messaggio in più è una sconfitta inattesa in campionato (6, 46 e 75 messaggi in 30 stagioni con soglia 0,80, 0,70 e 0,65), mentre per le altre squadre salgono le vittorie inattese. Soglie separate per vittoria e sconfitta cambierebbero la forma del profilo: non fatto.
+- **Sottostima:** se nella stessa chiamata di `simulateRound` si chiudono una giornata e un turno di coppa dell'utente, il banco valuta solo il messaggio di coppa; nell'app le due chiusure sono separate, quindi la misura sottostima di poco.
+- **La quota di stagioni senza messaggi** è calcolata per catena di una squadra, non per campionato.
+- Cambiando i pesi o le basi del gradimento, il motore o la taratura delle squadre, la misura va rifatta.

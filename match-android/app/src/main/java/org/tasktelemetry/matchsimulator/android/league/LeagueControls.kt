@@ -42,6 +42,8 @@ interface LeagueControls : LineupControls {
 
     fun leaveResult()
 
+    fun continueAfterManagementMessage()
+
     fun showRatings()
 
     fun showAnalysis()
