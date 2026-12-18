@@ -91,6 +91,21 @@ public final class NextSeasonEconomyBuilder {
         return economy.withContracts(contracts);
     }
 
+    public LeagueEconomy withEntryContractsOfTheNewcomers(LeagueEconomy economy, League league, String teamName,
+            List<Player> newcomers, int years) {
+        Objects.requireNonNull(economy, "economy must not be null");
+        Objects.requireNonNull(league, "league must not be null");
+        Objects.requireNonNull(teamName, "team name must not be null");
+        Objects.requireNonNull(newcomers, "newcomers must not be null");
+        PlayerContract entryContract = contractGenerator.entryContractOf(years);
+        ContractBook contracts = economy.contracts();
+        for (Player newcomer : newcomers) {
+            PlayerId id = league.idOf(teamName, newcomer.name());
+            contracts = contracts.with(id, entryContract);
+        }
+        return economy.withContracts(contracts);
+    }
+
     private ContractBook nextContractsOf(ContractBook previous, League next, Map<String, RosterEvolution> rosters,
             long contractSeed) {
         Map<PlayerId, PlayerContract> contracts = new LinkedHashMap<>();

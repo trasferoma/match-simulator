@@ -9,8 +9,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.engine.team.DevelopmentTraits;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
@@ -25,6 +29,7 @@ class ReplacementPlayerGeneratorTest {
     private static final String TEAM = "Valdoria Dragons";
     private static final int SEEDS = 200;
     private static final double LEVEL_TOLERANCE = 1.5;
+    private static final double MEAN_STRENGTH_TOLERANCE = 0.3;
     private static final int PEAK_AGE = 28;
     private static final int TEAM_STRENGTH = 65;
     private static final int LEVEL_DISCOUNT = 4;
@@ -301,6 +306,67 @@ class ReplacementPlayerGeneratorTest {
                 .isThrownBy(() -> generator.replaceRole(Role.FORWARD, survivors, null, request(1L)));
         assertThatNullPointerException()
                 .isThrownBy(() -> generator.replaceRole(Role.FORWARD, survivors, List.of(), null));
+    }
+
+    @ParameterizedTest
+    @MethodSource("rolesAndStrengths")
+    void youngsterAtHasTheRequestedRoleAgeAndAStrengthWithinTheIndividualVariation(Role role, int strength) {
+        PlayerStrengthMeter meter = PlayerStrengthMeter.standard();
+
+        double strengthSum = 0;
+        for (long seed = 0; seed < SEEDS; seed++) {
+            Player youngster = generator.youngsterAt(role, 17, strength, List.of(), request(seed));
+
+            assertThat(youngster.role()).isEqualTo(role);
+            assertThat(youngster.age()).isEqualTo(17);
+            assertThat(meter.strengthOf(youngster))
+                    .isCloseTo(strength, within((double) profile.individualVariation()));
+            strengthSum += meter.strengthOf(youngster);
+        }
+        assertThat(strengthSum / SEEDS).isCloseTo(strength, within(MEAN_STRENGTH_TOLERANCE));
+    }
+
+    @Test
+    void youngsterAtChoosesANameOutsideTheTakenNames() {
+        NameCatalog small = new NameCatalog(
+                List.of("Valdoria"), List.of("Dragons"), List.of("Marco"), List.of("Abbadessa", "Bellini", "Conti",
+                        "Dorigo"));
+        ReplacementPlayerGenerator smallGenerator = generatorWith(small);
+        List<String> takenNames = List.of("Marco Abbadessa", "Marco Bellini", "Marco Conti");
+
+        for (long seed = 0; seed < SEEDS; seed++) {
+            Player youngster = smallGenerator.youngsterAt(Role.FORWARD, 18, 50, takenNames, request(seed));
+
+            assertThat(youngster.name()).isEqualTo("Marco Dorigo");
+        }
+    }
+
+    @Test
+    void youngsterAtGivesTheSamePlayerForTheSameSeedAndTheTraitsOfTheTraitsGenerator() {
+        Player first = generator.youngsterAt(Role.DEFENDER, 17, 55, List.of(), request(31L));
+        Player second = generator.youngsterAt(Role.DEFENDER, 17, 55, List.of(), request(31L));
+
+        assertThat(second).isEqualTo(first);
+        assertThat(first.traits()).isEqualTo(traitsGenerator.traitsFor(31L, TEAM, first.name()));
+    }
+
+    @Test
+    void youngsterAtRejectsAnAgeOutOfRangeAndMissingArguments() {
+        ReplacementRequest request = request(1L);
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> generator.youngsterAt(Role.FORWARD, Player.MAX_AGE + 1, 50, List.of(), request));
+        assertThatNullPointerException()
+                .isThrownBy(() -> generator.youngsterAt(null, 17, 50, List.of(), request));
+        assertThatNullPointerException()
+                .isThrownBy(() -> generator.youngsterAt(Role.FORWARD, 17, 50, null, request));
+        assertThatNullPointerException()
+                .isThrownBy(() -> generator.youngsterAt(Role.FORWARD, 17, 50, List.of(), null));
+    }
+
+    private static Stream<Arguments> rolesAndStrengths() {
+        return Stream.of(Role.values())
+                .flatMap(role -> Stream.of(45, 60, 75).map(strength -> Arguments.of(role, strength)));
     }
 
     private ReplacementPlayerGenerator generatorWith(NameCatalog catalog) {

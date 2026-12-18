@@ -54,6 +54,8 @@ interface LeagueControls : LineupControls {
 
     fun startNewSeason()
 
+    fun continueAfterSeasonStart()
+
     fun openStandings()
 
     fun selectTable(index: Int)

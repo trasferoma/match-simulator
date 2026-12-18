@@ -21,6 +21,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityVie
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonHistoryView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonReviewView
+import org.tasktelemetry.matchsimulator.league.presentation.SeasonStartView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.StandingsBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
@@ -91,6 +92,8 @@ sealed interface LeagueScreenState {
         val review: SeasonReviewView,
         val evolution: SeasonEvolutionView? = null,
     ) : LeagueScreenState
+
+    data class SeasonStartSheet(val view: SeasonStartView) : LeagueScreenState
 
     data class Standings(val board: StandingsBoardView, val selectedTable: Int) : LeagueScreenState
 

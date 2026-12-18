@@ -25,7 +25,7 @@ public final class SeasonEvolutionPresenter {
     private final UserMessages messages;
     private final RoleWording roleWording;
     private final StarRater starRater;
-    private final TraitWording traitWording;
+    private final ArrivedLineMapper arrivedLineMapper;
     private final MoneyFormatter moneyFormatter;
 
     public SeasonEvolutionPresenter(
@@ -34,7 +34,8 @@ public final class SeasonEvolutionPresenter {
         this.roleWording = Objects.requireNonNull(roleWording, "role wording must not be null");
         this.starRater = Objects.requireNonNull(stars, "star rater must not be null");
         Objects.requireNonNull(levels, "trait levels must not be null");
-        this.traitWording = new TraitWording(leagueMessages, levels);
+        TraitWording traitWording = new TraitWording(leagueMessages, levels);
+        this.arrivedLineMapper = new ArrivedLineMapper(leagueMessages, roleWording, stars, traitWording);
         this.moneyFormatter = new MoneyFormatter(leagueMessages);
     }
 
@@ -181,7 +182,7 @@ public final class SeasonEvolutionPresenter {
 
     private List<SeasonEvolutionView.ArrivedLine> describeArrived(RosterEvolution evolution) {
         return evolution.arrived().stream()
-                .map(this::describeArrivedPlayer)
+                .map(arrivedLineMapper::lineOf)
                 .toList();
     }
 
@@ -226,17 +227,6 @@ public final class SeasonEvolutionPresenter {
     private String describeLeavingPlayer(Player player) {
         String roleText = roleWording.describe(player.role());
         return messages.text(LeagueText.RETIRED_LINE, player.name(), roleText, player.age());
-    }
-
-    private SeasonEvolutionView.ArrivedLine describeArrivedPlayer(Player player) {
-        String roleText = roleWording.describe(player.role());
-        String ageText = messages.text(LeagueText.AGE_LINE, player.age());
-        int stars = starRater.starsOf(player);
-        String starsText = messages.text(LeagueText.ARRIVED_STARS, stars);
-        String growthText = traitWording.growthLineOf(player);
-        String resilienceText = traitWording.resilienceLineOf(player);
-        return new SeasonEvolutionView.ArrivedLine(player.name(), roleText, ageText, starsText, growthText,
-                resilienceText);
     }
 
     private int averageOfAllSkills(Player player) {

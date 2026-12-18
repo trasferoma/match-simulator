@@ -260,3 +260,41 @@ I valori scelti (0,75 / 0,90 / 1,3) sono stati decisi dall'utente fra la seconda
 - **Sottostima:** se nella stessa chiamata di `simulateRound` si chiudono una giornata e un turno di coppa dell'utente, il banco valuta solo il messaggio di coppa; nell'app le due chiusure sono separate, quindi la misura sottostima di poco.
 - **La quota di stagioni senza messaggi** è calcolata per catena di una squadra, non per campionato.
 - Cambiando i pesi o le basi del gradimento, il motore o la taratura delle squadre, la misura va rifatta.
+
+# 6. Vivaio di inizio stagione (distribuzioni del simulatore)
+
+## Fonte
+
+Nessuna fonte esterna: la frequenza obiettivo è una richiesta dell'utente (almeno un ingresso dal vivaio circa ogni 3 o 4 stagioni per squadra), misurata sul simulatore. Il comportamento è in `AcademyProfile.defaults()` (`match-league`, package `academy`).
+
+## Metodo
+
+Banco `AcademyBench` (`match-app`, package `calibration.league`): ogni seme è una catena di stagioni di un campionato simulato; a ogni inizio stagione legge, per tutte le squadre, i giocatori entrati dal vivaio. Conta le stagioni-squadra con almeno un ingresso, per serie e per numero di ingressi. Il pool di thread ha dimensione fissa (default metà dei core, da 1 a 4) per non saturare CPU e RAM.
+
+```
+java -Xmx1g -cp match-app/target/match-app-1.0-SNAPSHOT.jar org.tasktelemetry.matchsimulator.calibration.league.AcademyBench [stagioni [semi...]] [--threads=2] [--tolerance=5] [--spread=6] [--talent=1]
+```
+
+Obiettivo: quota di stagioni-squadra con almeno un ingresso fra 25% e 33%; tolleranza statistica 22%-36% confermata dall'utente. Fuori dal 25%-33% la quota va mostrata all'utente anche se dentro il 22%-36%.
+
+## Valori
+
+Candidati 5, ammessi al massimo 2, età 16-17, contratto di 2 anni a stipendio minimo fisso (letto da `EconomyProfile.value().minimumThousands()`). Livello bersaglio del candidato: livello medio della serie − 14 + due estrazioni uniformi in [−6, +6]; entra chi arriva ad almeno livello medio − 5 (fascia di ammissione), senza tetto verso l'alto; con probabilità 1% il candidato è un talento e il bersaglio sale di 22.
+
+Misura con i valori di partenza, mai ritoccati (10 stagioni per catena, semi 20261206, 20261208, 20261210, 1800 stagioni-squadra, 2 thread, circa 6,5 minuti):
+
+| Serie | Stagioni-squadra con almeno un ingresso |
+|---|---|
+| Tutte | 26,5% |
+| A | 26,7% |
+| B | 27,5% |
+| C | 25,3% |
+
+Ingressi 0 / 1 / 2: 73,5% / 23,1% / 3,4%. Talenti fra gli entrati (livello almeno 5 sopra la media della serie): 12,3%. Rose piene che hanno impedito un ingresso: 0. Stipendio dei giovani: 50 mila, circa 0,3% del monte stipendi delle rose con ingressi.
+
+## Avvertenze
+
+- **Tre semi soltanto:** il margine statistico è quello confermato dall'utente (22%-36%). La serie C è vicina al limite basso dell'obiettivo (25,3%).
+- **Livello della serie nel rapporto:** il banco ricostruisce il livello dopo l'inizio stagione, escludendo gli entrati dal vivaio ma includendo i giovani del riempimento al minimo; la quota di talenti è lievemente sovrastimata, la frequenza degli ingressi no.
+- **Rosa piena:** dedotta dallo stato finale della squadra, non da un conteggio del selettore.
+- Cambiando le rose iniziali, la generazione dei giocatori o le regole di mercato che spostano la forza media delle serie, la misura va rifatta.

@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Timeout
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Preparing
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonStartSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonSummary
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
@@ -127,6 +128,8 @@ class SeasonTransitionViewModelTest {
 
         model.startNewSeason()
         settle()
+        model.continueAfterSeasonStart()
+        settle()
 
         val home = stateAs<Home>()
         val saved = repository.savedSeason()
@@ -143,6 +146,8 @@ class SeasonTransitionViewModelTest {
         openSummaryOn(finishedSeasonOfTheBundledLeague)
 
         model.startNewSeason()
+        settle()
+        model.continueAfterSeasonStart()
         settle()
 
         val home = stateAs<Home>()
@@ -246,7 +251,7 @@ class SeasonTransitionViewModelTest {
 
         assertThat(previews).hasSize(1)
         assertThat(repository.savedSeason().league().seed()).isEqualTo(previews.single().league().seed())
-        assertThat(state()).isInstanceOf(Home::class.java)
+        assertThat(state()).isInstanceOf(SeasonStartSheet::class.java)
     }
 
     @Test

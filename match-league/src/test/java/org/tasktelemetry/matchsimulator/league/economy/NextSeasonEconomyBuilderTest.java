@@ -221,6 +221,34 @@ class NextSeasonEconomyBuilderTest {
     }
 
     @Test
+    void theNewcomersWithAnEntryContractGetItAndTheOtherContractsStayTheSame() {
+        Scenario scenario = scenario();
+        LeagueEconomy before = scenario.economyBeforeSalaries();
+        RosterEvolution roster = scenario.rosters().values().stream()
+                .filter(candidate -> !candidate.arrived().isEmpty())
+                .findFirst()
+                .orElseThrow();
+        Set<PlayerId> newcomerIds = new LinkedHashSet<>();
+        for (Player newcomer : roster.arrived()) {
+            newcomerIds.add(scenario.nextLeague().idOf(roster.teamName(), newcomer.name()));
+        }
+        PlayerContract entryContract = FirstSeasonEconomies.generator().entryContractOf(2);
+
+        LeagueEconomy with = builder.withEntryContractsOfTheNewcomers(before, scenario.nextLeague(),
+                roster.teamName(), roster.arrived(), 2);
+
+        for (PlayerId id : newcomerIds) {
+            assertThat(with.contracts().contractOf(id)).contains(entryContract);
+        }
+        for (PlayerId id : scenario.nextLeague().teamNamed(roster.teamName()).playerIds()) {
+            if (!newcomerIds.contains(id)) {
+                assertThat(with.contracts().contractOf(id)).isEqualTo(before.contracts().contractOf(id));
+            }
+        }
+        assertThat(with.accounts()).isEqualTo(before.accounts());
+    }
+
+    @Test
     void thePaymentOfTheSalariesOfAnEconomyThatIsNotOpenBuildsNothing() {
         Scenario scenario = scenario();
 
@@ -242,6 +270,8 @@ class NextSeasonEconomyBuilderTest {
         assertThatNullPointerException().isThrownBy(
                 () -> builder.withContractsOfTheNewcomers(null, scenario.nextLeague(), USER_TEAM, List.of(),
                         NEXT_SEED));
+        assertThatNullPointerException().isThrownBy(
+                () -> builder.withEntryContractsOfTheNewcomers(null, scenario.nextLeague(), USER_TEAM, List.of(), 2));
     }
 
     @Test

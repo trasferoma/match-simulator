@@ -196,9 +196,9 @@ class NextSeasonMarketTest {
             SeasonEvolution evolution = starter.startNextSeasonWithEvolution(season);
 
             Season next = evolution.season();
-            assertYoungstersOnlyWhereTheRosterWasBelowTheMinimum(season, next);
+            assertYoungstersOnlyWhereTheRosterWasBelowTheMinimum(season, evolution);
             assertTheYoungstersOfTheUserAreAmongTheArrived(season, evolution);
-            someoneGotYoungsters = someoneGotYoungsters || anyTeamGotNewcomersWithoutBuying(season, next);
+            someoneGotYoungsters = someoneGotYoungsters || anyTeamGotFillersWithoutBuying(season, evolution);
             season = next;
         }
 
@@ -262,10 +262,11 @@ class NextSeasonMarketTest {
         return net;
     }
 
-    private void assertYoungstersOnlyWhereTheRosterWasBelowTheMinimum(Season finished, Season next) {
+    private void assertYoungstersOnlyWhereTheRosterWasBelowTheMinimum(Season finished, SeasonEvolution evolution) {
+        Season next = evolution.season();
         for (LeagueGroup group : next.league().groups()) {
             for (LeagueTeam team : group.teams()) {
-                List<Player> newcomers = newcomersWithoutBuyingOf(team, finished, next);
+                List<Player> newcomers = fillersOf(team, finished, evolution);
                 List<Player> before = playersWithout(team, newcomers);
                 if (!newcomers.isEmpty() && hasAGoalkeeper(before)) {
                     Squad withoutNewcomers = new Squad(team.name(), team.squad().coach(), before);
@@ -284,15 +285,22 @@ class NextSeasonMarketTest {
         assertThat(arrivedNames).containsAll(namesOf(newcomers));
     }
 
-    private boolean anyTeamGotNewcomersWithoutBuying(Season finished, Season next) {
-        for (LeagueGroup group : next.league().groups()) {
+    private boolean anyTeamGotFillersWithoutBuying(Season finished, SeasonEvolution evolution) {
+        for (LeagueGroup group : evolution.season().league().groups()) {
             for (LeagueTeam team : group.teams()) {
-                if (!newcomersWithoutBuyingOf(team, finished, next).isEmpty()) {
+                if (!fillersOf(team, finished, evolution).isEmpty()) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    private List<Player> fillersOf(LeagueTeam team, Season finished, SeasonEvolution evolution) {
+        List<Player> academyYoungsters = evolution.academyIntakes().playersOf(team.name());
+        return newcomersWithoutBuyingOf(team, finished, evolution.season()).stream()
+                .filter(player -> !academyYoungsters.contains(player))
+                .toList();
     }
 
     private List<Player> newcomersWithoutBuyingOf(LeagueTeam team, Season finished, Season next) {

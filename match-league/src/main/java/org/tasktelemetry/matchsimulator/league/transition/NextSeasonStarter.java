@@ -13,6 +13,7 @@ import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.league.calendar.CalendarBuilder;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.league.academy.AcademyIntakes;
 import org.tasktelemetry.matchsimulator.league.economy.ContractBook;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
@@ -53,6 +54,7 @@ public final class NextSeasonStarter {
 
     private static final String NEXT_SEASON_STREAM = "next season";
     private static final String CALENDAR_STREAM = "calendar";
+    private static final String ACADEMY_STREAM = "academy";
     private static final String MINIMUM_FILL_STREAM = "roster minimum";
     private static final List<Transfer> NO_TRANSFERS = List.of();
     private static final List<Player> NO_PLAYERS = List.of();
@@ -165,10 +167,12 @@ public final class NextSeasonStarter {
         recordEconomyBeforeTheSalaries(season, finished, evolved, nextSeriesRankByTeam, seed);
         recordMarketOfTheNextSeason(season, marketUpdate);
         List<Transfer> openingTransfers = playTheOpeningRound(season);
+        AcademyIntakes academyIntakes = addYoungstersFromTheAcademy(season, seed);
         Map<String, List<Player>> youngstersByTeam = addYoungstersWhereBelowTheMinimum(season, seed);
         paySalariesOfTheNextSeason(season);
         recordAttachmentsOfTheNextSeason(season, finished);
-        return evolutionAfterTheMarket(season, previous, rosters, openingTransfers, youngstersByTeam);
+        return evolutionAfterTheMarket(season, previous, rosters, openingTransfers, academyIntakes,
+                youngstersByTeam);
     }
 
     private League composeLeague(League previous, NewGroupsPlan plan, Map<String, RosterEvolution> rosters,
@@ -230,10 +234,21 @@ public final class NextSeasonStarter {
         return opening.transfers();
     }
 
+    private AcademyIntakes addYoungstersFromTheAcademy(Season season, long seed) {
+        long academySeed = streamSeed(seed, ACADEMY_STREAM);
+        Set<String> takenNames = namesInUse(season);
+        AcademyIntakes intakes = economyTransition.academyIntakesFor(season.league(), takenNames, academySeed);
+        recordYoungsters(season, intakes.playersByTeam(), economyTransition::economyWithContractsOfTheAcademy);
+        return intakes;
+    }
+
     private Map<String, List<Player>> addYoungstersWhereBelowTheMinimum(Season season, long seed) {
         long fillSeed = streamSeed(seed, MINIMUM_FILL_STREAM);
         Map<String, List<Player>> youngstersByTeam = chooseYoungsters(season, fillSeed);
-        recordYoungsters(season, youngstersByTeam, seed);
+        recordYoungsters(season, youngstersByTeam,
+                (economy, league, teamName, youngsters) ->
+                        economyTransition.economyWithContractsOfTheNewcomers(economy, league, teamName, youngsters,
+                                seed));
         return youngstersByTeam;
     }
 
@@ -263,7 +278,8 @@ public final class NextSeasonStarter {
         return names;
     }
 
-    private void recordYoungsters(Season season, Map<String, List<Player>> youngstersByTeam, long seed) {
+    private void recordYoungsters(Season season, Map<String, List<Player>> youngstersByTeam,
+            ContractsOfTheYoungsters contractsOfTheYoungsters) {
         if (youngstersByTeam.isEmpty()) {
             return;
         }
@@ -277,7 +293,7 @@ public final class NextSeasonStarter {
         League countedLeague = league.withNextPlayerId(counterAfterTheYoungsters);
         League withYoungsters = leagueWithYoungsters(countedLeague, youngstersByTeam, idIssuer);
         LeagueEconomy economy = economyWithContractsOfTheYoungsters(season.economy(), withYoungsters,
-                youngstersByTeam, seed);
+                youngstersByTeam, contractsOfTheYoungsters);
         MarketChange change = new MarketChange(withYoungsters, economy, season.market(), season.negotiations(),
                 season.missedRounds(), NO_TRANSFERS);
         season.recordMarketChange(change);
@@ -307,13 +323,18 @@ public final class NextSeasonStarter {
     }
 
     private LeagueEconomy economyWithContractsOfTheYoungsters(LeagueEconomy economy, League league,
-            Map<String, List<Player>> youngstersByTeam, long seed) {
+            Map<String, List<Player>> youngstersByTeam, ContractsOfTheYoungsters contractsOfTheYoungsters) {
         LeagueEconomy updated = economy;
         for (Map.Entry<String, List<Player>> entry : youngstersByTeam.entrySet()) {
-            updated = economyTransition.economyWithContractsOfTheNewcomers(updated, league, entry.getKey(),
-                    entry.getValue(), seed);
+            updated = contractsOfTheYoungsters.add(updated, league, entry.getKey(), entry.getValue());
         }
         return updated;
+    }
+
+    @FunctionalInterface
+    private interface ContractsOfTheYoungsters {
+
+        LeagueEconomy add(LeagueEconomy economy, League league, String teamName, List<Player> youngsters);
     }
 
     private void paySalariesOfTheNextSeason(Season season) {
@@ -322,21 +343,24 @@ public final class NextSeasonStarter {
     }
 
     private SeasonEvolution evolutionAfterTheMarket(Season season, League previous,
-            Map<String, RosterEvolution> rosters, List<Transfer> openingTransfers,
+            Map<String, RosterEvolution> rosters, List<Transfer> openingTransfers, AcademyIntakes academyIntakes,
             Map<String, List<Player>> youngstersByTeam) {
         Optional<String> userTeamName = previous.userTeam();
         if (userTeamName.isEmpty()) {
-            return new SeasonEvolution(season);
+            return new SeasonEvolution(season, null, NO_TRANSFERS, academyIntakes);
         }
         String userTeam = userTeamName.get();
         List<Transfer> userSales = salesBy(userTeam, openingTransfers);
         List<String> soldNames = userSales.stream()
                 .map(Transfer::playerName)
                 .toList();
-        List<Player> userYoungsters = youngstersByTeam.getOrDefault(userTeam, NO_PLAYERS);
+        List<Player> userAcademyYoungsters = academyIntakes.playersOf(userTeam);
+        List<Player> userFillYoungsters = youngstersByTeam.getOrDefault(userTeam, NO_PLAYERS);
+        List<Player> userYoungsters = new ArrayList<>(userAcademyYoungsters);
+        userYoungsters.addAll(userFillYoungsters);
         Squad finalSquad = season.league().teamNamed(userTeam).squad();
         RosterEvolution userRoster = rosters.get(userTeam).afterMarket(finalSquad, soldNames, userYoungsters);
-        return new SeasonEvolution(season, userRoster, userSales);
+        return new SeasonEvolution(season, userRoster, userSales, academyIntakes);
     }
 
     private List<Transfer> salesBy(String sellerTeam, List<Transfer> transfers) {

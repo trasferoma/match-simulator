@@ -62,6 +62,7 @@ private fun LeagueScreen(
         is LeagueScreenState.NextMatch -> NextMatchScreen(state, controls)
         is LeagueScreenState.Lineup -> LineupScreen(state, controls)
         is LeagueScreenState.SeasonSummary -> SeasonSummaryScreen(state, controls)
+        is LeagueScreenState.SeasonStartSheet -> SeasonStartScreen(state, controls)
         is LeagueScreenState.Playing -> LeagueMatch(state, controls, dugoutStars, setupDescription)
         is LeagueScreenState.MatchRatingsSheet -> LeagueRatings(state, controls)
         is LeagueScreenState.MatchAnalysisSheet -> LeagueAnalysis(state, controls)

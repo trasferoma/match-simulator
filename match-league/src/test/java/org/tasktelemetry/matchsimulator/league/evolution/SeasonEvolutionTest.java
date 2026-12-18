@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.league.academy.AcademyIntakes;
 import org.tasktelemetry.matchsimulator.league.market.Transfer;
 import org.tasktelemetry.matchsimulator.league.market.TransferReason;
 import org.tasktelemetry.matchsimulator.league.model.PlayerId;
@@ -68,6 +69,27 @@ class SeasonEvolutionTest {
 
         assertThat(evolution.userSales()).containsExactly(sale);
         assertThatThrownBy(() -> evolution.userSales().clear()).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void theConstructorsWithoutTheAcademyHaveNoIntakes() {
+        Season season = season();
+        RosterEvolution roster = new RosterEvolution("a1", SQUAD, List.of(), List.of(), List.of());
+
+        assertThat(new SeasonEvolution(season).academyIntakes()).isEqualTo(AcademyIntakes.none());
+        assertThat(new SeasonEvolution(season, roster).academyIntakes()).isEqualTo(AcademyIntakes.none());
+        assertThat(new SeasonEvolution(season, roster, List.of()).academyIntakes()).isEqualTo(AcademyIntakes.none());
+    }
+
+    @Test
+    void aTeamWithoutIntakesHasNoPlayers() {
+        assertThat(AcademyIntakes.none().playersOf("a1")).isEmpty();
+        assertThat(AcademyIntakes.none().count()).isZero();
+    }
+
+    @Test
+    void aMissingAcademyIntakesIsRejected() {
+        assertThatNullPointerException().isThrownBy(() -> new SeasonEvolution(season(), null, List.of(), null));
     }
 
     @Test

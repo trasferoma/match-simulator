@@ -72,6 +72,7 @@ public final class LeaguePresenter {
     private final SeasonProgressPresenter seasonProgress;
     private final TraitWording traitWording;
     private final SeasonEvolutionPresenter evolutionPresenter;
+    private final SeasonStartPresenter seasonStartPresenter;
     private final CupBoardPresenter cupBoardPresenter;
     private final AmbitionClassifier ambitionClassifier;
     private final ManagementPresenter managementPresenter;
@@ -122,6 +123,10 @@ public final class LeaguePresenter {
         this.cupBoardPresenter = CupBoardPresenter.standard(leagueMessages);
         this.ambitionClassifier = AmbitionClassifier.standard();
         this.managementPresenter = ManagementPresenter.standard(leagueMessages);
+        ArrivedLineMapper arrivedLineMapper = new ArrivedLineMapper(leagueMessages, roleWording, stars,
+                this.traitWording);
+        this.seasonStartPresenter = SeasonStartPresenter.standard(leagueMessages, arrivedLineMapper,
+                this.managementPresenter);
         this.messageSelector = ManagementMessageSelector.standard();
         this.messagePresenter = ManagementMessagePresenter.standard(leagueMessages);
         this.leadersPresenter = LeadersPresenter.standard(leagueMessages);
@@ -423,6 +428,10 @@ public final class LeaguePresenter {
 
     public SeasonEvolutionView seasonEvolution(SeasonEvolution evolution) {
         return evolutionPresenter.viewOfSeasonEvolution(evolution);
+    }
+
+    public Optional<SeasonStartView> seasonStart(SeasonEvolution evolution) {
+        return seasonStartPresenter.viewOf(evolution);
     }
 
     private List<SquadGroupView> markPlayersOnSale(Season season, LeagueTeam team, List<SquadGroupView> groups) {

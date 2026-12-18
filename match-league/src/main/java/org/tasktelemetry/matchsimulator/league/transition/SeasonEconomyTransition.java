@@ -11,6 +11,9 @@ import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
+import org.tasktelemetry.matchsimulator.league.academy.AcademyIntakeSelector;
+import org.tasktelemetry.matchsimulator.league.academy.AcademyIntakes;
+import org.tasktelemetry.matchsimulator.league.academy.AcademyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.ComputerRenewalPolicy;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.InitialContractGenerator;
@@ -54,18 +57,34 @@ public final class SeasonEconomyTransition {
     private final MarketSeasonUpdater marketUpdater;
     private final ComputerMarketRound openingRound;
     private final RosterMinimumFiller minimumFiller;
+    private final AcademyIntakeSelector academySelector;
+    private final int academyContractYears;
 
     public SeasonEconomyTransition(ComputerRenewalPolicy renewalPolicy, NextSeasonEconomyBuilder economyBuilder,
             MarketSeasonUpdater marketUpdater, ComputerMarketRound openingRound,
             RosterMinimumFiller minimumFiller) {
+        this(renewalPolicy, economyBuilder, marketUpdater, openingRound, minimumFiller,
+                standardAcademySelector(), standardAcademyContractYears());
+    }
+
+    public SeasonEconomyTransition(ComputerRenewalPolicy renewalPolicy, NextSeasonEconomyBuilder economyBuilder,
+            MarketSeasonUpdater marketUpdater, ComputerMarketRound openingRound,
+            RosterMinimumFiller minimumFiller, AcademyIntakeSelector academySelector, int academyContractYears) {
         this.renewalPolicy = Objects.requireNonNull(renewalPolicy, "renewal policy must not be null");
         this.economyBuilder = Objects.requireNonNull(economyBuilder, "economy builder must not be null");
         this.marketUpdater = Objects.requireNonNull(marketUpdater, "market updater must not be null");
         this.openingRound = Objects.requireNonNull(openingRound, "opening round must not be null");
         this.minimumFiller = Objects.requireNonNull(minimumFiller, "minimum filler must not be null");
+        this.academySelector = Objects.requireNonNull(academySelector, "academy selector must not be null");
+        this.academyContractYears = academyContractYears;
     }
 
     public static SeasonEconomyTransition standard() {
+        AcademyProfile academyProfile = AcademyProfile.defaults();
+        return standard(academyProfile);
+    }
+
+    public static SeasonEconomyTransition standard(AcademyProfile academyProfile) {
         EconomyProfile profile = EconomyProfile.defaults();
         StarScaleDeriver scaleDeriver = StarScaleDeriver.standard();
         LeagueProfile leagueProfile = LeagueProfile.defaults();
@@ -92,8 +111,17 @@ public final class SeasonEconomyTransition {
         MarketSeasonUpdater marketUpdater = standardMarketUpdater(marketProfile, playerGenerator);
         ReplacementPlayerGenerator youngsterGenerator = ReplacementPlayerGenerator.standard();
         RosterMinimumFiller minimumFiller = RosterMinimumFiller.of(marketProfile.roster(), youngsterGenerator);
+        AcademyIntakeSelector academySelector = AcademyIntakeSelector.standard(academyProfile);
         return new SeasonEconomyTransition(renewalPolicy, economyBuilder, marketUpdater, openingRound,
-                minimumFiller);
+                minimumFiller, academySelector, academyProfile.contractYears());
+    }
+
+    private static AcademyIntakeSelector standardAcademySelector() {
+        return AcademyIntakeSelector.standard();
+    }
+
+    private static int standardAcademyContractYears() {
+        return AcademyProfile.defaults().contractYears();
     }
 
     private static MarketSeasonUpdater standardMarketUpdater(MarketProfile marketProfile,
@@ -146,6 +174,16 @@ public final class SeasonEconomyTransition {
     LeagueEconomy economyWithContractsOfTheNewcomers(LeagueEconomy economy, League league, String teamName,
             List<Player> newcomers, long seed) {
         return economyBuilder.withContractsOfTheNewcomers(economy, league, teamName, newcomers, seed);
+    }
+
+    AcademyIntakes academyIntakesFor(League league, Collection<String> takenNames, long seed) {
+        return academySelector.intakesOf(league, takenNames, seed);
+    }
+
+    LeagueEconomy economyWithContractsOfTheAcademy(LeagueEconomy economy, League league, String teamName,
+            List<Player> newcomers) {
+        return economyBuilder.withEntryContractsOfTheNewcomers(economy, league, teamName, newcomers,
+                academyContractYears);
     }
 
     MarketUpdate updatedMarket(TransferMarket market, List<ReleasedPlayer> released, RatingLedger finishedRatings,

@@ -21,10 +21,11 @@ public final class ReplacementPlayerGenerator {
 
     private static final String REPLACEMENT_STREAM = "replacement";
     private static final long UNUSED_SELECTOR_SEED = 0L;
-    private static final int ATTRIBUTES_PER_PLAYER = 9;
+    private static final int NO_LEVEL_SHIFT = 0;
 
     private final ReplacementProfile profile;
     private final RoleProfiles profiles;
+    private final PlayerStrengthMeter strengthMeter;
     private final DevelopmentTraitsGenerator traitsGenerator;
     private final NameSelector names;
 
@@ -35,6 +36,7 @@ public final class ReplacementPlayerGenerator {
             NameSelector names) {
         this.profile = Objects.requireNonNull(profile, "replacement profile must not be null");
         this.profiles = Objects.requireNonNull(profiles, "role profiles must not be null");
+        this.strengthMeter = new PlayerStrengthMeter(this.profiles);
         this.traitsGenerator = Objects.requireNonNull(traitsGenerator, "traits generator must not be null");
         this.names = Objects.requireNonNull(names, "name selector must not be null");
     }
@@ -67,6 +69,19 @@ public final class ReplacementPlayerGenerator {
         Objects.requireNonNull(request, "request must not be null");
         Set<String> unavailableNames = collectUnavailableNames(survivors, takenNames);
         return generateYoungster(role, survivors, unavailableNames, request);
+    }
+
+    public Player youngsterAt(
+            Role role, int age, int strength, Collection<String> takenNames, ReplacementRequest request) {
+        Objects.requireNonNull(role, "role must not be null");
+        Objects.requireNonNull(takenNames, "taken names must not be null");
+        Objects.requireNonNull(request, "request must not be null");
+        MatchRandom random = createRandom(request.seed());
+        Set<String> unavailableNames = new LinkedHashSet<>(takenNames);
+        String name = drawFreeName(random, unavailableNames);
+        PlayerAttributes attributes = generateAttributes(role, strength, NO_LEVEL_SHIFT, random);
+        DevelopmentTraits traits = generateTraits(request, name);
+        return new Player(name, role, age, attributes, traits);
     }
 
     private Player generateYoungster(
@@ -118,29 +133,11 @@ public final class ReplacementPlayerGenerator {
             return profile.fallbackStrength();
         }
         long residualSum = remaining.stream()
-                .mapToLong(this::residualSumOf)
+                .mapToLong(strengthMeter::residualSumOf)
                 .sum();
-        long valueCount = (long) remaining.size() * ATTRIBUTES_PER_PLAYER;
+        long valueCount = (long) remaining.size() * PlayerStrengthMeter.ATTRIBUTES_PER_PLAYER;
         double meanStrength = (double) residualSum / valueCount;
         return (int) Math.round(meanStrength);
-    }
-
-    private int residualSumOf(Player player) {
-        Role role = player.role();
-        AttributeOffsets offsets = profiles.offsetsOf(role);
-        int staminaOffset = profiles.staminaOffsetOf(role);
-        PlayerAttributes attributes = player.attributes();
-        return IntStream.of(
-                attributes.passing() - offsets.passing(),
-                attributes.dribbling() - offsets.dribbling(),
-                attributes.shooting() - offsets.shooting(),
-                attributes.tackling() - offsets.tackling(),
-                attributes.positioning() - offsets.positioning(),
-                attributes.pace() - offsets.pace(),
-                attributes.aerial() - offsets.aerial(),
-                attributes.goalkeeping() - offsets.goalkeeping(),
-                attributes.stamina() - staminaOffset)
-                .sum();
     }
 
     private int calculateLevelShift(List<Player> remaining, int age) {

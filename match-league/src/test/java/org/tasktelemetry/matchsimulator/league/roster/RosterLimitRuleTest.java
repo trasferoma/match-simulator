@@ -99,6 +99,17 @@ class RosterLimitRuleTest {
     }
 
     @Test
+    void thePlacesLeftAreTheMaximumMinusTheRosterAndNeverBelowZero() {
+        Squad roomForFour = RosterSquads.squad(CLUB, 3, 7, 6, 5);
+        Squad full = RosterSquads.squad(CLUB, 3, 8, 8, 6);
+        Squad overTheMaximum = RosterSquads.squad(CLUB, 3, 8, 8, 7);
+
+        assertThat(rule.placesLeft(roomForFour)).isEqualTo(4);
+        assertThat(rule.placesLeft(full)).isZero();
+        assertThat(rule.placesLeft(overTheMaximum)).isZero();
+    }
+
+    @Test
     void theRolesUnderTheirTargetComeInTheOrderOfTheRoles() {
         Squad squad = RosterSquads.squad(CLUB, 2, 6, 7, 3);
 
@@ -146,6 +157,7 @@ class RosterLimitRuleTest {
     void theRuleNeedsAProfileAndASquad() {
         assertThatNullPointerException().isThrownBy(() -> RosterLimitRule.of(null));
         assertThatNullPointerException().isThrownBy(() -> rule.isAtMaximum(null));
+        assertThatNullPointerException().isThrownBy(() -> rule.placesLeft(null));
         assertThatNullPointerException().isThrownBy(() -> rule.exitRefusal(null, List.of()));
     }
 

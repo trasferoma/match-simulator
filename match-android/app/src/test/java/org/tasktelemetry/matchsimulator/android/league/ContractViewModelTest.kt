@@ -178,6 +178,8 @@ class ContractViewModelTest {
         stateAs<SeasonSummary>()
         model.startNewSeason()
         settle()
+        model.continueAfterSeasonStart()
+        settle()
 
         val next = repository.savedSeason()
         assertThat(stateAs<Home>().home.teamName()).isEqualTo(userTeamOfTheBundledLeague())

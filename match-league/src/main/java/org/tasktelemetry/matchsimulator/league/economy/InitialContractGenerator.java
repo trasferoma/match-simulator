@@ -15,11 +15,14 @@ public final class InitialContractGenerator {
     private static final double PERCENT_DIVISOR = 100;
 
     private final TermProfile termProfile;
+    private final int entrySalaryThousands;
     private final PlayerValuer valuer;
     private final PreferredTermRule termRule;
 
-    private InitialContractGenerator(TermProfile termProfile, PlayerValuer valuer, PreferredTermRule termRule) {
+    private InitialContractGenerator(TermProfile termProfile, int entrySalaryThousands, PlayerValuer valuer,
+            PreferredTermRule termRule) {
         this.termProfile = termProfile;
+        this.entrySalaryThousands = entrySalaryThousands;
         this.valuer = valuer;
         this.termRule = termRule;
     }
@@ -29,7 +32,12 @@ public final class InitialContractGenerator {
         Objects.requireNonNull(profile, "economy profile must not be null");
         Objects.requireNonNull(valuer, "player valuer must not be null");
         Objects.requireNonNull(termRule, "preferred term rule must not be null");
-        return new InitialContractGenerator(profile.term(), valuer, termRule);
+        int entrySalaryThousands = profile.value().minimumThousands();
+        return new InitialContractGenerator(profile.term(), entrySalaryThousands, valuer, termRule);
+    }
+
+    public PlayerContract entryContractOf(int years) {
+        return new PlayerContract(entrySalaryThousands, years);
     }
 
     public PlayerContract contractOf(Player player, String teamName, long seed) {

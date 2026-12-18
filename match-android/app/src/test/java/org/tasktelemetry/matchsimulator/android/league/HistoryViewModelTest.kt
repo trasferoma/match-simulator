@@ -171,6 +171,8 @@ class HistoryViewModelTest {
         settle()
         model.startNewSeason()
         settle()
+        model.continueAfterSeasonStart()
+        settle()
         assertThat(state()).isInstanceOf(Home::class.java)
     }
 

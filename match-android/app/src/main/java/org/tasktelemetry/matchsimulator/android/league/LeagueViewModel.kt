@@ -37,6 +37,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Preparing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundAvailability
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonStartSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonSummary
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standings
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
@@ -61,6 +62,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.MarketFilterView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
+import org.tasktelemetry.matchsimulator.league.presentation.SeasonStartView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadGroupView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
@@ -91,6 +93,7 @@ class LeagueViewModel(
     private var matchesStarted = 0
     private var parkedLineup: Lineup? = null
     private var nextSeason: Season? = null
+    private var nextSeasonStart: SeasonStartView? = null
     private var finishedSummary: MatchSummary? = null
     private var roundAvailability: RoundAvailabilityView? = null
 
@@ -156,6 +159,8 @@ class LeagueViewModel(
     override fun openSeasonSummary() = enqueue(::openSeasonSummaryScreen)
 
     override fun startNewSeason() = enqueue(::startFollowingSeason)
+
+    override fun continueAfterSeasonStart() = enqueue(::leaveSeasonStart)
 
     override fun openStandings() = enqueue(::openStandingsScreen)
 
@@ -651,6 +656,7 @@ class LeagueViewModel(
         val review = presenter.seasonReview(finished)
         val evolved = progression.evolveNextSeason(finished)
         nextSeason = evolved.season()
+        nextSeasonStart = presenter.seasonStart(evolved).orElse(null)
         val evolution = evolutionViewOf(evolved)
         screen.value = SeasonSummary(review, evolution)
     }
@@ -670,6 +676,19 @@ class LeagueViewModel(
         season = requireNextSeason()
         nextSeason = null
         saveSeason()
+        val seasonStart = nextSeasonStart
+        nextSeasonStart = null
+        if (seasonStart == null) {
+            showHome()
+            return
+        }
+        screen.value = SeasonStartSheet(seasonStart)
+    }
+
+    private fun leaveSeasonStart() {
+        if (screen.value !is SeasonStartSheet) {
+            return
+        }
         showHome()
     }
 
@@ -1001,7 +1020,7 @@ class LeagueViewModel(
             is TeamSheet -> screen.value = current.returnTo
             is Lineup -> parkLineupAndShowNextMatch(current)
             is Standings, is Leaders, is Management, is Finances, is Market, is Coach, is History, is CupBoard,
-            is NextMatch, is RoundAvailability, is RoundFailed, is SeasonSummary -> showHome()
+            is NextMatch, is RoundAvailability, is RoundFailed, is SeasonSummary, is SeasonStartSheet -> showHome()
         }
     }
 
@@ -1044,6 +1063,7 @@ class LeagueViewModel(
         parkedLineup = null
         pendingLeague = null
         nextSeason = null
+        nextSeasonStart = null
         finishedSummary = null
         roundAvailability = null
         season = null

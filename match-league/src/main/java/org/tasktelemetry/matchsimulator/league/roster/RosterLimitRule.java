@@ -53,6 +53,12 @@ public final class RosterLimitRule {
         return squad.players().size() >= profile.maximumPlayers();
     }
 
+    public int placesLeft(Squad squad) {
+        Objects.requireNonNull(squad, "squad must not be null");
+        int places = profile.maximumPlayers() - squad.players().size();
+        return Math.max(places, 0);
+    }
+
     public boolean isBelowMinimum(Squad squad) {
         Objects.requireNonNull(squad, "squad must not be null");
         boolean belowTotalMinimum = squad.players().size() < profile.minimumPlayers();

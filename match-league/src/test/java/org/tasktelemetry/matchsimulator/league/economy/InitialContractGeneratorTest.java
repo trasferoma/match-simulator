@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.league.economy;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import java.util.ArrayList;
@@ -10,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.model.League;
@@ -153,6 +156,33 @@ class InitialContractGeneratorTest {
                 .isThrownBy(() -> InitialContractGenerator.of(FirstSeasonEconomies.PROFILE, null, termRule));
         assertThatNullPointerException()
                 .isThrownBy(() -> InitialContractGenerator.of(FirstSeasonEconomies.PROFILE, valuer, null));
+    }
+
+    @Test
+    void theEntryContractHasTheMinimumSalaryOfTheProfileAndTheGivenYears() {
+        int otherMinimum = FirstSeasonEconomies.PROFILE.value().minimumThousands() + 30;
+        InitialContractGenerator custom = generatorWithMinimum(otherMinimum);
+
+        PlayerContract contract = custom.entryContractOf(2);
+
+        assertThat(contract).isEqualTo(new PlayerContract(otherMinimum, 2));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 4, -1})
+    void anEntryContractWithYearsOutsideOneToThreeIsRefused(int years) {
+        assertThatIllegalArgumentException().isThrownBy(() -> generator.entryContractOf(years));
+    }
+
+    private InitialContractGenerator generatorWithMinimum(int minimumThousands) {
+        EconomyProfile base = FirstSeasonEconomies.PROFILE;
+        ValueProfile baseValue = base.value();
+        ValueProfile value = new ValueProfile(minimumThousands, baseValue.maximumThousands(),
+                baseValue.youthPremiumByAge(), baseValue.ageDiscountByAge(), baseValue.talentWeight());
+        EconomyProfile profile = new EconomyProfile(value, base.term(), base.demand(), base.clubs(),
+                base.revenue(), base.renewal());
+        PreferredTermRule termRule = PreferredTermRule.of(profile.term(), valuer);
+        return InitialContractGenerator.of(profile, valuer, termRule);
     }
 
     private Map<PlayerKey, PlayerContract> contractsOf(List<LeagueTeam> teams, long seed) {
