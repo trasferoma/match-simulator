@@ -197,7 +197,7 @@ public final class MarketSeasonUpdater {
     private NewPlayers generateNewPlayers(League next, Set<String> takenNames, long seed) {
         long newPlayersSeed = streamSeed(seed, NEW_PLAYERS_STREAM);
         int seriesCount = seriesCountOf(next);
-        int perSeries = size.newPlayersPerSeries();
+        int perSeries = size.seasonStartPlayersPerSeries();
         int nextId = next.nextPlayerId();
         List<FreeAgent> generated = new ArrayList<>();
         for (int rank = FIRST_RANK; rank <= seriesCount; rank++) {

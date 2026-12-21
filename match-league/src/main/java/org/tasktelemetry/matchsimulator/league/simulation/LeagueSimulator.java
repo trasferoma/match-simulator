@@ -25,14 +25,18 @@ import org.tasktelemetry.matchsimulator.league.cup.CupTieReader;
 import org.tasktelemetry.matchsimulator.league.economy.DemandProfile;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyUpdater;
+import org.tasktelemetry.matchsimulator.league.economy.InitialContractGenerator;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
+import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.economy.ValueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApprovalUpdater;
+import org.tasktelemetry.matchsimulator.league.market.MarketPlayerGenerator;
 import org.tasktelemetry.matchsimulator.league.market.MarketProfile;
+import org.tasktelemetry.matchsimulator.league.market.MarketSizeProfile;
 import org.tasktelemetry.matchsimulator.league.market.PriceProfile;
 import org.tasktelemetry.matchsimulator.league.market.Transfer;
 import org.tasktelemetry.matchsimulator.league.market.TransferExecutor;
@@ -42,6 +46,9 @@ import org.tasktelemetry.matchsimulator.league.market.computer.ComputerMarketPro
 import org.tasktelemetry.matchsimulator.league.market.computer.ComputerMarketRound;
 import org.tasktelemetry.matchsimulator.league.market.computer.ComputerTransferPolicy;
 import org.tasktelemetry.matchsimulator.league.market.computer.MarketTurnSchedule;
+import org.tasktelemetry.matchsimulator.league.market.lot.MarketLotBuilder;
+import org.tasktelemetry.matchsimulator.league.market.lot.MarketLotProfile;
+import org.tasktelemetry.matchsimulator.league.market.lot.MarketLotSchedule;
 import org.tasktelemetry.matchsimulator.league.model.CupTie;
 import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
@@ -79,6 +86,7 @@ public final class LeagueSimulator {
     private final AbsenceRecorder absenceRecorder;
     private final CupDrawer cupDrawer;
     private final ComputerMarketRound marketRound;
+    private final MarketLotBuilder lotBuilder;
     private final CupTieReader cupTieReader = CupTieReader.standard();
     private final IncidentAttributor incidentAttributor = new IncidentAttributor();
     private final ManagementApprovalUpdater approvalUpdater = ManagementApprovalUpdater.standard();
@@ -103,6 +111,19 @@ public final class LeagueSimulator {
             FixtureSidesAssembler sidesAssembler,
             AbsenceRecorder absenceRecorder,
             ComputerMarketRound marketRound) {
+        this(preparation, liveMatch, summaryCalculator, seedDeriver, sidesAssembler, absenceRecorder, marketRound,
+                standardLotBuilder());
+    }
+
+    public LeagueSimulator(
+            MatchPreparation preparation,
+            LiveMatch liveMatch,
+            MatchSummaryCalculator summaryCalculator,
+            MatchSeedDeriver seedDeriver,
+            FixtureSidesAssembler sidesAssembler,
+            AbsenceRecorder absenceRecorder,
+            ComputerMarketRound marketRound,
+            MarketLotBuilder lotBuilder) {
         this.preparation = Objects.requireNonNull(preparation, "match preparation must not be null");
         this.liveMatch = Objects.requireNonNull(liveMatch, "live match must not be null");
         this.summaryCalculator = Objects.requireNonNull(summaryCalculator, "summary calculator must not be null");
@@ -110,6 +131,7 @@ public final class LeagueSimulator {
         this.sidesAssembler = Objects.requireNonNull(sidesAssembler, "fixture sides assembler must not be null");
         this.absenceRecorder = Objects.requireNonNull(absenceRecorder, "absence recorder must not be null");
         this.marketRound = Objects.requireNonNull(marketRound, "computer market round must not be null");
+        this.lotBuilder = Objects.requireNonNull(lotBuilder, "market lot builder must not be null");
         this.cupDrawer = new CupDrawer(seedDeriver);
     }
 
@@ -119,6 +141,17 @@ public final class LeagueSimulator {
     }
 
     public static LeagueSimulator standard(MatchSummaryCalculator summaryCalculator) {
+        MarketProfile marketProfile = MarketProfile.defaults();
+        return standard(summaryCalculator, marketProfile);
+    }
+
+    public static LeagueSimulator standard(MarketProfile marketProfile) {
+        Objects.requireNonNull(marketProfile, "market profile must not be null");
+        MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
+        return standard(summaryCalculator, marketProfile);
+    }
+
+    private static LeagueSimulator standard(MatchSummaryCalculator summaryCalculator, MarketProfile marketProfile) {
         MatchPreparation preparation = MatchPreparation.standard();
         EngineConfig engineConfig = EngineConfig.defaults();
         MatchEngine engine = new MatchEngine(engineConfig);
@@ -127,8 +160,10 @@ public final class LeagueSimulator {
         FixtureSidesAssembler sidesAssembler = FixtureSidesAssembler.standard();
         AvailabilityProfile availabilityProfile = AvailabilityProfile.defaults();
         AbsenceRecorder absenceRecorder = new AbsenceRecorder(availabilityProfile);
+        ComputerMarketRound marketRound = standardMarketRound(marketProfile);
+        MarketLotBuilder lotBuilder = standardLotBuilder(marketProfile);
         return new LeagueSimulator(preparation, liveMatch, summaryCalculator, seedDeriver, sidesAssembler,
-                absenceRecorder);
+                absenceRecorder, marketRound, lotBuilder);
     }
 
     private static EconomyUpdater standardEconomyUpdater() {
@@ -140,6 +175,31 @@ public final class LeagueSimulator {
 
     private static ComputerMarketRound standardMarketRound() {
         MarketProfile marketProfile = MarketProfile.defaults();
+        return standardMarketRound(marketProfile);
+    }
+
+    private static MarketLotBuilder standardLotBuilder() {
+        MarketProfile marketProfile = MarketProfile.defaults();
+        return standardLotBuilder(marketProfile);
+    }
+
+    private static MarketLotBuilder standardLotBuilder(MarketProfile marketProfile) {
+        EconomyProfile economyProfile = EconomyProfile.defaults();
+        LeagueProfile leagueProfile = LeagueProfile.defaults();
+        StarScaleDeriver scaleDeriver = StarScaleDeriver.standard();
+        StarScale scale = scaleDeriver.derive(leagueProfile);
+        ValueProfile valueProfile = economyProfile.value();
+        PlayerValuer valuer = PlayerValuer.of(valueProfile, scale);
+        PreferredTermRule termRule = PreferredTermRule.of(economyProfile.term(), valuer);
+        InitialContractGenerator contractGenerator = InitialContractGenerator.of(economyProfile, valuer, termRule);
+        MarketSizeProfile sizeProfile = marketProfile.size();
+        MarketPlayerGenerator generator = MarketPlayerGenerator.of(sizeProfile, leagueProfile, contractGenerator);
+        MarketLotProfile lotProfile = marketProfile.lot();
+        MarketLotSchedule schedule = MarketLotSchedule.of(lotProfile);
+        return MarketLotBuilder.of(schedule, generator);
+    }
+
+    private static ComputerMarketRound standardMarketRound(MarketProfile marketProfile) {
         EconomyProfile economyProfile = EconomyProfile.defaults();
         LeagueProfile leagueProfile = LeagueProfile.defaults();
         StarScaleDeriver scaleDeriver = StarScaleDeriver.standard();
@@ -398,6 +458,7 @@ public final class LeagueSimulator {
             return;
         }
         marketRound.afterRound(season);
+        lotBuilder.afterRound(season);
     }
 
     private void updateApprovalAfterRound(Season season) {

@@ -9,8 +9,11 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.market.computer.ComputerMarketProfile;
+import org.tasktelemetry.matchsimulator.league.market.lot.MarketLotProfile;
 import org.tasktelemetry.matchsimulator.league.roster.RosterLimitsProfile;
 
 class MarketProfileTest {
@@ -65,11 +68,11 @@ class MarketProfileTest {
     void theDefaultMarketSizeIsTheStartingValueOfTheSpecification() {
         MarketSizeProfile size = defaults.size();
 
-        assertThat(size.openingFreeAgentsPerSeries()).isEqualTo(40);
-        assertThat(size.newPlayersPerSeries()).isEqualTo(15);
+        assertThat(size.openingFreeAgentsPerSeries()).isEqualTo(100);
+        assertThat(size.seasonStartPlayersPerSeries()).isEqualTo(30);
         assertThat(size.talentPercent()).isEqualTo(20);
         assertThat(size.talentMinimumGrowth()).isEqualTo(70);
-        assertThat(size.exitsPerSeason()).isEqualTo(45);
+        assertThat(size.exitsPerSeason()).isEqualTo(150);
         assertThat(size.unsoldSeasonsBeforeExit()).isEqualTo(2);
         assertThat(size.minimumAge()).isEqualTo(18);
         assertThat(size.maximumAge()).isEqualTo(33);
@@ -173,7 +176,7 @@ class MarketProfileTest {
         assertThatIllegalArgumentException().isThrownBy(() -> sizeWith(0, 15, 20, 70, 45, 2, 18, 33))
                 .withMessageContaining("opening free agents per series must be positive, found 0");
         assertThatIllegalArgumentException().isThrownBy(() -> sizeWith(40, 0, 20, 70, 45, 2, 18, 33))
-                .withMessageContaining("new players per series must be positive");
+                .withMessageContaining("season start players per series must be positive");
         assertThatIllegalArgumentException().isThrownBy(() -> sizeWith(40, 15, 20, 70, 0, 2, 18, 33))
                 .withMessageContaining("exits per season must be positive");
         assertThatIllegalArgumentException().isThrownBy(() -> sizeWith(40, 15, 20, 70, 45, 0, 18, 33))
@@ -245,14 +248,37 @@ class MarketProfileTest {
     }
 
     @Test
+    void theDefaultLotIsFivePlayersPerSeriesEverySixRounds() {
+        MarketLotProfile lot = defaults.lot();
+
+        assertThat(lot.roundsBetweenLots()).isEqualTo(6);
+        assertThat(lot.playersPerSeries()).isEqualTo(5);
+    }
+
+    @Test
     void aMarketProfileNeedsEveryGroup() {
+        MarketSizeProfile size = defaults.size();
         assertThatNullPointerException()
-                .isThrownBy(() -> new MarketProfile(null, defaults.size(), defaults.computer(), defaults.roster()));
-        assertThatNullPointerException()
-                .isThrownBy(() -> new MarketProfile(defaults.price(), null, defaults.computer(), defaults.roster()));
-        assertThatNullPointerException()
-                .isThrownBy(() -> new MarketProfile(defaults.price(), defaults.size(), null, defaults.roster()));
-        assertThatNullPointerException()
-                .isThrownBy(() -> new MarketProfile(defaults.price(), defaults.size(), defaults.computer(), null));
+                .isThrownBy(() -> new MarketProfile(null, size, defaults.computer(), defaults.roster(), defaults.lot()));
+        assertThatNullPointerException().isThrownBy(
+                () -> new MarketProfile(defaults.price(), null, defaults.computer(), defaults.roster(), defaults.lot()));
+        assertThatNullPointerException().isThrownBy(
+                () -> new MarketProfile(defaults.price(), size, null, defaults.roster(), defaults.lot()));
+        assertThatNullPointerException().isThrownBy(
+                () -> new MarketProfile(defaults.price(), size, defaults.computer(), null, defaults.lot()));
+        assertThatNullPointerException().isThrownBy(
+                () -> new MarketProfile(defaults.price(), size, defaults.computer(), defaults.roster(), null));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"100, 30, 30", "100, 30, 31", "30, 30, 5", "29, 30, 5"})
+    void theSeasonStartLotMustExceedTheLotAndTheOpeningMarketMustExceedTheSeasonStartLot(int opening, int seasonStart,
+            int lotPlayers) {
+        MarketSizeProfile size = sizeWith(opening, seasonStart, 20, 70, 150, 2, 18, 33);
+        MarketLotProfile lot = new MarketLotProfile(6, lotPlayers);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> new MarketProfile(defaults.price(), size,
+                defaults.computer(), defaults.roster(), lot))
+                .withMessageContaining("must exceed");
     }
 }

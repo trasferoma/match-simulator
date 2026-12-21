@@ -2,6 +2,8 @@ package org.tasktelemetry.matchsimulator.league.simulation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +47,8 @@ import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.presentation.StarScaleDeriver;
+import org.tasktelemetry.matchsimulator.league.save.SeasonReader;
+import org.tasktelemetry.matchsimulator.league.save.SeasonWriter;
 import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter;
 
 class MarketSimulationTest {
@@ -54,6 +58,12 @@ class MarketSimulationTest {
     private static final int THIRD_ROUND = 3;
     private static final int FOURTH_ROUND = 4;
     private static final int FIFTH_ROUND = 5;
+    private static final int SIXTH_ROUND = 6;
+    private static final int SEVENTH_ROUND = 7;
+    private static final int TWELFTH_ROUND = 12;
+    private static final int TEAMS_PER_BAND = 3;
+    private static final int TEAMS_PER_BAND_FOR_TWO_LOTS = 5;
+    private static final int SERIES_IN_THE_LEAGUE = 2;
     private static final int ROUND_BEFORE_THE_LAST = 9;
     private static final int LAST_ROUND = 10;
     private static final int RICH_BALANCE = 10_000_000;
@@ -277,6 +287,48 @@ class MarketSimulationTest {
         assertThat(second.economy()).isEqualTo(first.economy());
     }
 
+    @Test
+    void theClosureOfTheSixthRoundAddsTheLotToTheMarketAndNoPlayerOfTheLotTradesInThatClosure() {
+        Season season = starter.start(leagueWithRoomForTwoLots());
+        playRoundsUntil(season, FIFTH_ROUND);
+        int firstLotId = season.league().nextPlayerId();
+
+        List<List<Transfer>> closures = playRoundsUntil(season, SIXTH_ROUND);
+
+        int lotSize = SERIES_IN_THE_LEAGUE * MarketProfile.defaults().lot().playersPerSeries();
+        assertThat(season.league().nextPlayerId()).isEqualTo(firstLotId + lotSize);
+        List<PlayerId> lotIds = IntStream.range(firstLotId, firstLotId + lotSize)
+                .mapToObj(PlayerId::of)
+                .toList();
+        assertThat(lotIds).allSatisfy(id -> assertThat(season.market().freeAgentOf(id)).isPresent());
+        List<PlayerId> tradedIds = closures.getFirst().stream()
+                .map(Transfer::id)
+                .toList();
+        assertThat(tradedIds).doesNotContainAnyElementsOf(lotIds);
+    }
+
+    @Test
+    void aSeasonSavedAndReadBackInTheMiddleGetsTheSameLotsAsTheOneNeverSaved() {
+        Season uninterrupted = starter.start(leagueWithRoomForTwoLots());
+        Season interrupted = starter.start(leagueWithRoomForTwoLots());
+        playRoundsUntil(uninterrupted, SEVENTH_ROUND);
+        playRoundsUntil(interrupted, SEVENTH_ROUND);
+        Season reopened = savedAndReadBack(interrupted);
+
+        playRoundsUntil(uninterrupted, TWELFTH_ROUND);
+        playRoundsUntil(reopened, TWELFTH_ROUND);
+
+        assertThat(reopened.market().freeAgents()).isEqualTo(uninterrupted.market().freeAgents());
+        assertThat(reopened.league().nextPlayerId()).isEqualTo(uninterrupted.league().nextPlayerId());
+    }
+
+    private Season savedAndReadBack(Season season) {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        new SeasonWriter().write(season, output);
+        ByteArrayInputStream input = new ByteArrayInputStream(output.toByteArray());
+        return new SeasonReader().read(input);
+    }
+
     private List<List<Transfer>> playRoundsUntil(Season season, int closedRounds) {
         List<List<Transfer>> closures = new ArrayList<>();
         while (season.closedRoundCount() < closedRounds) {
@@ -417,8 +469,16 @@ class MarketSimulationTest {
     }
 
     private static League leagueWithoutUser() {
-        TierBand medium = new TierBand(TeamTier.MEDIUM, 3, 62, 70);
-        TierBand weak = new TierBand(TeamTier.WEAK, 3, 55, 61);
+        return leagueOfDivisionsWith(TEAMS_PER_BAND);
+    }
+
+    private static League leagueWithRoomForTwoLots() {
+        return leagueOfDivisionsWith(TEAMS_PER_BAND_FOR_TWO_LOTS);
+    }
+
+    private static League leagueOfDivisionsWith(int teamsPerBand) {
+        TierBand medium = new TierBand(TeamTier.MEDIUM, teamsPerBand, 62, 70);
+        TierBand weak = new TierBand(TeamTier.WEAK, teamsPerBand, 55, 61);
         DivisionProfile upper = new DivisionProfile("A", 1, List.of(medium, weak), 0);
         DivisionProfile lower = DivisionProfile.lowerThan(upper, "B", -10);
         AgeProfile ageProfile = AgeProfile.defaults();

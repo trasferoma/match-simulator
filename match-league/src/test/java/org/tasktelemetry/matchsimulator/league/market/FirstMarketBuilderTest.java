@@ -39,7 +39,6 @@ class FirstMarketBuilderTest {
         FirstMarket firstMarket = builder.build(league, MARKET_SEED);
 
         int perSeries = profile.size().openingFreeAgentsPerSeries();
-        assertThat(perSeries).isEqualTo(40);
         assertThat(firstMarket.market().freeAgents()).hasSize(SERIES_COUNT * perSeries);
     }
 

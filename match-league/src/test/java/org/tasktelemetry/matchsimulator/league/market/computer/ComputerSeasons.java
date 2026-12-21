@@ -106,7 +106,7 @@ final class ComputerSeasons {
         ComputerMarketProfile withTurn = new ComputerMarketProfile(rounds, computer.reservePercentOfPayroll(),
                 computer.maximumListingsPerClub(), computer.startersByRole(),
                 computer.replacementSalaryThousandsBySeries());
-        return new MarketProfile(defaults.price(), defaults.size(), withTurn, defaults.roster());
+        return new MarketProfile(defaults.price(), defaults.size(), withTurn, defaults.roster(), defaults.lot());
     }
 
     static MarketProfile marketWithPriceMultiplier(double multiplier) {
@@ -115,7 +115,7 @@ final class ComputerSeasons {
         PriceProfile pricier = new PriceProfile(multiplier, price.freeAgentPercent(), price.userMinimumPercent(),
                 price.userMaximumPercent(), price.userStepPercent(), price.bargainBelowPercent(),
                 price.minimumPriceThousands(), price.priceBandUpperBoundsThousands());
-        return new MarketProfile(pricier, defaults.size(), defaults.computer(), defaults.roster());
+        return new MarketProfile(pricier, defaults.size(), defaults.computer(), defaults.roster(), defaults.lot());
     }
 
     static TransferPriceRule priceRule(MarketProfile market) {

@@ -5,7 +5,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 
 public record MarketSizeProfile(
         int openingFreeAgentsPerSeries,
-        int newPlayersPerSeries,
+        int seasonStartPlayersPerSeries,
         int talentPercent,
         int talentMinimumGrowth,
         int exitsPerSeason,
@@ -17,7 +17,7 @@ public record MarketSizeProfile(
 
     public MarketSizeProfile {
         requirePositive("opening free agents per series", openingFreeAgentsPerSeries);
-        requirePositive("new players per series", newPlayersPerSeries);
+        requirePositive("season start players per series", seasonStartPlayersPerSeries);
         requirePositive("exits per season", exitsPerSeason);
         requirePositive("unsold seasons before exit", unsoldSeasonsBeforeExit);
         requireBetween("talent percent", talentPercent, 1, MAXIMUM_PERCENT);

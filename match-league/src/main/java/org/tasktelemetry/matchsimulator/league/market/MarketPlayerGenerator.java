@@ -36,6 +36,7 @@ public final class MarketPlayerGenerator {
     private static final int NO_UNSOLD_SEASONS = 0;
     private static final int PERCENT_SCALE = 100;
     private static final int FIRST_RANK = 1;
+    private static final int FIRST_ROLE_CYCLE_START = 0;
     private static final List<Role> ROLE_CYCLE = List.of(
             Role.GOALKEEPER, Role.DEFENDER, Role.MIDFIELDER, Role.DEFENDER, Role.MIDFIELDER,
             Role.FORWARD, Role.DEFENDER, Role.MIDFIELDER, Role.FORWARD, Role.DEFENDER);
@@ -74,10 +75,16 @@ public final class MarketPlayerGenerator {
 
     public List<FreeAgent> generate(int seriesRank, int count, PlayerId firstId, Collection<String> takenNames,
             long seed) {
+        return generate(seriesRank, count, firstId, FIRST_ROLE_CYCLE_START, takenNames, seed);
+    }
+
+    public List<FreeAgent> generate(int seriesRank, int count, PlayerId firstId, int roleCycleStart,
+            Collection<String> takenNames, long seed) {
         Objects.requireNonNull(firstId, "first player id must not be null");
         Objects.requireNonNull(takenNames, "taken names must not be null");
         requireKnownSeries(seriesRank);
         requireNotNegativeCount(count);
+        requireNotNegativeRoleCycleStart(roleCycleStart);
         List<Integer> strengths = strengthsOfSeries(seriesRank);
         Set<Integer> talentPositions = drawTalentPositions(count, firstId, seed);
         Set<String> unavailableNames = new LinkedHashSet<>(takenNames);
@@ -85,7 +92,7 @@ public final class MarketPlayerGenerator {
         for (int position = 0; position < count; position++) {
             int idValue = firstId.value() + position;
             PlayerId id = PlayerId.of(idValue);
-            Role role = roleAt(position);
+            Role role = roleAt(roleCycleStart + position);
             boolean talent = talentPositions.contains(position);
             FreeAgent freeAgent = generateFreeAgent(id, role, strengths, talent, unavailableNames, seed);
             unavailableNames.add(freeAgent.player().name());
@@ -231,6 +238,12 @@ public final class MarketPlayerGenerator {
         if (seriesRank < FIRST_RANK || seriesRank > seriesCount) {
             throw new IllegalArgumentException("series rank must be between " + FIRST_RANK + " and " + seriesCount
                     + ", found " + seriesRank);
+        }
+    }
+
+    private static void requireNotNegativeRoleCycleStart(int roleCycleStart) {
+        if (roleCycleStart < 0) {
+            throw new IllegalArgumentException("role cycle start must not be negative, found " + roleCycleStart);
         }
     }
 

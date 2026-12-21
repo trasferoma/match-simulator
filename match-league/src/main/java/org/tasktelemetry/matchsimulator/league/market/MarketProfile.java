@@ -7,19 +7,23 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.market.computer.ComputerMarketProfile;
+import org.tasktelemetry.matchsimulator.league.market.lot.MarketLotProfile;
 import org.tasktelemetry.matchsimulator.league.roster.RosterLimitsProfile;
 
 public record MarketProfile(
         PriceProfile price,
         MarketSizeProfile size,
         ComputerMarketProfile computer,
-        RosterLimitsProfile roster) {
+        RosterLimitsProfile roster,
+        MarketLotProfile lot) {
 
     public MarketProfile {
         Objects.requireNonNull(price, "price profile must not be null");
         Objects.requireNonNull(size, "market size profile must not be null");
         Objects.requireNonNull(computer, "computer market profile must not be null");
         Objects.requireNonNull(roster, "roster limits profile must not be null");
+        Objects.requireNonNull(lot, "market lot profile must not be null");
+        requireSizesIncreasing(size, lot);
     }
 
     public static MarketProfile defaults() {
@@ -27,7 +31,21 @@ public record MarketProfile(
         MarketSizeProfile size = defaultSize();
         ComputerMarketProfile computer = defaultComputer();
         RosterLimitsProfile roster = defaultRoster();
-        return new MarketProfile(price, size, computer, roster);
+        MarketLotProfile lot = MarketLotProfile.defaults();
+        return new MarketProfile(price, size, computer, roster, lot);
+    }
+
+    private static void requireSizesIncreasing(MarketSizeProfile size, MarketLotProfile lot) {
+        int seasonStart = size.seasonStartPlayersPerSeries();
+        int opening = size.openingFreeAgentsPerSeries();
+        if (seasonStart <= lot.playersPerSeries()) {
+            throw new IllegalArgumentException("season start players per series " + seasonStart
+                    + " must exceed lot players per series " + lot.playersPerSeries());
+        }
+        if (opening <= seasonStart) {
+            throw new IllegalArgumentException("opening free agents per series " + opening
+                    + " must exceed season start players per series " + seasonStart);
+        }
     }
 
     private static PriceProfile defaultPrice() {
@@ -44,15 +62,15 @@ public record MarketProfile(
     }
 
     private static MarketSizeProfile defaultSize() {
-        int openingFreeAgentsPerSeries = 40;
-        int newPlayersPerSeries = 15;
+        int openingFreeAgentsPerSeries = 100;
+        int seasonStartPlayersPerSeries = 30;
         int talentPercent = 20;
         int talentMinimumGrowth = 70;
-        int exitsPerSeason = 45;
+        int exitsPerSeason = 150;
         int unsoldSeasonsBeforeExit = 2;
         int minimumAge = 18;
         int maximumAge = 33;
-        return new MarketSizeProfile(openingFreeAgentsPerSeries, newPlayersPerSeries, talentPercent,
+        return new MarketSizeProfile(openingFreeAgentsPerSeries, seasonStartPlayersPerSeries, talentPercent,
                 talentMinimumGrowth, exitsPerSeason, unsoldSeasonsBeforeExit, minimumAge, maximumAge);
     }
 

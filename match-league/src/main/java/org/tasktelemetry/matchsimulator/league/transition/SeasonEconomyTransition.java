@@ -85,6 +85,18 @@ public final class SeasonEconomyTransition {
     }
 
     public static SeasonEconomyTransition standard(AcademyProfile academyProfile) {
+        MarketProfile marketProfile = MarketProfile.defaults();
+        return standard(academyProfile, marketProfile);
+    }
+
+    public static SeasonEconomyTransition standard(MarketProfile marketProfile) {
+        AcademyProfile academyProfile = AcademyProfile.defaults();
+        return standard(academyProfile, marketProfile);
+    }
+
+    private static SeasonEconomyTransition standard(AcademyProfile academyProfile, MarketProfile marketProfile) {
+        Objects.requireNonNull(academyProfile, "academy profile must not be null");
+        Objects.requireNonNull(marketProfile, "market profile must not be null");
         EconomyProfile profile = EconomyProfile.defaults();
         StarScaleDeriver scaleDeriver = StarScaleDeriver.standard();
         LeagueProfile leagueProfile = LeagueProfile.defaults();
@@ -97,7 +109,6 @@ public final class SeasonEconomyTransition {
                 podiumSelector);
         InitialContractGenerator contractGenerator = InitialContractGenerator.of(profile, valuer, termRule);
         NextSeasonEconomyBuilder economyBuilder = NextSeasonEconomyBuilder.of(profile, contractGenerator);
-        MarketProfile marketProfile = MarketProfile.defaults();
         TransferPriceRule priceRule = TransferPriceRule.of(marketProfile.price(), valuer);
         TransferExecutor executor = TransferExecutor.of(profile, demandCalculator, priceRule);
         RosterLimitRule rosterRule = RosterLimitRule.of(marketProfile.roster());

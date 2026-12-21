@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
@@ -110,6 +113,34 @@ class MarketPlayerGeneratorTest {
         assertThat(roles).containsExactlyInAnyOrder(Role.values());
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "0, GOALKEEPER DEFENDER MIDFIELDER DEFENDER MIDFIELDER",
+            "5, FORWARD DEFENDER MIDFIELDER FORWARD DEFENDER"})
+    void theRolesFollowTheCycleFromTheIndicatedStart(int roleCycleStart, String expectedRoles) {
+        List<FreeAgent> freeAgents = generator.generate(1, 5, FIRST_ID, roleCycleStart, Set.of(), SEED);
+
+        List<Role> roles = rolesOf(freeAgents);
+        assertThat(roles).containsExactlyElementsOf(rolesNamed(expectedRoles));
+    }
+
+    @Test
+    void twoConsecutiveLotsOfFiveCoverEveryRole() {
+        List<Role> first = rolesOf(generator.generate(1, 5, FIRST_ID, 0, Set.of(), SEED));
+        List<Role> second = rolesOf(generator.generate(1, 5, PlayerId.of(200), 5, Set.of(), SEED));
+
+        Set<Role> roles = new HashSet<>(first);
+        roles.addAll(second);
+        assertThat(roles).containsExactlyInAnyOrder(Role.values());
+    }
+
+    @Test
+    void aNegativeRoleCycleStartIsRefused() {
+        assertThatThrownBy(() -> generator.generate(1, 5, FIRST_ID, -1, Set.of(), SEED))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("role cycle start must not be negative");
+    }
+
     @Test
     void theNamesAreUniqueAndNeverAmongTheTakenOnes() {
         List<FreeAgent> first = generator.generate(1, OPENING_COUNT, FIRST_ID, Set.of(), SEED);
@@ -190,6 +221,18 @@ class MarketPlayerGeneratorTest {
                 + attributes.positioning() + attributes.pace() + attributes.aerial() + attributes.goalkeeping()
                 + attributes.stamina();
         return sum / 9.0;
+    }
+
+    private static List<Role> rolesOf(List<FreeAgent> freeAgents) {
+        return freeAgents.stream()
+                .map(freeAgent -> freeAgent.player().role())
+                .toList();
+    }
+
+    private static List<Role> rolesNamed(String names) {
+        return Arrays.stream(names.split(" "))
+                .map(Role::valueOf)
+                .toList();
     }
 
     private static Set<String> namesOf(List<FreeAgent> freeAgents) {

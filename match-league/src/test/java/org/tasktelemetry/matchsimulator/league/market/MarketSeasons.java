@@ -23,6 +23,7 @@ import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.economy.ValueProfile;
+import org.tasktelemetry.matchsimulator.league.market.lot.MarketLotProfile;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -67,7 +68,14 @@ final class MarketSeasons {
         PriceProfile neutral = new PriceProfile(1.0, price.freeAgentPercent(), price.userMinimumPercent(),
                 price.userMaximumPercent(), price.userStepPercent(), price.bargainBelowPercent(),
                 price.minimumPriceThousands(), price.priceBandUpperBoundsThousands());
-        return new MarketProfile(neutral, defaults.size(), defaults.computer(), defaults.roster());
+        return new MarketProfile(neutral, defaults.size(), defaults.computer(), defaults.roster(), defaults.lot());
+    }
+
+    static MarketProfile marketWithoutLots() {
+        MarketProfile neutralPrices = marketWithNeutralPrices();
+        MarketLotProfile noLot = new MarketLotProfile(neutralPrices.lot().roundsBetweenLots(), 0);
+        return new MarketProfile(neutralPrices.price(), neutralPrices.size(), neutralPrices.computer(),
+                neutralPrices.roster(), noLot);
     }
 
     static PlayerValuer valuer() {

@@ -36,8 +36,14 @@ public final class FirstSeasonStarter {
     }
 
     public static FirstSeasonStarter standard() {
+        MarketProfile marketProfile = MarketProfile.defaults();
+        return standard(marketProfile);
+    }
+
+    public static FirstSeasonStarter standard(MarketProfile marketProfile) {
+        Objects.requireNonNull(marketProfile, "market profile must not be null");
         FirstSeasonEconomyBuilder economyBuilder = standardEconomyBuilder();
-        FirstMarketBuilder marketBuilder = standardMarketBuilder();
+        FirstMarketBuilder marketBuilder = standardMarketBuilder(marketProfile);
         return new FirstSeasonStarter(economyBuilder, marketBuilder);
     }
 
@@ -71,11 +77,10 @@ public final class FirstSeasonStarter {
         return InitialContractGenerator.of(profile, valuer, termRule);
     }
 
-    private static FirstMarketBuilder standardMarketBuilder() {
+    private static FirstMarketBuilder standardMarketBuilder(MarketProfile marketProfile) {
         EconomyProfile economyProfile = EconomyProfile.defaults();
         InitialContractGenerator contractGenerator = standardContractGenerator(economyProfile);
         LeagueProfile leagueProfile = LeagueProfile.defaults();
-        MarketProfile marketProfile = MarketProfile.defaults();
         MarketPlayerGenerator playerGenerator = MarketPlayerGenerator.of(marketProfile.size(), leagueProfile,
                 contractGenerator);
         return FirstMarketBuilder.of(marketProfile, playerGenerator);

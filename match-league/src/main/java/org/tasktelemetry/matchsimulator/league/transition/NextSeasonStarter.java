@@ -36,6 +36,7 @@ import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
 import org.tasktelemetry.matchsimulator.league.market.MarketChange;
+import org.tasktelemetry.matchsimulator.league.market.MarketProfile;
 import org.tasktelemetry.matchsimulator.league.market.MarketSeasonUpdater.MarketUpdate;
 import org.tasktelemetry.matchsimulator.league.market.MarketSeasonUpdater.ReleasedPlayer;
 import org.tasktelemetry.matchsimulator.league.market.Transfer;
@@ -101,12 +102,23 @@ public final class NextSeasonStarter {
         return new NextSeasonStarter(movementPlanner, calendarBuilder, rosterEvolver);
     }
 
+    public static NextSeasonStarter standard(MarketProfile marketProfile) {
+        SeasonEconomyTransition economyTransition = SeasonEconomyTransition.standard(marketProfile);
+        AttachmentMeter attachmentMeter = standardAttachmentMeter();
+        return standard(economyTransition, attachmentMeter);
+    }
+
     public static NextSeasonStarter standard(AttachmentMeter attachmentMeter) {
+        SeasonEconomyTransition economyTransition = SeasonEconomyTransition.standard();
+        return standard(economyTransition, attachmentMeter);
+    }
+
+    private static NextSeasonStarter standard(SeasonEconomyTransition economyTransition,
+            AttachmentMeter attachmentMeter) {
         MovementPlanner movementPlanner = new MovementPlanner();
         CalendarBuilder calendarBuilder = new CalendarBuilder();
         RosterEvolver rosterEvolver = standardRosterEvolver();
         SeasonArchiver seasonArchiver = SeasonArchiver.standard();
-        SeasonEconomyTransition economyTransition = SeasonEconomyTransition.standard();
         return new NextSeasonStarter(movementPlanner, calendarBuilder, rosterEvolver, seasonArchiver,
                 economyTransition, attachmentMeter);
     }
