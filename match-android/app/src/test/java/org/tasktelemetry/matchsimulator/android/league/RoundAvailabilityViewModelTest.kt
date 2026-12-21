@@ -121,6 +121,7 @@ class RoundAvailabilityViewModelTest {
         val injured = injuredOutsideTheLineup(playing.match)
 
         finishAndLeave(playing, summaryWith(listOf(injured)))
+        leaveAnyManagementMessage()
 
         assertThat(repository.savedSeason().isOver()).isTrue()
         assertThat(state()).isInstanceOf(Home::class.java)
@@ -156,6 +157,11 @@ class RoundAvailabilityViewModelTest {
     private fun finishAndLeave(playing: Playing, summary: MatchSummary) {
         model.finishMatch(playing.matchKey, summary)
         model.leaveResult()
+        settle()
+    }
+
+    private fun leaveAnyManagementMessage() {
+        model.continueAfterManagementMessage()
         settle()
     }
 

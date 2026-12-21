@@ -53,6 +53,15 @@ final class ManagementMessageSeasons {
         return ManagementSeasons.withApproval(season, approval);
     }
 
+    static Season withApprovalBeforeTheClosing(Season season, int valueBeforeTenths, List<ApprovalChange> changes) {
+        int appliedTenths = changes.stream()
+                .mapToInt(ApprovalChange::deltaTenths)
+                .sum();
+        int valueTenths = valueBeforeTenths + appliedTenths;
+        ManagementApproval approval = new ManagementApproval(valueTenths, 0, 0, appliedTenths, changes, List.of());
+        return ManagementSeasons.withApproval(season, approval);
+    }
+
     private static MatchResult withGoalsIfOfUser(MatchResult result, String userTeam, int userGoals,
             int opponentGoals) {
         boolean userAtHome = result.home().equals(userTeam);

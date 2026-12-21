@@ -17,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.tasktelemetry.matchsimulator.league.management.ApprovalBand;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalChange;
 import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
@@ -35,42 +36,27 @@ class ManagementMessageSelectorTest {
     private static final double CUP_FACTOR = 2.0;
     private static final int LEADER_MIN_GAP = 3;
     private static final int LEADER_MIN_ROUNDS = 2;
+    private static final int POSITION_MIN_GAP = 3;
+    private static final int POSITION_MIN_ROUNDS = 2;
 
     private static final ManagementProfile PROFILE = ManagementProfile.defaults();
     private static final MilestoneProfile MILESTONES = PROFILE.milestones();
     private static final int LEAGUE_WEIGHT = PROFILE.matchImpact().leagueWeightTenths();
     private static final int CUP_WEIGHT = PROFILE.matchImpact().cupWeightTenths();
-    private static final int LEAGUE_SURPRISE_THRESHOLD = (int) (LEAGUE_WEIGHT * SURPRISE);
     private static final int CUP_SURPRISE_THRESHOLD = (int) (CUP_WEIGHT * SURPRISE);
+    private static final ClosingSwingProfile CLOSING_SWING = new ClosingSwingProfile(CUP_SURPRISE_THRESHOLD,
+            ApprovalBand.LUKEWARM, ApprovalBand.SATISFIED);
+    private static final PositionUpsetProfile POSITION_UPSET = new PositionUpsetProfile(POSITION_MIN_GAP,
+            POSITION_MIN_ROUNDS);
 
     private static final List<String> LEAGUE_MATCH_ARGUMENTS = List.of(BRAVO, "2", "0");
     private static final List<String> CUP_TIE_ARGUMENTS = List.of(DELTA);
     private static final List<String> SERIES_ARGUMENTS = List.of("B");
     private static final int ROUNDS_OF_THE_FIRST_CUP_TURN = 2;
     private static final int ROUNDS_BEFORE_THE_LEADER_MATCH = 5;
+    private static final int ROUNDS_OF_THE_FIRST_LEADER_MATCH = 3;
 
     private final ManagementMessageSelector selector = selectorOf(PROFILE);
-
-    @ParameterizedTest
-    @CsvSource({
-        "MATCH_WON, 1, LEAGUE_UPSET_WIN",
-        "MATCH_LOST, -1, LEAGUE_UPSET_LOSS"
-    })
-    void aLeagueMatchPeakGivesAMessageFromTheSurpriseThresholdIncluded(ApprovalReason peak, int sign,
-            ManagementMessageReason expectedReason) {
-        ApprovalChange belowPeak = leagueMatchPeak(peak, sign * (LEAGUE_SURPRISE_THRESHOLD - 1));
-        ApprovalChange atThresholdPeak = leagueMatchPeak(peak, sign * LEAGUE_SURPRISE_THRESHOLD);
-        ApprovalChange abovePeak = leagueMatchPeak(peak, sign * (LEAGUE_SURPRISE_THRESHOLD + 1));
-
-        Optional<ManagementMessage> below = afterLeagueRound(belowPeak);
-        Optional<ManagementMessage> atThreshold = afterLeagueRound(atThresholdPeak);
-        Optional<ManagementMessage> above = afterLeagueRound(abovePeak);
-
-        ManagementMessage expected = new ManagementMessage(expectedReason, LEAGUE_MATCH_ARGUMENTS);
-        assertThat(below).isEmpty();
-        assertThat(atThreshold).contains(expected);
-        assertThat(above).contains(expected);
-    }
 
     @ParameterizedTest
     @CsvSource({
@@ -159,26 +145,26 @@ class ManagementMessageSelectorTest {
     }
 
     @ParameterizedTest
-    @MethodSource("leagueMilestonesAgainstAnUpset")
-    void aLeagueMilestoneComesBeforeAnUpsetOfTheSameClosingAndTheMoodFollowsTheReason(ApprovalReason milestone,
-            int milestoneTenths, ApprovalReason upset, int upsetTenths, ManagementMessageReason expectedReason,
-            ManagementMessageMood expectedMood) {
+    @MethodSource("leagueMilestonesAgainstAResult")
+    void aLeagueMilestoneComesBeforeTheGeneralMessageOfTheSameClosingAndTheMoodFollowsTheReason(
+            ApprovalReason milestone, int milestoneTenths, ApprovalReason result, int resultTenths,
+            ManagementMessageReason expectedReason, ManagementMessageMood expectedMood) {
         ApprovalChange milestonePeak = milestonePeak(milestone, milestoneTenths);
-        ApprovalChange upsetPeak = leagueMatchPeak(upset, upsetTenths);
+        ApprovalChange resultChange = leagueMatchPeak(result, resultTenths);
 
-        Optional<ManagementMessage> message = afterLeagueRound(upsetPeak, milestonePeak);
+        Optional<ManagementMessage> message = afterLeagueRound(resultChange, milestonePeak);
 
         assertThat(message).map(ManagementMessage::reason).contains(expectedReason);
         assertThat(message).map(ManagementMessage::mood).contains(expectedMood);
     }
 
     @Test
-    void theLeaderBeatenComesBeforeAnUpsetWinOfTheSameClosing() {
+    void theLeaderBeatenComesBeforeThePositionRuleAndTheGeneralMessageOfTheSameClosing() {
         League league = ManagementSeasons.singleSeriesLeague(DELTA);
         Season leaderBeaten = ManagementMessageSeasons.afterRoundOfUserResult(league,
                 ROUNDS_BEFORE_THE_LEADER_MATCH + 1, 1, 0);
-        ApprovalChange upsetWin = leagueMatchPeak(ApprovalReason.MATCH_WON, LEAGUE_WEIGHT);
-        Season season = ManagementMessageSeasons.withClosingChanges(leaderBeaten, List.of(upsetWin));
+        ApprovalChange wonMatch = leagueMatchPeak(ApprovalReason.MATCH_WON, LEAGUE_WEIGHT);
+        Season season = ManagementMessageSeasons.withClosingChanges(leaderBeaten, List.of(wonMatch));
 
         Optional<ManagementMessage> message = selector.afterRound(season);
 
@@ -226,13 +212,48 @@ class ManagementMessageSelectorTest {
     }
 
     @Test
-    void aLostCupFinalGivesNoMessage() {
-        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
-        CupTurnResult semifinals = ManagementSeasons.semifinals(ALPHA, BRAVO);
-        CupTurnResult lostFinal = ManagementSeasons.cupFinal(ALPHA, BRAVO, BRAVO);
-        ApprovalChange belowTarget = new ApprovalChange(ApprovalReason.CUP_TARGET_BELOW, -30, List.of());
-        Season season = ManagementMessageSeasons.afterCupTurnsWithClosingChanges(league, ROUNDS_OF_THE_SEASON,
-                List.of(semifinals, lostFinal), List.of(belowTarget));
+    void withoutASpecificMessageTheGeneralOneComesOutFromTheResultOfTheRound() {
+        ApprovalChange wonMatch = leagueMatchPeak(ApprovalReason.MATCH_WON, CLOSING_SWING.minTenths());
+
+        Optional<ManagementMessage> message = afterLeagueRound(wonMatch);
+
+        ManagementMessage expected = new ManagementMessage(ManagementMessageReason.RISE_AT_MEDIUM_APPROVAL,
+                List.of(DELTA, "1", "0"));
+        assertThat(message).contains(expected);
+    }
+
+    @Test
+    void withoutASpecificMessageTheGeneralOneComesOutFromTheResultOfTheCupTurn() {
+        ApprovalChange wideWin = cupTiePeak(ApprovalReason.WIDE_WIN, CLOSING_SWING.minTenths());
+
+        Optional<ManagementMessage> message = afterSemifinals(wideWin);
+
+        ManagementMessage expected = new ManagementMessage(ManagementMessageReason.RISE_AT_MEDIUM_APPROVAL,
+                List.of(DELTA, "1", "0"));
+        assertThat(message).contains(expected);
+    }
+
+    @Test
+    void thePositionRuleComesBeforeTheGeneralMessageOfTheSameClosing() {
+        League league = ManagementSeasons.singleSeriesLeague(DELTA);
+        ApprovalChange drawn = leagueMatchPeak(ApprovalReason.MATCH_DRAWN, CLOSING_SWING.minTenths());
+        Season drawnWithTheLeader = ManagementMessageSeasons.afterRoundOfUserResult(league,
+                ROUNDS_OF_THE_FIRST_LEADER_MATCH, 1, 1);
+        Season season = ManagementMessageSeasons.withClosingChanges(drawnWithTheLeader, List.of(drawn));
+
+        Optional<ManagementMessage> message = selector.afterRound(season);
+
+        ManagementMessage expected = new ManagementMessage(
+                ManagementMessageReason.UNBEATEN_BY_HIGHER_AT_MEDIUM_APPROVAL, List.of(ALPHA, "1", "1"));
+        assertThat(message).contains(expected);
+    }
+
+    @Test
+    void thePositionRuleDoesNotExistInTheCup() {
+        League league = ManagementSeasons.singleSeriesLeague(DELTA);
+        CupTurnResult semifinals = ManagementSeasons.semifinals(DELTA, BRAVO);
+        Season season = ManagementMessageSeasons.afterCupTurnsWithClosingChanges(league,
+                ROUNDS_OF_THE_FIRST_CUP_TURN, List.of(semifinals), List.of());
 
         Optional<ManagementMessage> message = selector.afterCupTurn(season);
 
@@ -240,13 +261,28 @@ class ManagementMessageSelectorTest {
     }
 
     @Test
-    void drawsAndPeaksOfOtherReasonsGiveNoMessage() {
+    void aLostCupFinalGivesNoMessageEvenWithATotalBeyondTheThreshold() {
+        League league = ManagementSeasons.singleSeriesLeague(ALPHA);
+        CupTurnResult semifinals = ManagementSeasons.semifinals(ALPHA, BRAVO);
+        CupTurnResult lostFinal = ManagementSeasons.cupFinal(ALPHA, BRAVO, BRAVO);
+        ApprovalChange belowTarget = new ApprovalChange(ApprovalReason.CUP_TARGET_BELOW, -30, List.of());
+        ApprovalChange heavyLoss = new ApprovalChange(ApprovalReason.HEAVY_LOSS, -2 * CUP_SURPRISE_THRESHOLD,
+                List.of());
+        Season season = ManagementMessageSeasons.afterCupTurnsWithClosingChanges(league, ROUNDS_OF_THE_SEASON,
+                List.of(semifinals, lostFinal), List.of(belowTarget, heavyLoss));
+
+        Optional<ManagementMessage> message = selector.afterCupTurn(season);
+
+        assertThat(message).isEmpty();
+    }
+
+    @Test
+    void changesOutsideTheResultGiveNoMessage() {
         List<ApprovalChange> otherPeaks = List.of(
-                new ApprovalChange(ApprovalReason.MATCH_DRAWN, 10, LEAGUE_MATCH_ARGUMENTS),
-                new ApprovalChange(ApprovalReason.WIN_STREAK, 90, List.of("4")),
-                new ApprovalChange(ApprovalReason.STANDINGS_ON_TARGET, 90, List.of("1", "2")),
                 new ApprovalChange(ApprovalReason.SCORERS_WINNER, 90, List.of()),
-                new ApprovalChange(ApprovalReason.CUP_TARGET_ABOVE, 90, List.of()));
+                new ApprovalChange(ApprovalReason.CUP_TARGET_ABOVE, 90, List.of()),
+                new ApprovalChange(ApprovalReason.FINANCES_NEGATIVE, -90, List.of()),
+                new ApprovalChange(ApprovalReason.SEASON_OBJECTIVES_FLOOR, 90, List.of()));
         League league = ManagementSeasons.singleSeriesLeague(ALPHA);
         Season round = ManagementMessageSeasons.afterRoundWithClosingChanges(league, 3, otherPeaks);
         CupTurnResult semifinals = ManagementSeasons.semifinals(ALPHA, BRAVO);
@@ -278,8 +314,8 @@ class ManagementMessageSelectorTest {
     @Test
     void choosingTheMessageLeavesTheSeasonAndTheApprovalAsTheyWere() {
         League league = ManagementSeasons.singleSeriesLeague(ALPHA);
-        ApprovalChange upset = leagueMatchPeak(ApprovalReason.MATCH_WON, LEAGUE_WEIGHT);
-        Season round = ManagementMessageSeasons.afterRoundWithClosingChanges(league, 3, List.of(upset));
+        ApprovalChange wonMatch = leagueMatchPeak(ApprovalReason.MATCH_WON, LEAGUE_WEIGHT);
+        Season round = ManagementMessageSeasons.afterRoundWithClosingChanges(league, 3, List.of(wonMatch));
         ApprovalChange cupUpset = cupTiePeak(ApprovalReason.CUP_TIE_WON, CUP_WEIGHT);
         CupTurnResult semifinals = ManagementSeasons.semifinals(ALPHA, BRAVO);
         Season cupTurn = ManagementMessageSeasons.afterCupTurnsWithClosingChanges(league,
@@ -311,7 +347,7 @@ class ManagementMessageSelectorTest {
                         ManagementMessageReason.CUP_FINAL_REACHED));
     }
 
-    private static Stream<Arguments> leagueMilestonesAgainstAnUpset() {
+    private static Stream<Arguments> leagueMilestonesAgainstAResult() {
         return Stream.of(
                 Arguments.of(ApprovalReason.PROMOTION, MILESTONES.promotionTenths(), ApprovalReason.MATCH_WON,
                         LEAGUE_WEIGHT, ManagementMessageReason.PROMOTION, ManagementMessageMood.JOY),
@@ -321,10 +357,13 @@ class ManagementMessageSelectorTest {
 
     private static ManagementMessageSelector selectorOf(ManagementProfile profile) {
         ManagementMessageProfile messageProfile = new ManagementMessageProfile(SURPRISE, LEAGUE_FACTOR, CUP_FACTOR,
-                LEADER_MIN_GAP, LEADER_MIN_ROUNDS);
+                LEADER_MIN_GAP, LEADER_MIN_ROUNDS, CLOSING_SWING, POSITION_UPSET);
         StandingsCalculator standingsCalculator = new StandingsCalculator();
+        ApprovalLevelClassifier classifier = new ApprovalLevelClassifier(profile, CLOSING_SWING);
         LeaderBeatenRule leaderRule = new LeaderBeatenRule(standingsCalculator, messageProfile);
-        return new ManagementMessageSelector(profile, messageProfile, leaderRule);
+        PositionUpsetRule positionRule = new PositionUpsetRule(standingsCalculator, classifier, messageProfile);
+        ApprovalSwingRule swingRule = new ApprovalSwingRule(classifier, messageProfile);
+        return new ManagementMessageSelector(profile, messageProfile, leaderRule, positionRule, swingRule);
     }
 
     private static ManagementProfile profileWith(MilestoneProfile milestones) {

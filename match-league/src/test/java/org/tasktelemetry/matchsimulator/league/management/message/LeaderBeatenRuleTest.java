@@ -19,6 +19,8 @@ class LeaderBeatenRuleTest {
     private static final double SURPRISE = 0.5;
     private static final double LEAGUE_FACTOR = 1.0;
     private static final double CUP_FACTOR = 2.0;
+    private static final ClosingSwingProfile CLOSING_SWING = ClosingSwingProfile.defaults();
+    private static final PositionUpsetProfile POSITION_UPSET = PositionUpsetProfile.defaults();
 
     @ParameterizedTest
     @CsvSource({
@@ -68,7 +70,7 @@ class LeaderBeatenRuleTest {
 
     private LeaderBeatenRule ruleOf(int minGap, int minRounds) {
         ManagementMessageProfile messageProfile = new ManagementMessageProfile(SURPRISE, LEAGUE_FACTOR, CUP_FACTOR,
-                minGap, minRounds);
+                minGap, minRounds, CLOSING_SWING, POSITION_UPSET);
         StandingsCalculator standingsCalculator = new StandingsCalculator();
         return new LeaderBeatenRule(standingsCalculator, messageProfile);
     }

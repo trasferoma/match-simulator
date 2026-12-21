@@ -15,6 +15,7 @@ import org.tasktelemetry.matchsimulator.league.management.message.ManagementMess
 class ManagementMessagePresenterTest {
 
     private static final List<String> ARGUMENTS = List.of("Parma", "1", "0");
+    private static final List<String> PROMOTION_ARGUMENTS = List.of("Serie B");
 
     private final ManagementMessagePresenter presenter = ManagementMessagePresenter
             .standard(LeaguePresenter.italianMessages());
@@ -35,12 +36,12 @@ class ManagementMessagePresenterTest {
 
     @Test
     void theBodyKeepsTheApostropheAroundTheArguments() {
-        ManagementMessage message = new ManagementMessage(ManagementMessageReason.LEAGUE_UPSET_WIN, ARGUMENTS);
+        ManagementMessage message = new ManagementMessage(ManagementMessageReason.PROMOTION, PROMOTION_ARGUMENTS);
 
         ManagementMessageView view = presenter.viewOf(message);
 
-        assertThat(view.body())
-                .isEqualTo("Vittoria contro Parma (1-0): nessuno se l'aspettava. La dirigenza è entusiasta.");
+        assertThat(view.body()).isEqualTo(
+                "Promozione in Serie B! Non ce l'aspettavamo: la dirigenza è al settimo cielo e vi ringrazia.");
     }
 
     @Test

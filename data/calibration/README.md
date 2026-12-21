@@ -238,25 +238,36 @@ Nessuna fonte esterna: l'obiettivo di frequenza è di orientamento e nasce dalla
 
 ## Metodo
 
-`ManagementMessageBench` (match-app, package `calibration.league`) simula catene di stagioni con l'utente nelle tre squadre del banco del gradimento (la più forte, una media, la più debole del primo girone) e, dopo ogni giornata o turno di coppa, chiede il messaggio al selettore vero. Default: 10 stagioni di fila per catena su 3 semi (20261206, 20261208, 20261210), cioè 30 stagioni per squadra; un giro dura circa 30 minuti. Le tre soglie si cambiano da riga di comando con `--surprise`, `--league-milestone` e `--cup-milestone`. Obiettivo: media fra 0,5 e 1,5 messaggi a stagione per squadra, massimo 4 in una stagione, almeno il 20% delle stagioni senza messaggi; nessuna soglia di arresto.
+`ManagementMessageBench` (match-app, package `calibration.league`) simula catene di stagioni con l'utente nelle tre squadre del banco del gradimento (la più forte, una media, la più debole del primo girone) e, dopo ogni giornata o turno di coppa, chiede il messaggio al selettore vero. Default: 10 stagioni di fila per catena su 3 semi (20261206, 20261208, 20261210), cioè 30 stagioni per squadra; un giro dura circa 20-30 minuti. In un solo giro di simulazione il banco prova più soglie del totale della chiusura (`--swing=` in punti, separate da virgola): i selettori leggono la stagione senza modificarla, quindi la simulazione è una sola. Le altre soglie si cambiano da riga di comando con `--cup-surprise`, `--league-milestone`, `--cup-milestone`, `--position-gap` e `--position-rounds`, uguali per tutte le soglie del totale. Il rapporto dà, per soglia e per squadra, media, massimo e quota di stagioni senza messaggi, i messaggi dopo un turno di coppa e il conteggio per motivo e per tono.
+
+Obiettivo di orientamento della SPEC: media fra 0,5 e 1,5 messaggi a stagione per squadra, massimo 4 in una stagione, almeno il 20% delle stagioni senza messaggi; nessuna soglia di arresto. **Con il messaggio dal totale della chiusura l'utente ha accettato una frequenza più alta** (circa 3 messaggi a stagione, decisione del 2026-12-21): l'obiettivo resta scritto come riferimento, non come vincolo.
 
 ## Valori
 
-Soglie in `ManagementMessageProfile.defaults()`: sorpresa di una partita 0,75, momenti-svolta di campionato (promozione, retrocessione) 0,90, momenti-svolta di coppa (finale raggiunta, coppa vinta) 1,3, capolista battuta con almeno 10 posizioni di distanza dopo almeno 5 giornate.
+Soglie in `ManagementMessageProfile.defaults()`: sorpresa di un turno di coppa (`cupTieMinSurprise`) 0,75, momenti-svolta di campionato (promozione, retrocessione) 0,90, momenti-svolta di coppa (finale raggiunta, coppa vinta) 1,3, capolista battuta con almeno 10 posizioni di distanza dopo almeno 5 giornate. Totale della chiusura (`ClosingSwingProfile`): **8,0 punti**, fasce del tono raggruppate da tiepido (media) e da soddisfatto (alta). Regola sulle posizioni (`PositionUpsetProfile`): almeno 10 posizioni di distanza dopo almeno 5 giornate.
 
-Misure fatte (messaggi a stagione: più forte / media / più debole):
+Misura del 2026-12-21 (`ManagementMessageBench 10 --swing=5,6,7,8,10`, distanza 10 e 5 giornate, altre soglie di default, circa 20 minuti). Messaggi a stagione, più forte / media / più debole, con il massimo in una stagione e la quota di stagioni senza messaggi:
 
-| Soglie partita / campionato / coppa | Più forte | Media | Più debole |
+| Soglia del totale | Più forte | Media | Più debole |
 |---|---|---|---|
-| 0,80 / 1,0 / 1,3 | 0,90 (max 4) | 0,33 | 0,20 |
-| 0,70 / 0,90 / 1,3 | 2,50 (max 7) | 0,80 | 0,47 |
-| 0,65 / 0,80 / 1,3 | 3,57 (max 7) | 1,53 | 1,20 |
+| 5,0 punti | 8,03 (max 12; 0%) | 11,37 (max 19; 0%) | 10,93 (max 17; 0%) |
+| 6,0 punti | 5,20 (max 9; 0%) | 6,60 (max 12; 0%) | 6,53 (max 13; 0%) |
+| 7,0 punti | 3,90 (max 8; 0%) | 4,47 (max 10; 3%) | 3,97 (max 8; 0%) |
+| **8,0 punti** | **2,90 (max 7; 7%)** | **3,43 (max 7; 3%)** | **2,90 (max 6; 7%)** |
+| 10,0 punti | 2,23 (max 6; 17%) | 3,03 (max 7; 10%) | 2,57 (max 6; 7%) |
 
-I valori scelti (0,75 / 0,90 / 1,3) sono stati decisi dall'utente fra la seconda e la terza riga e **non sono stati misurati** con il banco al momento della scelta: la misura la rifà l'utente.
+Composizione a 8,0 punti (messaggi a stagione, più forte / media / più debole): regola sulle posizioni 1,43 / 2,60 / 2,27 (uguale a ogni soglia del totale); messaggio generale dal totale 0,67 / 0,47 / 0,43; momenti-svolta, capolista e sorpresa di coppa 0,80 / 0,37 / 0,20 (compresi CUP_UPSET_LOSS 0,13 / 0,07 / 0).
+
+Misure precedenti, con la sola sorpresa di partita al posto del totale e senza regola sulle posizioni (soglie partita / campionato / coppa): 0,80 / 1,0 / 1,3 → 0,90 / 0,33 / 0,20; 0,70 / 0,90 / 1,3 → 2,50 / 0,80 / 0,47; 0,65 / 0,80 / 1,3 → 3,57 / 1,53 / 1,20.
 
 ## Avvertenze
 
-- **Una soglia sola per vittorie e sconfitte non basta a rientrare in tutte e tre le squadre:** per la squadra più forte quasi ogni messaggio in più è una sconfitta inattesa in campionato (6, 46 e 75 messaggi in 30 stagioni con soglia 0,80, 0,70 e 0,65), mentre per le altre squadre salgono le vittorie inattese. Soglie separate per vittoria e sconfitta cambierebbero la forma del profilo: non fatto.
+- **La regola sulle posizioni pesa più del totale:** con distanza 10 dà da sola fra 1,4 e 2,6 messaggi a stagione, perché per una squadra di metà o fondo classifica non perdere con una delle prime è frequente, e per la più forte perdere con una delle ultime lo è altrettanto (`LOST_TO_LOWER_*` 1,40 a stagione). Senza di lei, a 8,0 punti, la frequenza sarebbe circa 1,5 / 0,8 / 0,6, cioè dentro l'obiettivo di orientamento. Per ridurre i messaggi la leva è `--position-gap`, non la soglia del totale.
+- **Soglia sopra 6,0 punti:** il totale sostituisce la vecchia sorpresa di partita di campionato (picco di almeno 6,0 punti). A 8,0 punti una vittoria o una sconfitta sorprendente senza margine né serie può non dare più messaggio, salvo che scatti la regola sulle posizioni: scelta dell'utente.
+- **A 10,0 punti il messaggio generale quasi sparisce** (al più 0,10 a stagione): la soglia del totale ha senso fra 6 e 8 punti.
+- **Coppa con la stessa soglia del campionato:** dopo un turno di coppa la squadra più forte riceve 1,07 messaggi a stagione a 8,0 punti (la coppa pesa 10,0 contro 8,0 del campionato); soglie separate cambierebbero la forma del profilo: non fatto.
+- **Il totale racconta il risultato, non il movimento del gradimento:** conti, bonus e motivi di fine stagione non entrano; «Dirigenza / Ultime variazioni» può mostrare un totale diverso.
+- **Il +6 segnalato dall'utente** (pareggio con la prima) non ha righe di «Ultime variazioni» registrate: con i motivi del risultato un pareggio arriva al più a +4,3, quindi la voce in più veniva da altrove. Il caso è coperto dalla regola sulle posizioni.
 - **Sottostima:** se nella stessa chiamata di `simulateRound` si chiudono una giornata e un turno di coppa dell'utente, il banco valuta solo il messaggio di coppa; nell'app le due chiusure sono separate, quindi la misura sottostima di poco.
 - **La quota di stagioni senza messaggi** è calcolata per catena di una squadra, non per campionato.
 - Cambiando i pesi o le basi del gradimento, il motore o la taratura delle squadre, la misura va rifatta.

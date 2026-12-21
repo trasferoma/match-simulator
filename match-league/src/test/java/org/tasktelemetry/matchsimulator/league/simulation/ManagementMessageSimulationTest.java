@@ -13,11 +13,17 @@ import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.TierBand;
+import org.tasktelemetry.matchsimulator.league.management.ApprovalBand;
 import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
+import org.tasktelemetry.matchsimulator.league.management.message.ApprovalLevelClassifier;
+import org.tasktelemetry.matchsimulator.league.management.message.ApprovalSwingRule;
+import org.tasktelemetry.matchsimulator.league.management.message.ClosingSwingProfile;
 import org.tasktelemetry.matchsimulator.league.management.message.LeaderBeatenRule;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessage;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageProfile;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageSelector;
+import org.tasktelemetry.matchsimulator.league.management.message.PositionUpsetProfile;
+import org.tasktelemetry.matchsimulator.league.management.message.PositionUpsetRule;
 import org.tasktelemetry.matchsimulator.league.model.CupTie;
 import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
@@ -32,6 +38,9 @@ import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 class ManagementMessageSimulationTest {
 
     private static final long LEAGUE_SEED = 77L;
+    private static final ClosingSwingProfile CLOSING_SWING = new ClosingSwingProfile(1, ApprovalBand.LUKEWARM,
+            ApprovalBand.SATISFIED);
+    private static final PositionUpsetProfile POSITION_UPSET = PositionUpsetProfile.defaults();
 
     private final LeagueSimulator simulator = LeagueSimulator.standard();
     private final LeaguePresenter presenter = LeaguePresenter.italian();
@@ -77,19 +86,44 @@ class ManagementMessageSimulationTest {
         Season season = Season.started(leagueWithUser());
         List<Optional<ManagementMessage>> messages = new ArrayList<>();
         while (!season.isOver()) {
+            int turnsBefore = season.cup().closedTurns().size();
             simulator.simulateRound(season);
-            Optional<ManagementMessage> message = selector.afterRound(season);
+            boolean userClosedCupTurn = userClosedACupTurn(season, turnsBefore);
+            Optional<ManagementMessage> message = messageAfterTheRound(selector, season, userClosedCupTurn);
             messages.add(message);
         }
         return messages;
     }
 
+    private Optional<ManagementMessage> messageAfterTheRound(ManagementMessageSelector selector, Season season,
+            boolean userClosedCupTurn) {
+        if (userClosedCupTurn) {
+            return selector.afterCupTurn(season);
+        }
+        return selector.afterRound(season);
+    }
+
+    private boolean userClosedACupTurn(Season season, int turnsBefore) {
+        List<CupTurnResult> closedTurns = season.cup().closedTurns();
+        if (closedTurns.size() == turnsBefore) {
+            return false;
+        }
+        String userTeam = season.league().userTeamName();
+        CupTurnResult lastTurn = closedTurns.getLast();
+        return lastTurn.ties().stream()
+                .anyMatch(tie -> tie.home().equals(userTeam) || tie.away().equals(userTeam));
+    }
+
     private static ManagementMessageSelector selectorSensitiveToAnyDecidedMatch() {
         ManagementProfile profile = ManagementProfile.defaults();
-        ManagementMessageProfile messageProfile = new ManagementMessageProfile(0.01, 1.0, 1.3, 10, 5);
+        ManagementMessageProfile messageProfile = new ManagementMessageProfile(0.01, 1.0, 1.3, 10, 5,
+                CLOSING_SWING, POSITION_UPSET);
         StandingsCalculator standingsCalculator = new StandingsCalculator();
+        ApprovalLevelClassifier classifier = new ApprovalLevelClassifier(profile, CLOSING_SWING);
         LeaderBeatenRule leaderRule = new LeaderBeatenRule(standingsCalculator, messageProfile);
-        return new ManagementMessageSelector(profile, messageProfile, leaderRule);
+        PositionUpsetRule positionRule = new PositionUpsetRule(standingsCalculator, classifier, messageProfile);
+        ApprovalSwingRule swingRule = new ApprovalSwingRule(classifier, messageProfile);
+        return new ManagementMessageSelector(profile, messageProfile, leaderRule, positionRule, swingRule);
     }
 
     private byte[] savedDocumentOf(Season season) {

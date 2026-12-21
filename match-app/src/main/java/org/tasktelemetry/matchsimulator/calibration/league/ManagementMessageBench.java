@@ -15,11 +15,16 @@ import org.tasktelemetry.matchsimulator.calibration.league.ManagementMessageRepo
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.management.ManagementProfile;
+import org.tasktelemetry.matchsimulator.league.management.message.ApprovalLevelClassifier;
+import org.tasktelemetry.matchsimulator.league.management.message.ApprovalSwingRule;
+import org.tasktelemetry.matchsimulator.league.management.message.ClosingSwingProfile;
 import org.tasktelemetry.matchsimulator.league.management.message.LeaderBeatenRule;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessage;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageProfile;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageReason;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageSelector;
+import org.tasktelemetry.matchsimulator.league.management.message.PositionUpsetProfile;
+import org.tasktelemetry.matchsimulator.league.management.message.PositionUpsetRule;
 import org.tasktelemetry.matchsimulator.league.model.CupTie;
 import org.tasktelemetry.matchsimulator.league.model.CupTurnResult;
 import org.tasktelemetry.matchsimulator.league.model.League;
@@ -31,9 +36,14 @@ import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter;
 public final class ManagementMessageBench {
 
     private static final String OPTION_PREFIX = "--";
-    private static final String SURPRISE_OPTION = "--surprise=";
+    private static final String CUP_SURPRISE_OPTION = "--cup-surprise=";
     private static final String LEAGUE_MILESTONE_OPTION = "--league-milestone=";
     private static final String CUP_MILESTONE_OPTION = "--cup-milestone=";
+    private static final String SWING_OPTION = "--swing=";
+    private static final String POSITION_GAP_OPTION = "--position-gap=";
+    private static final String POSITION_ROUNDS_OPTION = "--position-rounds=";
+    private static final String LIST_SEPARATOR = ",";
+    private static final double TENTHS_PER_POINT = 10.0;
     private static final int DEFAULT_SEASONS_PER_CHAIN = 10;
     private static final long THIRD_DEFAULT_SEED = 20261210L;
 
@@ -43,37 +53,39 @@ public final class ManagementMessageBench {
     private final LongFunction<League> leagueOfSeed;
     private final LeagueSimulator simulator;
     private final NextSeasonStarter starter;
-    private final ManagementMessageSelector selector;
+    private final List<ThresholdSelector> selectors;
 
     public ManagementMessageBench(ManagementBenchConfig config, ManagementMessageProfile messageProfile,
             ManagementApprovalBench teamPicker, LongFunction<League> leagueOfSeed, LeagueSimulator simulator,
-            NextSeasonStarter starter, ManagementMessageSelector selector) {
+            NextSeasonStarter starter, List<ThresholdSelector> selectors) {
         this.config = Objects.requireNonNull(config, "config must not be null");
         this.messageProfile = Objects.requireNonNull(messageProfile, "message profile must not be null");
         this.teamPicker = Objects.requireNonNull(teamPicker, "team picker must not be null");
         this.leagueOfSeed = Objects.requireNonNull(leagueOfSeed, "league of seed must not be null");
         this.simulator = Objects.requireNonNull(simulator, "simulator must not be null");
         this.starter = Objects.requireNonNull(starter, "next season starter must not be null");
-        this.selector = Objects.requireNonNull(selector, "selector must not be null");
+        Objects.requireNonNull(selectors, "selectors must not be null");
+        this.selectors = List.copyOf(selectors);
     }
 
     public static ManagementMessageBench standard(ManagementBenchConfig config,
-            ManagementMessageProfile messageProfile) {
+            ManagementMessageProfile messageProfile, List<Integer> swingMinTenths) {
         LeagueProfile leagueProfile = LeagueProfile.defaults();
         LeagueFactory factory = LeagueFactory.standard();
         LongFunction<League> leagueOfSeed = seed -> factory.create(leagueProfile, seed);
         ManagementApprovalBench teamPicker = ManagementApprovalBench.standard(config);
         LeagueSimulator simulator = LeagueSimulator.standard();
         NextSeasonStarter starter = NextSeasonStarter.standard();
-        ManagementMessageSelector selector = selectorOf(messageProfile);
+        List<ThresholdSelector> selectors = selectorsOf(messageProfile, swingMinTenths);
         return new ManagementMessageBench(config, messageProfile, teamPicker, leagueOfSeed, simulator, starter,
-                selector);
+                selectors);
     }
 
     public static void main(String[] arguments) {
         ManagementBenchConfig config = readConfig(arguments);
         ManagementMessageProfile messageProfile = readMessageProfile(arguments);
-        ManagementMessageBench bench = standard(config, messageProfile);
+        List<Integer> swingMinTenths = readSwingMinTenths(arguments);
+        ManagementMessageBench bench = standard(config, messageProfile, swingMinTenths);
         ManagementMessageReport report = bench.run();
         PrintStream output = new PrintStream(System.out, true, StandardCharsets.UTF_8);
         String text = report.render();
@@ -87,7 +99,14 @@ public final class ManagementMessageBench {
             List<MessageSeason> seedSeasons = playChainsOf(seed, league);
             seasons.addAll(seedSeasons);
         }
-        return new ManagementMessageReport(messageProfile, config, seasons);
+        List<Integer> swingMinTenths = swingMinTenthsOfSelectors();
+        return new ManagementMessageReport(messageProfile, config, swingMinTenths, seasons);
+    }
+
+    private List<Integer> swingMinTenthsOfSelectors() {
+        return selectors.stream()
+                .map(ThresholdSelector::minTenths)
+                .toList();
     }
 
     private List<MessageSeason> playChainsOf(long seed, League league) {
@@ -106,32 +125,44 @@ public final class ManagementMessageBench {
         Season season = Season.started(leagueWithUser);
         List<MessageSeason> seasons = new ArrayList<>();
         for (int seasonNumber = 1; seasonNumber <= config.seasonsPerChain(); seasonNumber++) {
-            Map<ManagementMessageReason, Integer> reasons = playSeason(season, userTeamName);
-            MessageSeason played = new MessageSeason(seed, userTeam, seasonNumber, reasons);
-            seasons.add(played);
+            List<SeasonTally> tallies = playSeason(season, userTeamName);
+            for (SeasonTally tally : tallies) {
+                MessageSeason played = tally.toSeason(seed, userTeam, seasonNumber);
+                seasons.add(played);
+            }
             season = starter.startNextSeason(season);
         }
         return seasons;
     }
 
-    private Map<ManagementMessageReason, Integer> playSeason(Season season, String userTeamName) {
-        Map<ManagementMessageReason, Integer> counts = new EnumMap<>(ManagementMessageReason.class);
+    private List<SeasonTally> playSeason(Season season, String userTeamName) {
+        List<SeasonTally> tallies = new ArrayList<>();
+        for (ThresholdSelector threshold : selectors) {
+            tallies.add(new SeasonTally(threshold.minTenths()));
+        }
         while (!season.isOver()) {
             int turnsBefore = season.cup().closedTurns().size();
             simulator.simulateRound(season);
-            Optional<ManagementMessage> message = messageAfterTheRound(season, turnsBefore, userTeamName);
-            if (message.isPresent()) {
-                ManagementMessageReason reason = message.get().reason();
-                counts.merge(reason, 1, Integer::sum);
+            boolean userClosedCupTurn = userClosedACupTurn(season, turnsBefore, userTeamName);
+            for (int index = 0; index < selectors.size(); index++) {
+                ManagementMessageSelector selector = selectors.get(index).selector();
+                Optional<ManagementMessage> message = messageAfterTheRound(selector, season, userClosedCupTurn);
+                SeasonTally tally = tallies.get(index);
+                tally.count(message, userClosedCupTurn);
             }
         }
-        return counts;
+        return tallies;
     }
 
-    private Optional<ManagementMessage> messageAfterTheRound(Season season, int turnsBefore, String userTeamName) {
+    private boolean userClosedACupTurn(Season season, int turnsBefore, String userTeamName) {
         int turnsAfter = season.cup().closedTurns().size();
         boolean turnClosed = turnsAfter > turnsBefore;
-        if (turnClosed && userPlaysTheLastClosedTurn(season, userTeamName)) {
+        return turnClosed && userPlaysTheLastClosedTurn(season, userTeamName);
+    }
+
+    private Optional<ManagementMessage> messageAfterTheRound(ManagementMessageSelector selector, Season season,
+            boolean userClosedCupTurn) {
+        if (userClosedCupTurn) {
             return selector.afterCupTurn(season);
         }
         return selector.afterRound(season);
@@ -148,11 +179,32 @@ public final class ManagementMessageBench {
         return tie.home().equals(team) || tie.away().equals(team);
     }
 
-    private static ManagementMessageSelector selectorOf(ManagementMessageProfile messageProfile) {
+    private static List<ThresholdSelector> selectorsOf(ManagementMessageProfile messageProfile,
+            List<Integer> swingMinTenths) {
+        List<ThresholdSelector> selectors = new ArrayList<>();
+        for (int minTenths : swingMinTenths) {
+            ThresholdSelector selector = selectorOf(messageProfile, minTenths);
+            selectors.add(selector);
+        }
+        return selectors;
+    }
+
+    private static ThresholdSelector selectorOf(ManagementMessageProfile baseProfile, int minTenths) {
+        ClosingSwingProfile baseSwing = baseProfile.swing();
+        ClosingSwingProfile swing = new ClosingSwingProfile(minTenths, baseSwing.firstMediumBand(),
+                baseSwing.firstHighBand());
+        ManagementMessageProfile messageProfile = new ManagementMessageProfile(baseProfile.cupTieMinSurprise(),
+                baseProfile.leagueMilestoneMinFactor(), baseProfile.cupMilestoneMinFactor(),
+                baseProfile.leaderMinGap(), baseProfile.leaderMinRounds(), swing, baseProfile.positionUpset());
         ManagementProfile managementProfile = ManagementProfile.defaults();
         StandingsCalculator standingsCalculator = new StandingsCalculator();
+        ApprovalLevelClassifier classifier = new ApprovalLevelClassifier(managementProfile, swing);
         LeaderBeatenRule leaderRule = new LeaderBeatenRule(standingsCalculator, messageProfile);
-        return new ManagementMessageSelector(managementProfile, messageProfile, leaderRule);
+        PositionUpsetRule positionRule = new PositionUpsetRule(standingsCalculator, classifier, messageProfile);
+        ApprovalSwingRule swingRule = new ApprovalSwingRule(classifier, messageProfile);
+        ManagementMessageSelector selector = new ManagementMessageSelector(managementProfile, messageProfile,
+                leaderRule, positionRule, swingRule);
+        return new ThresholdSelector(minTenths, selector);
     }
 
     private static ManagementBenchConfig readConfig(String[] arguments) {
@@ -195,22 +247,89 @@ public final class ManagementMessageBench {
 
     private static ManagementMessageProfile readMessageProfile(String[] arguments) {
         ManagementMessageProfile defaults = ManagementMessageProfile.defaults();
-        double surprise = optionValue(arguments, SURPRISE_OPTION, defaults.matchMinSurprise());
+        PositionUpsetProfile positionDefaults = defaults.positionUpset();
+        double cupSurprise = optionValue(arguments, CUP_SURPRISE_OPTION, defaults.cupTieMinSurprise());
         double leagueFactor = optionValue(arguments, LEAGUE_MILESTONE_OPTION, defaults.leagueMilestoneMinFactor());
         double cupFactor = optionValue(arguments, CUP_MILESTONE_OPTION, defaults.cupMilestoneMinFactor());
-        int leaderMinGap = defaults.leaderMinGap();
-        int leaderMinRounds = defaults.leaderMinRounds();
-        return new ManagementMessageProfile(surprise, leagueFactor, cupFactor, leaderMinGap, leaderMinRounds);
+        int positionGap = optionIntValue(arguments, POSITION_GAP_OPTION, positionDefaults.minGap());
+        int positionRounds = optionIntValue(arguments, POSITION_ROUNDS_OPTION, positionDefaults.minRounds());
+        PositionUpsetProfile positionUpset = new PositionUpsetProfile(positionGap, positionRounds);
+        ClosingSwingProfile swing = ClosingSwingProfile.defaults();
+        return new ManagementMessageProfile(cupSurprise, leagueFactor, cupFactor, defaults.leaderMinGap(),
+                defaults.leaderMinRounds(), swing, positionUpset);
+    }
+
+    private static List<Integer> readSwingMinTenths(String[] arguments) {
+        Optional<String> swingText = optionText(arguments, SWING_OPTION);
+        List<Integer> minTenths = new ArrayList<>();
+        if (swingText.isEmpty()) {
+            ClosingSwingProfile swing = ClosingSwingProfile.defaults();
+            minTenths.add(swing.minTenths());
+            return minTenths;
+        }
+        String[] pointsTexts = swingText.get().split(LIST_SEPARATOR);
+        for (String pointsText : pointsTexts) {
+            String trimmedPointsText = pointsText.trim();
+            double points = Double.parseDouble(trimmedPointsText);
+            int tenths = (int) Math.round(points * TENTHS_PER_POINT);
+            if (!minTenths.contains(tenths)) {
+                minTenths.add(tenths);
+            }
+        }
+        return minTenths;
     }
 
     private static double optionValue(String[] arguments, String option, double defaultValue) {
+        Optional<String> value = optionText(arguments, option);
+        return value.map(Double::parseDouble).orElse(defaultValue);
+    }
+
+    private static int optionIntValue(String[] arguments, String option, int defaultValue) {
+        Optional<String> value = optionText(arguments, option);
+        return value.map(Integer::parseInt).orElse(defaultValue);
+    }
+
+    private static Optional<String> optionText(String[] arguments, String option) {
         for (String argument : arguments) {
             if (argument.startsWith(option)) {
                 int valueStart = option.length();
                 String value = argument.substring(valueStart);
-                return Double.parseDouble(value);
+                return Optional.of(value);
             }
         }
-        return defaultValue;
+        return Optional.empty();
+    }
+
+    public record ThresholdSelector(int minTenths, ManagementMessageSelector selector) {
+
+        public ThresholdSelector {
+            Objects.requireNonNull(selector, "selector must not be null");
+        }
+    }
+
+    private static final class SeasonTally {
+
+        private final int swingMinTenths;
+        private final Map<ManagementMessageReason, Integer> reasons = new EnumMap<>(ManagementMessageReason.class);
+        private int cupTurnMessages;
+
+        private SeasonTally(int swingMinTenths) {
+            this.swingMinTenths = swingMinTenths;
+        }
+
+        private void count(Optional<ManagementMessage> message, boolean afterCupTurn) {
+            if (message.isEmpty()) {
+                return;
+            }
+            ManagementMessageReason reason = message.get().reason();
+            reasons.merge(reason, 1, Integer::sum);
+            if (afterCupTurn) {
+                cupTurnMessages++;
+            }
+        }
+
+        private MessageSeason toSeason(long seed, UserTeam userTeam, int seasonNumber) {
+            return new MessageSeason(seed, userTeam, seasonNumber, swingMinTenths, reasons, cupTurnMessages);
+        }
     }
 }
