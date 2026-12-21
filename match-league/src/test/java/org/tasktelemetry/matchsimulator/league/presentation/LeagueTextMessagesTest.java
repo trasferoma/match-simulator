@@ -272,8 +272,6 @@ class LeagueTextMessagesTest {
         assertThat(italian.text(LeagueText.MARKET_BUY_BUTTON)).isEqualTo("Compra");
         assertThat(italian.text(LeagueText.SALE_BUTTON)).isEqualTo("Metti in vendita");
         assertThat(italian.text(LeagueText.SALE_WITHDRAW_BUTTON)).isEqualTo("Ritira dal mercato");
-        assertThat(italian.text(LeagueText.SALE_ROUND_LINE, "Rossi", "Verdi", "800 mila"))
-                .isEqualTo("Rossi: ceduto a Verdi per 800 mila");
         assertThat(italian.text(MovementCause.TRANSFER_PURCHASE, "Rossi", "Verdi"))
                 .isEqualTo("Acquisto di Rossi (Verdi)");
         assertThat(italian.text(MovementCause.TRANSFER_PURCHASE_FREE_AGENT, "Rossi"))

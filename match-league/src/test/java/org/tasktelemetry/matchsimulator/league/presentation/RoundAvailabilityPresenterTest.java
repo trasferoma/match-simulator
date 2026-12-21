@@ -12,21 +12,11 @@ import org.tasktelemetry.matchsimulator.league.RosterSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
-import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
-import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
-import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
-import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
-import org.tasktelemetry.matchsimulator.league.generation.TierBand;
-import org.tasktelemetry.matchsimulator.league.market.Transfer;
-import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
-import org.tasktelemetry.matchsimulator.league.market.TransferReason;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.MatchResult;
 import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
-import org.tasktelemetry.matchsimulator.league.model.TeamTier;
-import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 class RoundAvailabilityPresenterTest {
@@ -176,61 +166,6 @@ class RoundAvailabilityPresenterTest {
 
         assertThatThrownBy(() -> leaguePresenter.availabilityAfterRoundOf(Absences.none(), season))
                 .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void theSalesOfTheUserAreShownEvenWithoutAvailabilityChanges() {
-        Season season = marketSeasonWithLastTransfers();
-        String userTeam = season.league().userTeamName();
-        String sold = season.league().teamNamed(userTeam).squad().players().getFirst().name();
-        PlayerId soldId = season.league().idOf(userTeam, sold);
-        Transfer sale = new Transfer(soldId, sold, Optional.of(userTeam), "Compratori", 1_250,
-                TransferReason.BARGAIN);
-        putLastTransfers(season, List.of(sale));
-
-        RoundAvailabilityView view = presented(Absences.none(), season);
-
-        assertThat(view.title()).isEqualTo("Dopo la partita");
-        assertThat(view.groups()).isEmpty();
-        assertThat(view.saleLines()).containsExactly(sold + ": ceduto a Compratori per 1.250K");
-    }
-
-    @Test
-    void theTransfersBetweenOtherClubsAreNotShown() {
-        Season season = marketSeasonWithLastTransfers();
-        String userTeam = season.league().userTeamName();
-        String otherTeam = season.league().groups().getFirst().teams().stream()
-                .map(team -> team.name())
-                .filter(name -> !name.equals(userTeam))
-                .findFirst()
-                .orElseThrow();
-        String otherPlayer = season.league().teamNamed(otherTeam).squad().players().getFirst().name();
-        PlayerId otherId = season.league().idOf(otherTeam, otherPlayer);
-        Transfer elsewhere = new Transfer(otherId, otherPlayer, Optional.of(otherTeam), userTeam, 500,
-                TransferReason.USER_PURCHASE);
-        Transfer freeAgentPurchase = new Transfer(otherId, otherPlayer, Optional.empty(), otherTeam, 300,
-                TransferReason.REINFORCEMENT);
-        putLastTransfers(season, List.of(elsewhere, freeAgentPurchase));
-
-        Optional<RoundAvailabilityView> view = leaguePresenter.availabilityAfterRoundOf(Absences.none(), season);
-
-        assertThat(view).isEmpty();
-    }
-
-    private Season marketSeasonWithLastTransfers() {
-        TierBand medium = new TierBand(TeamTier.MEDIUM, 3, 62, 70);
-        TierBand weak = new TierBand(TeamTier.WEAK, 3, 55, 61);
-        DivisionProfile upper = new DivisionProfile("A", 1, List.of(medium, weak), 0);
-        DivisionProfile lower = DivisionProfile.lowerThan(upper, "B", -10);
-        LeagueProfile profile = new LeagueProfile(List.of(upper, lower), 3, 40, 70, AgeProfile.defaults());
-        League generated = LeagueFactory.standard().create(profile, 77L);
-        String firstTeam = generated.groups().getFirst().teams().getFirst().name();
-        return FirstSeasonStarter.standard().start(generated.withUserTeam(firstTeam));
-    }
-
-    private void putLastTransfers(Season season, List<Transfer> transfers) {
-        TransferMarket withTransfers = season.market().withLastTransfers(transfers);
-        season.recordMarket(withTransfers);
     }
 
     private RoundAvailabilityView presented(Absences before, Season season) {

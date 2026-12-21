@@ -426,21 +426,6 @@ class LeagueViewsTest {
     }
 
     @Test
-    void aRoundAvailabilityBuiltWithoutSalesHasNoSaleLinesAndCopiesTheOnesGiven() {
-        RoundAvailabilityView plain = new RoundAvailabilityView("Dopo la partita", List.of());
-        List<String> lines = new ArrayList<>(List.of("Rossi: ceduto a Verdi per 1,3 mln"));
-
-        RoundAvailabilityView withSales = new RoundAvailabilityView("Dopo la partita", List.of(), lines);
-        lines.clear();
-
-        assertThat(plain.saleLines()).isEmpty();
-        assertThat(withSales.saleLines()).containsExactly("Rossi: ceduto a Verdi per 1,3 mln");
-        assertThatNullPointerException()
-                .isThrownBy(() -> new RoundAvailabilityView("Dopo la partita", List.of(), null))
-                .withMessageContaining("sale lines");
-    }
-
-    @Test
     void aPlayerDetailBuiltWithoutTheMarketPartsHasEmptyOnesAndRefusesMissingOnes() {
         PlayerSkillView skill = new PlayerSkillView("Parata", 70, 100);
         PlayerDetailView plain = new PlayerDetailView("Rossi", "portiere", 3, 5, "Chiave", List.of(skill),

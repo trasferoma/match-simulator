@@ -11,7 +11,6 @@ import org.tasktelemetry.matchsimulator.league.availability.AvailabilityChanges;
 import org.tasktelemetry.matchsimulator.league.availability.AvailabilityChangesFinder;
 import org.tasktelemetry.matchsimulator.league.availability.NewAbsence;
 import org.tasktelemetry.matchsimulator.league.availability.ReturningPlayer;
-import org.tasktelemetry.matchsimulator.league.market.Transfer;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -20,12 +19,10 @@ public final class RoundAvailabilityPresenter {
 
     private final UserMessages messages;
     private final AvailabilityChangesFinder finder;
-    private final MoneyFormatter moneyFormatter;
 
     public RoundAvailabilityPresenter(UserMessages leagueMessages, AvailabilityChangesFinder finder) {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
         this.finder = Objects.requireNonNull(finder, "availability changes finder must not be null");
-        this.moneyFormatter = new MoneyFormatter(leagueMessages);
     }
 
     public static RoundAvailabilityPresenter standard(UserMessages leagueMessages) {
@@ -42,29 +39,12 @@ public final class RoundAvailabilityPresenter {
         int closedRound = seasonAfterTheRound.closedRoundCount();
         AvailabilityChanges changes = finder.find(beforeTheRound, afterTheRound, team, closedRound);
         List<AvailabilityGroupView> groups = describeGroups(changes);
-        List<String> saleLines = describeSales(seasonAfterTheRound, team);
-        if (groups.isEmpty() && saleLines.isEmpty()) {
+        if (groups.isEmpty()) {
             return Optional.empty();
         }
         String title = messages.text(LeagueText.AVAILABILITY_TITLE);
-        RoundAvailabilityView view = new RoundAvailabilityView(title, groups, saleLines);
+        RoundAvailabilityView view = new RoundAvailabilityView(title, groups);
         return Optional.of(view);
-    }
-
-    private List<String> describeSales(Season seasonAfterTheRound, LeagueTeam team) {
-        String teamName = team.name();
-        return seasonAfterTheRound.market().lastTransfers().stream()
-                .filter(transfer -> transfer.sellerTeam().filter(teamName::equals).isPresent())
-                .map(this::describeSale)
-                .toList();
-    }
-
-    private String describeSale(Transfer sale) {
-        int priceThousands = sale.priceThousands();
-        String price = moneyFormatter.formatPlayerAmount(priceThousands);
-        String playerName = sale.playerName();
-        String buyerTeam = sale.buyerTeam();
-        return messages.text(LeagueText.SALE_ROUND_LINE, playerName, buyerTeam, price);
     }
 
     private List<AvailabilityGroupView> describeGroups(AvailabilityChanges changes) {

@@ -37,6 +37,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Preparing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundAvailability
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundFailed
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundSalesSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonStartSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonSummary
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standings
@@ -61,6 +62,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.ManagementMessageVie
 import org.tasktelemetry.matchsimulator.league.presentation.MarketFilterView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
 import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityView
+import org.tasktelemetry.matchsimulator.league.presentation.RoundSalesView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonStartView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadGroupView
@@ -96,6 +98,7 @@ class LeagueViewModel(
     private var nextSeasonStart: SeasonStartView? = null
     private var finishedSummary: MatchSummary? = null
     private var roundAvailability: RoundAvailabilityView? = null
+    private var roundSales: RoundSalesView? = null
 
     val state: StateFlow<LeagueScreenState> = screen.asStateFlow()
 
@@ -147,6 +150,8 @@ class LeagueViewModel(
         enqueue { closeRoundAndSave(matchKey, summary) }
 
     override fun leaveResult() = enqueue(::leaveMatch)
+
+    override fun continueAfterRoundSales() = enqueue(::leaveRoundSales)
 
     override fun continueAfterManagementMessage() = enqueue(::leaveManagementMessage)
 
@@ -515,6 +520,7 @@ class LeagueViewModel(
         val matchKey = issueMatchKey(match.round())
         finishedSummary = null
         roundAvailability = null
+        roundSales = null
         screen.value = Playing(match, current.viewMode, matchKey)
     }
 
@@ -592,6 +598,8 @@ class LeagueViewModel(
         val userResult = match.resultWith(summary)
         val absencesBeforeTheRound = currentSeason.absences()
         progression.closeRound(currentSeason, userResult)
+        val sales = presenter.salesAfterRoundOf(currentSeason)
+        roundSales = sales.orElse(null)
         val availability = presenter.availabilityAfterRoundOf(absencesBeforeTheRound, currentSeason)
         roundAvailability = availability.orElse(null)
     }
@@ -618,11 +626,21 @@ class LeagueViewModel(
         if (playing.roundClosing != RoundClosing.DONE) {
             return destination
         }
-        val message = managementMessageAfter(playing.match)
+        val afterSales = withManagementMessage(playing.match, destination)
+        return withRoundSales(afterSales)
+    }
+
+    private fun withManagementMessage(match: UserMatch, destination: LeagueScreenState): LeagueScreenState {
+        val message = managementMessageAfter(match)
         if (message.isEmpty) {
             return destination
         }
         return ManagementMessageSheet(message.get(), destination)
+    }
+
+    private fun withRoundSales(destination: LeagueScreenState): LeagueScreenState {
+        val sales = roundSales ?: return destination
+        return RoundSalesSheet(sales, destination)
     }
 
     private fun destinationWithoutMessageAfter(playing: Playing): LeagueScreenState {
@@ -639,6 +657,11 @@ class LeagueViewModel(
             MatchCompetition.LEAGUE -> presenter.managementMessageAfterRound(closedSeason)
             MatchCompetition.CUP -> presenter.managementMessageAfterCupTurn(closedSeason)
         }
+    }
+
+    private fun leaveRoundSales() {
+        val current = screen.value as? RoundSalesSheet ?: return
+        screen.value = current.next
     }
 
     private fun leaveManagementMessage() {
@@ -874,7 +897,8 @@ class LeagueViewModel(
         val currentSeason = requireSeason()
         val response = presenter.offerRenewal(currentSeason, rosterIndex, years, amountThousands)
         saveSeason()
-        screen.value = PlayerSheet(response.player(), current.returnTo, rosterIndex, response.text(), years)
+        val returnTo = squadSheetRefreshed(current.returnTo)
+        screen.value = PlayerSheet(response.player(), returnTo, rosterIndex, response.text(), years)
     }
 
     private fun reopenSheetPlayerTalks() {
@@ -883,7 +907,8 @@ class LeagueViewModel(
         val currentSeason = requireSeason()
         val response = presenter.reopenTalks(currentSeason, rosterIndex)
         saveSeason()
-        screen.value = PlayerSheet(response.player(), current.returnTo, rosterIndex, response.text())
+        val returnTo = squadSheetRefreshed(current.returnTo)
+        screen.value = PlayerSheet(response.player(), returnTo, rosterIndex, response.text())
     }
 
     private fun openCoachScreen() {
@@ -1011,6 +1036,7 @@ class LeagueViewModel(
             is Start, is Preparing, is LeagueGenerated, is Playing -> Unit
             is MatchRatingsSheet -> screen.value = current.returnTo
             is MatchAnalysisSheet -> screen.value = current.returnTo
+            is RoundSalesSheet -> screen.value = current.next
             is ManagementMessageSheet -> screen.value = current.next
             is LoadFailed, is LeagueFailed -> returnToStart()
             is ChoosingTeam -> goBackFromTeamChoice(current)
@@ -1066,6 +1092,7 @@ class LeagueViewModel(
         nextSeasonStart = null
         finishedSummary = null
         roundAvailability = null
+        roundSales = null
         season = null
         saveFailure = null
         closingFailure = null

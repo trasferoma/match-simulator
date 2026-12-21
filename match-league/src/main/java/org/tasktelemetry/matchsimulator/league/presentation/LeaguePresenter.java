@@ -84,6 +84,7 @@ public final class LeaguePresenter {
     private final PastRatingsPresenter pastRatingsPresenter;
     private final SeasonHistoryPresenter historyPresenter;
     private final RoundAvailabilityPresenter roundAvailabilityPresenter;
+    private final RoundSalesPresenter roundSalesPresenter;
     private final FinancesPresenter financesPresenter;
     private final ContractPresenter contractPresenter;
     private final NegotiationPresenter negotiationPresenter;
@@ -136,6 +137,7 @@ public final class LeaguePresenter {
         this.pastRatingsPresenter = new PastRatingsPresenter(leagueMessages);
         this.historyPresenter = new SeasonHistoryPresenter(leagueMessages, progress);
         this.roundAvailabilityPresenter = RoundAvailabilityPresenter.standard(leagueMessages);
+        this.roundSalesPresenter = RoundSalesPresenter.standard(leagueMessages);
         this.financesPresenter = FinancesPresenter.standard(leagueMessages);
         this.contractPresenter = ContractPresenter.standard(leagueMessages);
         this.negotiationPresenter = NegotiationPresenter.standard(leagueMessages);
@@ -302,6 +304,11 @@ public final class LeaguePresenter {
         String userTeamName = userTeamNameOf(seasonAfterTheRound);
         LeagueTeam userTeam = seasonAfterTheRound.league().teamNamed(userTeamName);
         return roundAvailabilityPresenter.viewOf(beforeTheRound, seasonAfterTheRound, userTeam);
+    }
+
+    public Optional<RoundSalesView> salesAfterRoundOf(Season seasonAfterTheRound) {
+        String userTeamName = userTeamNameOf(seasonAfterTheRound);
+        return roundSalesPresenter.viewOf(seasonAfterTheRound, userTeamName);
     }
 
     public SeasonReviewView seasonReview(Season finished) {

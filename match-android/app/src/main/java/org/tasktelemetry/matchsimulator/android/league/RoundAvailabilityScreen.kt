@@ -28,15 +28,9 @@ fun RoundAvailabilityScreen(state: LeagueScreenState.RoundAvailability, controls
         TitleBar(view.title(), null)
         Column(modifier = scrollModifier, verticalArrangement = spacing) {
             view.groups().forEach { group -> AvailabilityGroup(group) }
-            SaleLines(view.saleLines())
         }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
     }
-}
-
-@Composable
-private fun SaleLines(lines: List<String>) {
-    lines.forEach { line -> Text(line, style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable

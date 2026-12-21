@@ -10,7 +10,7 @@ import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.model.PlayerId
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
-import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityView
+import org.tasktelemetry.matchsimulator.league.presentation.RoundSalesView
 import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
 
@@ -90,14 +90,14 @@ class MarketProgressionTest {
         val playerName = presenter.playerDetail(season, index).name()
         presenter.listPlayer(season, index, SALE_PERCENT)
 
-        val availability = closeRoundsUntilTheUserLoses(season, playerId)
+        val sales = closeRoundsUntilTheUserLoses(season, playerId)
 
         val stillListed = season.market().listingOf(playerId).isPresent
-        assertThat(availability)
+        assertThat(sales)
             .describedAs("%s listed at %d%%, listing still open: %s", playerName, SALE_PERCENT, stillListed)
             .isNotNull()
-        assertThat(availability!!.saleLines()).isNotEmpty()
-        assertThat(availability.saleLines()).anyMatch { line -> line.contains(playerName) }
+        assertThat(sales!!.lines()).isNotEmpty()
+        assertThat(sales.lines()).anyMatch { line -> line.contains(playerName) }
     }
 
     @Test
@@ -124,12 +124,11 @@ class MarketProgressionTest {
             .maxBy { player -> player.stars() }
             .index()
 
-    private fun closeRoundsUntilTheUserLoses(season: Season, playerId: PlayerId): RoundAvailabilityView? {
+    private fun closeRoundsUntilTheUserLoses(season: Season, playerId: PlayerId): RoundSalesView? {
         repeat(ROUNDS_FOR_THE_SALE) {
-            val absencesBeforeTheRound = season.absences()
             playTheUserMatch(season)
             if (!isStillInTheUserRoster(season, playerId)) {
-                return presenter.availabilityAfterRoundOf(absencesBeforeTheRound, season).orElse(null)
+                return presenter.salesAfterRoundOf(season).orElse(null)
             }
         }
         return null
