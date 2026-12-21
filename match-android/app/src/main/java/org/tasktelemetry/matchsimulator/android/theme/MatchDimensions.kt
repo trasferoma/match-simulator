@@ -45,6 +45,9 @@ data class MatchDimensions(
     val skillBarHeight: Dp,
     val generationCellHeight: Dp,
     val generationLabelWeight: Float,
+    val benchSignalPulseMillis: Int,
+    val benchSignalPulseCount: Int,
+    val benchSignalPulseMinAlpha: Float,
 ) {
 
     companion object {
@@ -87,6 +90,9 @@ data class MatchDimensions(
             skillBarHeight = 10.dp,
             generationCellHeight = 40.dp,
             generationLabelWeight = 1.4f,
+            benchSignalPulseMillis = 2400,
+            benchSignalPulseCount = 3,
+            benchSignalPulseMinAlpha = 0.35f,
         )
     }
 }

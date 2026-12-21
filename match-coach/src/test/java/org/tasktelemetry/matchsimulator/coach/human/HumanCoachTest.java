@@ -33,9 +33,15 @@ class HumanCoachTest {
     private static final MatchSide HOME = MatchSide.HOME;
     private static final TieBreakDraw NO_DRAW = () -> 0.0;
 
+    private record Opening(MatchSide side, Team home, Team away) {
+    }
+
     private static final class RecordingDugout implements DugoutSession {
 
         private final List<String> calls = new ArrayList<>();
+        private final List<String> order = new ArrayList<>();
+        private final List<Opening> opening = new ArrayList<>();
+        private final List<List<MatchEvent>> deliveries = new ArrayList<>();
         private int pauseRequests;
         private boolean opensAtHalfTime;
         private TeamSheet sheetOfTheOpening;
@@ -48,7 +54,19 @@ class HumanCoachTest {
         }
 
         @Override
+        public void matchOpened(MatchSide side, Team home, Team away) {
+            opening.add(new Opening(side, home, away));
+        }
+
+        @Override
+        public void eventsSeen(List<MatchEvent> newEvents) {
+            order.add("events");
+            deliveries.add(newEvents);
+        }
+
+        @Override
         public boolean isPauseRequested() {
+            order.add("isPauseRequested");
             return pauseRequests > 0;
         }
 
@@ -60,11 +78,13 @@ class HumanCoachTest {
         @Override
         public void prepareForPause() {
             calls.add("prepare");
+            order.add("prepare");
         }
 
         @Override
         public List<Intervention> open(TeamSheet sheet, PlannedMoves plannedMoves) {
             calls.add("open");
+            order.add("open");
             pauseRequests = 0;
             sheetOfTheOpening = sheet;
             return script.apply(sheet, plannedMoves);
@@ -250,6 +270,47 @@ class HumanCoachTest {
         assertThat(dugout.calls).containsExactly("outcomes");
         assertThat(dugout.shownMoves).isEqualTo(requests);
         assertThat(dugout.shownResults).isEqualTo(results);
+    }
+
+    @Test
+    void theSessionLearnsTheTeamsInSideOrderOnceAtTheOpening() {
+        openCoach();
+
+        assertThat(dugout.opening).containsExactly(new Opening(HOME, home, away));
+    }
+
+    @Test
+    void theSessionLearnsTheTeamsInSideOrderAlsoForTheAwayCoach() {
+        PreMatchDecision awayDecision = ScenarioTeams.preMatch(away, AssessmentBand.EVEN);
+
+        coach.open(MatchSide.AWAY, awayDecision, home, NO_DRAW);
+
+        assertThat(dugout.opening).containsExactly(new Opening(MatchSide.AWAY, home, away));
+    }
+
+    @Test
+    void everyDeliveryIsPassedToTheSessionInOrderBeforeThePauseIsEvaluated() {
+        openCoach();
+        dugout.requestPause(1);
+        List<MatchEvent> first = List.of(events.pass(HOME, 5, 0), events.pass(HOME, 5, 10));
+        List<MatchEvent> second = List.of(events.pass(HOME, 6, 0));
+
+        coach.decide(first, deadBall);
+        coach.decide(second, deadBall);
+
+        assertThat(dugout.deliveries).containsExactly(first, second);
+        assertThat(dugout.order.subList(0, 3)).containsExactly("events", "isPauseRequested", "prepare");
+        assertThat(dugout.order.indexOf("events")).isLessThan(dugout.order.indexOf("open"));
+    }
+
+    @Test
+    void theSessionSeesTheEventsBeforeAHalfTimeOpening() {
+        dugout.opensAtHalfTime = true;
+        openCoach();
+
+        coach.decide(List.of(events.firstHalfEnd(0)), deadBall);
+
+        assertThat(dugout.order).containsSubsequence("events", "prepare", "open");
     }
 
     @Test

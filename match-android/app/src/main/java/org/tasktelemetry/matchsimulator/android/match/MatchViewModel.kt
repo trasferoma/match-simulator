@@ -31,6 +31,9 @@ import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsConfigRea
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightsPace
 import org.tasktelemetry.matchsimulator.narration.quick.QuickDecision
 import org.tasktelemetry.matchsimulator.summary.MatchSummary
+import org.tasktelemetry.matchsimulator.summary.analysis.AnalysisConfig
+import org.tasktelemetry.matchsimulator.summary.analysis.moment.MomentReadingConfig
+import org.tasktelemetry.matchsimulator.summary.report.MomentReadingPresenter
 
 class MatchViewModel(
     private val config: HighlightsConfig,
@@ -152,7 +155,13 @@ class MatchViewModel(
     private fun createHumanControl(side: MatchSide, starRater: StarRater): HumanControl =
         HumanControl(side) { coachName, alignChronicle ->
             val presenter = DugoutPresenter.italian(coachName, starRater)
-            PhoneDugout(pauseRequest, steps, commands, presenter, alignChronicle)
+            val analysisConfig = AnalysisConfig.defaults()
+            val readingConfig = MomentReadingConfig.defaults()
+            val momentPresenter = MomentReadingPresenter.italian()
+            PhoneDugout(
+                pauseRequest, steps, commands, presenter, analysisConfig, readingConfig, momentPresenter,
+                alignChronicle,
+            )
         }
 
     private fun watchTheEndOfTheMatch() {

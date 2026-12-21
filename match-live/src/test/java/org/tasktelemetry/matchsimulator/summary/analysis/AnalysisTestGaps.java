@@ -9,7 +9,7 @@ import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 
-final class AnalysisTestGaps {
+public final class AnalysisTestGaps {
 
     private static final Map<Role, Integer> REFERENCE_MEN = AnalysisConfig.defaults().referenceMen();
     private static final double NEUTRAL_QUALITY = 60.0;
@@ -27,11 +27,11 @@ final class AnalysisTestGaps {
         this.viewpoint = viewpoint;
     }
 
-    static AnalysisTestGaps seenBy(MatchSide viewpoint) {
+    public static AnalysisTestGaps seenBy(MatchSide viewpoint) {
         return new AnalysisTestGaps(viewpoint);
     }
 
-    AnalysisTestGaps men(Role sector, double viewpointValue, double opponentValue) {
+    public AnalysisTestGaps men(Role sector, double viewpointValue, double opponentValue) {
         viewpointValues.men.put(sector, viewpointValue);
         opponentValues.men.put(sector, opponentValue);
         return this;
@@ -43,13 +43,13 @@ final class AnalysisTestGaps {
         return this;
     }
 
-    AnalysisTestGaps duelsWon(Role sector, double viewpointValue, double opponentValue) {
+    public AnalysisTestGaps duelsWon(Role sector, double viewpointValue, double opponentValue) {
         viewpointValues.duelsWon.put(sector, viewpointValue);
         opponentValues.duelsWon.put(sector, opponentValue);
         return this;
     }
 
-    AnalysisTestGaps possession(Role sector, double viewpointValue, double opponentValue) {
+    public AnalysisTestGaps possession(Role sector, double viewpointValue, double opponentValue) {
         viewpointValues.possession.put(sector, viewpointValue);
         opponentValues.possession.put(sector, opponentValue);
         return this;
@@ -61,7 +61,7 @@ final class AnalysisTestGaps {
         return this;
     }
 
-    AnalysisTestGaps expectedGoals(double viewpointValue, double opponentValue) {
+    public AnalysisTestGaps expectedGoals(double viewpointValue, double opponentValue) {
         viewpointValues.expectedGoals = viewpointValue;
         opponentValues.expectedGoals = opponentValue;
         return this;
@@ -101,7 +101,7 @@ final class AnalysisTestGaps {
         return this;
     }
 
-    IndicatorGaps gaps() {
+    public IndicatorGaps gaps() {
         Map<IndicatorGap, Double> gaps = new EnumMap<>(IndicatorGap.class);
         putSectorGaps(gaps, Role.DEFENDER, IndicatorGap.MEN_DEFENCE, IndicatorGap.QUALITY_DEFENCE,
                 IndicatorGap.DUELS_DEFENCE, IndicatorGap.POSSESSION_DEFENCE);
@@ -113,7 +113,7 @@ final class AnalysisTestGaps {
         return new IndicatorGaps(viewpoint, gaps, effects);
     }
 
-    MatchIndicators indicators() {
+    public MatchIndicators indicators() {
         SideIndicators viewpointIndicators = viewpointValues.toIndicators();
         SideIndicators opponentIndicators = opponentValues.toIndicators();
         if (viewpoint == MatchSide.HOME) {

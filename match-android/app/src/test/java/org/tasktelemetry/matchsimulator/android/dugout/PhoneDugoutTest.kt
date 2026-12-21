@@ -28,15 +28,28 @@ import org.tasktelemetry.matchsimulator.coach.human.TeamSheetReader
 import org.tasktelemetry.matchsimulator.dugout.DugoutDesk
 import org.tasktelemetry.matchsimulator.dugout.DugoutPresenter
 import org.tasktelemetry.matchsimulator.engine.MatchSide
+import org.tasktelemetry.matchsimulator.engine.event.BallPosition
+import org.tasktelemetry.matchsimulator.engine.event.EventDetail
+import org.tasktelemetry.matchsimulator.engine.event.EventType
+import org.tasktelemetry.matchsimulator.engine.event.MatchEvent
+import org.tasktelemetry.matchsimulator.engine.event.MatchTime
+import org.tasktelemetry.matchsimulator.engine.event.Participants
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason
 import org.tasktelemetry.matchsimulator.engine.intervention.Intervention
 import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult
 import org.tasktelemetry.matchsimulator.engine.intervention.PreviewVerdict
 import org.tasktelemetry.matchsimulator.engine.intervention.RefusalReason
+import org.tasktelemetry.matchsimulator.engine.pitch.ZoneRole
+import org.tasktelemetry.matchsimulator.engine.state.MatchPeriod
+import org.tasktelemetry.matchsimulator.engine.state.PlayPhase
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle
 import org.tasktelemetry.matchsimulator.engine.team.Player
 import org.tasktelemetry.matchsimulator.engine.team.Role
 import org.tasktelemetry.matchsimulator.live.MatchPreparation
+import org.tasktelemetry.matchsimulator.summary.analysis.moment.KindThresholds
+import org.tasktelemetry.matchsimulator.summary.analysis.moment.MomentKind
+import org.tasktelemetry.matchsimulator.summary.analysis.moment.MomentReadingConfig
+import org.tasktelemetry.matchsimulator.summary.analysis.moment.MomentThresholds
 
 class PhoneDugoutTest {
 
@@ -264,6 +277,81 @@ class PhoneDugoutTest {
         assertThat(steps.tryReceive().isSuccess).isFalse()
     }
 
+    @Test
+    fun theDugoutOpensWithTheReadingAlreadyPreparedOnceTheMatchIsOpenedAndFedWithEvents() {
+        dugout.matchOpened(MatchSide.HOME, prepared.home(), prepared.away())
+        dugout.eventsSeen(emptyList())
+        val opening = openOnTheEngineThread(acceptingEverything())
+
+        val opened = nextStepAs<MatchStep.DugoutOpened>()
+
+        assertThat(opened.dugout.reading).isNotNull()
+        assertThat(opened.dugout.reading!!.emptyText).isNotEmpty()
+        commands.trySend(DugoutCommand.Resume)
+        opening.get(SAFETY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    }
+
+    @Test
+    fun aSignalRaisedWhileWatchingIsSentWithItsLabelAndSwitchedOffWhenTheDugoutOpens() {
+        val watchingDugout = dugoutWatchingWith(lowThresholdsConfig())
+        watchingDugout.matchOpened(MatchSide.HOME, prepared.home(), prepared.away())
+
+        watchingDugout.eventsSeen(awayDominatesMidfieldForFifteenMinutes())
+
+        assertThat(nextStep()).isEqualTo(MatchStep.BenchSignalRaised("Centrocampo"))
+        val opening = engineThread.submit<List<Intervention>> {
+            watchingDugout.open(sheet, movesOn(acceptingEverything(), sheet))
+        }
+        assertThat(nextStep()).isEqualTo(MatchStep.BenchSignalCleared)
+        nextStepAs<MatchStep.DugoutOpened>()
+        commands.trySend(DugoutCommand.Resume)
+        opening.get(SAFETY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    }
+
+    @Test
+    fun withoutTheMatchOpenedTheDugoutOpensWithoutReadingAsBefore() {
+        dugout.eventsSeen(emptyList())
+        val opening = openOnTheEngineThread(acceptingEverything())
+
+        val opened = nextStepAs<MatchStep.DugoutOpened>()
+
+        assertThat(opened.dugout.reading).isNull()
+        commands.trySend(DugoutCommand.Resume)
+        opening.get(SAFETY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    }
+
+    private fun dugoutWatchingWith(readingConfig: MomentReadingConfig) =
+        PhoneDugout(pauseRequest, steps, commands, presenter, readingConfig = readingConfig) {
+            alignments.incrementAndGet()
+        }
+
+    private fun lowThresholdsConfig(): MomentReadingConfig {
+        val firstHalf = MomentThresholds(0.2, 0.4)
+        val recent = MomentThresholds(0.3, 0.5)
+        val kindThresholds = KindThresholds(firstHalf, recent)
+        val thresholds = MomentKind.entries.associateWith { kindThresholds }
+        val quietMinutes = MomentKind.entries.associateWith { QUIET_MINUTES }
+        val priority = listOf(MomentKind.MIDFIELD, MomentKind.ATTACK, MomentKind.DEFENCE, MomentKind.CHANCES)
+        return MomentReadingConfig(
+            MINUTES_TO_WATCH, MINUTES_TO_WATCH, CHECK_EVERY_MINUTES, MAX_FINDINGS,
+            thresholds, quietMinutes, emptyMap(), priority,
+        )
+    }
+
+    private fun awayDominatesMidfieldForFifteenMinutes(): List<MatchEvent> =
+        (1..MINUTES_TO_WATCH * DUELS_PER_MINUTE).map { awayMidfieldDuel(it) }
+
+    private fun awayMidfieldDuel(order: Int): MatchEvent {
+        val time = MatchTime(MatchPeriod.FIRST_HALF, (order - 1) * DUEL_SECONDS)
+        val ball = BallPosition(MatchSide.AWAY, ZoneRole.MIDFIELD)
+        val nobody = Participants.nobody()
+        val noDetail = EventDetail.none()
+        return MatchEvent(
+            order, time, EventType.PASS_COMPLETED, MatchSide.AWAY, ZoneRole.MIDFIELD, ball,
+            PlayPhase.BUILD_UP, nobody, DUEL_SECONDS, noDetail,
+        )
+    }
+
     private fun defensiveStyleOf(sheet: TeamSheet): Intervention {
         val moves = movesOn(acceptingEverything(), sheet)
         return moves.styleChange(PlayStyle.DEFENSIVE)
@@ -329,5 +417,11 @@ class PhoneDugoutTest {
         const val ENGINE_THREAD = "test-engine-thread"
         const val SAFETY_TIMEOUT_SECONDS = 60L
         const val OUTSIDE_THE_ROSTER = 99
+        const val MINUTES_TO_WATCH = 15
+        const val CHECK_EVERY_MINUTES = 5
+        const val MAX_FINDINGS = 3
+        const val QUIET_MINUTES = 15
+        const val DUEL_SECONDS = 10
+        const val DUELS_PER_MINUTE = 6
     }
 }

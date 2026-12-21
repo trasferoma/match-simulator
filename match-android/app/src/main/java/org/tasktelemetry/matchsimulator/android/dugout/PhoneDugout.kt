@@ -11,16 +11,40 @@ import org.tasktelemetry.matchsimulator.coach.human.PlannedMoves
 import org.tasktelemetry.matchsimulator.coach.human.TeamSheet
 import org.tasktelemetry.matchsimulator.dugout.DugoutDesk
 import org.tasktelemetry.matchsimulator.dugout.DugoutPresenter
+import org.tasktelemetry.matchsimulator.engine.MatchSide
+import org.tasktelemetry.matchsimulator.engine.event.MatchEvent
 import org.tasktelemetry.matchsimulator.engine.intervention.Intervention
 import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult
+import org.tasktelemetry.matchsimulator.engine.team.Team
+import org.tasktelemetry.matchsimulator.summary.analysis.AnalysisConfig
+import org.tasktelemetry.matchsimulator.summary.analysis.moment.BenchSignal
+import org.tasktelemetry.matchsimulator.summary.analysis.moment.BenchSignalListener
+import org.tasktelemetry.matchsimulator.summary.analysis.moment.MomentReadingConfig
+import org.tasktelemetry.matchsimulator.summary.analysis.moment.MomentWatcher
+import org.tasktelemetry.matchsimulator.summary.report.MomentReadingPresenter
+import org.tasktelemetry.matchsimulator.summary.report.MomentReadingView
 
 class PhoneDugout(
     private val pauseRequest: AtomicBoolean,
     private val steps: SendChannel<MatchStep>,
     private val commands: ReceiveChannel<DugoutCommand>,
     private val presenter: DugoutPresenter,
+    private val analysisConfig: AnalysisConfig = AnalysisConfig.defaults(),
+    private val readingConfig: MomentReadingConfig = MomentReadingConfig.defaults(),
+    private val momentPresenter: MomentReadingPresenter = MomentReadingPresenter.italian(),
     private val alignChronicle: () -> Unit,
 ) : DugoutSession {
+
+    private var watcher: MomentWatcher? = null
+
+    override fun matchOpened(side: MatchSide, home: Team, away: Team) {
+        val listener = signalSender()
+        watcher = MomentWatcher(home, away, side, analysisConfig, readingConfig, listener)
+    }
+
+    override fun eventsSeen(newEvents: List<MatchEvent>) {
+        watcher?.eventsSeen(newEvents)
+    }
 
     override fun isPauseRequested(): Boolean = pauseRequest.get()
 
@@ -57,7 +81,23 @@ class PhoneDugout(
 
     private fun describeOpening(desk: DugoutDesk): DugoutState {
         val view = desk.view()
-        return DugoutState(view, null, null)
+        val reading = readMomentForThePause()
+        return DugoutState(view, null, null, reading)
+    }
+
+    private fun readMomentForThePause(): MomentReadingView? {
+        val reading = watcher?.readingForPause() ?: return null
+        return momentPresenter.readingOf(reading)
+    }
+
+    private fun signalSender() = object : BenchSignalListener {
+
+        override fun signalRaised(signal: BenchSignal) {
+            val label = momentPresenter.labelOf(signal)
+            send(MatchStep.BenchSignalRaised(label))
+        }
+
+        override fun signalCleared() = send(MatchStep.BenchSignalCleared)
     }
 
     private fun describeOutcomes(moves: List<Intervention>, results: List<InterventionResult>): List<String> =

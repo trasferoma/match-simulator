@@ -309,3 +309,34 @@ Ingressi 0 / 1 / 2: 73,5% / 23,1% / 3,4%. Talenti fra gli entrati (livello almen
 - **Livello della serie nel rapporto:** il banco ricostruisce il livello dopo l'inizio stagione, escludendo gli entrati dal vivaio ma includendo i giovani del riempimento al minimo; la quota di talenti è lievemente sovrastimata, la frequenza degli ingressi no.
 - **Rosa piena:** dedotta dallo stato finale della squadra, non da un conteggio del selettore.
 - Cambiando le rose iniziali, la generazione dei giocatori o le regole di mercato che spostano la forza media delle serie, la misura va rifatta.
+
+# 7. Soglie della lettura del momento in panchina (distribuzioni del simulatore)
+
+## Fonte
+
+Nessuna fonte esterna: le soglie sono percentili delle distribuzioni del simulatore stesso, misurate dal banco `MomentBench` (`match-app`, package `calibration.moment`). I valori stanno in `MomentReadingConfig.defaults()`.
+
+## Metodo
+
+- Campionato simulato come per l'analisi della partita: 10 stagioni, seme 42, 3800 partite, un campione per lato.
+- Per ogni tipo di rilievo (centrocampo, attacco, difesa, occasioni) si misura il valore assoluto del tipo: `FIRST_HALF` una lettura per lato al termine del primo tempo; `RECENT` una lettura per lato a ogni controllo dell'osservatore, con finestra di 15 minuti. Percentili per rango più vicino, letture a zero comprese.
+- Soglia `NOTICE` al percentile 90, soglia `CRITICAL` al percentile 99 (la raccomandazione della SPEC; con il 97 i segnali erano troppi). Sono valori di orientamento, da rivedere se cambia il motore.
+- Frequenza dei segnali: l'osservatore vero (`MomentWatcher`) con i valori dei default, sugli stessi eventi, senza mai aprire la panchina.
+- Comandi (da `match-app`, JDK 21, `-Xmx1g` e due thread): `MomentBench distributions 10 42 90 99` e `MomentBench signals`.
+
+## Valori
+
+| Tipo | Primo tempo NOTICE / CRITICAL | Ultimi minuti NOTICE / CRITICAL |
+|---|---|---|
+| Centrocampo | 0,118 / 0,231 | 0,250 / 0,584 |
+| Attacco | 0,270 / 0,425 | 0,365 / 0,976 |
+| Difesa | 0,270 / 0,425 | 0,365 / 0,976 |
+| Occasioni (xG) | 1,385 / 2,292 | 0,582 / 1,158 |
+
+Frequenza dei segnali con questi valori (7600 partite-squadra): 0,262 segnali per partita-squadra; 77,3% senza segnali, 19,4% con uno, 3,1% con due. Per tipo: centrocampo 0,076, attacco 0,091, difesa 0,044, occasioni 0,051 a partita-squadra; minuto medio fra 51 e 60. Obiettivo della SPEC: almeno il 70% senza segnali e non più di 0,5 in media.
+
+## Avvertenze
+
+- Le letture `RECENT` di una stessa partita sono sovrapposte (finestra di 15 minuti, controllo ogni 5): i campioni non sono indipendenti, i percentili restano un orientamento.
+- La soglia critica di attacco e difesa negli ultimi minuti (0,976) è quasi al massimo possibile del valore (1,0): in pratica scatta solo con dominio quasi totale.
+- Le attese per tipo e la tabella delle leve non vengono dal banco: restano le scelte della SPEC, da confermare sui campioni.

@@ -42,6 +42,7 @@ public final class HumanCoach implements Coach {
             throw new IllegalStateException("the coach already has a match open");
         }
         sheet = sheetReader.start(side, own, opponent);
+        tellTheSessionTheTeams(side, own.team(), opponent);
     }
 
     @Override
@@ -50,6 +51,7 @@ public final class HumanCoach implements Coach {
         Objects.requireNonNull(moment, "match moment must not be null");
         TeamSheet before = requireOpenMatch();
         sheet = sheetReader.advance(before, newEvents);
+        tellTheSessionTheEvents(newEvents);
         if (!isTimeForThePause(newEvents, moment)) {
             return List.of();
         }
@@ -71,6 +73,18 @@ public final class HumanCoach implements Coach {
             throw new IllegalStateException("the coach has no match open");
         }
         return sheet;
+    }
+
+    private void tellTheSessionTheTeams(MatchSide side, Team ownTeam, Team opponent) {
+        boolean guidesTheHomeSide = side == MatchSide.HOME;
+        Team home = guidesTheHomeSide ? ownTeam : opponent;
+        Team away = guidesTheHomeSide ? opponent : ownTeam;
+        session.matchOpened(side, home, away);
+    }
+
+    private void tellTheSessionTheEvents(List<MatchEvent> newEvents) {
+        List<MatchEvent> delivered = List.copyOf(newEvents);
+        session.eventsSeen(delivered);
     }
 
     private boolean isTimeForThePause(List<MatchEvent> newEvents, MatchMoment moment) {

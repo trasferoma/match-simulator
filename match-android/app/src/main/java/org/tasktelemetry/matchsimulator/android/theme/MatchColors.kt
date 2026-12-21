@@ -42,6 +42,8 @@ data class MatchColors(
     val onSecondary: Color,
     val secondaryContainer: Color,
     val overlayBackground: Color,
+    val benchSignal: Color,
+    val onBenchSignal: Color,
 ) {
 
     companion object {
@@ -84,6 +86,8 @@ data class MatchColors(
             onSecondary = Color(0xFF000000),
             secondaryContainer = Color(0xFF1C1C5A),
             overlayBackground = Color(0xFF14143C),
+            benchSignal = Color(0xFFFF8A3D),
+            onBenchSignal = Color(0xFF000000),
         )
     }
 }

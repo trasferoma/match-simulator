@@ -39,6 +39,7 @@ import org.tasktelemetry.matchsimulator.dugout.RosterKind
 import org.tasktelemetry.matchsimulator.dugout.RosterRow
 import org.tasktelemetry.matchsimulator.dugout.RosterSection
 import org.tasktelemetry.matchsimulator.dugout.StarRater
+import org.tasktelemetry.matchsimulator.summary.report.MomentReadingView
 
 private const val PART_SEPARATOR = " · "
 private const val FILLED_STAR = "★"
@@ -69,7 +70,7 @@ fun DugoutScreen(dugout: DugoutState, scoreLine: String, controls: DugoutControl
         if (lastReply != null) {
             LastReply(lastReply)
         }
-        DugoutBody(dugout.view, SubstitutionPick(leavingNumber), controls, tapRow, Modifier.weight(1f))
+        DugoutBody(dugout.view, dugout.reading, SubstitutionPick(leavingNumber), controls, tapRow, Modifier.weight(1f))
         DugoutActions(controls)
     }
 }
@@ -77,6 +78,7 @@ fun DugoutScreen(dugout: DugoutState, scoreLine: String, controls: DugoutControl
 @Composable
 private fun DugoutBody(
     view: DugoutView,
+    reading: MomentReadingView?,
     pick: SubstitutionPick,
     controls: DugoutControls,
     onRowTap: (RosterKind, Int) -> Unit,
@@ -87,6 +89,9 @@ private fun DugoutBody(
     RetroBoard(modifier = modifier.fillMaxWidth()) {
         LazyColumn(verticalArrangement = arrangement) {
             item { Lines(view.plannedMoves()) }
+            if (reading != null) {
+                item { MomentReadingSector(reading) }
+            }
             item { Choices(view, controls) }
             item { Text(hint, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText) }
             view.sections().forEach { section ->
@@ -129,6 +134,33 @@ private fun LastReply(reply: MoveReply) {
 private fun Lines(lines: List<String>) {
     Column {
         lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MatchTheme.colors.boardText) }
+    }
+}
+
+@Composable
+private fun MomentReadingSector(reading: MomentReadingView) {
+    val sectorTitle = stringResource(R.string.dugout_reading_title)
+    Column(verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)) {
+        Text(sectorTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MatchTheme.colors.tileText)
+        Text(reading.title(), style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
+        reading.lines().forEach { MomentReadingLine(it) }
+        if (reading.lines().isEmpty()) {
+            Text(reading.emptyText(), style = MaterialTheme.typography.bodyMedium, color = MatchTheme.colors.boardText)
+            if (reading.baseLine().isNotBlank()) {
+                Text(reading.baseLine(), style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MomentReadingLine(line: MomentReadingView.Line) {
+    val textColor = if (line.critical()) MatchTheme.colors.errorText else MatchTheme.colors.boardText
+    Column {
+        Text(line.text(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = textColor)
+        if (line.adviceText().isNotBlank()) {
+            Text(line.adviceText(), style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
+        }
     }
 }
 

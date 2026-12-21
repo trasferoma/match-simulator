@@ -29,15 +29,30 @@ final class SectorTimeline {
     }
 
     static SectorTimeline read(LineupReader reader, MatchSide side, Team team, List<MatchEvent> playedEvents) {
-        LineupReading startingReading = reader.start(team);
-        LineupReading reading = startingReading;
+        return read(reader, side, team, playedEvents, 0);
+    }
+
+    static SectorTimeline read(LineupReader reader, MatchSide side, Team team, List<MatchEvent> playedEvents,
+            int firstIncludedIndex) {
+        LineupReading readingAtWindowStart = advanceThrough(reader, side, team, playedEvents, firstIncludedIndex);
+        List<MatchEvent> includedEvents = playedEvents.subList(firstIncludedIndex, playedEvents.size());
+        LineupReading reading = readingAtWindowStart;
         List<Stretch> stretches = new ArrayList<>();
-        for (MatchEvent event : playedEvents) {
+        for (MatchEvent event : includedEvents) {
             Stretch stretch = new Stretch(event.durationSeconds(), reading);
             stretches.add(stretch);
             reading = readingAfter(reader, reading, side, event);
         }
-        return new SectorTimeline(startingReading, reading, stretches);
+        return new SectorTimeline(readingAtWindowStart, reading, stretches);
+    }
+
+    private static LineupReading advanceThrough(LineupReader reader, MatchSide side, Team team,
+            List<MatchEvent> playedEvents, int eventCount) {
+        LineupReading reading = reader.start(team);
+        for (MatchEvent event : playedEvents.subList(0, eventCount)) {
+            reading = readingAfter(reader, reading, side, event);
+        }
+        return reading;
     }
 
     SideLineup lineup() {

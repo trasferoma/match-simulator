@@ -1,6 +1,8 @@
 package org.tasktelemetry.matchsimulator.android.match
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +16,15 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -64,7 +69,7 @@ fun MatchScreen(
             SidesUnderThePitch(request)
         }
         if (layout.dugoutButton) {
-            DugoutButton(playing.dugoutRequest, onRequestDugout)
+            DugoutButton(playing.dugoutRequest, playing.shownBenchSignal, onRequestDugout)
         }
         if (layout.replayLabel) {
             ReplayLabel()
@@ -103,7 +108,7 @@ fun StoppedMatchScreen(
             ToldLines(stopped.lines, remainingSpace)
         }
         if (layout.stopPanel) {
-            QuickStopPanel(stopped.title, controls)
+            QuickStopPanel(stopped.title, stopped.benchSignal?.label, controls)
         }
     }
 }
@@ -135,13 +140,47 @@ private fun CurrentLine(line: String?) {
 }
 
 @Composable
-private fun DugoutButton(dugoutRequest: DugoutRequest, onRequestDugout: () -> Unit) {
+private fun DugoutButton(dugoutRequest: DugoutRequest, signal: BenchSignalView?, onRequestDugout: () -> Unit) {
     when (dugoutRequest) {
         DugoutRequest.UNAVAILABLE -> Unit
-        DugoutRequest.AVAILABLE -> DugoutRequestButton(R.string.dugout_request, enabled = true, onRequestDugout)
+        DugoutRequest.AVAILABLE -> AvailableDugoutButton(signal, onRequestDugout)
         DugoutRequest.REQUESTED -> DugoutRequestButton(R.string.dugout_requested, enabled = false, onRequestDugout)
         DugoutRequest.MATCH_OVER -> DugoutOver(onRequestDugout)
     }
+}
+
+@Composable
+private fun AvailableDugoutButton(signal: BenchSignalView?, onClick: () -> Unit) {
+    if (signal == null) {
+        DugoutRequestButton(R.string.dugout_request, enabled = true, onClick)
+        return
+    }
+    val label = stringResource(R.string.dugout_request)
+    val colors = MatchTheme.colors
+    val signalColors = ButtonDefaults.buttonColors(containerColor = colors.benchSignal, contentColor = colors.onBenchSignal)
+    val pulse = benchSignalPulse(signal.id)
+    Column(verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)) {
+        val pulsingWidth = Modifier.fillMaxWidth().alpha(pulse)
+        Button(onClick = onClick, colors = signalColors, modifier = pulsingWidth) {
+            Text(label)
+        }
+        Text(signal.label, style = MaterialTheme.typography.bodySmall, color = colors.benchSignal)
+    }
+}
+
+@Composable
+private fun benchSignalPulse(signalId: Int): Float {
+    val dimensions = MatchTheme.dimensions
+    val alpha = remember { Animatable(1f) }
+    LaunchedEffect(signalId) {
+        val halfCycleMillis = dimensions.benchSignalPulseMillis / dimensions.benchSignalPulseCount / 2
+        val spec = tween<Float>(halfCycleMillis)
+        repeat(dimensions.benchSignalPulseCount) {
+            alpha.animateTo(dimensions.benchSignalPulseMinAlpha, spec)
+            alpha.animateTo(1f, spec)
+        }
+    }
+    return alpha.value
 }
 
 @Composable

@@ -19,5 +19,9 @@ sealed interface MatchStep {
 
     data class Chronicle(val chronicle: QuickChronicle) : MatchStep
 
+    data class BenchSignalRaised(val label: String) : MatchStep
+
+    data object BenchSignalCleared : MatchStep
+
     data object DugoutClosed : MatchStep
 }

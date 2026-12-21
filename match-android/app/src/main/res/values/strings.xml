@@ -31,6 +31,7 @@
 
     <string name="dugout_request">Panchina</string>
     <string name="dugout_requested">Panchina richiesta…</string>
+    <string name="dugout_reading_title">Come sta andando</string>
     <string name="quick_continue">Continua</string>
     <string name="dugout_match_over">Partita finita: panchina non più disponibile</string>
 

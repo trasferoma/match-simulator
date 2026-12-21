@@ -30,7 +30,7 @@ import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.engine.team.Team;
 
-final class AnalysisTestEvents {
+public final class AnalysisTestEvents {
 
     static final int STARTER_QUALITY = 50;
     static final int BENCH_QUALITY = 80;
@@ -42,7 +42,7 @@ final class AnalysisTestEvents {
     private MatchPeriod period = MatchPeriod.FIRST_HALF;
     private int secondsIntoPeriod;
 
-    static Team team(String prefix, PlayStyle style) {
+    public static Team team(String prefix, PlayStyle style) {
         List<Player> starters = new ArrayList<>();
         starters.add(player(prefix + "-GK", Role.GOALKEEPER, STARTER_QUALITY));
         addPlayers(starters, prefix + "-D", Role.DEFENDER, 4, STARTER_QUALITY);
@@ -55,75 +55,75 @@ final class AnalysisTestEvents {
         return new Team(prefix, style, starters, bench);
     }
 
-    static Player starter(Team team, Role role, int position) {
+    public static Player starter(Team team, Role role, int position) {
         return team.starters().stream()
                 .filter(player -> player.role() == role)
                 .toList()
                 .get(position);
     }
 
-    static Player benchPlayer(Team team, Role role) {
+    public static Player benchPlayer(Team team, Role role) {
         return team.bench().stream()
                 .filter(player -> player.role() == role)
                 .findFirst()
                 .orElseThrow();
     }
 
-    List<MatchEvent> list() {
+    public List<MatchEvent> list() {
         return List.copyOf(events);
     }
 
-    AnalysisTestEvents during(MatchPeriod newPeriod) {
+    public AnalysisTestEvents during(MatchPeriod newPeriod) {
         period = newPeriod;
         secondsIntoPeriod = 0;
         return this;
     }
 
-    AnalysisTestEvents elapse(int seconds) {
+    public AnalysisTestEvents elapse(int seconds) {
         EventDetail detail = EventDetail.fatigue(FatigueBand.TIRED);
         return add(EventType.PLAYER_TIRED, MatchSide.HOME, ZoneRole.MIDFIELD, PlayPhase.BUILD_UP,
                 Participants.nobody(), seconds, detail);
     }
 
-    AnalysisTestEvents duel(EventType type, MatchSide attacker, ZoneRole zoneSeenByAttacker, int seconds) {
+    public AnalysisTestEvents duel(EventType type, MatchSide attacker, ZoneRole zoneSeenByAttacker, int seconds) {
         return add(type, attacker, zoneSeenByAttacker, PlayPhase.BUILD_UP, Participants.nobody(), seconds,
                 EventDetail.none());
     }
 
-    AnalysisTestEvents possession(MatchSide side, ZoneRole zoneSeenBySide, int seconds) {
+    public AnalysisTestEvents possession(MatchSide side, ZoneRole zoneSeenBySide, int seconds) {
         return duel(EventType.BALL_CIRCULATED, side, zoneSeenBySide, seconds);
     }
 
-    AnalysisTestEvents shot(MatchSide side, double expectedGoals) {
+    public AnalysisTestEvents shot(MatchSide side, double expectedGoals) {
         ShotProfile profile = ShotProfile.ofShot(expectedGoals, ShotKind.FOOT, ShotQuality.HALF_CHANCE);
         return shot(EventType.SHOT_OFF_TARGET, side, profile, PlayPhase.BUILD_UP);
     }
 
-    AnalysisTestEvents shot(EventType type, MatchSide side, ShotProfile profile, PlayPhase phase) {
+    public AnalysisTestEvents shot(EventType type, MatchSide side, ShotProfile profile, PlayPhase phase) {
         EventDetail detail = shotDetail(type, profile);
         return add(type, side, ZoneRole.OPPONENT_BOX, phase, Participants.nobody(), 0, detail);
     }
 
-    AnalysisTestEvents shootoutKick(MatchSide side) {
+    public AnalysisTestEvents shootoutKick(MatchSide side) {
         EventDetail detail = EventDetail.shootoutKick(ShootoutKickOutcome.SCORED, 1, 0, 1);
         return add(EventType.SHOOTOUT_KICK, side, ZoneRole.OPPONENT_BOX, PlayPhase.SET_PIECE, Participants.nobody(),
                 SHOOTOUT_KICK_SECONDS, detail);
     }
 
-    AnalysisTestEvents incident(EventType type, MatchSide side, Player player) {
+    public AnalysisTestEvents incident(EventType type, MatchSide side, Player player) {
         EventDetail detail = incidentDetail(type);
         Participants participants = Participants.of(player, side);
         return add(type, side, ZoneRole.MIDFIELD, PlayPhase.BUILD_UP, participants, 0, detail);
     }
 
-    AnalysisTestEvents substitution(MatchSide side, Player leaving, Player entering, Role enteringSector) {
+    public AnalysisTestEvents substitution(MatchSide side, Player leaving, Player entering, Role enteringSector) {
         EventDetail detail = EventDetail.lineupChange(enteringSector, ChangeReason.MANAGER_DECISION,
                 ANY_DEPLOYMENT, ANY_DEPLOYMENT);
         Participants participants = Participants.of(leaving, side, entering, side);
         return add(EventType.SUBSTITUTION, side, ZoneRole.MIDFIELD, PlayPhase.BUILD_UP, participants, 0, detail);
     }
 
-    AnalysisTestEvents styleChange(MatchSide side, PlayStyle from, PlayStyle to) {
+    public AnalysisTestEvents styleChange(MatchSide side, PlayStyle from, PlayStyle to) {
         EventDetail detail = EventDetail.styleChange(from, to, ChangeReason.MANAGER_DECISION);
         return add(EventType.STYLE_CHANGED, side, ZoneRole.MIDFIELD, PlayPhase.BUILD_UP, Participants.nobody(), 0,
                 detail);

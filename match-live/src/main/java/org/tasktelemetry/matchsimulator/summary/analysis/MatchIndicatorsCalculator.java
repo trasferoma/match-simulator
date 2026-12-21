@@ -41,14 +41,51 @@ public final class MatchIndicatorsCalculator {
         Objects.requireNonNull(away, "away team must not be null");
         List<MatchEvent> playedEvents = PlayedEvents.of(events);
         List<EventEffect> effects = effectMeter.measure(playedEvents);
-        SideIndicators homeIndicators = indicatorsOf(MatchSide.HOME, home, playedEvents, effects);
-        SideIndicators awayIndicators = indicatorsOf(MatchSide.AWAY, away, playedEvents, effects);
+        SideIndicators homeIndicators = indicatorsOf(MatchSide.HOME, home, playedEvents, 0, effects);
+        SideIndicators awayIndicators = indicatorsOf(MatchSide.AWAY, away, playedEvents, 0, effects);
         return new MatchIndicators(homeIndicators, awayIndicators);
     }
 
-    private SideIndicators indicatorsOf(MatchSide side, Team team, List<MatchEvent> playedEvents,
-            List<EventEffect> effects) {
-        SectorTimeline timeline = readSectorTimeline(side, team, playedEvents);
+    public MatchIndicators calculateRecent(List<MatchEvent> events, Team home, Team away, int windowSeconds) {
+        Objects.requireNonNull(events, "events must not be null");
+        Objects.requireNonNull(home, "home team must not be null");
+        Objects.requireNonNull(away, "away team must not be null");
+        if (windowSeconds < 1) {
+            throw new IllegalArgumentException("windowSeconds must be at least 1, but was " + windowSeconds);
+        }
+        List<MatchEvent> playedEvents = PlayedEvents.of(events);
+        int firstIncludedIndex = firstEventStartingInsideWindow(playedEvents, windowSeconds);
+        List<EventEffect> noEffects = List.of();
+        SideIndicators homeIndicators = indicatorsOf(MatchSide.HOME, home, playedEvents, firstIncludedIndex,
+                noEffects);
+        SideIndicators awayIndicators = indicatorsOf(MatchSide.AWAY, away, playedEvents, firstIncludedIndex,
+                noEffects);
+        return new MatchIndicators(homeIndicators, awayIndicators);
+    }
+
+    private int firstEventStartingInsideWindow(List<MatchEvent> playedEvents, int windowSeconds) {
+        int totalSeconds = totalSecondsOf(playedEvents);
+        int windowStartSecond = totalSeconds - windowSeconds;
+        int eventStartSecond = 0;
+        for (int index = 0; index < playedEvents.size(); index++) {
+            if (eventStartSecond >= windowStartSecond) {
+                return index;
+            }
+            eventStartSecond += playedEvents.get(index).durationSeconds();
+        }
+        return playedEvents.size();
+    }
+
+    private int totalSecondsOf(List<MatchEvent> playedEvents) {
+        return playedEvents.stream()
+                .mapToInt(MatchEvent::durationSeconds)
+                .sum();
+    }
+
+    private SideIndicators indicatorsOf(MatchSide side, Team team, List<MatchEvent> allPlayedEvents,
+            int firstIncludedIndex, List<EventEffect> effects) {
+        SectorTimeline timeline = readSectorTimeline(side, team, allPlayedEvents, firstIncludedIndex);
+        List<MatchEvent> playedEvents = allPlayedEvents.subList(firstIncludedIndex, allPlayedEvents.size());
         Map<Role, Double> averageMen = averageMenBySector(timeline);
         Map<Role, Double> averageQuality = averageQualityBySector(timeline);
         Map<Role, Double> duelsWonShare = calculateDuelsWonShare(side, playedEvents);
@@ -65,8 +102,9 @@ public final class MatchIndicatorsCalculator {
                 sideEffects);
     }
 
-    private SectorTimeline readSectorTimeline(MatchSide side, Team team, List<MatchEvent> playedEvents) {
-        return SectorTimeline.read(lineupReader, side, team, playedEvents);
+    private SectorTimeline readSectorTimeline(MatchSide side, Team team, List<MatchEvent> playedEvents,
+            int firstIncludedIndex) {
+        return SectorTimeline.read(lineupReader, side, team, playedEvents, firstIncludedIndex);
     }
 
     private Map<Role, Double> averageMenBySector(SectorTimeline timeline) {

@@ -17,6 +17,10 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
 
     private var field: FieldFrame? = null
 
+    private var benchSignal: BenchSignalView? = null
+
+    private var lastBenchSignalId = 0
+
     val state: StateFlow<MatchScreenState> = screen.asStateFlow()
 
     suspend fun play(steps: ReceiveChannel<MatchStep>) {
@@ -50,7 +54,7 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
             return false
         }
         val request = gate.currentRequest()
-        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request)
+        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request, benchSignal = benchSignal)
         return true
     }
 
@@ -61,7 +65,7 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
         }
         gate.requestDugout()
         val request = gate.currentRequest()
-        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request)
+        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request, benchSignal = benchSignal)
         return true
     }
 
@@ -86,6 +90,8 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
             is MatchStep.Outcomes -> tellOutcomes(step.lines)
             is MatchStep.Stopped -> stopTheMatch(step.stop)
             is MatchStep.Chronicle -> catchUpTheChronicle(step.chronicle)
+            is MatchStep.BenchSignalRaised -> raiseBenchSignal(step.label)
+            MatchStep.BenchSignalCleared -> clearBenchSignal()
             MatchStep.DugoutClosed -> closeDugout()
         }
     }
@@ -106,13 +112,13 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
         val told = if (show.hasText()) toldSoFar + show.text() else toldSoFar
         val possession = if (show.hasText()) null else possessionNow()
         val request = gate.currentRequest()
-        screen.value = MatchScreenState.Playing(show.view(), told, request, field, possession)
+        screen.value = MatchScreenState.Playing(show.view(), told, request, field, possession, benchSignal)
     }
 
     private fun showPossession(shown: HighlightBeat.Possession) {
         val toldSoFar = screen.value.lines
         val request = gate.currentRequest()
-        screen.value = MatchScreenState.Playing(shown.view(), toldSoFar, request, field, shown.text())
+        screen.value = MatchScreenState.Playing(shown.view(), toldSoFar, request, field, shown.text(), benchSignal)
     }
 
     private fun possessionNow(): String? {
@@ -151,10 +157,29 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
         }
     }
 
+    private fun raiseBenchSignal(label: String) {
+        lastBenchSignalId += 1
+        val signal = BenchSignalView(lastBenchSignalId, label)
+        publishBenchSignal(signal)
+    }
+
+    private fun clearBenchSignal() = publishBenchSignal(null)
+
+    private fun publishBenchSignal(signal: BenchSignalView?) {
+        benchSignal = signal
+        val current = screen.value
+        when (current) {
+            is MatchScreenState.Playing -> screen.value = current.copy(benchSignal = signal)
+            is MatchScreenState.AtStop -> screen.value = current.copy(benchSignal = signal)
+            else -> Unit
+        }
+    }
+
     private fun openDugout(dugout: DugoutState) {
         val current = screen.value
         check(current is MatchScreenState.Playing) { "the dugout opens over a field, but nothing was shown" }
         gate.dugoutOpened()
+        benchSignal = null
         screen.value = MatchScreenState.InDugout(current.pitch, current.lines, dugout)
     }
 
@@ -177,7 +202,7 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
             "the match stopped while it was not running"
         }
         val told = current.lines + stop.lines
-        screen.value = MatchScreenState.AtStop(stop.view, told, stop.title)
+        screen.value = MatchScreenState.AtStop(stop.view, told, stop.title, benchSignal)
     }
 
     private fun catchUpTheChronicle(chronicle: QuickChronicle) {
@@ -188,7 +213,7 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
         val told = current.lines + chronicle.lines
         val request = gate.currentRequest()
         screen.value = (current as? MatchScreenState.Playing)?.copy(pitch = chronicle.view, lines = told)
-            ?: MatchScreenState.Playing(chronicle.view, told, request)
+            ?: MatchScreenState.Playing(chronicle.view, told, request, benchSignal = benchSignal)
     }
 
     private fun closeDugout() {
@@ -196,6 +221,6 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
         check(current is MatchScreenState.InDugout) { "the dugout closed while it was not open" }
         gate.dugoutClosed()
         val request = gate.currentRequest()
-        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request, field)
+        screen.value = MatchScreenState.Playing(current.pitch, current.lines, request, field, benchSignal = benchSignal)
     }
 }
