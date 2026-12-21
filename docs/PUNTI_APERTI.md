@@ -8,8 +8,7 @@ lavoro una volta per ognuna.
   noto, che una persona dovrà confermare e che non blocca il lavoro?** Una domanda che blocca non entra: va nei
   problemi aperti del piano e ferma il lavoro. Una scelta già decisa dalla specifica non entra. Unico documento in cui,
   **nel dubbio, si entra**: perdere una domanda costa più che rileggerne una inutile.
-- È l'unico documento di `docs/` con contenuto di dettaglio e temporaneo. La decisione su una voce va nella
-  specifica, o in [DECISIONI.md](DECISIONI.md) se vale per ogni funzionalità.
+- Il contenuto è di dettaglio e temporaneo. La decisione su una voce va nella specifica, e la voce si toglie.
 - «Oggi» descrive il comportamento del codice quando la voce è scritta: può citare un valore, se serve a capire il
   problema, ma non numeri di criteri di accettazione o di fasi di un piano. I dettagli e i numeri di ogni scelta
   stanno nel registro del piano di implementazione.
@@ -670,10 +669,10 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 
 ## Messaggio della dirigenza
 
-### Le soglie del messaggio non hanno una fonte reale e quelle in uso non sono state misurate
-- **Oggi:** la sorpresa di una partita scatta a 0,75, i momenti-svolta di campionato a 0,90 e quelli di coppa a 1,3; la capolista conta con 10 posizioni di distanza dopo 5 giornate. Il banco `ManagementMessageBench` è stato misurato con 0,80 / 1,0, 0,70 / 0,90 e 0,65 / 0,80 (la squadra più forte passa da 0,9 a 2,5 a 3,6 messaggi a stagione, la più debole da 0,2 a 0,5 a 1,2), ma non con 0,75 / 0,90: la misura la rifà l'utente. Una sola soglia per vittorie e sconfitte non basta a rientrare in tutte e tre le squadre: per la più forte quasi ogni messaggio in più è una sconfitta inattesa in campionato.
-- **Alternative:** soglie separate per vittoria e sconfitta (cambia la forma del profilo e la specifica); lasciare i valori dopo la misura.
-- **Dal:** 2026-12-18.
+### Le soglie del messaggio non sono tarate su dati reali e la frequenza supera l'orientamento della specifica
+- **Oggi:** il messaggio scatta con il totale delle variazioni dovute al risultato oltre 8 punti, e con la regola sulle posizioni a 10 di distanza dopo 5 giornate; momenti-svolta e capolista come prima. Misurato con `ManagementMessageBench`: circa 3 messaggi a stagione per ogni squadra, contro un orientamento della specifica fra 0,5 e 1,5. Il grosso viene dalla regola sulle posizioni. L'utente ha accettato la frequenza. Le soglie non hanno una fonte reale: sono scelte sul banco.
+- **Alternative:** alzare la distanza della regola sulle posizioni; soglie separate per la coppa; lasciare.
+- **Dal:** 2026-12-18, rivista il 2026-12-21.
 
 ### Il messaggio della dirigenza non si salva
 - **Oggi:** se l'app viene chiusa fra la chiusura della partita e «Continua», alla ripresa si riparte dalla home senza messaggio; il picco resta visibile in «Dirigenza».
@@ -681,9 +680,9 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Dal:** 2026-12-18.
 
 ### La finale di coppa persa non dà messaggio
-- **Oggi:** la finale persa non registra picchi di gradimento, quindi il messaggio di disappunto non può nascere da lì.
-- **Alternative:** far registrare un picco alla finale persa (tocca le regole del gradimento); lasciare.
-- **Dal:** 2026-12-18.
+- **Oggi:** la finale persa non registra picchi di gradimento e, per scelta, non dà messaggio nemmeno con il totale delle variazioni oltre soglia.
+- **Alternative:** far registrare un picco alla finale persa (tocca le regole del gradimento) o ammetterla nel messaggio del totale; lasciare.
+- **Dal:** 2026-12-18, rivista il 2026-12-21.
 
 ### Lo smistamento coppa del messaggio non ha un test nel ViewModel dell'app
 - **Oggi:** il ViewModel sceglie tra il messaggio dopo la giornata e dopo il turno di coppa secondo la competizione della partita; il ramo campionato è provato, quello coppa no (il selettore è provato a parte). Se i due rami fossero scambiati nessun test lo vedrebbe.
@@ -694,3 +693,28 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** `showRatings` e `showAnalysis` salvano il risultato con la chiusura del turno ancora in corso se aperte subito; il ritorno salterebbe messaggio e pagina delle assenze, come già avveniva per le assenze. Non verificato sul telefono.
 - **Da decidere:** se va impedito aprirle prima della fine della chiusura.
 - **Dal:** 2026-12-18.
+
+### L'origine del +6 di un pareggio segnalato è ignota
+- **Oggi:** l'utente ha segnalato un pareggio che avrebbe dato +6, ma le righe di «Ultime variazioni» non ci sono. Con i soli motivi del risultato un pareggio arriva al più a +4,3.
+- **Da decidere:** ritrovare le righe alla prossima occorrenza e capire da quali motivi viene il +6.
+- **Dal:** 2026-12-21.
+
+### Nel messaggio di coppa il punteggio non conta i rigori
+- **Oggi:** gli argomenti del testo sono i gol dei tempi regolamentari e supplementari: un 1-1 deciso ai rigori si legge «1-1».
+- **Alternative:** aggiungere l'esito dei rigori al testo; lasciare.
+- **Dal:** 2026-12-21.
+
+### Il messaggio racconta il risultato anche quando nello stesso turno il gradimento scende
+- **Oggi:** il testo parla della partita (gioia o disappunto) anche se, con gli altri motivi del turno, il gradimento si muove nell'altro senso: «Ultime variazioni» può mostrare un segno opposto a quello del messaggio.
+- **Da decidere:** se il tono deve seguire il totale netto della chiusura invece del solo risultato.
+- **Dal:** 2026-12-21.
+
+### Le tre regole del messaggio copiano gli aiutanti su risultato e turno di coppa
+- **Oggi:** `LeaderBeatenRule`, `PositionUpsetRule` e `ApprovalSwingRule` ripetono gli aiutanti che ricavano avversario e gol dalla partita o dal turno.
+- **Alternative:** estrarli in una classe comune; lasciare finché le regole restano tre.
+- **Dal:** 2026-12-21.
+
+### Il banco ignora in silenzio le opzioni sconosciute
+- **Oggi:** `ManagementMessageBench` non segnala un'opzione che non conosce: un vecchio `--surprise=` lascia il valore di default senza avvisare.
+- **Alternative:** terminare con un messaggio su un'opzione sconosciuta; lasciare.
+- **Dal:** 2026-12-21.

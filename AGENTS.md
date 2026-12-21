@@ -6,7 +6,7 @@ Simulatore di partite di calcio fra due squadre che produce una partita **raccon
 
 - Implementazione della prima versione in corso, secondo il piano (lo stato delle fasi sta nel piano, non qui).
 - Spec e piano di implementazione: `C:\build\git\spec\match-misulator\` (`spec-motore-partita-v1.md`, `implementation-motore-partita-v1.md`). Fuori dal repository, per scelta.
-- Base concordata della spec: [analisiProgettiConcorrenti.md](analisiProgettiConcorrenti.md). Le decisioni di progetto valide per ogni funzionalità sono in [docs/DECISIONI.md](docs/DECISIONI.md).
+- Base concordata della spec: [analisiProgettiConcorrenti.md](analisiProgettiConcorrenti.md).
 
 ## Documenti
 
@@ -16,9 +16,7 @@ d'ingresso, formato, cosa contiene e cosa no).
 
 | Documento | A cosa serve | Quando leggerlo | Chi lo aggiorna, e quando |
 |---|---|---|---|
-| [docs/DECISIONI.md](docs/DECISIONI.md) | principi validi per ogni funzionalità, presente o futura | prima di scrivere una specifica e prima di una scelta che tocca dominio, architettura, tecnologia o dati | la sessione principale, solo con il sì dell'utente: quando una scelta nata in una specifica o in una revisione si rivela generale, o quando un principio cambia |
-| [docs/ESEMPI.md](docs/ESEMPI.md) | quale classe imitare per ogni tipo di compito | prima di scrivere una classe | la sessione principale, a chiusura di un lavoro verificato: quando nasce il primo buon esempio di un tipo di compito, o uno migliore di quello indicato |
-| [docs/PUNTI_APERTI.md](docs/PUNTI_APERTI.md) | domande nate durante lo sviluppo che non bloccano, da decidere tutte insieme alla fine | prima di aggiungere una voce, per non ripeterla; alla revisione di fine sviluppo | la sessione principale, alla chiusura di ogni fase o lavoro, anche con le domande segnalate dai subagent; l'utente, alla revisione di fine sviluppo, decide ogni voce (va nella specifica, in DECISIONI.md o si scarta) e la voce si toglie |
+| [docs/PUNTI_APERTI.md](docs/PUNTI_APERTI.md) | domande nate durante lo sviluppo che non bloccano, da decidere tutte insieme alla fine | prima di aggiungere una voce, per non ripeterla; alla revisione di fine sviluppo | la sessione principale, alla chiusura di ogni fase o lavoro, anche con le domande segnalate dai subagent; l'utente, alla revisione di fine sviluppo, decide ogni voce (va nella specifica o si scarta) e la voce si toglie |
 | questo file | regole sempre attive e indice | a ogni sessione | la sessione principale; «Comandi» quando nasce il build; le regole sempre attive solo con il sì dell'utente |
 | SPEC (cartella sopra) | comportamento di una funzionalità: valori, regole di dettaglio, criteri di accettazione | prima di implementare | la sessione di specifica, con la conferma dell'utente; durante l'implementazione solo con una decisione esplicita (regole del piano) |
 | Piano (cartella sopra) | fasi, stato, registro di decisioni tecniche e deviazioni dalla SPEC | all'inizio e alla ripresa del lavoro | la sessione principale, a ogni fase, come dicono le regole del piano |
@@ -27,19 +25,16 @@ d'ingresso, formato, cosa contiene e cosa no).
 
 **Regole comuni a tutti i documenti:**
 
-- I documenti di `docs/` contengono solo regole e comportamenti generali; l'eccezione è `PUNTI_APERTI.md`, che
-  raccoglie domande temporanee. Ognuno ha una **domanda d'ingresso**, scritta nella sua introduzione: una riga entra
-  solo se la supera, chiunque la scriva. Nel dubbio non entra, tranne in `PUNTI_APERTI.md`.
-- A fine implementazione `/update-docs` cerca cosa è nato dal lavoro, scarta ciò che non supera nessuna domanda
-  d'ingresso e propone il resto.
+- `docs/PUNTI_APERTI.md` raccoglie domande temporanee, non regole: ha una **domanda d'ingresso**, scritta nella sua
+  introduzione, e nel dubbio una voce entra. I principi e gli esempi di codice non hanno un documento: stanno nel
+  codice, nei test e nelle specifiche.
+- A fine implementazione la sessione principale scrive in `PUNTI_APERTI.md` le domande rimaste aperte e toglie quelle ormai decise, con il sì dell'utente.
 - «Sessione principale» è la sessione che coordina il lavoro con l'utente; può delegare la scrittura del codice a
   un subagent, ma l'aggiornamento dei documenti resta suo.
 - Ogni informazione ha una sola casa: gli altri documenti rimandano, non ricopiano.
-- Nei documenti di `docs/` niente numeri di criteri di accettazione, di fasi di un piano né valori di taratura: si
-  citano nomi stabili (principi, classi, test). Solo `PUNTI_APERTI.md` può citare un valore, per descrivere il
-  problema.
+- In `docs/PUNTI_APERTI.md` niente numeri di criteri di accettazione né di fasi di un piano: si citano nomi stabili
+  (classi, test). Un valore di taratura è ammesso solo per descrivere il problema.
 - Un file di `docs/` lo modifica una sola sessione alla volta.
-- A chiusura di un lavoro che ha toccato codice o documenti, `/check-docs` verifica che i documenti siano coerenti.
 
 ## Comandi
 
