@@ -247,9 +247,10 @@ class LineupPresenterTest {
         LineupDesk withInjured = LineupDesk.openEmpty(new MatchSquad(roster, List.of(injured), List.of()), config);
         LineupDesk goalkeeperAssigned = emptyDesk.selectLetter(LineupLetter.GOALKEEPER)
                 .tapPlayer(indexOf(Role.GOALKEEPER, 1));
+        LineupDesk full = fullDesk();
 
-        assertThat(presenter.view(emptyDesk.tapPlayer(0)).notice()).isEqualTo("Scegli prima una lettera");
-        assertThat(presenter.view(goalkeeperAssigned.tapPlayer(1)).notice()).isEqualTo("Scegli prima una lettera");
+        assertThat(presenter.view(full.tapPlayer(indexOf(Role.FORWARD, 4))).notice())
+                .isEqualTo("Formazione completa: tutti i posti sono già assegnati");
         assertThat(presenter.view(withInjured.tapPlayer(indexOf(Role.FORWARD, 1))).notice())
                 .isEqualTo("Il giocatore non è disponibile");
         assertThat(presenter.view(goalkeeperAssigned.selectLetter(LineupLetter.GOALKEEPER)).notice())
@@ -280,12 +281,13 @@ class LineupPresenterTest {
         LineupDesk desk = emptyDesk.chooseFormation(4);
         desk = assign(desk, Role.DEFENDER, 4, LineupLetter.DEFENDER);
         LineupDesk threeFiveTwo = desk.chooseFormation(3);
-        LineupDesk afterTheTap = threeFiveTwo.tapPlayer(indexOf(Role.DEFENDER, 5));
+        LineupDesk afterTheChoice = threeFiveTwo.selectLetter(LineupLetter.DEFENDER);
 
         assertThat(presenter.view(desk).notice()).isEmpty();
         assertThat(presenter.view(threeFiveTwo).notice())
                 .isEqualTo("Troppi difensori: 4 su 3. Tocca un giocatore con la D per toglierlo.");
-        assertThat(presenter.view(afterTheTap).notice()).isEqualTo("Scegli prima una lettera");
+        assertThat(presenter.view(afterTheChoice).notice())
+                .isEqualTo("Tutti i posti di questa lettera sono già assegnati");
     }
 
     @Test
@@ -709,6 +711,14 @@ class LineupPresenterTest {
             absences = absences.with(idOf(USER_TEAM, player.name()), new Absence(AbsenceCause.INJURED, 3));
         }
         return new Season(league(), List.of(), absences, draft);
+    }
+
+    private LineupDesk fullDesk() {
+        LineupDesk desk = assign(emptyDesk, Role.GOALKEEPER, 1, LineupLetter.GOALKEEPER);
+        desk = assign(desk, Role.DEFENDER, 4, LineupLetter.DEFENDER);
+        desk = assign(desk, Role.MIDFIELDER, 4, LineupLetter.MIDFIELDER);
+        desk = assign(desk, Role.FORWARD, 2, LineupLetter.FORWARD);
+        return assignReserves(desk, config.maximumBenchSize());
     }
 
     private LineupDesk assign(LineupDesk desk, Role role, int count, LineupLetter letter) {

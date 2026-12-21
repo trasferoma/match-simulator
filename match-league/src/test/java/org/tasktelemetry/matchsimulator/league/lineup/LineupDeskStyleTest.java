@@ -116,11 +116,13 @@ class LineupDeskStyleTest {
 
     @Test
     void changingTheStyleClearsTheNotice() {
-        LineupDesk withNotice = emptyDesk.tapPlayer(0);
+        Player injured = RosterSquads.player(roster, Role.FORWARD, 1);
+        LineupDesk deskWithInjured = LineupDesk.openEmpty(new MatchSquad(roster, List.of(injured), List.of()), config);
+        LineupDesk withNotice = deskWithInjured.tapPlayer(roster.players().indexOf(injured));
 
         LineupDesk desk = withNotice.chooseStyle(LAST_STYLE_INDEX);
 
-        assertThat(withNotice.notice()).isEqualTo(LineupNotice.NO_LETTER_SELECTED);
+        assertThat(withNotice.notice()).isEqualTo(LineupNotice.PLAYER_UNAVAILABLE);
         assertThat(desk.notice()).isEqualTo(LineupNotice.NONE);
     }
 

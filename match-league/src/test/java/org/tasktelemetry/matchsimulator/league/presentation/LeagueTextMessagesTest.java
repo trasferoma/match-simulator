@@ -347,7 +347,8 @@ class LeagueTextMessagesTest {
         assertThat(italian.text(LeagueText.LINEUP_UNAVAILABLE_PLAYERS_LINE))
                 .isEqualTo("Correggi la formazione");
         assertThat(italian.text(LineupNotice.NONE)).isEmpty();
-        assertThat(italian.text(LineupNotice.NO_LETTER_SELECTED)).isEqualTo("Scegli prima una lettera");
+        assertThat(italian.text(LineupNotice.LINEUP_FULL))
+                .isEqualTo("Formazione completa: tutti i posti sono già assegnati");
         assertThat(italian.text(LineupNotice.PLAYER_UNAVAILABLE)).isEqualTo("Il giocatore non è disponibile");
         assertThat(italian.text(LineupNotice.LETTER_EXHAUSTED))
                 .isEqualTo("Tutti i posti di questa lettera sono già assegnati");

@@ -99,7 +99,7 @@ public final class LineupDesk {
             return withLetterRemovedFrom(player);
         }
         if (selectedLetter == NO_SELECTION) {
-            return withNotice(LineupNotice.NO_LETTER_SELECTED);
+            return withAutomaticLetterAssignedTo(player);
         }
         return withSelectedLetterAssignedTo(player);
     }
@@ -176,6 +176,22 @@ public final class LineupDesk {
         LineupDraft withLetter = draft.withLetter(player, selectedLetter);
         LineupLetter stillSelected = withLetter.canAssign(selectedLetter) ? selectedLetter : NO_SELECTION;
         return new LineupDesk(matchSquad, config, withLetter, stillSelected, LineupNotice.NONE);
+    }
+
+    private LineupDesk withAutomaticLetterAssignedTo(Player player) {
+        LineupLetter naturalLetter = LineupLetter.of(player.role());
+        if (draft.canAssign(naturalLetter)) {
+            return withLetterAssignedTo(player, naturalLetter);
+        }
+        if (draft.canAssign(LineupLetter.RESERVE)) {
+            return withLetterAssignedTo(player, LineupLetter.RESERVE);
+        }
+        return withNotice(LineupNotice.LINEUP_FULL);
+    }
+
+    private LineupDesk withLetterAssignedTo(Player player, LineupLetter letter) {
+        LineupDraft withLetter = draft.withLetter(player, letter);
+        return new LineupDesk(matchSquad, config, withLetter, NO_SELECTION, LineupNotice.NONE);
     }
 
     private static List<Optional<PlayStyle>> catalogOfStyleOptions() {

@@ -34,7 +34,6 @@ private const val WORKER_NAME = "lineup-test-worker"
 private const val SEED = 12345L
 private const val OPENING_FORMATION = "4-4-2"
 private const val WIDER_MIDFIELD_FORMATION = "3-5-2"
-private const val NO_LETTER_SELECTED_TEXT = "Scegli prima una lettera"
 private const val UNAVAILABLE_TEXT = "Il giocatore non è disponibile"
 private const val OUT_OF_THE_LIST = 500
 private const val ABSENCE_RETURN_ROUND = 3
@@ -82,14 +81,17 @@ class LineupViewModelTest {
     }
 
     @Test
-    fun aTapWithoutAChosenLetterAsksToChooseOneFirst() {
+    fun aTapWithoutAChosenLetterAssignsTheLetterOfThePlayerRole() {
         newModel(seasonWithUser())
-        openLineup()
+        val lineup = openLineup()
+        val keeperIndex = lineup.desk.matchSquad().squad().players().indexOfFirst { it.role() == Role.GOALKEEPER }
 
-        model.tapPlayer(0)
+        model.tapPlayer(keeperIndex)
         settle()
 
-        assertThat(stateAs<Lineup>().view.notice()).isEqualTo(NO_LETTER_SELECTED_TEXT)
+        val view = stateAs<Lineup>().view
+        assertThat(playerAt(view.groups(), keeperIndex).letter()).isEqualTo("P")
+        assertThat(view.notice()).isEmpty()
     }
 
     @Test

@@ -102,23 +102,39 @@ class LineupDeskTest {
     }
 
     @Test
-    void afterTheLastPlaceOfTheLetterTheNextTapOnAPlayerWithoutALetterWarnsToChooseALetterFirst() {
-        LineupDesk assigned = emptyDesk.selectLetter(LineupLetter.GOALKEEPER)
-                .tapPlayer(indexOf(Role.GOALKEEPER, 1));
+    void tappingAPlayerWithoutASelectionAssignsTheLetterOfItsRoleAndKeepsNoSelection() {
+        LineupDesk desk = emptyDesk.tapPlayer(indexOf(Role.FORWARD, 1));
 
-        LineupDesk desk = assigned.tapPlayer(indexOf(Role.DEFENDER, 2));
+        assertThat(desk.draft().letterOf(playerOf(Role.FORWARD, 1))).contains(LineupLetter.FORWARD);
+        assertThat(desk.selectedLetter()).isEmpty();
+        assertThat(desk.notice()).isEqualTo(LineupNotice.NONE);
+    }
 
-        assertThat(desk.notice()).isEqualTo(LineupNotice.NO_LETTER_SELECTED);
-        assertThat(desk.draft()).isEqualTo(assigned.draft());
+    @Test
+    void tappingAPlayerWhoseRoleIsFullWithoutASelectionAssignsAReserve() {
+        LineupDesk goalkeeperAssigned = emptyDesk.tapPlayer(indexOf(Role.GOALKEEPER, 1));
+
+        LineupDesk desk = goalkeeperAssigned.tapPlayer(indexOf(Role.GOALKEEPER, 2));
+
+        assertThat(desk.draft().letterOf(playerOf(Role.GOALKEEPER, 2))).contains(LineupLetter.RESERVE);
         assertThat(desk.selectedLetter()).isEmpty();
     }
 
     @Test
-    void tappingAPlayerWithoutALetterAndWithoutASelectionWarnsAndChangesNothing() {
-        LineupDesk desk = emptyDesk.tapPlayer(indexOf(Role.FORWARD, 1));
+    void tappingAPlayerWhenEveryPlaceIsAssignedWarnsThatTheLineupIsFullAndChangesNothing() {
+        LineupDesk full = fullDesk();
 
-        assertThat(desk.notice()).isEqualTo(LineupNotice.NO_LETTER_SELECTED);
-        assertThat(desk.draft().letters()).isEmpty();
+        LineupDesk desk = full.tapPlayer(indexOf(Role.FORWARD, 4));
+
+        assertThat(desk.notice()).isEqualTo(LineupNotice.LINEUP_FULL);
+        assertThat(desk.draft()).isEqualTo(full.draft());
+    }
+
+    @Test
+    void aSelectedLetterWinsOverTheRoleOfThePlayer() {
+        LineupDesk desk = emptyDesk.selectLetter(LineupLetter.MIDFIELDER).tapPlayer(indexOf(Role.FORWARD, 1));
+
+        assertThat(desk.draft().letterOf(playerOf(Role.FORWARD, 1))).contains(LineupLetter.MIDFIELDER);
     }
 
     @Test
@@ -365,12 +381,15 @@ class LineupDeskTest {
     }
 
     private LineupDraft completeDraft() {
+        return fullDesk().completeDraft().orElseThrow();
+    }
+
+    private LineupDesk fullDesk() {
         LineupDesk desk = assignLetters(emptyDesk, Role.GOALKEEPER, 1, LineupLetter.GOALKEEPER);
         desk = assignLetters(desk, Role.DEFENDER, 4, LineupLetter.DEFENDER);
         desk = assignLetters(desk, Role.MIDFIELDER, 4, LineupLetter.MIDFIELDER);
         desk = assignLetters(desk, Role.FORWARD, 2, LineupLetter.FORWARD);
-        desk = assignReserves(desk, config.maximumBenchSize());
-        return desk.completeDraft().orElseThrow();
+        return assignReserves(desk, config.maximumBenchSize());
     }
 
     private LineupDesk assignReserves(LineupDesk desk, int count) {
