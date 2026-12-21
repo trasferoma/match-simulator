@@ -26,4 +26,8 @@ mercato
 - Da fare con il gruppo 1 (economia): il vincitore vale di più sul mercato (bonus al valore del giocatore). Serve il valore di mercato.
 - Da valutare: classifiche anche per la coppa e premi di altro tipo (assist, media voto).
 
-
+**Gruppo: acquisti del computer**
+- Oggi un club compra per forza (il più forte che migliora il titolare più debole) e gli affari valgono solo nei reparti sotto l'obiettivo di rosa. Idea: valutare ogni reparto e scegliere per guadagno di forza rispetto al costo; considerare affare un buon prezzo che migliora un titolare, non solo un buco in rosa.
+- Con questo, un tetto agli acquisti per giornata in tutta la lega (il «freno» rimasto fuori dalla spec dei lotti), senza il quale i lotti si svuoterebbero in un turno.
+- Da misurare prima e dopo con il banco `FreeAgentQualityBench`; capire anche se i giocatori messi in vendita dal coach umano si vendono più o meno di prima.
+- Partire dalla spec dei lotti: `C:\build\git\spec\match-misulator\mercato-lotti`.

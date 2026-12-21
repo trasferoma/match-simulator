@@ -648,8 +648,8 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Dal:** 2026-12-17.
 
 ### Le inserzioni non scadono e il bacino degli svincolati cresce
-- **Oggi:** un'inserzione resta finché qualcuno non compra o il venditore non la ritira (nel banco la più vecchia arriva a circa 300 giornate). Gli svincolati passano da 120 a oltre 400 in dieci stagioni, perché ne escono dalle rose più di quanti ne comprino i club.
-- **Alternative:** scadenza dell'inserzione; più uscite dal mercato per stagione; lasciare.
+- **Oggi:** un'inserzione resta finché qualcuno non compra o il venditore non la ritira (nel banco la più vecchia arriva a circa 300 giornate). Gli svincolati passano da 120 a oltre 400 in dieci stagioni, perché ne escono dalle rose più di quanti ne comprino i club. Con i lotti e le uscite a 150 il bacino cresce ancora: nel banco dei lotti, in media circa 360 svincolati a inizio stagione dopo il giro di apertura, contro circa 225 senza lotti.
+- **Alternative:** scadenza dell'inserzione; più uscite dal mercato per stagione, o lotti più piccoli; lasciare.
 - **Dal:** 2026-12-15.
 
 ### Una rosa su due ha un reparto sotto l'obiettivo, in serie 2
@@ -666,6 +666,38 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** un test del banco di taratura (generazione della lega) è rosso da prima del mercato: il catalogo ha la formazione con cinque attaccanti e le rose generate ne hanno quattro.
 - **Alternative:** togliere la formazione dal catalogo; portare a cinque gli attaccanti della rosa generata; rilassare il test.
 - **Dal:** 2026-12-15.
+
+## Mercato: lotti di nuovi giocatori
+
+### I valori dei lotti e delle uscite sono di orientamento
+- **Oggi:** mercato iniziale di 100 svincolati per serie, lotto di inizio stagione di 30, lotto intermedio di 5 ogni 6 giornate, uscite a stagione 150. Non hanno una fonte reale: sono stati scelti per far salire il livello del miglior svincolato a metà stagione (nel banco, da circa 0,44-0,65 a circa 0,70-0,80 a seconda del reparto).
+- **Alternative:** tarare sul banco con altri valori; lasciare.
+- **Dal:** 2026-12-21.
+
+### Nessun segnale dell'arrivo di un lotto
+- **Oggi:** i giocatori di un lotto compaiono nella lista del mercato senza nessun avviso: l'utente li scopre solo guardando la lista. Per decisione dell'utente, perché un segnale costerebbe stato nuovo nel mercato e un cambio di formato del salvataggio.
+- **Alternative:** un messaggio a fine giornata; un'etichetta «nuovo» sui giocatori del lotto; lasciare.
+- **Dal:** 2026-12-21.
+
+### Il computer compra per forza e gli affari valgono solo nei reparti sotto l'obiettivo
+- **Oggi:** un club prima cerca il giocatore più forte, nel reparto del suo titolare più debole, che lo migliora; il prezzo conta solo come disponibilità di cassa. Solo se non trova nulla passa agli affari, e solo nei reparti sotto l'obiettivo di rosa. Un buon prezzo su un giocatore che migliora un reparto diverso da quello del titolare più debole non è un motivo di acquisto. Non misurato: con un mercato molto più ricco di svincolati i giocatori messi in vendita dal coach umano potrebbero vendersi con più difficoltà.
+- **Alternative:** valutare ogni reparto e scegliere per guadagno rispetto al costo, con un tetto agli acquisti per giornata (vedi `docs/idee-da-sviluppare.md`); lasciare.
+- **Dal:** 2026-12-21.
+
+### Il banco del miglior svincolato assegna lo svincolato alla serie con una stima
+- **Oggi:** lo svincolato non ricorda la serie per cui è stato generato, e il banco lo attribuisce alla serie il cui livello medio di rosa gli è più vicino. Le righe per serie sono approssimate (una serie può sembrare vuota); le righe «in assoluto» sono esatte. Il bacino a inizio stagione mescola, per questo, serie di livello e non di generazione.
+- **Alternative:** ricordare la serie di generazione nel giocatore svincolato (cambia il modello e il salvataggio); misurare solo «in assoluto»; lasciare.
+- **Dal:** 2026-12-21.
+
+### Il simulatore di campionato ha otto parametri nel costruttore e il mercato ha tre copie di lettura della lega
+- **Oggi:** `LeagueSimulator` riceve anche il generatore dei lotti e sale a otto parametri nel costruttore completo; il numero di serie e i nomi già in uso si calcolano in tre classi del mercato (primo mercato, cambio di stagione, lotti); il cablaggio dei costi si ripete fra il giro del computer e il lotto.
+- **Alternative:** un collaboratore unico per il mercato di chiusura (giro del computer e lotto); estrarre il calcolo su `League`; lasciare.
+- **Dal:** 2026-12-21.
+
+### Un test Android sulla vendita di un giocatore dell'utente è rosso da prima
+- **Oggi:** `MarketProgressionTest` (vendita di un giocatore dell'utente messo in inserzione al 60%, 20 giornate) è rosso anche sul codice precedente ai lotti, con lo stesso giocatore e con qualunque prezzo provato (anche 90%). La causa non è stata trovata.
+- **Alternative:** indagare perché nessun club compra quel giocatore; cambiare il giocatore o lo scenario del test.
+- **Dal:** 2026-12-21.
 
 ## Messaggio della dirigenza
 
