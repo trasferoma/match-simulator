@@ -855,7 +855,7 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Dal:** 2026-12-22.
 
 ### La schermata dell'allenatore non scorre
-- **Oggi:** con i voti per settore, la frase del morale e i due bottoni con le note, la schermata non ha scorrimento: su telefoni con lo schermo basso il contenuto potrebbe non starci. Non provata sul telefono.
+- **Oggi:** con i voti per settore, la frase del morale, le due righe del calendario e i due bottoni con le note, la schermata non ha scorrimento: su telefoni con lo schermo basso il contenuto potrebbe non starci. Non provata sul telefono.
 - **Da decidere:** dopo la prova sul telefono, se serve lo scorrimento o un layout più compatto.
 - **Dal:** 2026-12-22.
 
@@ -867,4 +867,14 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 ### La lettura degli argomenti dei banchi è copiata anche nel banco delle scelte di allenamento
 - **Oggi:** `TrainingChoiceOptions` ha la sua lettura di argomenti, semi e opzioni, simile a quella di `MoraleBench`, `AcademyBench` e `ManagementMessageBench` (voce precedente).
 - **Alternative:** come nella voce precedente: classe comune e adeguamento dei banchi, in un lavoro a parte.
+- **Dal:** 2026-12-22.
+
+### Il «subito» della riga di coppa dell'allenatore vale anche quando l'utente riposa
+- **Oggi:** la riga di coppa conta le partite di campionato fino al prossimo turno di coppa e dice «subito» quando il turno è in attesa. Non guarda il sorteggio: se nel primo turno l'utente riposa (le squadre in coppa non sono una potenza di due) il turno conta lo stesso, e il testo lo segnala con «(o riposo)».
+- **Alternative:** lasciare com'è (scelta dichiarata dall'utente); calcolare il sorteggio del primo turno in anticipo, che è deterministico, e contare fino al turno in cui l'utente gioca davvero.
+- **Dal:** 2026-12-22.
+
+### Il conteggio della coppa dell'allenatore non ha un limite sul calendario
+- **Oggi:** con la coppa programmata e nessun turno ancora giocato, il conteggio è valido anche se il turno cadesse dopo l'ultima giornata di campionato. Con il calendario di `CupSchedule.spreadOver` non può succedere.
+- **Alternative:** lasciare com'è; rifiutare in `CupSchedule` un turno oltre l'ultima giornata.
 - **Dal:** 2026-12-22.

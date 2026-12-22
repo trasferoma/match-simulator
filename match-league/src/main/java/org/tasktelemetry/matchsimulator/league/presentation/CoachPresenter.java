@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalInt;
 
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.management.DepartmentGrader;
@@ -40,8 +41,45 @@ public final class CoachPresenter {
                 .toList();
         String title = messages.text(LeagueText.COACH_TITLE);
         String moraleLine = describeMorale(season, userTeamName);
+        CoachCalendarView calendar = describeCalendar(season, userTeamName);
         List<TrainingButtonView> trainingButtons = describeTrainingButtons(season);
-        return new CoachView(title, departments, moraleLine, trainingButtons);
+        return new CoachView(title, departments, moraleLine, calendar, trainingButtons);
+    }
+
+    private CoachCalendarView describeCalendar(Season season, String userTeamName) {
+        String leagueLine = describeLeagueRemaining(season);
+        String cupLine = describeCupRemaining(season, userTeamName);
+        return new CoachCalendarView(leagueLine, cupLine);
+    }
+
+    private String describeLeagueRemaining(Season season) {
+        if (season.isOver()) {
+            return messages.text(LeagueText.COACH_LEAGUE_OVER);
+        }
+        int remaining = season.remainingRoundCount();
+        LeagueText text = remaining == 1 ? LeagueText.COACH_LEAGUE_REMAINING_ONE_MATCH
+                : LeagueText.COACH_LEAGUE_REMAINING_MANY_MATCHES;
+        return messages.text(text, remaining);
+    }
+
+    private String describeCupRemaining(Season season, String userTeamName) {
+        OptionalInt nextTurn = season.cup().nextTurn();
+        boolean userIsStillInTheCup = season.cupSurvivors().contains(userTeamName);
+        if (nextTurn.isEmpty() || !userIsStillInTheCup) {
+            return messages.text(LeagueText.COACH_CUP_NONE);
+        }
+        int afterRound = season.cup().schedule().afterRoundOfTurn(nextTurn.getAsInt());
+        int closedRounds = season.closedRoundCount();
+        int remaining = Math.max(0, afterRound - closedRounds);
+        return describeCupWait(remaining);
+    }
+
+    private String describeCupWait(int remaining) {
+        if (remaining == 0) {
+            return messages.text(LeagueText.COACH_CUP_NOW);
+        }
+        LeagueText text = remaining == 1 ? LeagueText.COACH_CUP_ONE_MATCH : LeagueText.COACH_CUP_MANY_MATCHES;
+        return messages.text(text, remaining);
     }
 
     private List<TrainingButtonView> describeTrainingButtons(Season season) {

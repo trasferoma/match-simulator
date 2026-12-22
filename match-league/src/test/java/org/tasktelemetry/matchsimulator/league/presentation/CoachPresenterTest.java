@@ -14,12 +14,16 @@ import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.CupSeasons;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.management.morale.LeagueMorale;
 import org.tasktelemetry.matchsimulator.league.management.morale.TeamMorale;
 import org.tasktelemetry.matchsimulator.league.management.morale.TrainingChoice;
 import org.tasktelemetry.matchsimulator.league.management.morale.TrainingProfile;
 import org.tasktelemetry.matchsimulator.league.management.morale.TrainingStatus;
+import org.tasktelemetry.matchsimulator.league.model.Cup;
+import org.tasktelemetry.matchsimulator.league.model.CupSchedule;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
@@ -96,12 +100,61 @@ class CoachPresenterTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new CoachDepartmentView("Portieri", 11, 10));
         assertThatIllegalArgumentException().isThrownBy(() -> new CoachDepartmentView("Portieri", 1, 0));
         assertThatNullPointerException().isThrownBy(() -> new CoachDepartmentView(null, 1, 10));
-        assertThatNullPointerException().isThrownBy(() -> new CoachView(null, List.of(), MORALE_LINE, List.of()));
+        CoachCalendarView calendar = new CoachCalendarView("campionato", "coppa");
         assertThatNullPointerException()
-                .isThrownBy(() -> new CoachView("L'allenatore", null, MORALE_LINE, List.of()));
-        assertThatNullPointerException().isThrownBy(() -> new CoachView("L'allenatore", List.of(), null, List.of()));
+                .isThrownBy(() -> new CoachView(null, List.of(), MORALE_LINE, calendar, List.of()));
         assertThatNullPointerException()
-                .isThrownBy(() -> new CoachView("L'allenatore", List.of(), MORALE_LINE, null));
+                .isThrownBy(() -> new CoachView("L'allenatore", null, MORALE_LINE, calendar, List.of()));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new CoachView("L'allenatore", List.of(), null, calendar, List.of()));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new CoachView("L'allenatore", List.of(), MORALE_LINE, null, List.of()));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new CoachView("L'allenatore", List.of(), MORALE_LINE, calendar, null));
+    }
+
+    @Test
+    void theCalendarCountsTheMatchesToTheEndOfTheLeagueAndToTheNextCupTurn() {
+        CupSchedule schedule = CupSchedule.spreadOver(4, 6);
+        League league = leagueWithTheUserGoalkeeperAt(10);
+        Season season = new Season(league, List.of(), Absences.none(), Cup.scheduled(schedule));
+
+        CoachCalendarView calendar = presenter.coach(season).calendar();
+
+        assertThat(calendar.leagueLine()).isEqualTo("Alla fine del campionato mancano 6 partite");
+        assertThat(calendar.cupLine()).isEqualTo("Prossimo turno di coppa (o riposo): fra 2 partite");
+    }
+
+    @Test
+    void aCupTurnWaitingToBePlayedIsDueNow() {
+        League league = leagueWithTheUserGoalkeeperAt(10);
+        Season season = CupSeasons.firstTurnWaiting(league, Absences.none());
+
+        CoachCalendarView calendar = presenter.coach(season).calendar();
+
+        assertThat(calendar.cupLine()).isEqualTo("Turno di coppa (o riposo) subito");
+    }
+
+    @Test
+    void anEliminatedUserHasNoCupMatchLeft() {
+        League league = leagueWithTheUserGoalkeeperAt(10);
+        Season season = CupSeasons.finalWaitingWithTheUserEliminated(league, USER);
+
+        CoachCalendarView calendar = presenter.coach(season).calendar();
+
+        assertThat(calendar.cupLine()).isEqualTo("Nessuna partita di coppa in programma");
+        assertThat(calendar.leagueLine()).isEqualTo("Alla fine del campionato manca 1 partita");
+    }
+
+    @Test
+    void aFinishedSeasonWithoutCupHasNothingLeftToPlay() {
+        League league = leagueWithTheUserGoalkeeperAt(10);
+        Season season = CupSeasons.finishedWithoutCup(league);
+
+        CoachCalendarView calendar = presenter.coach(season).calendar();
+
+        assertThat(calendar.leagueLine()).isEqualTo("Campionato concluso");
+        assertThat(calendar.cupLine()).isEqualTo("Nessuna partita di coppa in programma");
     }
 
     @ParameterizedTest

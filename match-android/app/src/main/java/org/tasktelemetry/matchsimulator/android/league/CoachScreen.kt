@@ -18,6 +18,7 @@ import org.tasktelemetry.matchsimulator.android.theme.RetroText
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
+import org.tasktelemetry.matchsimulator.league.presentation.CoachCalendarView
 import org.tasktelemetry.matchsimulator.league.presentation.CoachDepartmentView
 import org.tasktelemetry.matchsimulator.league.presentation.TrainingButtonView
 
@@ -31,6 +32,7 @@ fun CoachScreen(state: LeagueScreenState.Coach, controls: LeagueControls) {
         TitleBar(view.title(), null)
         GradesBoard(view.departments(), halfOfTheSpace)
         MoraleLine(view.moraleLine())
+        CalendarLines(view.calendar())
         view.trainingButtons().forEach { button -> TrainingButton(button, controls) }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
     }
@@ -58,6 +60,16 @@ private fun MoraleLine(moraleLine: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(moraleLine, color = colors.bodyText, style = typography.titleMedium, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun CalendarLines(calendar: CoachCalendarView) {
+    val colors = MatchTheme.colors
+    val typography = MaterialTheme.typography
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(calendar.leagueLine(), color = colors.bodyText, style = typography.bodySmall, textAlign = TextAlign.Center)
+        Text(calendar.cupLine(), color = colors.bodyText, style = typography.bodySmall, textAlign = TextAlign.Center)
     }
 }
 

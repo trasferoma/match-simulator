@@ -241,6 +241,10 @@ public final class Season {
         return closedRounds.size() == league.roundCount();
     }
 
+    public int remainingRoundCount() {
+        return league.roundCount() - closedRounds.size();
+    }
+
     public int nextRound() {
         requireNotOver();
         return closedRounds.size() + 1;
