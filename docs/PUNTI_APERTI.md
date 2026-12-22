@@ -831,3 +831,40 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** `MoraleBench` ripete quasi alla lettera la lettura di argomenti e semi di `AcademyBench` e `ManagementMessageBench`.
 - **Alternative:** estrarre una classe comune e adeguare i tre banchi, in un lavoro a parte; lasciare com'è.
 - **Dal:** 2026-12-22.
+
+## Riposo e Allenamento Extra
+
+### I testi dei due bottoni e delle conferme sono una bozza
+- **Oggi:** etichette, note nel tono del racconto, frasi «attivo per la prossima partita», «Disponibile fra N partite» e testi di conferma sono quelli della specifica, in `presentation_it.properties`; i testi di conferma dicono che la scelta non si annulla, senza cifre.
+- **Da decidere:** il testo definitivo, da ritoccare in `presentation_it.properties` (e nei letterali di `CoachPresenterTest` che li ripetono).
+- **Dal:** 2026-12-22.
+
+### Il banco non misura il caso in cui la coppa consuma la scelta
+- **Oggi:** `TrainingChoiceBench` gioca con `simulateRound`, che chiude i turni di coppa prima e dopo la giornata: la scelta è sempre consumata dalla partita di campionato e i turni di coppa dell'utente contano solo per la pausa. Nel gioco reale, se la prossima partita dell'utente è di coppa, è lei a consumare la scelta. La guardia del banco sul turno di coppa in attesa non scatta mai nel banco (la prova solo un test).
+- **Alternative:** lasciare il limite dichiarato nel rapporto; far giocare al banco le partite dell'utente una alla volta come nel gioco reale (più lento e più complesso).
+- **Dal:** 2026-12-22.
+
+### `TrainingStatus` usa un `Optional` come componente del record
+- **Oggi:** la scelta in attesa è `Optional<TrainingChoice>` nel record, come prescritto dal contratto del piano; la regola di `clean-code` sconsiglia `Optional` come campo e come parametro di costruttore.
+- **Alternative:** un valore `NONE` nell'enum; un campo nullo con accessor che restituisce `Optional`; lasciare com'è (tocca costruttore, mapper di salvataggio e test).
+- **Dal:** 2026-12-22.
+
+### Il riuso dei conteggi del banco non controlla la taratura
+- **Oggi:** `TrainingChoiceBench` con `--save=` e `--reuse=` confronta solo stagioni per catena e semi: se cambia un valore di taratura del motore o del morale fra il giro salvato e quello di riuso, nessun controllo lo segnala e il rapporto mescola numeri di tarature diverse.
+- **Alternative:** aggiungere all'impronta una versione manuale da alzare a ogni cambio di taratura; includere nell'impronta un riassunto dei profili usati; lasciare com'è e dirlo nella riga dei comandi.
+- **Dal:** 2026-12-22.
+
+### La schermata dell'allenatore non scorre
+- **Oggi:** con i voti per settore, la frase del morale e i due bottoni con le note, la schermata non ha scorrimento: su telefoni con lo schermo basso il contenuto potrebbe non starci. Non provata sul telefono.
+- **Da decidere:** dopo la prova sul telefono, se serve lo scorrimento o un layout più compatto.
+- **Dal:** 2026-12-22.
+
+### Il Riposo a morale già al massimo dà solo il malus di forza
+- **Oggi:** il morale è tagliato a 1000 e la scelta resta consentita: a morale massimo il Riposo toglie il 2% di forza alla prossima partita senza dare morale. Stesso discorso per l'Allenamento Extra a morale zero (solo il bonus).
+- **Alternative:** lasciare com'è (scelta dichiarata nel piano); nascondere o bloccare il bottone quando il morale è all'estremo.
+- **Dal:** 2026-12-22.
+
+### La lettura degli argomenti dei banchi è copiata anche nel banco delle scelte di allenamento
+- **Oggi:** `TrainingChoiceOptions` ha la sua lettura di argomenti, semi e opzioni, simile a quella di `MoraleBench`, `AcademyBench` e `ManagementMessageBench` (voce precedente).
+- **Alternative:** come nella voce precedente: classe comune e adeguamento dei banchi, in un lavoro a parte.
+- **Dal:** 2026-12-22.

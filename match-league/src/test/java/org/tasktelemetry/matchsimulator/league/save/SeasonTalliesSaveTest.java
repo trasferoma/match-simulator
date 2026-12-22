@@ -53,7 +53,7 @@ class SeasonTalliesSaveTest {
     private static final int CLOSED_ROUNDS_OF_THE_RECORD = 5;
     private static final int ROUNDS_AT_HALF_SEASON = 3;
     private static final int VERSION_WITHOUT_TALLIES = 6;
-    private static final int UNKNOWN_FUTURE_VERSION = 13;
+    private static final int UNKNOWN_FUTURE_VERSION = 14;
     private static final int ABSURD_GOALS_CONCEDED = 1_000_000;
     private static final String TALLIES_FIELD = "tallies";
     private static final String HISTORY_FIELD = "history";

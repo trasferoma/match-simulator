@@ -29,9 +29,10 @@ record SeasonDocument(
         @JsonProperty("negotiation") NegotiationEntry negotiation,
         @JsonProperty("nextPlayerId") Integer nextPlayerId,
         @JsonProperty("market") MarketEntry market,
-        @JsonProperty("morale") List<TeamMoraleEntry> morale) {
+        @JsonProperty("morale") List<TeamMoraleEntry> morale,
+        @JsonProperty("training") TrainingEntry training) {
 
-    static final int FORMAT_VERSION = 12;
+    static final int FORMAT_VERSION = 13;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
@@ -45,6 +46,7 @@ record SeasonDocument(
     static final int FIRST_VERSION_WITH_MARKET = 11;
     static final int FIRST_VERSION_WITH_HISTORY_PLAYER_IDS = 11;
     static final int FIRST_VERSION_WITH_MORALE = 12;
+    static final int FIRST_VERSION_WITH_TRAINING = 13;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -403,6 +405,16 @@ record SeasonDocument(
 
         @JsonCreator
         TeamMoraleEntry {
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record TrainingEntry(
+            @JsonProperty("pendingChoice") String pendingChoice,
+            @JsonProperty("matchesUntilAvailable") Integer matchesUntilAvailable) {
+
+        @JsonCreator
+        TrainingEntry {
         }
     }
 

@@ -65,6 +65,7 @@
     <string name="league_overwrite_message">Il campionato salvato sarà sostituito quando sceglierai la squadra.</string>
     <string name="league_overwrite_confirm">Sostituisci</string>
     <string name="league_cancel">Annulla</string>
+    <string name="league_confirm">Conferma</string>
 
     <string name="league_choose_team_title">Scegli la tua squadra</string>
     <string name="league_team_detail">%1$s · %2$s</string>

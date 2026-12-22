@@ -27,6 +27,16 @@ class TeamMoraleTest {
         assertThat(applied.valueTenths()).isEqualTo(expectedTenths);
     }
 
+    @ParameterizedTest
+    @CsvSource({"100,-150,0", "900,250,1000", "500,-20,480", "500,20,520"})
+    void aDirectShiftIsSummedAndCutToTheScaleLeavingTheStreaks(int startTenths, int deltaTenths, int expectedTenths) {
+        TeamMorale morale = new TeamMorale(startTenths, 3, 0);
+
+        TeamMorale shifted = morale.shiftedBy(deltaTenths, profile);
+
+        assertThat(shifted).isEqualTo(new TeamMorale(expectedTenths, 3, 0));
+    }
+
     @Test
     void severalChangesAreSummedAndTheStreaksStayAsTheyWere() {
         TeamMorale morale = new TeamMorale(500, 3, 0);

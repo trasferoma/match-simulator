@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
+import org.tasktelemetry.matchsimulator.league.management.morale.TrainingChoice
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.summary.MatchSummary
 
@@ -93,6 +94,12 @@ interface LeagueControls : LineupControls {
     fun reopenTalks()
 
     fun openCoach()
+
+    fun requestTraining(choice: TrainingChoice)
+
+    fun confirmTraining()
+
+    fun cancelTraining()
 
     fun openHistory()
 

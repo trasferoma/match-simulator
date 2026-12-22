@@ -31,6 +31,8 @@ import org.tasktelemetry.matchsimulator.league.management.DepartmentGrader;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessage;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageSelector;
 import org.tasktelemetry.matchsimulator.league.management.morale.MoraleProfile;
+import org.tasktelemetry.matchsimulator.league.management.morale.TrainingChoice;
+import org.tasktelemetry.matchsimulator.league.management.morale.TrainingChoiceExecutor;
 import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
@@ -82,6 +84,7 @@ public final class LeaguePresenter {
     private final LeadersPresenter leadersPresenter;
     private final UserLeadersPresenter userLeadersPresenter;
     private final CoachPresenter coachPresenter;
+    private final TrainingChoiceExecutor trainingExecutor;
     private final PastRatingsPresenter pastRatingsPresenter;
     private final SeasonHistoryPresenter historyPresenter;
     private final RoundAvailabilityPresenter roundAvailabilityPresenter;
@@ -135,6 +138,7 @@ public final class LeaguePresenter {
         this.userLeadersPresenter = UserLeadersPresenter.standard(leagueMessages);
         DepartmentGrader departmentGrader = new DepartmentGrader(stars);
         this.coachPresenter = new CoachPresenter(leagueMessages, departmentGrader, MoraleProfile.defaults());
+        this.trainingExecutor = TrainingChoiceExecutor.standard();
         this.pastRatingsPresenter = new PastRatingsPresenter(leagueMessages);
         this.historyPresenter = new SeasonHistoryPresenter(leagueMessages, progress);
         this.roundAvailabilityPresenter = RoundAvailabilityPresenter.standard(leagueMessages);
@@ -287,6 +291,11 @@ public final class LeaguePresenter {
         String text = transferPresenter.withdraw(season, id);
         PlayerDetailView detail = playerDetail(season, playerIndex);
         return new TransferResponseView(text, detail);
+    }
+
+    public CoachView chooseTraining(Season season, TrainingChoice choice) {
+        trainingExecutor.choose(season, choice);
+        return coachPresenter.viewOf(season);
     }
 
     public CoachView coach(Season season) {

@@ -24,7 +24,11 @@ public record TeamMorale(int valueTenths, int winningStreak, int losingStreak) {
 
     public TeamMorale applying(List<ApprovalChange> changes, MoraleProfile profile) {
         int totalTenths = totalOf(changes);
-        int newValueTenths = clampToScale(valueTenths + totalTenths, profile);
+        return shiftedBy(totalTenths, profile);
+    }
+
+    public TeamMorale shiftedBy(int deltaTenths, MoraleProfile profile) {
+        int newValueTenths = clampToScale(valueTenths + deltaTenths, profile);
         return new TeamMorale(newValueTenths, winningStreak, losingStreak);
     }
 

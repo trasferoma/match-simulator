@@ -24,6 +24,7 @@ import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
 import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.morale.LeagueMorale;
+import org.tasktelemetry.matchsimulator.league.management.morale.TrainingStatus;
 import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
 import org.tasktelemetry.matchsimulator.league.market.MarketChange;
 import org.tasktelemetry.matchsimulator.league.market.SaleListing;
@@ -59,6 +60,7 @@ public final class Season {
     private TallyLedger tallies = TallyLedger.EMPTY;
     private ManagementApproval managementApproval = ManagementApproval.opening();
     private LeagueMorale morale = LeagueMorale.neutral();
+    private TrainingStatus training = TrainingStatus.free();
     private SeasonHistory history = SeasonHistory.empty();
     private LeagueEconomy economy = LeagueEconomy.none();
     private SeasonNegotiations negotiations = SeasonNegotiations.none();
@@ -188,6 +190,15 @@ public final class Season {
         return morale;
     }
 
+    public TrainingStatus training() {
+        return training;
+    }
+
+    public boolean canChooseTraining() {
+        boolean hasUserTeam = league.userTeam().isPresent();
+        return hasUserTeam && !isOver() && training.isFree();
+    }
+
     public SeasonHistory history() {
         return history;
     }
@@ -287,6 +298,12 @@ public final class Season {
         Objects.requireNonNull(morale, "season morale must not be null");
         requireMoraleOfTheTeamsOfTheLeague(morale);
         this.morale = morale;
+    }
+
+    public void recordTraining(TrainingStatus training) {
+        Objects.requireNonNull(training, "season training must not be null");
+        requireUserTeamForTraining();
+        this.training = training;
     }
 
     public void recordHistory(SeasonHistory history) {
@@ -712,6 +729,12 @@ public final class Season {
     private void requireUserTeamForManagementApproval() {
         if (league.userTeam().isEmpty()) {
             throw new IllegalArgumentException("the season league has no user team to record an approval for");
+        }
+    }
+
+    private void requireUserTeamForTraining() {
+        if (league.userTeam().isEmpty()) {
+            throw new IllegalArgumentException("the season league has no user team to record a training for");
         }
     }
 

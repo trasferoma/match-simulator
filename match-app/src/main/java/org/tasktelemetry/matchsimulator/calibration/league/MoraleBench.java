@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -19,7 +18,6 @@ import org.tasktelemetry.matchsimulator.calibration.league.MoraleReport.MoraleVa
 import org.tasktelemetry.matchsimulator.calibration.league.MoraleReport.StrengthThird;
 import org.tasktelemetry.matchsimulator.calibration.league.MoraleReport.ThirdOutcome;
 import org.tasktelemetry.matchsimulator.calibration.league.MoraleReport.VariantOutcome;
-import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.management.SquadStrengthMeter;
@@ -30,7 +28,6 @@ import org.tasktelemetry.matchsimulator.league.management.morale.TeamMorale;
 import org.tasktelemetry.matchsimulator.league.management.morale.TeamStrengthFactorRule;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
-import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
 import org.tasktelemetry.matchsimulator.league.standings.Standings;
@@ -46,7 +43,6 @@ public final class MoraleBench {
     private static final Set<MoraleBand> EXTREME_BANDS = EnumSet.of(MoraleBand.ROCK_BOTTOM,
             MoraleBand.CRISIS_OF_CONFIDENCE, MoraleBand.EUPHORIC, MoraleBand.SKY_HIGH);
     private static final int DEFAULT_SEASONS_PER_CHAIN = 3;
-    private static final int THIRDS = 3;
     private static final int PERCENT = 100;
 
     private final MoraleProfile profile;
@@ -138,7 +134,7 @@ public final class MoraleBench {
     }
 
     private void playSeason(Season season, LeagueSimulator simulator, VariantTally tally) {
-        SeasonStrengths strengths = strengthsOf(season.league());
+        LeagueStrengthThirds strengths = LeagueStrengthThirds.of(season.league(), strengthMeter);
         Map<String, Integer> extremeRounds = new LinkedHashMap<>();
         while (!season.isOver()) {
             simulator.simulateRound(season);
@@ -149,7 +145,7 @@ public final class MoraleBench {
         countStandings(season, strengths, tally);
     }
 
-    private void observeMorale(Season season, SeasonStrengths strengths, Map<String, Integer> extremeRounds,
+    private void observeMorale(Season season, LeagueStrengthThirds strengths, Map<String, Integer> extremeRounds,
             VariantTally tally) {
         LeagueMorale morale = season.morale();
         for (Map.Entry<String, StrengthThird> entry : strengths.thirds().entrySet()) {
@@ -167,7 +163,7 @@ public final class MoraleBench {
         }
     }
 
-    private void countSaturatedTeams(SeasonStrengths strengths, Map<String, Integer> extremeRounds, int rounds,
+    private void countSaturatedTeams(LeagueStrengthThirds strengths, Map<String, Integer> extremeRounds, int rounds,
             VariantTally tally) {
         for (Map.Entry<String, StrengthThird> entry : strengths.thirds().entrySet()) {
             String teamName = entry.getKey();
@@ -183,7 +179,7 @@ public final class MoraleBench {
         return extremeRounds * PERCENT > MoraleReport.SATURATION_ROUNDS_PERCENT * rounds;
     }
 
-    private void countStandings(Season season, SeasonStrengths strengths, VariantTally tally) {
+    private void countStandings(Season season, LeagueStrengthThirds strengths, VariantTally tally) {
         for (LeagueGroup group : season.league().groups()) {
             Standings standings = standingsCalculator.calculate(season, group);
             List<StandingsRow> rows = standings.rows();
@@ -196,40 +192,6 @@ public final class MoraleBench {
                 thirdTally.addMatches(row.played(), row.points());
             }
         }
-    }
-
-    private SeasonStrengths strengthsOf(League league) {
-        Map<String, StrengthThird> thirds = new LinkedHashMap<>();
-        Set<String> groupStrongest = new LinkedHashSet<>();
-        for (LeagueGroup group : league.groups()) {
-            List<Squad> strongestFirst = squadsStrongestFirst(group);
-            Squad strongest = strongestFirst.get(0);
-            groupStrongest.add(strongest.name());
-            for (int index = 0; index < strongestFirst.size(); index++) {
-                StrengthThird third = thirdAt(index, strongestFirst.size());
-                Squad squad = strongestFirst.get(index);
-                thirds.put(squad.name(), third);
-            }
-        }
-        return new SeasonStrengths(thirds, groupStrongest);
-    }
-
-    private List<Squad> squadsStrongestFirst(LeagueGroup group) {
-        List<Squad> squads = group.teams().stream()
-                .map(LeagueTeam::squad)
-                .toList();
-        return strengthMeter.strongestFirst(squads);
-    }
-
-    private StrengthThird thirdAt(int index, int groupSize) {
-        int thirdSize = Math.max(1, groupSize / THIRDS);
-        if (index < thirdSize) {
-            return StrengthThird.STRONGEST;
-        }
-        if (index >= groupSize - thirdSize) {
-            return StrengthThird.WEAKEST;
-        }
-        return StrengthThird.MIDDLE;
     }
 
     private static void requireASimulatorForEveryVariant(Map<MoraleVariant, LeagueSimulator> simulators) {
@@ -299,9 +261,6 @@ public final class MoraleBench {
             }
         }
         return Optional.empty();
-    }
-
-    private record SeasonStrengths(Map<String, StrengthThird> thirds, Set<String> groupStrongest) {
     }
 
     private static final class VariantTally {

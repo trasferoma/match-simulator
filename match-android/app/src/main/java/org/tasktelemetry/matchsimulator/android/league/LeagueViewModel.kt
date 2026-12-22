@@ -51,6 +51,7 @@ import org.tasktelemetry.matchsimulator.coach.human.LineupLetter
 import org.tasktelemetry.matchsimulator.dugout.StarRater
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
+import org.tasktelemetry.matchsimulator.league.management.morale.TrainingChoice
 import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution
 import org.tasktelemetry.matchsimulator.league.model.PlayerId
@@ -204,6 +205,12 @@ class LeagueViewModel(
     override fun reopenTalks() = enqueue(::reopenSheetPlayerTalks)
 
     override fun openCoach() = enqueue(::openCoachScreen)
+
+    override fun requestTraining(choice: TrainingChoice) = enqueue { askToConfirmTraining(choice) }
+
+    override fun confirmTraining() = enqueue(::applyRequestedTraining)
+
+    override fun cancelTraining() = enqueue(::dropTrainingRequest)
 
     override fun openHistory() = enqueue(::openHistoryScreen)
 
@@ -918,6 +925,28 @@ class LeagueViewModel(
         }
         val currentSeason = requireSeason()
         val view = presenter.coach(currentSeason)
+        screen.value = Coach(view)
+    }
+
+    private fun askToConfirmTraining(choice: TrainingChoice) {
+        val current = screen.value as? Coach ?: return
+        if (!current.enabledButtonFor(choice)) {
+            return
+        }
+        screen.value = current.copy(pendingTraining = choice)
+    }
+
+    private fun dropTrainingRequest() {
+        val current = screen.value as? Coach ?: return
+        screen.value = current.copy(pendingTraining = null)
+    }
+
+    private fun applyRequestedTraining() {
+        val current = screen.value as? Coach ?: return
+        val choice = current.pendingTraining ?: return
+        val currentSeason = requireSeason()
+        val view = presenter.chooseTraining(currentSeason, choice)
+        saveSeason()
         screen.value = Coach(view)
     }
 

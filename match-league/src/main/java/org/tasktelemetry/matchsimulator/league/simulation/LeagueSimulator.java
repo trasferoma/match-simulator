@@ -37,6 +37,7 @@ import org.tasktelemetry.matchsimulator.league.management.ManagementApprovalUpda
 import org.tasktelemetry.matchsimulator.league.management.morale.LeagueMorale;
 import org.tasktelemetry.matchsimulator.league.management.morale.MoraleUpdater;
 import org.tasktelemetry.matchsimulator.league.management.morale.TeamStrengthFactorRule;
+import org.tasktelemetry.matchsimulator.league.management.morale.TrainingStatus;
 import org.tasktelemetry.matchsimulator.league.market.MarketPlayerGenerator;
 import org.tasktelemetry.matchsimulator.league.market.MarketProfile;
 import org.tasktelemetry.matchsimulator.league.market.MarketSizeProfile;
@@ -326,6 +327,7 @@ public final class LeagueSimulator {
         moveComputerClubsOnTheMarket(season);
         updateApprovalAfterRound(season);
         updateMoraleAfterRound(season);
+        consumeTrainingAfterRound(season, results);
     }
 
     private void simulateWaitingCupTurn(Season season) {
@@ -387,6 +389,7 @@ public final class LeagueSimulator {
         season.closeCupTurn(result);
         updateApprovalAfterCupTurn(season);
         updateMoraleAfterCupTurn(season);
+        consumeTrainingAfterCupTurn(season, draw);
     }
 
     private CupTie tieOf(Season season, CupDraw draw, int tieIndex, List<CupTie> playedTies) {
@@ -504,6 +507,36 @@ public final class LeagueSimulator {
     private void updateMoraleAfterCupTurn(Season season) {
         LeagueMorale morale = moraleUpdater.afterCupTurn(season);
         season.recordMorale(morale);
+    }
+
+    private void consumeTrainingAfterRound(Season season, List<MatchResult> results) {
+        if (!userPlayedOneOf(season, results)) {
+            return;
+        }
+        consumeTrainingAfterUserMatch(season);
+    }
+
+    private void consumeTrainingAfterCupTurn(Season season, CupDraw draw) {
+        if (userTieIndexOf(season, draw).isEmpty()) {
+            return;
+        }
+        consumeTrainingAfterUserMatch(season);
+    }
+
+    private void consumeTrainingAfterUserMatch(Season season) {
+        TrainingStatus training = season.training();
+        TrainingStatus afterMatch = training.afterUserMatch();
+        season.recordTraining(afterMatch);
+    }
+
+    private boolean userPlayedOneOf(Season season, List<MatchResult> results) {
+        Optional<String> userTeam = season.league().userTeam();
+        if (userTeam.isEmpty()) {
+            return false;
+        }
+        String userTeamName = userTeam.get();
+        return results.stream()
+                .anyMatch(result -> result.home().equals(userTeamName) || result.away().equals(userTeamName));
     }
 
     private boolean hasUserTeam(Season season) {

@@ -13,23 +13,29 @@ import androidx.compose.ui.text.style.TextAlign
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
+import org.tasktelemetry.matchsimulator.android.theme.RetroDialog
 import org.tasktelemetry.matchsimulator.android.theme.RetroText
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
 import org.tasktelemetry.matchsimulator.league.presentation.CoachDepartmentView
+import org.tasktelemetry.matchsimulator.league.presentation.TrainingButtonView
 
 @Composable
 fun CoachScreen(state: LeagueScreenState.Coach, controls: LeagueControls) {
     val view = state.view
     val doneLabel = stringResource(R.string.league_done)
+    val confirmation = state.confirmationText()
     ScreenColumn {
         val halfOfTheSpace = Modifier.weight(1f)
         TitleBar(view.title(), null)
         GradesBoard(view.departments(), halfOfTheSpace)
-        // TODO JESTER bottoni dell'allenatore: sotto la frase del morale la metà bassa resta vuota
-        MoraleLine(view.moraleLine(), halfOfTheSpace)
+        MoraleLine(view.moraleLine())
+        view.trainingButtons().forEach { button -> TrainingButton(button, controls) }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
+    }
+    if (confirmation != null) {
+        TrainingConfirmationDialog(confirmation, controls)
     }
 }
 
@@ -43,16 +49,34 @@ private fun GradesBoard(departments: List<CoachDepartmentView>, modifier: Modifi
 }
 
 @Composable
-private fun MoraleLine(moraleLine: String, modifier: Modifier) {
+private fun MoraleLine(moraleLine: String) {
     val colors = MatchTheme.colors
     val typography = MaterialTheme.typography
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(moraleLine, color = colors.bodyText, style = typography.titleMedium, textAlign = TextAlign.Center)
     }
+}
+
+@Composable
+private fun TrainingButton(button: TrainingButtonView, controls: LeagueControls) {
+    val colors = MatchTheme.colors
+    val typography = MaterialTheme.typography
+    val choice = button.choice()
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        RetroTile(button.label(), { controls.requestTraining(choice) }, Modifier.fillMaxWidth(), button.enabled())
+        Text(button.note(), color = colors.bodyText, style = typography.bodySmall, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun TrainingConfirmationDialog(message: String, controls: LeagueControls) {
+    val confirmLabel = stringResource(R.string.league_confirm)
+    val cancelLabel = stringResource(R.string.league_cancel)
+    RetroDialog(null, message, confirmLabel, controls::confirmTraining, cancelLabel, controls::cancelTraining)
 }
 
 @Composable

@@ -5,6 +5,7 @@ import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.engine.team.Role
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
+import org.tasktelemetry.matchsimulator.league.management.morale.TrainingChoice
 import org.tasktelemetry.matchsimulator.league.presentation.CoachView
 import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
@@ -135,7 +136,14 @@ sealed interface LeagueScreenState {
         val response: String = "",
     ) : LeagueScreenState
 
-    data class Coach(val view: CoachView) : LeagueScreenState
+    data class Coach(val view: CoachView, val pendingTraining: TrainingChoice? = null) : LeagueScreenState {
+
+        fun enabledButtonFor(choice: TrainingChoice): Boolean =
+            view.trainingButtons().any { button -> button.choice() == choice && button.enabled() }
+
+        fun confirmationText(): String? =
+            view.trainingButtons().firstOrNull { button -> button.choice() == pendingTraining }?.confirmation()
+    }
 
     data class History(val view: SeasonHistoryView) : LeagueScreenState
 
