@@ -66,13 +66,13 @@ public final class MatchApprovalRule {
         return userGoals == opponentGoals ? MatchOutcome.DRAWN : MatchOutcome.LOST;
     }
 
-    Optional<ApprovalChange> ofGoalMargin(MatchResult result, String userTeam) {
+    public Optional<ApprovalChange> ofGoalMargin(MatchResult result, String userTeam) {
         int scored = userGoalsOf(result, userTeam);
         int conceded = opponentGoalsOf(result, userTeam);
         return ofGoalMargin(scored - conceded);
     }
 
-    Optional<ApprovalChange> ofGoalMargin(CupTie tie, String userTeam) {
+    public Optional<ApprovalChange> ofGoalMargin(CupTie tie, String userTeam) {
         int homeMargin = tie.homeGoals() - tie.awayGoals();
         int userMargin = tie.home().equals(userTeam) ? homeMargin : -homeMargin;
         return ofGoalMargin(userMargin);

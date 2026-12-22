@@ -550,6 +550,7 @@ class LeagueViewModel(
 
     private fun plannedUserMatch(): UserMatch? {
         val currentSeason = requireSeason()
+        progression.settleWaitingCupTurn(currentSeason)
         val planned = planner.nextUserMatch(currentSeason)
         return planned.orElse(null)
     }

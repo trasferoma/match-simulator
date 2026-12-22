@@ -28,9 +28,10 @@ record SeasonDocument(
         @JsonProperty("economy") EconomyEntry economy,
         @JsonProperty("negotiation") NegotiationEntry negotiation,
         @JsonProperty("nextPlayerId") Integer nextPlayerId,
-        @JsonProperty("market") MarketEntry market) {
+        @JsonProperty("market") MarketEntry market,
+        @JsonProperty("morale") List<TeamMoraleEntry> morale) {
 
-    static final int FORMAT_VERSION = 11;
+    static final int FORMAT_VERSION = 12;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
@@ -43,6 +44,7 @@ record SeasonDocument(
     static final int FIRST_VERSION_WITH_PLAYER_IDS = 10;
     static final int FIRST_VERSION_WITH_MARKET = 11;
     static final int FIRST_VERSION_WITH_HISTORY_PLAYER_IDS = 11;
+    static final int FIRST_VERSION_WITH_MORALE = 12;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -390,6 +392,17 @@ record SeasonDocument(
 
         @JsonCreator
         MissedRoundsEntry {
+        }
+    }
+
+    record TeamMoraleEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("valueTenths") Integer valueTenths,
+            @JsonProperty("winningStreak") Integer winningStreak,
+            @JsonProperty("losingStreak") Integer losingStreak) {
+
+        @JsonCreator
+        TeamMoraleEntry {
         }
     }
 

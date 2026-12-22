@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TeamTest {
 
@@ -242,6 +244,30 @@ class TeamTest {
     void rejectsMissingStartingSectors() {
         assertThatThrownBy(() -> new Team("Home", PlayStyle.BALANCED, standardStarters(), List.of(), null))
                 .isInstanceOf(NullPointerException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {0.0, -1.05, Double.NaN, Double.POSITIVE_INFINITY})
+    void rejectsAStrengthFactorThatIsNotFiniteAndGreaterThanZero(double factor) {
+        Team team = teamWithBench(List.of());
+
+        assertThatThrownBy(() -> team.withStrengthFactor(factor))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("strength factor");
+    }
+
+    @Test
+    void theConstructorsWithoutAStrengthFactorGiveTheNeutralOneAndWithStrengthFactorChangesOnlyIt() {
+        List<Player> starters = standardStarters();
+        Team withFourArguments = new Team("Home", PlayStyle.BALANCED, starters, List.of());
+        Team withFiveArguments = new Team("Home", PlayStyle.BALANCED, starters, List.of(), Map.of());
+
+        Team stronger = withFourArguments.withStrengthFactor(1.05);
+
+        assertThat(withFourArguments.strengthFactor()).isEqualTo(Team.NEUTRAL_STRENGTH_FACTOR);
+        assertThat(withFiveArguments.strengthFactor()).isEqualTo(Team.NEUTRAL_STRENGTH_FACTOR);
+        assertThat(stronger.strengthFactor()).isEqualTo(1.05);
+        assertThat(stronger.withStrengthFactor(Team.NEUTRAL_STRENGTH_FACTOR)).isEqualTo(withFourArguments);
     }
 
     @Test

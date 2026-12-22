@@ -6,6 +6,9 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.management.DepartmentGrader;
+import org.tasktelemetry.matchsimulator.league.management.morale.MoraleBand;
+import org.tasktelemetry.matchsimulator.league.management.morale.MoraleProfile;
+import org.tasktelemetry.matchsimulator.league.management.morale.TeamMorale;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -15,11 +18,13 @@ public final class CoachPresenter {
     private final UserMessages messages;
     private final DepartmentTitles departmentTitles;
     private final DepartmentGrader grader;
+    private final MoraleProfile moraleProfile;
 
-    public CoachPresenter(UserMessages leagueMessages, DepartmentGrader grader) {
+    public CoachPresenter(UserMessages leagueMessages, DepartmentGrader grader, MoraleProfile moraleProfile) {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
         this.departmentTitles = new DepartmentTitles(leagueMessages);
         this.grader = Objects.requireNonNull(grader, "department grader must not be null");
+        this.moraleProfile = Objects.requireNonNull(moraleProfile, "morale profile must not be null");
     }
 
     public CoachView viewOf(Season season) {
@@ -31,7 +36,14 @@ public final class CoachPresenter {
                 .map(entry -> describeDepartment(entry.getKey(), entry.getValue()))
                 .toList();
         String title = messages.text(LeagueText.COACH_TITLE);
-        return new CoachView(title, departments);
+        String moraleLine = describeMorale(season, userTeamName);
+        return new CoachView(title, departments, moraleLine);
+    }
+
+    private String describeMorale(Season season, String userTeamName) {
+        TeamMorale morale = season.morale().moraleOf(userTeamName);
+        MoraleBand band = moraleProfile.bandOf(morale.valueTenths());
+        return messages.text(band);
     }
 
     private CoachDepartmentView describeDepartment(Role role, int grade) {

@@ -7,11 +7,15 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.league.management.morale.LeagueMorale;
+import org.tasktelemetry.matchsimulator.league.management.morale.TeamMorale;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
@@ -23,6 +27,7 @@ class CoachPresenterTest {
 
     private static final long LEAGUE_SEED = 11L;
     private static final String USER = "Rossi";
+    private static final String MORALE_LINE = "Morale nella norma.";
 
     private final LeaguePresenter presenter = LeaguePresenter.italian();
 
@@ -82,8 +87,21 @@ class CoachPresenterTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new CoachDepartmentView("Portieri", 11, 10));
         assertThatIllegalArgumentException().isThrownBy(() -> new CoachDepartmentView("Portieri", 1, 0));
         assertThatNullPointerException().isThrownBy(() -> new CoachDepartmentView(null, 1, 10));
-        assertThatNullPointerException().isThrownBy(() -> new CoachView(null, List.of()));
-        assertThatNullPointerException().isThrownBy(() -> new CoachView("L'allenatore", null));
+        assertThatNullPointerException().isThrownBy(() -> new CoachView(null, List.of(), MORALE_LINE));
+        assertThatNullPointerException().isThrownBy(() -> new CoachView("L'allenatore", null, MORALE_LINE));
+        assertThatNullPointerException().isThrownBy(() -> new CoachView("L'allenatore", List.of(), null));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,Morale a terra.", "500,Morale nella norma.", "1000,Morale alle stelle."})
+    void theViewCarriesThePhraseOfTheMoraleBandOfTheUserTeam(int valueTenths, String expectedPhrase) {
+        Season season = Season.started(leagueWithTheUserGoalkeeperAt(10));
+        TeamMorale morale = new TeamMorale(valueTenths, 0, 0);
+        season.recordMorale(LeagueMorale.neutral().with(USER, morale));
+
+        CoachView view = presenter.coach(season);
+
+        assertThat(view.moraleLine()).isEqualTo(expectedPhrase);
     }
 
     private static League leagueWithTheUserGoalkeeperAt(int userGoalkeeper) {

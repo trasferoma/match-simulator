@@ -3,6 +3,9 @@ package org.tasktelemetry.matchsimulator.league.presentation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.dugout.Skill;
 import org.tasktelemetry.matchsimulator.league.economy.DemandReason;
@@ -16,6 +19,7 @@ import org.tasktelemetry.matchsimulator.league.management.ApprovalReason;
 import org.tasktelemetry.matchsimulator.league.management.ObjectiveVerdict;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageMood;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageReason;
+import org.tasktelemetry.matchsimulator.league.management.morale.MoraleBand;
 import org.tasktelemetry.matchsimulator.league.market.ListingOutcome;
 import org.tasktelemetry.matchsimulator.league.market.PurchaseOutcome;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
@@ -123,6 +127,16 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everyMoraleBandHasItsOwnItalianMessage() {
+        Set<String> phrases = new HashSet<>();
+        for (MoraleBand band : MoraleBand.values()) {
+            assertThat(italian.has(band)).as(band.name()).isTrue();
+            phrases.add(italian.text(band));
+        }
+        assertThat(phrases).hasSize(MoraleBand.values().length);
+    }
+
+    @Test
     void everyMovementCauseHasItsItalianMessage() {
         for (MovementCause cause : MovementCause.values()) {
             assertThat(italian.has(cause)).as(cause.name()).isTrue();
@@ -203,7 +217,8 @@ class LeagueTextMessagesTest {
                 + DemandReason.values().length + RenewalOutcome.values().length
                 + TalksMood.values().length + TalksOutcome.values().length
                 + PurchaseOutcome.values().length + ListingOutcome.values().length
-                + ManagementMessageReason.values().length + ManagementMessageMood.values().length;
+                + ManagementMessageReason.values().length + ManagementMessageMood.values().length
+                + MoraleBand.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
     }

@@ -11,9 +11,10 @@ import java.util.Objects;
 import java.util.Set;
 
 public record Team(String name, PlayStyle style, List<Player> starters, List<Player> bench,
-        Map<Player, Role> startingSectors) {
+        Map<Player, Role> startingSectors, double strengthFactor) {
 
     public static final int STARTERS_COUNT = 11;
+    public static final double NEUTRAL_STRENGTH_FACTOR = 1.0;
 
     public Team {
         Objects.requireNonNull(name, "team name must not be null");
@@ -22,6 +23,7 @@ public record Team(String name, PlayStyle style, List<Player> starters, List<Pla
         Objects.requireNonNull(bench, "team bench must not be null");
         Objects.requireNonNull(startingSectors, "team starting sectors must not be null");
         requireNameNotBlank(name);
+        requireValidStrengthFactor(strengthFactor);
         starters = List.copyOf(starters);
         bench = List.copyOf(bench);
         Map<Player, Role> sectorsCopy = new LinkedHashMap<>(startingSectors);
@@ -35,8 +37,17 @@ public record Team(String name, PlayStyle style, List<Player> starters, List<Pla
         requireUniqueNames(starters, bench);
     }
 
+    public Team(String name, PlayStyle style, List<Player> starters, List<Player> bench,
+            Map<Player, Role> startingSectors) {
+        this(name, style, starters, bench, startingSectors, NEUTRAL_STRENGTH_FACTOR);
+    }
+
     public Team(String name, PlayStyle style, List<Player> starters, List<Player> bench) {
         this(name, style, starters, bench, new LinkedHashMap<>());
+    }
+
+    public Team withStrengthFactor(double factor) {
+        return new Team(name, style, starters, bench, startingSectors, factor);
     }
 
     public Role sectorOfStarter(Player starter) {
@@ -63,6 +74,13 @@ public record Team(String name, PlayStyle style, List<Player> starters, List<Pla
                 String message = "the starting sector of " + player.name() + " is already its role";
                 throw new TeamRuleViolation(TeamRule.STARTING_SECTOR_REDUNDANT, message, player.name());
             }
+        }
+    }
+
+    private static void requireValidStrengthFactor(double strengthFactor) {
+        if (!Double.isFinite(strengthFactor) || strengthFactor <= 0.0) {
+            throw new IllegalArgumentException("team strength factor must be finite and greater than zero, found "
+                    + strengthFactor);
         }
     }
 

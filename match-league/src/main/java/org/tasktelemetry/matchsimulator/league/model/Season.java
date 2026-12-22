@@ -23,6 +23,7 @@ import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
 import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
 import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
+import org.tasktelemetry.matchsimulator.league.management.morale.LeagueMorale;
 import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
 import org.tasktelemetry.matchsimulator.league.market.MarketChange;
 import org.tasktelemetry.matchsimulator.league.market.SaleListing;
@@ -57,6 +58,7 @@ public final class Season {
     private RatingLedger ratings;
     private TallyLedger tallies = TallyLedger.EMPTY;
     private ManagementApproval managementApproval = ManagementApproval.opening();
+    private LeagueMorale morale = LeagueMorale.neutral();
     private SeasonHistory history = SeasonHistory.empty();
     private LeagueEconomy economy = LeagueEconomy.none();
     private SeasonNegotiations negotiations = SeasonNegotiations.none();
@@ -182,6 +184,10 @@ public final class Season {
         return managementApproval;
     }
 
+    public LeagueMorale morale() {
+        return morale;
+    }
+
     public SeasonHistory history() {
         return history;
     }
@@ -275,6 +281,12 @@ public final class Season {
         Objects.requireNonNull(approval, "season management approval must not be null");
         requireUserTeamForManagementApproval();
         this.managementApproval = approval;
+    }
+
+    public void recordMorale(LeagueMorale morale) {
+        Objects.requireNonNull(morale, "season morale must not be null");
+        requireMoraleOfTheTeamsOfTheLeague(morale);
+        this.morale = morale;
     }
 
     public void recordHistory(SeasonHistory history) {
@@ -574,6 +586,15 @@ public final class Season {
         if (!ofTheUserTeam) {
             throw new IllegalArgumentException(subject + " name a player who is not in the roster of the user team: "
                     + id.value());
+        }
+    }
+
+    private void requireMoraleOfTheTeamsOfTheLeague(LeagueMorale toCheck) {
+        List<String> leagueTeams = teamNamesInLeagueOrder(league);
+        for (String teamName : toCheck.teams().keySet()) {
+            if (!leagueTeams.contains(teamName)) {
+                throw new IllegalArgumentException("morale team " + teamName + " is not a team of the league");
+            }
         }
     }
 

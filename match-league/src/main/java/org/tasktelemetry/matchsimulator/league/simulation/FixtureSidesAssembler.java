@@ -17,6 +17,7 @@ import org.tasktelemetry.matchsimulator.league.availability.UserLineupReadiness;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.PrimaveraGenerator;
 import org.tasktelemetry.matchsimulator.league.generation.PrimaveraProfile;
+import org.tasktelemetry.matchsimulator.league.management.morale.TeamStrengthFactorRule;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.Season;
@@ -27,13 +28,26 @@ public final class FixtureSidesAssembler {
 
     private final MatchSquadAssembler squadAssembler;
     private final UserLineupReadiness readiness;
+    private final TeamStrengthFactorRule strengthFactorRule;
 
     public FixtureSidesAssembler(MatchSquadAssembler squadAssembler, UserLineupReadiness readiness) {
+        this(squadAssembler, readiness, TeamStrengthFactorRule.standard());
+    }
+
+    public FixtureSidesAssembler(MatchSquadAssembler squadAssembler, UserLineupReadiness readiness,
+            TeamStrengthFactorRule strengthFactorRule) {
         this.squadAssembler = Objects.requireNonNull(squadAssembler, "match squad assembler must not be null");
         this.readiness = Objects.requireNonNull(readiness, "user lineup readiness must not be null");
+        this.strengthFactorRule = Objects.requireNonNull(strengthFactorRule,
+                "team strength factor rule must not be null");
     }
 
     public static FixtureSidesAssembler standard() {
+        TeamStrengthFactorRule strengthFactorRule = TeamStrengthFactorRule.standard();
+        return standard(strengthFactorRule);
+    }
+
+    public static FixtureSidesAssembler standard(TeamStrengthFactorRule strengthFactorRule) {
         AvailabilityRules rules = new AvailabilityRules();
         StarScaleDeriver scaleDeriver = StarScaleDeriver.standard();
         LeagueProfile leagueProfile = LeagueProfile.defaults();
@@ -44,7 +58,7 @@ public final class FixtureSidesAssembler {
         CoachConfig coachConfig = CoachConfig.defaults();
         MatchSquadAssembler squadAssembler = new MatchSquadAssembler(rules, generator, seeds, coachConfig);
         UserLineupReadiness readiness = new UserLineupReadiness();
-        return new FixtureSidesAssembler(squadAssembler, readiness);
+        return new FixtureSidesAssembler(squadAssembler, readiness, strengthFactorRule);
     }
 
     public FixtureSides assemble(Season season, int round, long matchSeed, Fixture fixture) {
@@ -66,6 +80,12 @@ public final class FixtureSidesAssembler {
     }
 
     private SideSelection selectionOf(Season season, String teamName, MatchSquad matchSquad) {
+        SideSelection selection = baseSelectionOf(season, teamName, matchSquad);
+        double strengthFactor = strengthFactorRule.factorOf(season, teamName);
+        return selection.withStrengthFactor(strengthFactor);
+    }
+
+    private SideSelection baseSelectionOf(Season season, String teamName, MatchSquad matchSquad) {
         List<Player> unavailable = matchSquad.unavailable();
         boolean isUserTeam = teamName.equals(season.league().userTeamName());
         boolean playsTheRememberedLineup = isUserTeam && readiness.isReady(season, matchSquad);

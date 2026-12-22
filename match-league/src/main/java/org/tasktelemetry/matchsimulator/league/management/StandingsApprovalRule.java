@@ -58,7 +58,7 @@ public final class StandingsApprovalRule {
         return objective.isReachedBy(position);
     }
 
-    Optional<ApprovalChange> ofMatchSurprise(Season season, String userTeam, String opponent,
+    public Optional<ApprovalChange> ofMatchSurprise(Season season, String userTeam, String opponent,
             MatchOutcome outcome, int previousRounds) {
         if (previousRounds < ManagementProfile.STANDINGS_SURPRISE_MIN_ROUNDS || outcome == MatchOutcome.DRAWN) {
             return Optional.empty();

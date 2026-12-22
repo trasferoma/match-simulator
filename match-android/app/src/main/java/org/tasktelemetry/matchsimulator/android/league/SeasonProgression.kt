@@ -17,6 +17,7 @@ class SeasonProgression(
     val startNextSeason: (Season) -> Season,
     val evolveNextSeason: (Season) -> SeasonEvolution = { finished -> SeasonEvolution(startNextSeason(finished)) },
     val startFirstSeason: (League) -> Season = Season::started,
+    val settleWaitingCupTurn: (Season) -> Unit = {},
 ) {
 
     companion object {
@@ -33,6 +34,7 @@ class SeasonProgression(
                 starter::startNextSeason,
                 starter::startNextSeasonWithEvolution,
                 firstSeasonStarter::start,
+                simulator::simulateWaitingCupTurnWithoutTheUser,
             )
         }
 

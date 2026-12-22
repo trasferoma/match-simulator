@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class StreakApprovalRuleTest {
 
@@ -111,6 +113,19 @@ class StreakApprovalRuleTest {
         assertThat(won.changes()).containsExactly(new ApprovalChange(ApprovalReason.WIN_STREAK, 11, List.of("2")));
         assertThat(lost.changes()).containsExactly(new ApprovalChange(ApprovalReason.LOSS_STREAK, -12,
                 List.of("2")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(MatchOutcome.class)
+    void theTwoStreaksGiveTheSameStepAsTheApprovalHoldingThem(MatchOutcome outcome) {
+        ManagementApproval afterWins = approvalAfter(MatchOutcome.WON, MatchOutcome.WON, MatchOutcome.WON);
+        ManagementApproval afterLosses = approvalAfter(MatchOutcome.LOST, MatchOutcome.LOST, MatchOutcome.LOST);
+
+        StreakStep fromWins = rule.advance(afterWins.winningStreak(), afterWins.losingStreak(), outcome);
+        StreakStep fromLosses = rule.advance(afterLosses.winningStreak(), afterLosses.losingStreak(), outcome);
+
+        assertThat(fromWins).isEqualTo(rule.advance(afterWins, outcome));
+        assertThat(fromLosses).isEqualTo(rule.advance(afterLosses, outcome));
     }
 
     private ManagementApproval approvalAfter(MatchOutcome... outcomes) {

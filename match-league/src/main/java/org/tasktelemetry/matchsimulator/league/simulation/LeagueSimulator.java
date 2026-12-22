@@ -34,6 +34,9 @@ import org.tasktelemetry.matchsimulator.league.economy.ValueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApprovalUpdater;
+import org.tasktelemetry.matchsimulator.league.management.morale.LeagueMorale;
+import org.tasktelemetry.matchsimulator.league.management.morale.MoraleUpdater;
+import org.tasktelemetry.matchsimulator.league.management.morale.TeamStrengthFactorRule;
 import org.tasktelemetry.matchsimulator.league.market.MarketPlayerGenerator;
 import org.tasktelemetry.matchsimulator.league.market.MarketProfile;
 import org.tasktelemetry.matchsimulator.league.market.MarketSizeProfile;
@@ -90,6 +93,7 @@ public final class LeagueSimulator {
     private final CupTieReader cupTieReader = CupTieReader.standard();
     private final IncidentAttributor incidentAttributor = new IncidentAttributor();
     private final ManagementApprovalUpdater approvalUpdater = ManagementApprovalUpdater.standard();
+    private final MoraleUpdater moraleUpdater = MoraleUpdater.standard();
     private final EconomyUpdater economyUpdater = standardEconomyUpdater();
 
     public LeagueSimulator(
@@ -140,6 +144,12 @@ public final class LeagueSimulator {
         return standard(summaryCalculator);
     }
 
+    public static LeagueSimulator standard(TeamStrengthFactorRule strengthFactorRule) {
+        MatchSummaryCalculator summaryCalculator = new MatchSummaryCalculator();
+        MarketProfile marketProfile = MarketProfile.defaults();
+        return standard(summaryCalculator, marketProfile, strengthFactorRule);
+    }
+
     public static LeagueSimulator standard(MatchSummaryCalculator summaryCalculator) {
         MarketProfile marketProfile = MarketProfile.defaults();
         return standard(summaryCalculator, marketProfile);
@@ -152,12 +162,18 @@ public final class LeagueSimulator {
     }
 
     private static LeagueSimulator standard(MatchSummaryCalculator summaryCalculator, MarketProfile marketProfile) {
+        TeamStrengthFactorRule strengthFactorRule = TeamStrengthFactorRule.standard();
+        return standard(summaryCalculator, marketProfile, strengthFactorRule);
+    }
+
+    private static LeagueSimulator standard(MatchSummaryCalculator summaryCalculator, MarketProfile marketProfile,
+            TeamStrengthFactorRule strengthFactorRule) {
         MatchPreparation preparation = MatchPreparation.standard();
         EngineConfig engineConfig = EngineConfig.defaults();
         MatchEngine engine = new MatchEngine(engineConfig);
         LiveMatch liveMatch = new LiveMatch(engine);
         MatchSeedDeriver seedDeriver = new MatchSeedDeriver();
-        FixtureSidesAssembler sidesAssembler = FixtureSidesAssembler.standard();
+        FixtureSidesAssembler sidesAssembler = FixtureSidesAssembler.standard(strengthFactorRule);
         AvailabilityProfile availabilityProfile = AvailabilityProfile.defaults();
         AbsenceRecorder absenceRecorder = new AbsenceRecorder(availabilityProfile);
         ComputerMarketRound marketRound = standardMarketRound(marketProfile);
@@ -309,6 +325,7 @@ public final class LeagueSimulator {
         updateEconomyAfterRound(season);
         moveComputerClubsOnTheMarket(season);
         updateApprovalAfterRound(season);
+        updateMoraleAfterRound(season);
     }
 
     private void simulateWaitingCupTurn(Season season) {
@@ -316,7 +333,8 @@ public final class LeagueSimulator {
                 .ifPresent(draw -> closeCupTurn(season, draw, NO_PLAYED_TIES));
     }
 
-    private void simulateWaitingCupTurnWithoutTheUser(Season season) {
+    public void simulateWaitingCupTurnWithoutTheUser(Season season) {
+        Objects.requireNonNull(season, "season must not be null");
         waitingCupDraw(season)
                 .filter(draw -> userTieIndexOf(season, draw).isEmpty())
                 .ifPresent(draw -> closeCupTurn(season, draw, NO_PLAYED_TIES));
@@ -368,6 +386,7 @@ public final class LeagueSimulator {
         CupTurnResult result = new CupTurnResult(draw.turn(), ties, draw.byes());
         season.closeCupTurn(result);
         updateApprovalAfterCupTurn(season);
+        updateMoraleAfterCupTurn(season);
     }
 
     private CupTie tieOf(Season season, CupDraw draw, int tieIndex, List<CupTie> playedTies) {
@@ -475,6 +494,16 @@ public final class LeagueSimulator {
         }
         ManagementApproval approval = approvalUpdater.afterCupTurn(season);
         season.recordManagementApproval(approval);
+    }
+
+    private void updateMoraleAfterRound(Season season) {
+        LeagueMorale morale = moraleUpdater.afterRound(season);
+        season.recordMorale(morale);
+    }
+
+    private void updateMoraleAfterCupTurn(Season season) {
+        LeagueMorale morale = moraleUpdater.afterCupTurn(season);
+        season.recordMorale(morale);
     }
 
     private boolean hasUserTeam(Season season) {

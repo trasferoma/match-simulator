@@ -45,7 +45,8 @@ public enum DuelAttributes {
     private static double effectiveValueOf(ToIntFunction<PlayerAttributes> attribute, TeamOnPitch team,
             Player player, FatiguePenalty fatigue) {
         int base = attribute.applyAsInt(player.attributes());
-        double factor = fatigue.factorOf(team, player);
-        return base * factor;
+        double fatigueFactor = fatigue.factorOf(team, player);
+        double strengthFactor = team.team().strengthFactor();
+        return base * fatigueFactor * strengthFactor;
     }
 }

@@ -804,3 +804,30 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** `LeagueGeneratorTest.everyFormationOfTheCatalogIsFeasibleWithEverySquad` fallisce in modo ripetibile con il seme 7: per almeno una squadra non tutte le formazioni del catalogo risultano praticabili. Emerso alla suite finale della lettura del momento, che non tocca generatore né formazioni; non verificato sul commit precedente.
 - **Da decidere:** se il rosso viene dal lavoro sulla realizzazione della formazione o dal catalogo, e se va corretto il test o il generatore.
 - **Dal:** 2026-12-21.
+
+## Morale della squadra
+
+### Le squadre oltre il 30% delle giornate nelle fasce estreme superano la soglia del 10%
+- **Oggi:** il banco `MoraleBench` misura il 20,0% di squadre-stagione con più del 30% delle giornate nelle fasce 1-2 e 14-15 con il morale attivo, e il 17,8% anche senza (il morale muove i duelli, ma i delta che lo spostano sono quelli del gradimento: la saturazione viene da lì). Nessun ritorno verso il neutro: serie lunghe di vittorie o sconfitte portano la squadra agli estremi e ce la lasciano.
+- **Alternative:** lasciare com'è (scelta provvisoria dell'utente, 2026-12-22, con la tabella invariata); un ritorno verso il neutro a ogni giornata (calcolo nuovo, da decidere nella specifica); ridurre i delta del morale rispetto a quelli del gradimento.
+- **Dal:** 2026-12-22.
+
+### Le 14 frasi del morale (non quella della fascia più bassa) sono una bozza
+- **Oggi:** la schermata dell'allenatore mostra la frase della fascia di morale; la fascia 1 è «Morale a terra.» (chiusa), le altre 14 sono la bozza della specifica.
+- **Da decidere:** il testo definitivo delle altre 14, da ritoccare in `presentation_it.properties`.
+- **Dal:** 2026-12-22.
+
+### Il costo del calcolo del morale per tutte le squadre non è misurato da solo
+- **Oggi:** a ogni giornata e turno di coppa le regole di classifica ricalcolano la classifica del girone per ogni squadra che gioca. Il banco confronta stagioni con e senza fattore, ma anche con `withoutMorale()` l'aggiornamento gira, quindi il costo dell'aggiornamento non è isolato.
+- **Da decidere:** se serve misurarlo contro una base senza aggiornamento, e se va riusata la classifica per girone.
+- **Dal:** 2026-12-22.
+
+### Un test di mercato è stato adeguato su un'ipotesi, non su una prova
+- **Oggi:** `MarketProgressionTest` (vendita al 60%) è andato rosso con il morale attivo: ora sceglie il giocatore di stelle mediane invece del più forte, ed è verde. Il package del mercato non nomina il morale; l'ipotesi è che i bilanci dei club cambino a seme fisso perché le partite hanno esiti diversi. Non è dimostrata (i ricavi di `economy` non sono stati letti).
+- **Da decidere:** se verificare davvero la dipendenza dei bilanci dai risultati.
+- **Dal:** 2026-12-22.
+
+### La lettura degli argomenti dei banchi è copiata in tre banchi
+- **Oggi:** `MoraleBench` ripete quasi alla lettera la lettura di argomenti e semi di `AcademyBench` e `ManagementMessageBench`.
+- **Alternative:** estrarre una classe comune e adeguare i tre banchi, in un lavoro a parte; lasciare com'è.
+- **Dal:** 2026-12-22.

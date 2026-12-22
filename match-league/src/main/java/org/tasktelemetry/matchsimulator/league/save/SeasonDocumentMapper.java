@@ -78,6 +78,7 @@ import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ScorerEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.SeasonRecordEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TallyEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TeamEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TeamMoraleEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.UserOutcomeEntry;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
@@ -120,6 +121,7 @@ class SeasonDocumentMapper {
     private final EconomyDocumentMapper economyMapper;
     private final NegotiationDocumentMapper negotiationMapper;
     private final MarketDocumentMapper marketMapper;
+    private final MoraleDocumentMapper moraleMapper;
 
     SeasonDocumentMapper(TeamFileWriter squadWriter, TeamFileReader squadReader, SaveFileErrors errors) {
         this.squadWriter = squadWriter;
@@ -128,6 +130,7 @@ class SeasonDocumentMapper {
         this.economyMapper = new EconomyDocumentMapper(errors);
         this.negotiationMapper = new NegotiationDocumentMapper(errors);
         this.marketMapper = new MarketDocumentMapper(errors);
+        this.moraleMapper = new MoraleDocumentMapper(errors);
     }
 
     static SeasonDocumentMapper italian() {
@@ -155,9 +158,10 @@ class SeasonDocumentMapper {
         EconomyEntry economy = toEconomyEntry(season);
         NegotiationEntry negotiation = negotiationMapper.toEntry(season);
         MarketEntry market = marketMapper.toEntry(season);
+        List<TeamMoraleEntry> morale = moraleMapper.toEntries(season);
         return new SeasonDocument(SeasonDocument.FORMAT_VERSION, league.seed(), league.userTeamName(), groups,
                 closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings, management, history,
-                tallies, economy, negotiation, league.nextPlayerId(), market);
+                tallies, economy, negotiation, league.nextPlayerId(), market, morale);
     }
 
     private EconomyEntry toEconomyEntry(Season season) {
@@ -171,6 +175,7 @@ class SeasonDocumentMapper {
         restoreEconomy(document, season);
         negotiationMapper.restore(document, season);
         restoreMarket(document, season);
+        moraleMapper.restore(document, season);
         restoreHistory(document, season);
         return season;
     }

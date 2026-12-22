@@ -30,6 +30,7 @@ import org.tasktelemetry.matchsimulator.league.management.AmbitionClassifier;
 import org.tasktelemetry.matchsimulator.league.management.DepartmentGrader;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessage;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageSelector;
+import org.tasktelemetry.matchsimulator.league.management.morale.MoraleProfile;
 import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
@@ -133,7 +134,7 @@ public final class LeaguePresenter {
         this.leadersPresenter = LeadersPresenter.standard(leagueMessages);
         this.userLeadersPresenter = UserLeadersPresenter.standard(leagueMessages);
         DepartmentGrader departmentGrader = new DepartmentGrader(stars);
-        this.coachPresenter = new CoachPresenter(leagueMessages, departmentGrader);
+        this.coachPresenter = new CoachPresenter(leagueMessages, departmentGrader, MoraleProfile.defaults());
         this.pastRatingsPresenter = new PastRatingsPresenter(leagueMessages);
         this.historyPresenter = new SeasonHistoryPresenter(leagueMessages, progress);
         this.roundAvailabilityPresenter = RoundAvailabilityPresenter.standard(leagueMessages);

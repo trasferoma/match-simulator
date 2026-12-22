@@ -2,7 +2,6 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,8 +27,8 @@ fun CoachScreen(state: LeagueScreenState.Coach, controls: LeagueControls) {
         val halfOfTheSpace = Modifier.weight(1f)
         TitleBar(view.title(), null)
         GradesBoard(view.departments(), halfOfTheSpace)
-        // TODO JESTER bottoni dell'allenatore: per ora la metà bassa resta vuota
-        Spacer(halfOfTheSpace)
+        // TODO JESTER bottoni dell'allenatore: sotto la frase del morale la metà bassa resta vuota
+        MoraleLine(view.moraleLine(), halfOfTheSpace)
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
     }
 }
@@ -40,6 +39,19 @@ private fun GradesBoard(departments: List<CoachDepartmentView>, modifier: Modifi
     RetroBoard(boardModifier) {
         val sameShare = Modifier.weight(1f).fillMaxWidth()
         departments.forEach { department -> DepartmentGrade(department, sameShare) }
+    }
+}
+
+@Composable
+private fun MoraleLine(moraleLine: String, modifier: Modifier) {
+    val colors = MatchTheme.colors
+    val typography = MaterialTheme.typography
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.Top,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(moraleLine, color = colors.bodyText, style = typography.titleMedium, textAlign = TextAlign.Center)
     }
 }
 

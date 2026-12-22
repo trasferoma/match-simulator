@@ -11,6 +11,7 @@ import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.TierBand;
+import org.tasktelemetry.matchsimulator.league.management.morale.TeamStrengthFactorRule;
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult;
 import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
@@ -119,9 +120,10 @@ class RoundRatingsTest {
         League league = smallLeague();
         Season withoutCup = new Season(league);
         Season withCup = Season.started(league);
+        LeagueSimulator withoutMorale = LeagueSimulator.standard(TeamStrengthFactorRule.withoutMorale());
 
-        simulator.simulateSeason(withoutCup);
-        simulator.simulateSeason(withCup);
+        withoutMorale.simulateSeason(withoutCup);
+        withoutMorale.simulateSeason(withCup);
 
         assertThat(withCup.ratings().entries()).isEqualTo(withoutCup.ratings().entries());
     }

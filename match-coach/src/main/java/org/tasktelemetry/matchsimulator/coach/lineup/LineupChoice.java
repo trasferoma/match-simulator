@@ -54,6 +54,11 @@ public final class LineupChoice {
         Objects.requireNonNull(opponent, "opponent squad must not be null");
         Objects.requireNonNull(side, "match side must not be null");
         Objects.requireNonNull(selection, "side selection must not be null");
+        PreMatchDecision decision = decideLineup(own, opponent, side, selection);
+        return withStrengthFactorOf(selection, decision);
+    }
+
+    private PreMatchDecision decideLineup(Squad own, Squad opponent, MatchSide side, SideSelection selection) {
         Optional<LineupDraft> draft = selection.humanLineup();
         if (draft.isPresent()) {
             return decideFromDraft(own, opponent, side, selection, draft.get());
@@ -64,6 +69,12 @@ public final class LineupChoice {
             return decideWithOutOfPositionStarters(own, opponent, side, available);
         }
         return decideWithNaturalStarters(own, opponent, side, available, feasible);
+    }
+
+    private PreMatchDecision withStrengthFactorOf(SideSelection selection, PreMatchDecision decision) {
+        Team team = decision.team().withStrengthFactor(selection.strengthFactor());
+        return new PreMatchDecision(team, decision.evaluation(), decision.band(), decision.formation(),
+                decision.rosterOrder());
     }
 
     private List<Player> listAvailable(Squad own, SideSelection selection) {

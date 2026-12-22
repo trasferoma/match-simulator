@@ -121,7 +121,8 @@ class MarketProgressionTest {
             .flatMap { group -> group.players() }
             .filter { player -> !player.youth() }
             .filter { player -> presenter.playerDetail(season, player.index()).sale().saleOffered() }
-            .maxBy { player -> player.stars() }
+            .sortedBy { player -> player.stars() }
+            .let { byStars -> byStars[byStars.size / 2] }
             .index()
 
     private fun closeRoundsUntilTheUserLoses(season: Season, playerId: PlayerId): RoundSalesView? {

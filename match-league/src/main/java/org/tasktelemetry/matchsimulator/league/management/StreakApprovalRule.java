@@ -15,10 +15,14 @@ public final class StreakApprovalRule {
 
     public StreakStep advance(ManagementApproval current, MatchOutcome outcome) {
         Objects.requireNonNull(current, "current approval must not be null");
+        return advance(current.winningStreak(), current.losingStreak(), outcome);
+    }
+
+    public StreakStep advance(int winningStreak, int losingStreak, MatchOutcome outcome) {
         Objects.requireNonNull(outcome, "match outcome must not be null");
         return switch (outcome) {
-            case WON -> afterWin(current.winningStreak());
-            case LOST -> afterLoss(current.losingStreak());
+            case WON -> afterWin(winningStreak);
+            case LOST -> afterLoss(losingStreak);
             case DRAWN -> new StreakStep(0, 0, NO_CHANGES);
         };
     }
