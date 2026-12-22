@@ -12,14 +12,18 @@ import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
+import org.tasktelemetry.matchsimulator.league.economy.DemandProfile;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
+import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.economy.ValueProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
 import org.tasktelemetry.matchsimulator.league.market.MarketProfile;
 import org.tasktelemetry.matchsimulator.league.market.PriceProfile;
 import org.tasktelemetry.matchsimulator.league.market.SaleListing;
+import org.tasktelemetry.matchsimulator.league.market.TransferExecutor;
+import org.tasktelemetry.matchsimulator.league.market.TransferExecutor.PurchaseTerms;
 import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
 import org.tasktelemetry.matchsimulator.league.market.TransferPriceRule;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -35,7 +39,7 @@ public final class MarketPresenter {
     private final RoleWording roleWording;
     private final StarRater starRater;
     private final PlayerValuer valuer;
-    private final TransferPriceRule priceRule;
+    private final TransferExecutor executor;
     private final PriceProfile priceProfile;
     private final MoneyFormatter moneyFormatter;
 
@@ -44,13 +48,13 @@ public final class MarketPresenter {
             RoleWording roleWording,
             StarRater stars,
             PlayerValuer valuer,
-            TransferPriceRule priceRule,
+            TransferExecutor executor,
             PriceProfile priceProfile) {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
         this.roleWording = Objects.requireNonNull(roleWording, "role wording must not be null");
         this.starRater = Objects.requireNonNull(stars, "star rater must not be null");
         this.valuer = Objects.requireNonNull(valuer, "player valuer must not be null");
-        this.priceRule = Objects.requireNonNull(priceRule, "transfer price rule must not be null");
+        this.executor = Objects.requireNonNull(executor, "transfer executor must not be null");
         this.priceProfile = Objects.requireNonNull(priceProfile, "price profile must not be null");
         this.moneyFormatter = new MoneyFormatter(leagueMessages);
     }
@@ -62,9 +66,12 @@ public final class MarketPresenter {
         StarScale scale = StarScaleDeriver.standard().derive(leagueProfile);
         PriceProfile priceProfile = marketProfile.price();
         ValueProfile valueProfile = economyProfile.value();
+        DemandProfile demandProfile = economyProfile.demand();
         PlayerValuer valuer = PlayerValuer.of(valueProfile, scale);
+        RenewalDemandCalculator demandCalculator = RenewalDemandCalculator.of(demandProfile, valuer);
         TransferPriceRule priceRule = TransferPriceRule.of(priceProfile, valuer);
-        return new MarketPresenter(leagueMessages, roleWording, stars, valuer, priceRule, priceProfile);
+        TransferExecutor executor = TransferExecutor.of(economyProfile, demandCalculator, priceRule);
+        return new MarketPresenter(leagueMessages, roleWording, stars, valuer, executor, priceProfile);
     }
 
     public MarketView viewOf(Season season, MarketFilterView filter) {
@@ -115,19 +122,20 @@ public final class MarketPresenter {
     private List<MarketOffer> offersOf(Season season) {
         TransferMarket market = season.market();
         Stream<MarketOffer> freeAgents = market.freeAgents().stream()
-                .map(this::describeFreeAgent);
+                .map(freeAgent -> describeFreeAgent(season, freeAgent));
         Stream<MarketOffer> listed = market.listings().stream()
                 .map(listing -> describeListed(season, listing));
         return Stream.concat(freeAgents, listed).toList();
     }
 
-    private MarketOffer describeFreeAgent(FreeAgent freeAgent) {
+    private MarketOffer describeFreeAgent(Season season, FreeAgent freeAgent) {
         Player player = freeAgent.player();
-        int price = priceRule.freeAgentPriceOf(player);
-        int value = valuer.valueOf(player);
         PlayerId id = freeAgent.id();
+        PurchaseTerms terms = executor.termsOf(season, id);
+        int value = valuer.valueOf(player);
         String seriesLabel = messages.text(LeagueText.MARKET_FREE_AGENT_SERIES);
-        return new MarketOffer(id, player, value, price, NO_TEXT, seriesLabel);
+        return new MarketOffer(id, player, value, terms.priceThousands(), terms.totalThousands(), NO_TEXT,
+                seriesLabel);
     }
 
     private MarketOffer describeListed(Season season, SaleListing listing) {
@@ -135,12 +143,12 @@ public final class MarketPresenter {
         Player player = season.league().playerOf(id)
                 .orElseThrow(() -> new IllegalStateException(
                         "listed player " + id.value() + " is not in any roster"));
-        int percent = listing.percent();
-        int price = priceRule.priceOf(player, percent);
+        PurchaseTerms terms = executor.termsOf(season, id);
         int value = valuer.valueOf(player);
         String saleMark = saleMarkOf(season, listing);
         String seriesLabel = seriesLabelOf(season, listing.sellerTeam());
-        return new MarketOffer(id, player, value, price, saleMark, seriesLabel);
+        return new MarketOffer(id, player, value, terms.priceThousands(), terms.totalThousands(), saleMark,
+                seriesLabel);
     }
 
     private String seriesLabelOf(Season season, String teamName) {
@@ -189,7 +197,7 @@ public final class MarketPresenter {
         String name = player.name();
         String saleMark = offer.saleMark();
         String detailLine = messages.text(LeagueText.MARKET_DETAIL_LINE, ageLine, offer.seriesLabel());
-        String priceLabel = moneyFormatter.formatPlayerAmount(offer.priceThousands());
+        String priceLabel = moneyFormatter.formatPlayerAmount(offer.totalCostThousands());
         String roleSymbol = roleWording.symbolOf(role);
         return new MarketLineView(playerId, name, roleLabel, detailLine, stars, StarRater.MAX_STARS, saleMark,
                 priceLabel, roleSymbol);
@@ -245,7 +253,7 @@ public final class MarketPresenter {
         return NO_TEXT;
     }
 
-    private record MarketOffer(PlayerId id, Player player, int value, int priceThousands, String saleMark,
-            String seriesLabel) {
+    private record MarketOffer(PlayerId id, Player player, int value, int priceThousands,
+            int totalCostThousands, String saleMark, String seriesLabel) {
     }
 }

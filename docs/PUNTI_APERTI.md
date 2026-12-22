@@ -750,3 +750,57 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** `ManagementMessageBench` non segnala un'opzione che non conosce: un vecchio `--surprise=` lascia il valore di default senza avvisare.
 - **Alternative:** terminare con un messaggio su un'opzione sconosciuta; lasciare.
 - **Dal:** 2026-12-21.
+
+## Lettura del momento in panchina
+
+### Una riga critica a favore si disegna in rosso come un allarme
+- **Oggi:** il presentatore segna come critica ogni riga di livello critico, anche a favore («Domini il centrocampo…»), e la schermata della panchina la colora con il colore d'errore.
+- **Alternative:** il flag vale solo per il critico a sfavore e il critico a favore usa il colore normale; lasciare.
+- **Dal:** 2026-12-21.
+
+### La pulsazione del bottone può ripartire per lo stesso segnale
+- **Oggi:** la pulsazione parte una volta per ogni identificativo di segnale, ma è legata alla composizione del bottone: se il bottone esce e rientra con lo stesso segnale (per esempio con una rotazione dello schermo) può pulsare di nuovo. Non provato sul telefono.
+- **Da decidere:** provarlo sul telefono; se si conferma, tenere l'ultimo identificativo già animato fuori dalla composizione.
+- **Dal:** 2026-12-21.
+
+### Il difetto dell'articolo davanti alle percentuali resta nella cronaca di fine partita
+- **Oggi:** nella lettura in panchina si dice «l'86%»; i testi di `MatchAnalysisPresenter` scrivono ancora «il 86%» quando la percentuale è 8, 11 o 80-89.
+- **Alternative:** riusare la stessa regola del presentatore della lettura; lasciare.
+- **Dal:** 2026-12-21.
+
+### Il costruttore di PhoneDugout ha otto parametri
+- **Oggi:** con la lettura del momento `PhoneDugout` riceve anche le due configurazioni e il presentatore, e sale a otto parametri.
+- **Alternative:** una piccola classe che costruisce l'osservatore e dà l'etichetta del segnale (scende di tre); lasciare.
+- **Dal:** 2026-12-21.
+
+### Guardie doppie su selettore e cancello
+- **Oggi:** `MomentFindingSelector` e `BenchSignalGate` rivalidano argomenti già validati dal lettore che li chiama; sono pubblici e hanno test sui costruttori.
+- **Alternative:** togliere le guardie dei salti interni e aggiornare i test; lasciare.
+- **Dal:** 2026-12-21.
+
+### Il banco rifà il conteggio dei secondi giocati del lettore
+- **Oggi:** `PlayedMatchEvents` replica il conteggio dei secondi giocati e dei minuti di `MomentReader` (package privato in `match-live`); oggi coincidono, ma se il lettore cambia la modalità delle distribuzioni diverge in silenzio.
+- **Alternative:** rendere pubblici i due metodi del lettore e usarli nel banco; lasciare.
+- **Dal:** 2026-12-21.
+
+### Il consiglio della lettura ha un testo diverso da quello dell'esempio della specifica
+- **Oggi:** la riga di leva riusa i testi dei consigli dell'analisi («Consiglio: rinforza il reparto con un uomo in più a centrocampo.», «Consiglio: prova il gioco di possesso.»), non la formulazione dell'esempio della specifica.
+- **Alternative:** testi propri della lettura; lasciare.
+- **Dal:** 2026-12-21.
+
+### Soglie critiche di attacco e difesa quasi irraggiungibili negli ultimi minuti
+- **Oggi:** al percentile 99 la soglia critica di attacco e difesa nella finestra mobile vale 0,976 su un valore che arriva al più a 1: scatta solo con dominio quasi totale. Attese per tipo, finestra, cadenza, minimo di minuti e priorità non vengono dal banco e restano i valori di partenza (costanti con il prefisso `PROVISIONAL_` in `MomentReadingConfig`).
+- **Da decidere:** se vanno bene dopo l'uso sul telefono, o se si tara un tipo per volta.
+- **Dal:** 2026-12-21.
+
+### Il segnale in modalità rapida compare alla sosta successiva
+- **Oggi:** in modalità rapida il segnale appare alla prima sosta dopo il momento in cui nasce; accettato dalla specifica.
+- **Da decidere:** se all'uso risulta troppo tardi.
+- **Dal:** 2026-12-21.
+
+## Generatore dei campionati
+
+### Un test del generatore dei campionati è rosso
+- **Oggi:** `LeagueGeneratorTest.everyFormationOfTheCatalogIsFeasibleWithEverySquad` fallisce in modo ripetibile con il seme 7: per almeno una squadra non tutte le formazioni del catalogo risultano praticabili. Emerso alla suite finale della lettura del momento, che non tocca generatore né formazioni; non verificato sul commit precedente.
+- **Da decidere:** se il rosso viene dal lavoro sulla realizzazione della formazione o dal catalogo, e se va corretto il test o il generatore.
+- **Dal:** 2026-12-21.

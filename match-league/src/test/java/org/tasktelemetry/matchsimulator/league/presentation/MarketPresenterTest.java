@@ -19,6 +19,7 @@ import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
+import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.generation.AgeProfile;
 import org.tasktelemetry.matchsimulator.league.generation.DivisionProfile;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
@@ -27,6 +28,8 @@ import org.tasktelemetry.matchsimulator.league.generation.TierBand;
 import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
 import org.tasktelemetry.matchsimulator.league.market.MarketProfile;
 import org.tasktelemetry.matchsimulator.league.market.SaleListing;
+import org.tasktelemetry.matchsimulator.league.market.TransferExecutor;
+import org.tasktelemetry.matchsimulator.league.market.TransferExecutor.PurchaseTerms;
 import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
 import org.tasktelemetry.matchsimulator.league.market.TransferPriceRule;
 import org.tasktelemetry.matchsimulator.league.model.League;
@@ -54,6 +57,9 @@ class MarketPresenterTest {
     private final MarketPresenter presenter = MarketPresenter.standard(messages, roleWording, starRater);
     private final PlayerValuer valuer = PlayerValuer.of(EconomyProfile.defaults().value(), scale);
     private final TransferPriceRule priceRule = TransferPriceRule.of(MarketProfile.defaults().price(), valuer);
+    private final TransferExecutor executor = TransferExecutor.of(EconomyProfile.defaults(),
+            RenewalDemandCalculator.of(EconomyProfile.defaults().demand(), valuer), priceRule);
+    private final MoneyFormatter moneyFormatter = new MoneyFormatter(messages);
     private final FirstSeasonStarter starter = FirstSeasonStarter.standard();
 
     @Test
@@ -141,6 +147,23 @@ class MarketPresenterTest {
         }
 
         assertThat(listedInTheBands).isEqualTo(total);
+    }
+
+    @Test
+    void aLineShowsTheTotalCostWhileTheBandFiltersOnThePrice() {
+        Season season = seasonWithFreeAgentsOnly();
+        MarketLineView line = presenter.viewOf(season, MarketFilterView.all()).lines().getFirst();
+        PurchaseTerms terms = executor.termsOf(season, new PlayerId(line.playerId()));
+        int price = terms.priceThousands();
+        int band = bandOfPrice(price);
+        MarketFilterView inItsBand = new MarketFilterView(band, Optional.empty());
+
+        MarketView view = presenter.viewOf(season, inItsBand);
+
+        assertThat(terms.remainingSalaryThousands()).isPositive();
+        assertThat(line.priceLabel()).isEqualTo(moneyFormatter.formatPlayerAmount(terms.totalThousands()));
+        assertThat(line.priceLabel()).isNotEqualTo(moneyFormatter.formatPlayerAmount(price));
+        assertThat(view.lines()).extracting(MarketLineView::playerId).contains(line.playerId());
     }
 
     @Test
@@ -289,6 +312,14 @@ class MarketPresenterTest {
     private int priceOfFreeAgent(Season season, int playerId) {
         FreeAgent freeAgent = freeAgentOf(season, playerId);
         return priceRule.freeAgentPriceOf(freeAgent.player());
+    }
+
+    private int bandOfPrice(int price) {
+        int band = 0;
+        while (price > BAND_UPPER_BOUNDS[band]) {
+            band++;
+        }
+        return band;
     }
 
     private static League leagueWithUser() {
