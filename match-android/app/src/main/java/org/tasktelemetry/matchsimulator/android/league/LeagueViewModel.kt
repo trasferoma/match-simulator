@@ -43,6 +43,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.SeasonS
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standings
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TrackedTeamsSheet
 import org.tasktelemetry.matchsimulator.android.match.offersAnalysis
 import org.tasktelemetry.matchsimulator.android.selection.InMemoryViewModePreference
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
@@ -70,6 +71,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.SquadGroupView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
+import org.tasktelemetry.matchsimulator.league.presentation.TeamTrackingView
 import org.tasktelemetry.matchsimulator.league.presentation.TransferResponseView
 import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
@@ -123,6 +125,8 @@ class LeagueViewModel(
 
     override fun chooseSheetTeam() = enqueue(::chooseTeamOfSheet)
 
+    override fun toggleTracking() = enqueue(::toggleTrackingOfSheetTeam)
+
     override fun requestTeamConfirmation() = enqueue(::askToConfirmSelectedTeam)
 
     override fun cancelTeamConfirmation() = enqueue(::dropTeamConfirmationRequest)
@@ -155,6 +159,8 @@ class LeagueViewModel(
     override fun continueAfterRoundSales() = enqueue(::leaveRoundSales)
 
     override fun continueAfterManagementMessage() = enqueue(::leaveManagementMessage)
+
+    override fun continueAfterTrackedTeams() = enqueue(::leaveTrackedTeams)
 
     override fun showRatings() = enqueue(::showRatingsSheet)
 
@@ -349,7 +355,25 @@ class LeagueViewModel(
             return
         }
         val squad = squadOfTeam(name)
-        screen.value = TeamSheet(squad, current)
+        val tracking = trackingOfTeam(name)
+        screen.value = TeamSheet(squad, current, tracking)
+    }
+
+    private fun trackingOfTeam(teamName: String): TeamTrackingView? {
+        val inProgress = season ?: return null
+        return presenter.teamTrackingOf(inProgress, teamName).orElse(null)
+    }
+
+    private fun toggleTrackingOfSheetTeam() {
+        val current = screen.value as? TeamSheet ?: return
+        val tracking = current.tracking ?: return
+        if (!tracking.enabled()) {
+            return
+        }
+        val currentSeason = requireSeason()
+        val updated = presenter.toggleTracking(currentSeason, current.squad.teamName())
+        saveSeason()
+        screen.value = current.copy(tracking = updated)
     }
 
     private fun allowsTeamDetail(screenState: LeagueScreenState): Boolean =
@@ -634,8 +658,20 @@ class LeagueViewModel(
         if (playing.roundClosing != RoundClosing.DONE) {
             return destination
         }
-        val afterSales = withManagementMessage(playing.match, destination)
-        return withRoundSales(afterSales)
+        val afterTrackedTeams = withTrackedTeams(playing.match, destination)
+        val afterMessage = withManagementMessage(playing.match, afterTrackedTeams)
+        return withRoundSales(afterMessage)
+    }
+
+    private fun withTrackedTeams(match: UserMatch, destination: LeagueScreenState): LeagueScreenState {
+        if (match.competition() != MatchCompetition.LEAGUE) {
+            return destination
+        }
+        val tracked = presenter.trackedTeamsAfterRoundOf(requireSeason())
+        if (tracked.isEmpty) {
+            return destination
+        }
+        return TrackedTeamsSheet(tracked.get(), destination)
     }
 
     private fun withManagementMessage(match: UserMatch, destination: LeagueScreenState): LeagueScreenState {
@@ -674,6 +710,11 @@ class LeagueViewModel(
 
     private fun leaveManagementMessage() {
         val current = screen.value as? ManagementMessageSheet ?: return
+        screen.value = current.next
+    }
+
+    private fun leaveTrackedTeams() {
+        val current = screen.value as? TrackedTeamsSheet ?: return
         screen.value = current.next
     }
 
@@ -1068,6 +1109,7 @@ class LeagueViewModel(
             is MatchAnalysisSheet -> screen.value = current.returnTo
             is RoundSalesSheet -> screen.value = current.next
             is ManagementMessageSheet -> screen.value = current.next
+            is TrackedTeamsSheet -> screen.value = current.next
             is LoadFailed, is LeagueFailed -> returnToStart()
             is ChoosingTeam -> goBackFromTeamChoice(current)
             is Home -> goBackFromHome(current)

@@ -49,6 +49,7 @@ import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.league.standings.Standings;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
+import org.tasktelemetry.matchsimulator.league.tracking.TeamTrackingDesk;
 import org.tasktelemetry.matchsimulator.league.transition.SeasonReview;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
@@ -94,6 +95,8 @@ public final class LeaguePresenter {
     private final NegotiationPresenter negotiationPresenter;
     private final MarketPresenter marketPresenter;
     private final TransferPresenter transferPresenter;
+    private final TrackedTeamsPresenter trackedTeamsPresenter;
+    private final TeamTrackingDesk trackingDesk;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
@@ -148,6 +151,8 @@ public final class LeaguePresenter {
         this.negotiationPresenter = NegotiationPresenter.standard(leagueMessages);
         this.marketPresenter = MarketPresenter.standard(leagueMessages, roleWording, stars);
         this.transferPresenter = TransferPresenter.standard(leagueMessages);
+        this.trackedTeamsPresenter = TrackedTeamsPresenter.standard(leagueMessages, standings);
+        this.trackingDesk = TeamTrackingDesk.standard();
     }
 
     public static LeaguePresenter italian() {
@@ -321,6 +326,23 @@ public final class LeaguePresenter {
         return roundSalesPresenter.viewOf(seasonAfterTheRound, userTeamName);
     }
 
+    public Optional<TeamTrackingView> teamTrackingOf(Season season, String teamName) {
+        Objects.requireNonNull(season, "season must not be null");
+        Objects.requireNonNull(teamName, "team name must not be null");
+        return trackedTeamsPresenter.buttonOf(season, teamName);
+    }
+
+    public TeamTrackingView toggleTracking(Season season, String teamName) {
+        trackingDesk.toggle(season, teamName);
+        return trackedTeamsPresenter.buttonOfTrackableTeam(season, teamName);
+    }
+
+    public Optional<TrackedRoundView> trackedTeamsAfterRoundOf(Season season) {
+        Objects.requireNonNull(season, "season must not be null");
+        List<String> groupTitles = groupTitlesOf(season.league());
+        return trackedTeamsPresenter.roundViewOf(season, groupTitles);
+    }
+
     public SeasonReviewView seasonReview(Season finished) {
         SeasonReview review = seasonProgress.reviewOf(finished);
         String title = messages.text(LeagueText.SEASON_OVER_HEADING);
@@ -347,10 +369,7 @@ public final class LeaguePresenter {
 
     public LeadersBoardView leaders(Season season) {
         Objects.requireNonNull(season, "season must not be null");
-        League league = season.league();
-        List<String> groupTitles = league.groups().stream()
-                .map(group -> describeTitle(league, group))
-                .toList();
+        List<String> groupTitles = groupTitlesOf(season.league());
         return leadersPresenter.boardOf(season, groupTitles);
     }
 
@@ -653,6 +672,12 @@ public final class LeaguePresenter {
     private String describeAmbitionOf(League league, LeagueTeam team) {
         Ambition ambition = ambitionClassifier.ambitionOf(league, team.name());
         return messages.text(ambition);
+    }
+
+    private List<String> groupTitlesOf(League league) {
+        return league.groups().stream()
+                .map(group -> describeTitle(league, group))
+                .toList();
     }
 
     private String describeTitle(League league, LeagueGroup group) {

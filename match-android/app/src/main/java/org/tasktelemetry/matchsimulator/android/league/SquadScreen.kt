@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +29,7 @@ import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
 import org.tasktelemetry.matchsimulator.league.presentation.SquadPlayerView
+import org.tasktelemetry.matchsimulator.league.presentation.TeamTrackingView
 
 private val ROLE_SYMBOL_CELL_WIDTH = 48.dp
 
@@ -53,10 +55,24 @@ fun SquadScreen(state: LeagueScreenState.TeamSheet, controls: LeagueControls) {
                 }
             }
         }
+        val tracking = state.tracking
+        if (tracking != null) {
+            TrackingButton(tracking, controls)
+        }
         if (state.canChooseTeam) {
             RetroTile(chooseLabel, controls::chooseSheetTeam, Modifier.fillMaxWidth())
         }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun TrackingButton(tracking: TeamTrackingView, controls: LeagueControls) {
+    val colors = MatchTheme.colors
+    val typography = MaterialTheme.typography
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        RetroTile(tracking.buttonLabel(), controls::toggleTracking, Modifier.fillMaxWidth(), tracking.enabled())
+        Text(tracking.note(), color = colors.bodyText, style = typography.bodySmall, textAlign = TextAlign.Center)
     }
 }
 

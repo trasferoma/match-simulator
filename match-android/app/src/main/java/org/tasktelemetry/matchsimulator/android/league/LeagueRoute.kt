@@ -68,6 +68,7 @@ private fun LeagueScreen(
         is LeagueScreenState.MatchAnalysisSheet -> LeagueAnalysis(state, controls)
         is LeagueScreenState.RoundSalesSheet -> RoundSalesScreen(state, controls)
         is LeagueScreenState.ManagementMessageSheet -> ManagementMessageScreen(state, controls)
+        is LeagueScreenState.TrackedTeamsSheet -> TrackedTeamsScreen(state, controls)
         is LeagueScreenState.RoundAvailability -> RoundAvailabilityScreen(state, controls)
         is LeagueScreenState.RoundFailed -> LeagueErrorScreen(state)
         is LeagueScreenState.LeagueFailed -> LeagueErrorScreen(state)

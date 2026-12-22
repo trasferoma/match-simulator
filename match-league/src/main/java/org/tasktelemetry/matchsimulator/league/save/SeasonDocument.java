@@ -30,9 +30,10 @@ record SeasonDocument(
         @JsonProperty("nextPlayerId") Integer nextPlayerId,
         @JsonProperty("market") MarketEntry market,
         @JsonProperty("morale") List<TeamMoraleEntry> morale,
-        @JsonProperty("training") TrainingEntry training) {
+        @JsonProperty("training") TrainingEntry training,
+        @JsonProperty("trackedTeams") List<String> trackedTeams) {
 
-    static final int FORMAT_VERSION = 13;
+    static final int FORMAT_VERSION = 14;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
@@ -47,6 +48,7 @@ record SeasonDocument(
     static final int FIRST_VERSION_WITH_HISTORY_PLAYER_IDS = 11;
     static final int FIRST_VERSION_WITH_MORALE = 12;
     static final int FIRST_VERSION_WITH_TRAINING = 13;
+    static final int FIRST_VERSION_WITH_TRACKED_TEAMS = 14;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator

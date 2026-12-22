@@ -27,15 +27,15 @@ class SeasonReaderRejectionTest {
 
     @Test
     void anUnknownVersionIsRefusedNamingTheVersion() {
-        InvalidSaveFileException exception = refusedAfter(save -> save.put("formatVersion", 14));
+        InvalidSaveFileException exception = refusedAfter(save -> save.put("formatVersion", 15));
 
         assertThat(exception.problem()).isEqualTo(SaveFileProblem.UNKNOWN_VERSION);
-        assertThat(exception.getMessage()).contains("versione 14");
+        assertThat(exception.getMessage()).contains("versione 15");
     }
 
     @Test
     void anUnknownVersionIsRefusedEvenWhenTheRestOfTheFileHasAnotherShape() {
-        String content = "{\"formatVersion\": 15,\"squadre\": []}";
+        String content = "{\"formatVersion\": 16,\"squadre\": []}";
 
         InvalidSaveFileException exception = refusedContent(content);
 

@@ -34,6 +34,8 @@ import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
+import org.tasktelemetry.matchsimulator.league.tracking.TrackedTeams;
+import org.tasktelemetry.matchsimulator.league.tracking.TrackingProfile;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
 import org.tasktelemetry.matchsimulator.summary.MatchTallies;
 import org.tasktelemetry.matchsimulator.summary.PlayerRating;
@@ -66,6 +68,7 @@ public final class Season {
     private SeasonNegotiations negotiations = SeasonNegotiations.none();
     private MissedRoundsLedger missedRounds = MissedRoundsLedger.EMPTY;
     private TransferMarket market = TransferMarket.none();
+    private TrackedTeams trackedTeams = TrackedTeams.none();
 
     public Season(League league) {
         this(league, NO_CLOSED_ROUNDS);
@@ -199,6 +202,15 @@ public final class Season {
         return hasUserTeam && !isOver() && training.isFree();
     }
 
+    public TrackedTeams trackedTeams() {
+        return trackedTeams;
+    }
+
+    public boolean canTrackTeams() {
+        boolean hasUserTeam = league.userTeam().isPresent();
+        return hasUserTeam && !isOver();
+    }
+
     public SeasonHistory history() {
         return history;
     }
@@ -308,6 +320,12 @@ public final class Season {
         Objects.requireNonNull(training, "season training must not be null");
         requireUserTeamForTraining();
         this.training = training;
+    }
+
+    public void recordTrackedTeams(TrackedTeams trackedTeams) {
+        Objects.requireNonNull(trackedTeams, "season tracked teams must not be null");
+        requireTrackableTeamsOfTheLeague(trackedTeams);
+        this.trackedTeams = trackedTeams;
     }
 
     public void recordHistory(SeasonHistory history) {
@@ -615,6 +633,30 @@ public final class Season {
         for (String teamName : toCheck.teams().keySet()) {
             if (!leagueTeams.contains(teamName)) {
                 throw new IllegalArgumentException("morale team " + teamName + " is not a team of the league");
+            }
+        }
+    }
+
+    private void requireTrackableTeamsOfTheLeague(TrackedTeams toCheck) {
+        if (toCheck.isEmpty()) {
+            return;
+        }
+        Optional<String> userTeam = league.userTeam();
+        if (userTeam.isEmpty()) {
+            throw new IllegalArgumentException("the season league has no user team to record tracked teams for");
+        }
+        int maxTeams = TrackingProfile.defaults().maxTeams();
+        if (toCheck.size() > maxTeams) {
+            throw new IllegalArgumentException("tracked teams must be at most " + maxTeams + ", found "
+                    + toCheck.size());
+        }
+        List<String> leagueTeams = teamNamesInLeagueOrder(league);
+        for (String teamName : toCheck.names()) {
+            if (!leagueTeams.contains(teamName)) {
+                throw new IllegalArgumentException("tracked team " + teamName + " is not a team of the league");
+            }
+            if (teamName.equals(userTeam.get())) {
+                throw new IllegalArgumentException("the user team cannot be tracked: " + teamName);
             }
         }
     }

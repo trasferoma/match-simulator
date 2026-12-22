@@ -25,6 +25,8 @@ interface LeagueControls : LineupControls {
 
     fun chooseSheetTeam()
 
+    fun toggleTracking()
+
     fun requestTeamConfirmation()
 
     fun cancelTeamConfirmation()
@@ -46,6 +48,8 @@ interface LeagueControls : LineupControls {
     fun continueAfterRoundSales()
 
     fun continueAfterManagementMessage()
+
+    fun continueAfterTrackedTeams()
 
     fun showRatings()
 

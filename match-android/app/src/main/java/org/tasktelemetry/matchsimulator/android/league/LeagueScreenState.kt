@@ -27,6 +27,8 @@ import org.tasktelemetry.matchsimulator.league.presentation.SeasonStartView
 import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.StandingsBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
+import org.tasktelemetry.matchsimulator.league.presentation.TeamTrackingView
+import org.tasktelemetry.matchsimulator.league.presentation.TrackedRoundView
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.summary.MatchRatings
@@ -153,7 +155,11 @@ sealed interface LeagueScreenState {
         val selectedTurn: Int,
     ) : LeagueScreenState
 
-    data class TeamSheet(val squad: SquadView, val returnTo: LeagueScreenState) : LeagueScreenState {
+    data class TeamSheet(
+        val squad: SquadView,
+        val returnTo: LeagueScreenState,
+        val tracking: TeamTrackingView? = null,
+    ) : LeagueScreenState {
 
         val canChooseTeam: Boolean get() = returnTo is ChoosingTeam
     }
@@ -196,6 +202,8 @@ sealed interface LeagueScreenState {
     data class RoundSalesSheet(val view: RoundSalesView, val next: LeagueScreenState) : LeagueScreenState
 
     data class ManagementMessageSheet(val view: ManagementMessageView, val next: LeagueScreenState) : LeagueScreenState
+
+    data class TrackedTeamsSheet(val view: TrackedRoundView, val next: LeagueScreenState) : LeagueScreenState
 
     data class RoundAvailability(val view: RoundAvailabilityView) : LeagueScreenState
 

@@ -124,6 +124,7 @@ class SeasonDocumentMapper {
     private final MarketDocumentMapper marketMapper;
     private final MoraleDocumentMapper moraleMapper;
     private final TrainingDocumentMapper trainingMapper;
+    private final TrackedTeamsDocumentMapper trackedTeamsMapper;
 
     SeasonDocumentMapper(TeamFileWriter squadWriter, TeamFileReader squadReader, SaveFileErrors errors) {
         this.squadWriter = squadWriter;
@@ -134,6 +135,7 @@ class SeasonDocumentMapper {
         this.marketMapper = new MarketDocumentMapper(errors);
         this.moraleMapper = new MoraleDocumentMapper(errors);
         this.trainingMapper = new TrainingDocumentMapper(errors);
+        this.trackedTeamsMapper = new TrackedTeamsDocumentMapper(errors);
     }
 
     static SeasonDocumentMapper italian() {
@@ -163,9 +165,10 @@ class SeasonDocumentMapper {
         MarketEntry market = marketMapper.toEntry(season);
         List<TeamMoraleEntry> morale = moraleMapper.toEntries(season);
         TrainingEntry training = trainingMapper.toEntry(season);
+        List<String> trackedTeams = trackedTeamsMapper.toEntries(season);
         return new SeasonDocument(SeasonDocument.FORMAT_VERSION, league.seed(), league.userTeamName(), groups,
                 closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings, management, history,
-                tallies, economy, negotiation, league.nextPlayerId(), market, morale, training);
+                tallies, economy, negotiation, league.nextPlayerId(), market, morale, training, trackedTeams);
     }
 
     private EconomyEntry toEconomyEntry(Season season) {
@@ -181,6 +184,7 @@ class SeasonDocumentMapper {
         restoreMarket(document, season);
         moraleMapper.restore(document, season);
         trainingMapper.restore(document, season);
+        trackedTeamsMapper.restore(document, season);
         restoreHistory(document, season);
         return season;
     }

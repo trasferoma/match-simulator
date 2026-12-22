@@ -878,3 +878,35 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** con la coppa programmata e nessun turno ancora giocato, il conteggio è valido anche se il turno cadesse dopo l'ultima giornata di campionato. Con il calendario di `CupSchedule.spreadOver` non può succedere.
 - **Alternative:** lasciare com'è; rifiutare in `CupSchedule` un turno oltre l'ultima giornata.
 - **Dal:** 2026-12-22.
+
+## Squadre tracciate
+
+### Dove compare l'informativa sulle squadre tracciate
+- **Oggi:** una schermata dedicata nella catena dopo la partita di campionato, non una riga dentro il messaggio della dirigenza né in fondo al risultato: il messaggio è facoltativo e parla del risultato dell'utente, mentre questa informativa è un elenco con una sua lunghezza.
+- **Alternative:** righe in fondo alla schermata del risultato; righe dentro il messaggio della dirigenza.
+- **Dal:** 2026-12-22.
+
+### L'ordine della schermata delle squadre tracciate nella catena dopo la partita
+- **Oggi:** vendite, messaggio della dirigenza, squadre tracciate, assenze o home: le informazioni sulla propria squadra vengono prima di quelle sulle altre.
+- **Alternative:** metterla subito dopo il risultato, prima delle vendite; metterla per ultima, dopo assenze.
+- **Dal:** 2026-12-22.
+
+### Dove vive l'elenco delle squadre tracciate
+- **Oggi:** nel salvataggio della stagione (campo facoltativo, come morale e allenamento), non in una preferenza dell'app: si azzera a ogni nuova stagione e segue il salvataggio.
+- **Alternative:** una preferenza dell'app che sopravvive alle stagioni, con lo storico delle squadre seguite; da decidere se l'utente vuole ritrovare le stesse squadre a ogni stagione (con promozioni e retrocessioni cambiano i gironi).
+- **Dal:** 2026-12-22.
+
+### Le squadre tracciate e la coppa
+- **Oggi:** dopo una partita di coppa dell'utente non compare nessuna informativa: la giornata di campionato non si chiude e le tracciate non hanno un risultato di campionato nuovo. I risultati di coppa delle tracciate non si mostrano.
+- **Alternative:** aggiungere righe «ha vinto» o «ha perso in coppa» dai turni chiusi, anche dopo la partita di coppa.
+- **Dal:** 2026-12-22.
+
+### Il pareggio nelle squadre tracciate
+- **Oggi:** esiste una riga propria («ha pareggiato»); la richiesta parlava solo di vinto o perso, ma i pareggi sono frequenti.
+- **Alternative:** riportare il pareggio come «non ha vinto», o solo con il risultato senza esito a parole.
+- **Dal:** 2026-12-22.
+
+### Quali squadre si possono tracciare
+- **Oggi:** qualunque squadra della lega, anche di una serie diversa da quella dell'utente (chi sale o scende può venire da fuori), tranne la propria; massimo cinque, scritto in `TrackingProfile`.
+- **Alternative:** solo le squadre della propria serie; un massimo diverso da cinque, da decidere dopo averla usata per qualche stagione.
+- **Dal:** 2026-12-22.

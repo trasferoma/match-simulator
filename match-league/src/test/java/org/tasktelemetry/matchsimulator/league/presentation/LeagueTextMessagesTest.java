@@ -31,7 +31,7 @@ import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 class LeagueTextMessagesTest {
 
-    private static final Object[] FIVE_ARGUMENTS = {"uno", "due", "tre", "quattro", "cinque"};
+    private static final Object[] SIX_ARGUMENTS = {"uno", "due", "tre", "quattro", "cinque", "sei"};
 
     private final UserMessages italian = LeaguePresenter.italianMessages();
 
@@ -202,7 +202,7 @@ class LeagueTextMessagesTest {
     @Test
     void everyMessageIsFilledWithoutLeavingPlaceholders() {
         for (LeagueText text : LeagueText.values()) {
-            assertThat(italian.text(text, FIVE_ARGUMENTS)).as(text.name()).doesNotContain("{");
+            assertThat(italian.text(text, SIX_ARGUMENTS)).as(text.name()).doesNotContain("{");
         }
     }
 
