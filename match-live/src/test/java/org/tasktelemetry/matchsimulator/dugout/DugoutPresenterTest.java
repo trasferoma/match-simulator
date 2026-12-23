@@ -279,7 +279,7 @@ class DugoutPresenterTest {
     }
 
     @Test
-    void theFiveStylesAreOfferedWithTheirWord() {
+    void theSixStylesAreOfferedWithTheirWord() {
         TeamSheet sheet = fixture.sheetAtKickOff();
 
         DugoutView view = viewOf(sheet);
@@ -288,7 +288,7 @@ class DugoutPresenterTest {
         assertThat(view.styleChoices()).extracting(StyleChoice::label)
                 .containsExactly(messages.text(PlayStyle.BALANCED), messages.text(PlayStyle.ATTACKING),
                         messages.text(PlayStyle.DEFENSIVE), messages.text(PlayStyle.POSSESSION),
-                        messages.text(PlayStyle.COUNTER_ATTACK));
+                        messages.text(PlayStyle.COUNTER_ATTACK), messages.text(PlayStyle.PRECAUTION));
     }
 
     @Test

@@ -3,12 +3,14 @@ package org.tasktelemetry.matchsimulator.league.lineup;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.EnumSource.Mode;
 import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
@@ -22,7 +24,10 @@ import org.tasktelemetry.matchsimulator.league.availability.MatchSquad;
 class LineupDeskStyleTest {
 
     private static final int AUTOMATIC_INDEX = 0;
-    private static final int LAST_STYLE_INDEX = PlayStyle.values().length;
+    private static final List<PlayStyle> ORDINARY_STYLES = Arrays.stream(PlayStyle.values())
+            .filter(style -> !style.isSituational())
+            .toList();
+    private static final int LAST_STYLE_INDEX = ORDINARY_STYLES.size();
 
     private final CoachConfig config = CoachConfig.defaults();
     private final Squad roster = RosterSquads.fullRoster("Alpha");
@@ -30,16 +35,16 @@ class LineupDeskStyleTest {
     private final LineupDesk emptyDesk = LineupDesk.openEmpty(matchSquad, config);
 
     @Test
-    void theOptionsAreAutomaticFollowedByTheFiveStylesInTheOrderOfTheEnum() {
+    void theOptionsAreAutomaticFollowedByTheOrdinaryStylesInTheOrderOfTheEnum() {
         List<Optional<PlayStyle>> options = emptyDesk.styleOptions();
 
-        assertThat(options).hasSize(PlayStyle.values().length + 1);
+        assertThat(options).hasSize(ORDINARY_STYLES.size() + 1);
         assertThat(options.get(AUTOMATIC_INDEX)).isEmpty();
         List<PlayStyle> styles = options.stream()
                 .skip(1)
                 .map(Optional::orElseThrow)
                 .toList();
-        assertThat(styles).containsExactly(PlayStyle.values());
+        assertThat(styles).containsExactlyElementsOf(ORDINARY_STYLES);
     }
 
     @Test
@@ -49,7 +54,7 @@ class LineupDeskStyleTest {
     }
 
     @ParameterizedTest
-    @EnumSource(PlayStyle.class)
+    @EnumSource(value = PlayStyle.class, names = "PRECAUTION", mode = Mode.EXCLUDE)
     void theDeskOpensOnTheRememberedStyle(PlayStyle remembered) {
         LineupDraft draft = LineupDraft.empty(emptyDesk.draft().formation(), 4).withStyle(remembered);
 
@@ -60,7 +65,7 @@ class LineupDeskStyleTest {
     }
 
     @ParameterizedTest
-    @EnumSource(PlayStyle.class)
+    @EnumSource(value = PlayStyle.class, names = "PRECAUTION", mode = Mode.EXCLUDE)
     void choosingAStyleSetsItOnTheDraftAndMovesTheIndex(PlayStyle chosen) {
         int index = emptyDesk.styleOptions().indexOf(Optional.of(chosen));
 
@@ -155,8 +160,7 @@ class LineupDeskStyleTest {
     }
 
     private PlayStyle lastStyle() {
-        PlayStyle[] styles = PlayStyle.values();
-        return styles[styles.length - 1];
+        return ORDINARY_STYLES.get(ORDINARY_STYLES.size() - 1);
     }
 
     private LineupDesk completeDesk() {

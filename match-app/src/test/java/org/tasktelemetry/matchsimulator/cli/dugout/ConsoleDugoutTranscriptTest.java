@@ -450,7 +450,7 @@ class ConsoleDugoutTranscriptTest {
             > Comandi:
             cambio <esce> <entra>  sostituzione, con i numeri della rosa (esempio: cambio 7 14)
             modulo <D-C-A>  cambio di modulo fra quelli disponibili (esempio: modulo 4-3-3), poi si conferma
-            stile <stile>  cambio di stile: offensivo, difensivo, equilibrato, possesso, contropiede
+            stile <stile>  cambio di stile: offensivo, difensivo, equilibrato, possesso, contropiede, cautela
             annulla  toglie tutte le mosse accettate
             aiuto  mostra questo elenco
             (riga vuota)  mostra di nuovo la schermata
@@ -465,7 +465,7 @@ class ConsoleDugoutTranscriptTest {
             > "uno" non è un numero
             > il numero 0 non appartiene alla rosa (da 1 a 18)
             > il numero 99 non appartiene alla rosa (da 1 a 18)
-            > stile sconosciuto "folle", stili ammessi: offensivo, difensivo, equilibrato, possesso, contropiede
+            > stile sconosciuto "folle", stili ammessi: offensivo, difensivo, equilibrato, possesso, contropiede, cautela
             > "quattro" non è un modulo nella forma 4-4-2
             > il modulo 6-2-2 non è fra quelli disponibili: 5-3-2, 4-5-1, 4-4-2, 3-5-2, 4-3-3, 4-2-4, 2-3-5, 3-4-3, 5-4-1
             > il modulo 4-3-3 è già quello in campo

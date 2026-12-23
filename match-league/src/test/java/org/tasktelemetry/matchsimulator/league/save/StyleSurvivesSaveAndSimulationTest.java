@@ -47,7 +47,7 @@ class StyleSurvivesSaveAndSimulationTest {
     private final MatchSeedDeriver seedDeriver = new MatchSeedDeriver();
 
     @ParameterizedTest
-    @EnumSource(PlayStyle.class)
+    @EnumSource(value = PlayStyle.class, names = "PRECAUTION", mode = EnumSource.Mode.EXCLUDE)
     void theStyleChosenOnTheDeskPlaysTheSimulatedMatchOfTheUserTeamAfterSavingAndLoading(PlayStyle chosen) {
         int chosenIndex = styleIndexOf(chosen);
         Season confirmed = seasonConfirmedWith(chosenIndex);

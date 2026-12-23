@@ -103,27 +103,31 @@ public record AnalysisConfig(
 
     private static StyleAdvantages measuredStyleAdvantages() {
         Map<PlayStyle, Map<PlayStyle, Double>> table = new EnumMap<>(PlayStyle.class);
-        Map<PlayStyle, Double> balancedRow = styleRow(0.0, 0.008, 0.009, -0.071, 0.044);
-        Map<PlayStyle, Double> attackingRow = styleRow(-0.008, 0.0, -0.003, -0.094, 0.03);
-        Map<PlayStyle, Double> defensiveRow = styleRow(-0.009, 0.003, 0.0, -0.068, 0.045);
-        Map<PlayStyle, Double> possessionRow = styleRow(0.071, 0.094, 0.068, 0.0, 0.186);
-        Map<PlayStyle, Double> counterAttackRow = styleRow(-0.044, -0.03, -0.045, -0.186, 0.0);
+        Map<PlayStyle, Double> balancedRow = styleRow(0.0, 0.008, 0.009, -0.071, 0.044, 1.169);
+        Map<PlayStyle, Double> attackingRow = styleRow(-0.008, 0.0, -0.003, -0.094, 0.03, 1.204);
+        Map<PlayStyle, Double> defensiveRow = styleRow(-0.009, 0.003, 0.0, -0.068, 0.045, 1.08);
+        Map<PlayStyle, Double> possessionRow = styleRow(0.071, 0.094, 0.068, 0.0, 0.186, 1.236);
+        Map<PlayStyle, Double> counterAttackRow = styleRow(-0.044, -0.03, -0.045, -0.186, 0.0, 1.078);
+        Map<PlayStyle, Double> precautionRow = styleRow(-1.169, -1.204, -1.08, -1.236, -1.078, 0.0);
         table.put(PlayStyle.BALANCED, balancedRow);
         table.put(PlayStyle.ATTACKING, attackingRow);
         table.put(PlayStyle.DEFENSIVE, defensiveRow);
         table.put(PlayStyle.POSSESSION, possessionRow);
         table.put(PlayStyle.COUNTER_ATTACK, counterAttackRow);
+        table.put(PlayStyle.PRECAUTION, precautionRow);
         return new StyleAdvantages(table);
     }
 
     private static Map<PlayStyle, Double> styleRow(double againstBalanced, double againstAttacking,
-            double againstDefensive, double againstPossession, double againstCounterAttack) {
+            double againstDefensive, double againstPossession, double againstCounterAttack,
+            double againstPrecaution) {
         Map<PlayStyle, Double> row = new EnumMap<>(PlayStyle.class);
         row.put(PlayStyle.BALANCED, againstBalanced);
         row.put(PlayStyle.ATTACKING, againstAttacking);
         row.put(PlayStyle.DEFENSIVE, againstDefensive);
         row.put(PlayStyle.POSSESSION, againstPossession);
         row.put(PlayStyle.COUNTER_ATTACK, againstCounterAttack);
+        row.put(PlayStyle.PRECAUTION, againstPrecaution);
         return row;
     }
 

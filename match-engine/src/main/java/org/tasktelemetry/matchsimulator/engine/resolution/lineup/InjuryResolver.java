@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.engine.config.DurationRange;
 import org.tasktelemetry.matchsimulator.engine.config.InjuryConfig;
+import org.tasktelemetry.matchsimulator.engine.config.PlayStyleModifiers;
 import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
 import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
@@ -20,14 +21,16 @@ public final class InjuryResolver {
     private final InjurySubstitution injurySubstitution;
     private final MinimumPlayersRule minimumPlayers;
     private final LineupRepair lineupRepair;
+    private final PlayStyleModifiers playStyles;
 
     public InjuryResolver(InjuryConfig config, MatchRandom random, InjurySubstitution injurySubstitution,
-            MinimumPlayersRule minimumPlayers, LineupRepair lineupRepair) {
+            MinimumPlayersRule minimumPlayers, LineupRepair lineupRepair, PlayStyleModifiers playStyles) {
         this.config = config;
         this.random = random;
         this.injurySubstitution = injurySubstitution;
         this.minimumPlayers = minimumPlayers;
         this.lineupRepair = lineupRepair;
+        this.playStyles = playStyles;
     }
 
     public double injuryProbability() {
@@ -35,7 +38,9 @@ public final class InjuryResolver {
     }
 
     public Optional<Player> injuredIn(TeamOnPitch team) {
-        if (!random.occurs(injuryProbability())) {
+        double chanceInjuryRisk = playStyles.effectOf(team.style()).chanceInjuryRisk();
+        double probability = injuryProbability() * chanceInjuryRisk;
+        if (!random.occurs(probability)) {
             return Optional.empty();
         }
         Player injured = pickAmongPlayersOnThePitch(team);
@@ -47,8 +52,9 @@ public final class InjuryResolver {
         return random.nextIntInclusive(range.minSeconds(), range.maxSeconds());
     }
 
-    public boolean isInjuredByFoul(FoulSeverity foulSeverity) {
-        double probability = config.foulInjuryProbability().get(foulSeverity);
+    public boolean isInjuredByFoul(FoulSeverity foulSeverity, TeamOnPitch fouledTeam) {
+        double foulInjuryRisk = playStyles.effectOf(fouledTeam.style()).foulInjuryRisk();
+        double probability = config.foulInjuryProbability().get(foulSeverity) * foulInjuryRisk;
         return random.occurs(probability);
     }
 

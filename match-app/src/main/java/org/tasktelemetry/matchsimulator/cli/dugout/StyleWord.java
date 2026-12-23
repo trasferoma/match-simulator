@@ -11,7 +11,8 @@ enum StyleWord {
     DEFENSIVE("difensivo", PlayStyle.DEFENSIVE),
     BALANCED("equilibrato", PlayStyle.BALANCED),
     POSSESSION("possesso", PlayStyle.POSSESSION),
-    COUNTER_ATTACK("contropiede", PlayStyle.COUNTER_ATTACK);
+    COUNTER_ATTACK("contropiede", PlayStyle.COUNTER_ATTACK),
+    PRECAUTION("cautela", PlayStyle.PRECAUTION);
 
     private static final String WORD_SEPARATOR = ", ";
 

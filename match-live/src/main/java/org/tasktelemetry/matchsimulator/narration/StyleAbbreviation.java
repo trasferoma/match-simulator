@@ -8,7 +8,8 @@ public enum StyleAbbreviation {
     ATTACKING,
     DEFENSIVE,
     POSSESSION,
-    COUNTER_ATTACK;
+    COUNTER_ATTACK,
+    PRECAUTION;
 
     public static StyleAbbreviation of(PlayStyle style) {
         return switch (style) {
@@ -17,6 +18,7 @@ public enum StyleAbbreviation {
             case DEFENSIVE -> DEFENSIVE;
             case POSSESSION -> POSSESSION;
             case COUNTER_ATTACK -> COUNTER_ATTACK;
+            case PRECAUTION -> PRECAUTION;
         };
     }
 }

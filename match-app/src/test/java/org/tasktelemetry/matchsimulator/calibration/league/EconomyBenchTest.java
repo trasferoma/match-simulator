@@ -241,6 +241,36 @@ class EconomyBenchTest {
     }
 
     @Test
+    void theTailCountsTheClubSeasonsOverTheHighPayrollLimitOverTheSeriesShareAndWithAThinOpening() {
+        List<ClubSeasonFigures> rows = List.of(
+                row(1L, 2, "A", MEDIUM_FIRST_SERIES, 0, 250, 750, 650),
+                row(1L, 2, "B", MEDIUM_FIRST_SERIES, 100, 350, 750, 800),
+                row(1L, 2, "C", MEDIUM_FIRST_SERIES, 0, 250, 750, 750),
+                row(1L, 2, "D", MEDIUM_FIRST_SERIES, 0, 250, 750, 1000),
+                row(1L, 2, "E", MEDIUM_FIRST_SERIES, 100, 800, 300, 600));
+
+        PayrollTail tail = new PayrollTail(rows, 75);
+
+        assertThat(tail.highPayrollShare()).isEqualTo(0.4);
+        assertThat(tail.aboveSeriesIncomeShare()).isEqualTo(0.6);
+        assertThat(tail.thinOpeningShare()).isEqualTo(0.6);
+    }
+
+    @Test
+    void theTailPercentileTakesTheNearestRankOfTheSortedRatiosAndTheMaximumTheLargest() {
+        List<ClubSeasonFigures> rows = new ArrayList<>();
+        for (int tenth = 10; tenth >= 1; tenth--) {
+            String team = "Club" + tenth;
+            rows.add(row(1L, 2, team, MEDIUM_FIRST_SERIES, 0, 250, 750, tenth * 100));
+        }
+
+        PayrollTail tail = new PayrollTail(rows, 75);
+
+        assertThat(tail.ninetiethPercentilePayrollRatio()).isEqualTo(0.9);
+        assertThat(tail.maxPayrollRatio()).isEqualTo(1.0);
+    }
+
+    @Test
     void aClubWhoseBalanceFallsBelowZeroForTheDriftSeasonsIsCountedAsRedDrift() {
         List<ClubSeasonFigures> rows = List.of(
                 closing(1, "A", 100),

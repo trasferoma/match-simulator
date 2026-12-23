@@ -517,6 +517,33 @@ class CauseSelectorTest {
         assertArrayEquals(new double[] {0.25, 2.0, 0.5, 0.75}, figureValuesOf(cause), 1e-9);
     }
 
+    @Test
+    void favourableOwnStyleChangeToPrecautionKeepsTheCauseWithoutAdvice() {
+        EventEffect toPrecaution = new EventEffect(CauseKind.STYLE_CHANGE, VIEWPOINT, MINUTE, 0.0, 1.0,
+                MEASURED_MINUTES, MEASURED_MINUTES, Optional.of(PlayStyle.BALANCED),
+                Optional.of(PlayStyle.PRECAUTION));
+        AnalysisTestGaps scenario = AnalysisTestGaps.seenBy(VIEWPOINT).effect(toPrecaution);
+
+        List<MatchCause> causes = select(scenario, MatchVerdict.DRAW);
+
+        MatchCause cause = causeOf(CauseKind.STYLE_CHANGE, causes);
+        assertEquals(Optional.empty(), cause.advice());
+    }
+
+    @Test
+    void styleCauseOfAnOpponentInPrecautionIsKeptAndAdvisesAnOrdinaryStyle() {
+        AnalysisTestGaps scenario = AnalysisTestGaps.seenBy(VIEWPOINT)
+                .styles(PlayStyle.DEFENSIVE, PlayStyle.PRECAUTION)
+                .styleAdvantage(-0.25)
+                .expectedGoals(0.5, 2.0);
+
+        List<MatchCause> causes = select(scenario, MatchVerdict.LOSS);
+
+        MatchCause cause = causeOf(CauseKind.OPPONENT_STYLE, causes);
+        assertEquals(Optional.of(PlayStyle.PRECAUTION), cause.style());
+        assertEquals(Optional.of(PlayStyle.DEFENSIVE), cause.advisedStyle());
+    }
+
     @ParameterizedTest(name = "{0}, favours viewpoint: {1}")
     @MethodSource("adviceCases")
     void adviceFollowsTheCauseAndTheSideItFavours(CauseKind kind, boolean favoursViewpoint,
@@ -730,6 +757,10 @@ class CauseSelectorTest {
         table.get(PlayStyle.DEFENSIVE).put(PlayStyle.ATTACKING, -0.2);
         table.get(PlayStyle.COUNTER_ATTACK).put(PlayStyle.ATTACKING, 0.3);
         table.get(PlayStyle.ATTACKING).put(PlayStyle.COUNTER_ATTACK, -0.3);
+        table.get(PlayStyle.PRECAUTION).put(PlayStyle.ATTACKING, 0.5);
+        table.get(PlayStyle.ATTACKING).put(PlayStyle.PRECAUTION, -0.5);
+        table.get(PlayStyle.DEFENSIVE).put(PlayStyle.PRECAUTION, 0.1);
+        table.get(PlayStyle.PRECAUTION).put(PlayStyle.DEFENSIVE, -0.1);
         return new StyleAdvantages(table);
     }
 }

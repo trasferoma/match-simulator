@@ -51,6 +51,12 @@ public final class NextMatchLineupOpener {
                 .orElseGet(() -> LineupDesk.openEmpty(matchSquad, config));
     }
 
+    public LineupDesk reopen(Season season, LineupDraft parked) {
+        Objects.requireNonNull(parked, "parked lineup must not be null");
+        MatchSquad matchSquad = matchSquadOf(season);
+        return LineupDesk.open(matchSquad, parked, config);
+    }
+
     public Optional<LineupDraft> readyLineupOf(Season season) {
         MatchSquad matchSquad = matchSquadOf(season);
         if (season.isOver()) {

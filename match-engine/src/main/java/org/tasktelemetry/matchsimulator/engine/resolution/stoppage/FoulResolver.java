@@ -6,6 +6,7 @@ import org.tasktelemetry.matchsimulator.engine.MatchRandom;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.config.DurationRange;
 import org.tasktelemetry.matchsimulator.engine.config.FoulConfig;
+import org.tasktelemetry.matchsimulator.engine.config.PlayStyleModifiers;
 import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
@@ -29,14 +30,16 @@ public final class FoulResolver {
     private final MatchRandom random;
     private final OutOfPositionPenalty outOfPosition;
     private final FatiguePenalty fatigue;
+    private final PlayStyleModifiers playStyles;
 
     public FoulResolver(FoulConfig config, PitchLayout layout, MatchRandom random,
-            OutOfPositionPenalty outOfPosition, FatiguePenalty fatigue) {
+            OutOfPositionPenalty outOfPosition, FatiguePenalty fatigue, PlayStyleModifiers playStyles) {
         this.config = config;
         this.layout = layout;
         this.random = random;
         this.outOfPosition = outOfPosition;
         this.fatigue = fatigue;
+        this.playStyles = playStyles;
     }
 
     public double foulProbability(TeamOnPitch foulingTeam, Player defender) {
@@ -64,8 +67,9 @@ public final class FoulResolver {
                 .orElseThrow(() -> new IllegalArgumentException("a foul must name the player who committed it"));
         MatchSide foulingSide = foul.participants().primarySide().orElseThrow();
         FoulSeverity severity = detail.severity();
-        double red = config.redProbability().get(severity);
-        double yellow = config.yellowProbability().get(severity);
+        double sanctionRisk = playStyles.effectOf(foulingTeam.style()).sanctionRisk();
+        double red = config.redProbability().get(severity) * sanctionRisk;
+        double yellow = config.yellowProbability().get(severity) * sanctionRisk;
         double draw = random.nextDouble();
         if (draw < red) {
             ActionOutcome redCard = showCard(EventType.RED_CARD, foulingTeam, fouler, foulingSide, foul);

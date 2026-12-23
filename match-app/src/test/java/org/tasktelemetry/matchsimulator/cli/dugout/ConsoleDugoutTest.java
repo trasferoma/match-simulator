@@ -234,7 +234,7 @@ class ConsoleDugoutTest {
     @Test
     void anUnknownStyleIsReportedWithTheAllowedOnes() {
         assertReadingProblem("stile folle",
-                "stile sconosciuto \"folle\", stili ammessi: offensivo, difensivo, equilibrato, possesso, contropiede");
+                "stile sconosciuto \"folle\", stili ammessi: offensivo, difensivo, equilibrato, possesso, contropiede, cautela");
     }
 
     @Test

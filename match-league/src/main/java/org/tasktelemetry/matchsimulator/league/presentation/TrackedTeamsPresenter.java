@@ -66,7 +66,7 @@ public final class TrackedTeamsPresenter {
             return Optional.empty();
         }
         List<MatchResult> lastRound = closedRounds.getLast();
-        List<String> lines = trackedTeams.names().stream()
+        List<TrackedTeamLineView> lines = trackedTeams.names().stream()
                 .map(teamName -> describeLine(season, groupTitles, lastRound, teamName))
                 .toList();
         String title = messages.text(LeagueText.TRACKED_ROUND_TITLE);
@@ -74,7 +74,7 @@ public final class TrackedTeamsPresenter {
         return Optional.of(view);
     }
 
-    private String describeLine(Season season, List<String> groupTitles, List<MatchResult> lastRound,
+    private TrackedTeamLineView describeLine(Season season, List<String> groupTitles, List<MatchResult> lastRound,
             String teamName) {
         MatchResult match = matchOf(lastRound, teamName);
         TeamScore score = scoreOf(match, teamName);
@@ -83,19 +83,30 @@ public final class TrackedTeamsPresenter {
         LeagueGroup group = groups.get(groupIndex);
         int position = positionOf(season, group, teamName);
         String groupTitle = groupTitles.get(groupIndex);
-        LeagueText wording = wordingOf(score);
-        return messages.text(wording, teamName, score.scored(), score.conceded(), score.opponent(), position,
-                groupTitle);
+        TrackedOutcome outcome = outcomeOf(score);
+        String outcomeLabel = messages.text(labelOf(outcome));
+        String scoreText = messages.text(LeagueText.TRACKED_ROUND_SCORE, score.scored(), score.conceded(),
+                score.opponent());
+        String standing = messages.text(LeagueText.TRACKED_ROUND_STANDING, position, groupTitle);
+        return new TrackedTeamLineView(teamName, outcome, outcomeLabel, scoreText, standing);
     }
 
-    private LeagueText wordingOf(TeamScore score) {
+    private TrackedOutcome outcomeOf(TeamScore score) {
         if (score.scored() > score.conceded()) {
-            return LeagueText.TRACKED_ROUND_WON;
+            return TrackedOutcome.WON;
         }
         if (score.scored() == score.conceded()) {
-            return LeagueText.TRACKED_ROUND_DRAWN;
+            return TrackedOutcome.DRAWN;
         }
-        return LeagueText.TRACKED_ROUND_LOST;
+        return TrackedOutcome.LOST;
+    }
+
+    private LeagueText labelOf(TrackedOutcome outcome) {
+        return switch (outcome) {
+            case WON -> LeagueText.TRACKED_ROUND_OUTCOME_WON;
+            case DRAWN -> LeagueText.TRACKED_ROUND_OUTCOME_DRAWN;
+            case LOST -> LeagueText.TRACKED_ROUND_OUTCOME_LOST;
+        };
     }
 
     private MatchResult matchOf(List<MatchResult> round, String teamName) {

@@ -73,19 +73,22 @@ class TrackedTeamsPresenterTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "Neri|Neri: ha vinto 3-1 contro Viola · 1° in Serie B - girone 1",
-        "Rosa|Rosa: ha perso 0-2 contro Bianchi · 4° in Serie B - girone 1",
-        "Bianchi|Bianchi: ha vinto 2-0 contro Rosa · 2° in Serie B - girone 1",
-        "Viola|Viola: ha perso 1-3 contro Neri · 3° in Serie B - girone 1",
-        "Gialli|Gialli: ha pareggiato 1-1 contro Verdi · 4° in Serie A",
-        "Verdi|Verdi: ha pareggiato 1-1 contro Gialli · 3° in Serie A",
-        "Blu|Blu: ha pareggiato 2-2 contro Rossi · 1° in Serie A"})
-    void aTrackedTeamHasALineWithOutcomeScoreOpponentPositionAndSeries(String teamName, String expectedLine) {
+        "Neri|WON|Vittoria|3-1 contro Viola|1° in Serie B - girone 1",
+        "Rosa|LOST|Sconfitta|0-2 contro Bianchi|4° in Serie B - girone 1",
+        "Bianchi|WON|Vittoria|2-0 contro Rosa|2° in Serie B - girone 1",
+        "Viola|LOST|Sconfitta|1-3 contro Neri|3° in Serie B - girone 1",
+        "Gialli|DRAWN|Pareggio|1-1 contro Verdi|4° in Serie A",
+        "Verdi|DRAWN|Pareggio|1-1 contro Gialli|3° in Serie A",
+        "Blu|DRAWN|Pareggio|2-2 contro Rossi|1° in Serie A"})
+    void aTrackedTeamHasALineWithOutcomeScoreOpponentPositionAndSeries(String teamName, TrackedOutcome outcome,
+            String outcomeLabel, String score, String standing) {
         Season season = seasonAfterTwoRounds();
         season.recordTrackedTeams(new TrackedTeams(List.of(teamName)));
 
         TrackedRoundView view = presenter.trackedTeamsAfterRoundOf(season).orElseThrow();
 
+        TrackedTeamLineView expectedLine = new TrackedTeamLineView(teamName, outcome, outcomeLabel, score,
+                standing);
         assertThat(view.title()).isEqualTo("Le squadre che segui");
         assertThat(view.lines()).containsExactly(expectedLine);
     }
@@ -97,10 +100,11 @@ class TrackedTeamsPresenterTest {
 
         TrackedRoundView view = presenter.trackedTeamsAfterRoundOf(season).orElseThrow();
 
-        assertThat(view.lines()).hasSize(3);
-        assertThat(view.lines().get(0)).startsWith("Marroni: ").endsWith(" in Serie B - girone 2");
-        assertThat(view.lines().get(1)).startsWith("Neri: ").endsWith(" in Serie B - girone 1");
-        assertThat(view.lines().get(2)).startsWith("Rosa: ").endsWith(" in Serie B - girone 1");
+        assertThat(view.lines()).extracting(TrackedTeamLineView::teamName)
+                .containsExactly("Marroni", "Neri", "Rosa");
+        assertThat(view.lines().get(0).standing()).endsWith(" in Serie B - girone 2");
+        assertThat(view.lines().get(1).standing()).endsWith(" in Serie B - girone 1");
+        assertThat(view.lines().get(2).standing()).endsWith(" in Serie B - girone 1");
     }
 
     @Test
@@ -113,7 +117,9 @@ class TrackedTeamsPresenterTest {
         TrackedRoundView view = presenter.trackedTeamsAfterRoundOf(season).orElseThrow();
 
         assertThat(season.isOver()).isTrue();
-        assertThat(view.lines()).containsExactly("Neri: ha pareggiato 0-0 contro Rosa · 1° in Serie B - girone 1");
+        TrackedTeamLineView expectedLine = new TrackedTeamLineView("Neri", TrackedOutcome.DRAWN, "Pareggio",
+                "0-0 contro Rosa", "1° in Serie B - girone 1");
+        assertThat(view.lines()).containsExactly(expectedLine);
     }
 
     @Test

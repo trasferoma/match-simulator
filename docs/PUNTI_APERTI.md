@@ -910,3 +910,30 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** qualunque squadra della lega, anche di una serie diversa da quella dell'utente (chi sale o scende può venire da fuori), tranne la propria; massimo cinque, scritto in `TrackingProfile`.
 - **Alternative:** solo le squadre della propria serie; un massimo diverso da cinque, da decidere dopo averla usata per qualche stagione.
 - **Dal:** 2026-12-22.
+
+## Cautela
+
+### Dentro Cautela si possono ancora cambiare modulo e fare sostituzioni
+- **Oggi:** il motore rifiuta solo la richiesta di Cautela senza vantaggio sufficiente; con Cautela in corso restano ammessi cambi di modulo, spostamenti di reparto e sostituzioni, sia per l'allenatore automatico sia per l'utente.
+- **Alternative:** bloccare i cambi di modulo finché dura Cautela; lasciare com'è, perché sostituzioni e spostamenti servono anche a proteggere il vantaggio.
+- **Dal:** 2026-12-23.
+
+### Cautela misurata solo sulla partita intera
+- **Oggi:** malus e rischi di Cautela (0,80 e 0,40) sono tarati con `TacticsBench`, cioè con Cautela per 90 minuti: costa circa 0,7 punti a partita contro Equilibrato. Nel campionato l'allenatore la usa solo con 3 gol di vantaggio dopo il 60', e `CalibrationBench` non vede differenze oltre il rumore.
+- **Da decidere:** se il malus va misurato anche sugli spezzoni reali (quante rimonte da 3 gol subisce chi entra in Cautela), dopo aver giocato qualche stagione.
+- **Dal:** 2026-12-23.
+
+### Uscita dell'allenatore da Cautela e frase della cronaca
+- **Oggi:** sotto i 2 gol di vantaggio l'allenatore esce verso Difensivo con il motivo `PROTECT_LEAD`, senza frase nuova. Così la cronaca può dire «vuole difendere il vantaggio» anche sul 3-3 (tre gol subiti durante la pausa di 10 minuti fra un cambio e l'altro), e la variante «tira i remi in barca» descrive come più prudente un passaggio che invece è verso uno stile più offensivo.
+- **Alternative:** un motivo e una frase propri per l'uscita da Cautela; uscita verso uno stile che dipende dal punteggio (Equilibrato a punteggio pari); uscita anche durante la pausa quando il vantaggio è sparito.
+- **Dal:** 2026-12-23.
+
+### Nessuna uscita automatica da Cautela per l'allenatore umano
+- **Oggi:** l'utente che sceglie Cautela ci resta finché non cambia stile lui, anche se nel frattempo il vantaggio è sparito; il motore controlla il vantaggio solo all'entrata.
+- **Alternative:** uscita automatica del motore sotto una soglia; un avviso in panchina quando il vantaggio scende; lasciare com'è.
+- **Dal:** 2026-12-23.
+
+### La soglia d'entrata dell'allenatore e il minimo del motore non sono legati
+- **Oggi:** l'allenatore ha una sua soglia d'entrata in Cautela (3, `ResultTimingConfig`), il motore un suo minimo (3, `LineupConfig`). Con i default coincidono. Se la soglia dell'allenatore scende sotto il minimo del motore, l'allenatore propone Cautela a ogni momento di decisione, il motore la rifiuta, e le altre regole dell'allenatore non vengono più consultate finché dura la condizione.
+- **Alternative:** un controllo dove si preparano insieme motore e allenatori; un'unica fonte del valore; lasciare com'è, perché nessuna configurazione di produzione le separa.
+- **Dal:** 2026-12-23.

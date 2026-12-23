@@ -23,12 +23,15 @@ public record PlayStyleModifiers(Map<PlayStyle, StyleEffect> effectByStyle) {
                 .withCrossPropensity(0.85).withEnergyCost(1.10);
         StyleEffect counterAttack = neutral.withCounterAttackStart(1.40).withCounterAttackAdvance(1.10)
                 .withMidfield(0.92);
+        StyleEffect precaution = neutral.withAttack(0.80).withMidfield(0.80).withDefence(0.80)
+                .withSanctionRisk(0.40).withChanceInjuryRisk(0.40).withFoulInjuryRisk(0.40);
         Map<PlayStyle, StyleEffect> effects = new EnumMap<>(PlayStyle.class);
         effects.put(PlayStyle.BALANCED, neutral);
         effects.put(PlayStyle.ATTACKING, attacking);
         effects.put(PlayStyle.DEFENSIVE, defensive);
         effects.put(PlayStyle.POSSESSION, possession);
         effects.put(PlayStyle.COUNTER_ATTACK, counterAttack);
+        effects.put(PlayStyle.PRECAUTION, precaution);
         return new PlayStyleModifiers(effects);
     }
 
@@ -46,6 +49,27 @@ public record PlayStyleModifiers(Map<PlayStyle, StyleEffect> effectByStyle) {
     public double highestCounterAttackStart() {
         return effectByStyle.values().stream()
                 .mapToDouble(StyleEffect::counterAttackStart)
+                .max()
+                .orElseThrow();
+    }
+
+    public double highestSanctionRisk() {
+        return effectByStyle.values().stream()
+                .mapToDouble(StyleEffect::sanctionRisk)
+                .max()
+                .orElseThrow();
+    }
+
+    public double highestChanceInjuryRisk() {
+        return effectByStyle.values().stream()
+                .mapToDouble(StyleEffect::chanceInjuryRisk)
+                .max()
+                .orElseThrow();
+    }
+
+    public double highestFoulInjuryRisk() {
+        return effectByStyle.values().stream()
+                .mapToDouble(StyleEffect::foulInjuryRisk)
                 .max()
                 .orElseThrow();
     }

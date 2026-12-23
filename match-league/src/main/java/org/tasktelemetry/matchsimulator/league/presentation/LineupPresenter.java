@@ -91,6 +91,10 @@ public final class LineupPresenter {
         return opener.open(season);
     }
 
+    public LineupDesk reopen(Season season, LineupDraft parked) {
+        return opener.reopen(season, parked);
+    }
+
     public List<SquadGroupView> squadGroups(Season season) {
         return squadGroups(season, player -> NO_TEXT);
     }

@@ -3,7 +3,7 @@ package org.tasktelemetry.matchsimulator.league.presentation;
 import java.util.List;
 import java.util.Objects;
 
-public record TrackedRoundView(String title, List<String> lines) {
+public record TrackedRoundView(String title, List<TrackedTeamLineView> lines) {
 
     public TrackedRoundView {
         Objects.requireNonNull(title, "tracked round title must not be null");

@@ -70,9 +70,10 @@ public record EconomyReport(List<ClubSeasonFigures> figures, EconomyThresholds t
         Map<ClubGroup, DriftCount> drifts = meter.measure(figures);
         StringBuilder text = titled(STEADY_TITLE);
         DriftCount noDrift = DriftCount.none();
+        int highPayrollPercent = thresholds.maxPayrollPercent();
         for (GroupFigures group : steadyGroups()) {
             DriftCount drift = drifts.getOrDefault(group.group(), noDrift);
-            String groupText = group.renderSteady(drift, driftSeasons);
+            String groupText = group.renderSteady(drift, driftSeasons, highPayrollPercent);
             text.append(groupText);
         }
         return text.toString();

@@ -256,7 +256,8 @@ public final class Match {
         if (team.style() == change.style()) {
             return Optional.of(RefusalReason.STYLE_ALREADY_IN_USE);
         }
-        return Optional.empty();
+        int lead = score.leadOf(change.side());
+        return resolvers.styleChange().refusalOf(change, lead);
     }
 
     private void execute(Intervention intervention) {
@@ -446,16 +447,17 @@ public final class Match {
             return;
         }
         FoulSeverity foulSeverity = foulSeverityOf(outcome);
-        if (!isFouledPlayerInjured(foulSeverity)) {
+        MatchSide fouledSide = fouledSideOf(outcome);
+        if (!isFouledPlayerInjured(foulSeverity, fouledSide)) {
             return;
         }
         Player fouled = fouledPlayerOf(outcome);
-        MatchSide fouledSide = fouledSideOf(outcome);
         treatInjury(fouledSide, fouled, InjuryOrigin.FOUL);
     }
 
-    private boolean isFouledPlayerInjured(FoulSeverity foulSeverity) {
-        return resolvers.injury().isInjuredByFoul(foulSeverity);
+    private boolean isFouledPlayerInjured(FoulSeverity foulSeverity, MatchSide fouledSide) {
+        TeamOnPitch fouledTeam = teams.get(fouledSide);
+        return resolvers.injury().isInjuredByFoul(foulSeverity, fouledTeam);
     }
 
     private Player fouledPlayerOf(ActionOutcome foul) {

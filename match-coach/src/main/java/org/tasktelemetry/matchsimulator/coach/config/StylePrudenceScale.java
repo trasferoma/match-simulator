@@ -18,6 +18,7 @@ public record StylePrudenceScale(Map<PlayStyle, Integer> prudenceByStyle) {
 
     public static StylePrudenceScale defaults() {
         Map<PlayStyle, Integer> prudenceByStyle = new EnumMap<>(PlayStyle.class);
+        prudenceByStyle.put(PlayStyle.PRECAUTION, -3);
         prudenceByStyle.put(PlayStyle.DEFENSIVE, -2);
         prudenceByStyle.put(PlayStyle.COUNTER_ATTACK, -1);
         prudenceByStyle.put(PlayStyle.BALANCED, 0);
@@ -34,6 +35,7 @@ public record StylePrudenceScale(Map<PlayStyle, Integer> prudenceByStyle) {
         int grade = gradeOf(style);
         Comparator<Map.Entry<PlayStyle, Integer>> byGrade = Map.Entry.comparingByValue();
         return prudenceByStyle.entrySet().stream()
+                .filter(entry -> !entry.getKey().isSituational())
                 .filter(entry -> entry.getValue() > grade)
                 .min(byGrade)
                 .map(Map.Entry::getKey);
@@ -43,6 +45,7 @@ public record StylePrudenceScale(Map<PlayStyle, Integer> prudenceByStyle) {
         int grade = gradeOf(style);
         Comparator<Map.Entry<PlayStyle, Integer>> byGrade = Map.Entry.comparingByValue();
         return prudenceByStyle.entrySet().stream()
+                .filter(entry -> !entry.getKey().isSituational())
                 .filter(entry -> entry.getValue() < grade)
                 .max(byGrade)
                 .map(Map.Entry::getKey);

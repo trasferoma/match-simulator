@@ -18,7 +18,11 @@ public enum TacticMetric {
     EXPECTED_GOALS_FOR("xG fatti", TacticMetric::expectedGoalsFor),
     EXPECTED_GOALS_AGAINST("xG subiti", TacticMetric::expectedGoalsAgainst),
     POSSESSION("possesso %", TacticMetric::possessionPercent),
-    CROSSES_FOR("cross fatti", TacticMetric::crossesFor);
+    CROSSES_FOR("cross fatti", TacticMetric::crossesFor),
+    FOULS_FOR("falli fatti", TacticMetric::foulsFor),
+    YELLOW_CARDS_FOR("gialli", TacticMetric::yellowCardsFor),
+    RED_CARDS_FOR("rossi", TacticMetric::redCardsFor),
+    INJURIES_FOR("infortuni", TacticMetric::injuriesFor);
 
     private static final double WIN_POINTS = 3.0;
     private static final double DRAW_POINTS = 1.0;
@@ -98,6 +102,22 @@ public enum TacticMetric {
 
     private static double crossesFor(MatchSummary summary, MatchSide side) {
         return summary.statisticsOf(side).contour().crosses();
+    }
+
+    private static double foulsFor(MatchSummary summary, MatchSide side) {
+        return summary.statisticsOf(side).contour().fouls();
+    }
+
+    private static double yellowCardsFor(MatchSummary summary, MatchSide side) {
+        return summary.statisticsOf(side).contour().yellowCards();
+    }
+
+    private static double redCardsFor(MatchSummary summary, MatchSide side) {
+        return summary.statisticsOf(side).contour().redCards();
+    }
+
+    private static double injuriesFor(MatchSummary summary, MatchSide side) {
+        return summary.statisticsOf(side).contour().injuries();
     }
 
     private static boolean isWin(MatchSummary summary, MatchSide side) {

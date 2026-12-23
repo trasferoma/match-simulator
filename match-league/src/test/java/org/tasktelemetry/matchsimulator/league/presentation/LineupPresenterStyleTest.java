@@ -2,6 +2,8 @@ package org.tasktelemetry.matchsimulator.league.presentation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Arrays;
+
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
@@ -15,7 +17,9 @@ import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk;
 
 class LineupPresenterStyleTest {
 
-    private static final int LAST_STYLE_INDEX = PlayStyle.values().length;
+    private static final int LAST_STYLE_INDEX = (int) Arrays.stream(PlayStyle.values())
+            .filter(style -> !style.isSituational())
+            .count();
 
     private final LineupPresenter presenter = LeaguePresenter.italian().lineupPresenter();
     private final CoachConfig config = CoachConfig.defaults();

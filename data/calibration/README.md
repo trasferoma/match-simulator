@@ -172,10 +172,10 @@ Nessuna fonte esterna: i valori sono misurati sul simulatore stesso con `Analysi
 
 ## Metodo
 
-**Prima passata, la tabella degli stili e il margine di rumore.** Per ogni coppia di stili (A, B) si gioca A contro B e B contro A sulle stesse squadre, con lo stesso seme e lo stesso campo; si prende metà della differenza fra le due differenze reti, così la qualità delle squadre si elide. Squadre di pari forza, allenatori fermi, formazione scelta dall'allenatore automatico. Dieci coppie misurate: la diagonale vale 0 e la tabella è antisimmetrica per costruzione. Il margine di rumore è 2 volte l'errore standard massimo.
+**Prima passata, la tabella degli stili e il margine di rumore.** Per ogni coppia di stili (A, B) si gioca A contro B e B contro A sulle stesse squadre, con lo stesso seme e lo stesso campo; si prende metà della differenza fra le due differenze reti, così la qualità delle squadre si elide. Squadre di pari forza, allenatori fermi, formazione scelta dall'allenatore automatico. Quindici coppie misurate (sei stili, Cautela compresa): la diagonale vale 0 e la tabella è antisimmetrica per costruzione. Il margine di rumore è 2 volte l'errore standard massimo.
 
 - Comando: `java -cp match-app/target/match-app-1.0-SNAPSHOT.jar org.tasktelemetry.matchsimulator.calibration.analysis.AnalysisBench matrix [campioni] [seme]`
-- Parametri: 2000 campioni appaiati per coppia, forza 68, seme 42. Durata circa 6 minuti.
+- Parametri: 2000 campioni appaiati per coppia, forza 68, seme 42. Durata circa 2,5 minuti con 2 thread (misura del 2026-12-23).
 
 **Seconda passata, le soglie di gravità.** Si simula un campionato per stagione (10 stagioni, 3800 partite, 7600 analisi, una per lato), con la tabella degli stili già nei default. Per ogni divario (`IndicatorGap`) si prende il valore assoluto di un campione per lato; per i divari `EFFECT_*` un campione per evento misurato, di entrambi i lati. Le tre soglie (moderata, forte, estrema) sono i **percentili 90, 95 e 99** della distribuzione, per rango più vicino, arrotondati a 4 decimali. Una distribuzione "a gradino" (soglie non strettamente crescenti) non dà soglie valide e la soglia si decide sul valore reale.
 
@@ -187,15 +187,18 @@ Nessuna fonte esterna: i valori sono misurati sul simulatore stesso con `Analysi
 
 **Tabella degli stili** (differenza reti media per partita, riga contro colonna, positivo = vince la riga):
 
-| | BALANCED | ATTACKING | DEFENSIVE | POSSESSION | COUNTER_ATTACK |
-|---|---|---|---|---|---|
-| BALANCED | 0 | 0,008 | 0,009 | -0,071 | 0,044 |
-| ATTACKING | -0,008 | 0 | -0,003 | -0,094 | 0,030 |
-| DEFENSIVE | -0,009 | 0,003 | 0 | -0,068 | 0,045 |
-| POSSESSION | 0,071 | 0,094 | 0,068 | 0 | 0,186 |
-| COUNTER_ATTACK | -0,044 | -0,030 | -0,045 | -0,186 | 0 |
+| | BALANCED | ATTACKING | DEFENSIVE | POSSESSION | COUNTER_ATTACK | PRECAUTION |
+|---|---|---|---|---|---|---|
+| BALANCED | 0 | 0,008 | 0,009 | -0,071 | 0,044 | 1,169 |
+| ATTACKING | -0,008 | 0 | -0,003 | -0,094 | 0,030 | 1,204 |
+| DEFENSIVE | -0,009 | 0,003 | 0 | -0,068 | 0,045 | 1,080 |
+| POSSESSION | 0,071 | 0,094 | 0,068 | 0 | 0,186 | 1,236 |
+| COUNTER_ATTACK | -0,044 | -0,030 | -0,045 | -0,186 | 0 | 1,078 |
+| PRECAUTION | -1,169 | -1,204 | -1,080 | -1,236 | -1,078 | 0 |
 
-Errore standard della differenza reti media: da 0,010 a 0,023. Margine di rumore (`styleAdvantageNoiseMargin`): 0,047. Un vantaggio di stile entro il margine non è una causa.
+Errore standard della differenza reti media: da 0,010 a 0,023 fra gli stili ordinari, da 0,025 a 0,027 nelle coppie con Cautela. Margine di rumore (`styleAdvantageNoiseMargin`): 0,047, misurato sui soli stili ordinari e lasciato invariato quando si è aggiunta Cautela (con Cautela il banco propone 0,054, ma le celle di Cautela valgono più di 1 e il margine serve a distinguere gli stili ordinari fra loro). Un vantaggio di stile entro il margine non è una causa.
+
+Riga e colonna di Cautela misurate il 2026-12-23 con i valori di `PlayStyleModifiers` (malus 0,80 su attacco, centrocampo e difesa; rischi 0,40), sulla partita intera: se cambiano quei valori, vanno rimisurate. Le dieci celle degli stili ordinari sono uscite identiche alla misura precedente (stesso seme).
 
 **Soglie** (moderata / forte / estrema, valore assoluto del divario; percentili 90 / 95 / 99):
 
@@ -221,7 +224,7 @@ Errore standard della differenza reti media: da 0,010 a 0,023. Margine di rumore
 
 ## Avvertenze
 
-- **STYLE_ADVANTAGE è a gradino:** i valori possibili sono solo i dieci della tabella, quindi i percentili 90, 95 e 99 coincidono tutti con 0,186. Le soglie sono scelte a mano, appena sotto i valori misurati: 0,06 (sopra il margine di rumore) isola il possesso contro difensivo ed equilibrato (0,068 e 0,071), 0,09 il possesso contro attaccante (0,094), 0,18 il possesso contro contropiede (0,186).
+- **STYLE_ADVANTAGE è a gradino:** i valori possibili sono solo quelli della tabella, quindi i percentili 90, 95 e 99 coincidono tutti con 0,186 (le celle di Cautela, oltre 1, superano comunque la soglia estrema). Le soglie sono scelte a mano, appena sotto i valori misurati: 0,06 (sopra il margine di rumore) isola il possesso contro difensivo ed equilibrato (0,068 e 0,071), 0,09 il possesso contro attaccante (0,094), 0,18 il possesso contro contropiede (0,186).
 - **Uomini rispetto al riferimento:** `MEN_*` si misura sul 4-4-2 di riferimento (`referenceMen` in `AnalysisConfig`: difensori 4, centrocampisti 4, attaccanti 2, lo stesso valore della formazione di riferimento del motore per la superiorità numerica): è l'eccesso di uomini di un lato sul riferimento nel suo reparto, meno l'eccesso dell'altro lato nel reparto che gli sta di fronte. Un 4-4-2 contro un 4-4-2 dà 0 in ogni reparto. Senza il centramento i divari `MEN_DEFENCE` e `MEN_ATTACK` valevano in media 2,0 (mai 0) già fra due 4-4-2, perché confrontavano difensori con attaccanti: la causa riconosceva un verso solo, con soglie 2,1421 / 2,4589 / 2,8111. Con il centramento: 25,2% dei campioni a 0, media 0,108, soglie 0,2702 / 0,4997 / 0,8251 (distribuzione continua, nessun gradino). `MEN_MIDFIELD` non cambia.
 - **Minimo di 10 minuti per misurare l'effetto di un evento:** un'espulsione, un infortunio o un cambio di stile si misura solo se prima e dopo ci sono almeno 10 minuti di gioco (`effectMinimumMinutes`, prima 5; la finestra resta di 15). Deciso dopo l'esame a occhio di 16 partite. Con 10 minuti gli eventi misurati sono 1014 espulsioni, 2151 infortuni e 12629 cambi di stile (prima 1128, 2445 e 16897) e le soglie `EFFECT_*` scendono un poco (tabella sopra). Le altre soglie non cambiano.
 - **Fortuna solo contro il bilancio di xG:** `LUCK` è una causa solo se il verdetto va contro il bilancio di xG del lato in esame: vittoria con meno xG dell'avversario, sconfitta con più xG, pareggio con xG diversi (beneficiario il lato con meno xG). Una vittoria larga nella direzione del gioco, per esempio 7-0 con 2,91 xG contro 0,32, non è fortuna anche se il divario fra reti e xG supera la soglia.

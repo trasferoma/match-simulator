@@ -26,13 +26,14 @@ class DugoutCommandParserTest {
     }
 
     @Test
-    void theFiveStylesHaveTheirWords() {
+    void theSixStylesHaveTheirWords() {
         assertThat(parser.parse("stile offensivo")).isEqualTo(new DugoutCommand.ChangeStyle(PlayStyle.ATTACKING));
         assertThat(parser.parse("stile difensivo")).isEqualTo(new DugoutCommand.ChangeStyle(PlayStyle.DEFENSIVE));
         assertThat(parser.parse("stile equilibrato")).isEqualTo(new DugoutCommand.ChangeStyle(PlayStyle.BALANCED));
         assertThat(parser.parse("stile possesso")).isEqualTo(new DugoutCommand.ChangeStyle(PlayStyle.POSSESSION));
         assertThat(parser.parse("stile contropiede"))
                 .isEqualTo(new DugoutCommand.ChangeStyle(PlayStyle.COUNTER_ATTACK));
+        assertThat(parser.parse("stile cautela")).isEqualTo(new DugoutCommand.ChangeStyle(PlayStyle.PRECAUTION));
     }
 
     @Test
@@ -79,7 +80,7 @@ class DugoutCommandParserTest {
     @Test
     void anUnknownStyleIsAProblemWithTheWordAndTheAllowedOnes() {
         assertProblem("stile folle", DugoutProblem.UNKNOWN_STYLE, "folle",
-                "offensivo, difensivo, equilibrato, possesso, contropiede");
+                "offensivo, difensivo, equilibrato, possesso, contropiede, cautela");
     }
 
     @Test

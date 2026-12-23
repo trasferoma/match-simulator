@@ -2,6 +2,8 @@ package org.tasktelemetry.matchsimulator.engine.config;
 
 import java.util.Objects;
 
+import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
+
 public record EngineConfig(
         DurationRange buildUpAndMidfieldDuration,
         DurationRange attackingThirdDuration,
@@ -55,6 +57,9 @@ public record EngineConfig(
         requirePositiveAndFinite("home advantage", homeAdvantage);
         requireCrossProbabilityBelowOneForEveryStyle(cross, playStyles);
         requireCounterAttackStartBelowOneForEveryStyle(counterAttack, playStyles);
+        requireChanceInjuryBelowOneForEveryStyle(injury, playStyles);
+        requireFoulInjuryBelowOneForEveryStyle(injury, playStyles);
+        requireCardsBelowOneForEveryStyle(foul, playStyles);
     }
 
     public static EngineConfig defaults() {
@@ -110,6 +115,40 @@ public record EngineConfig(
         if (highest > 1.0) {
             throw new IllegalArgumentException("counter-attack start probability times the highest style"
                     + " multiplier must not exceed 1.0, was " + highest);
+        }
+    }
+
+    private static void requireChanceInjuryBelowOneForEveryStyle(InjuryConfig injury,
+            PlayStyleModifiers playStyles) {
+        double highest = injury.probabilityPerAction() * playStyles.highestChanceInjuryRisk();
+        if (highest > 1.0) {
+            throw new IllegalArgumentException("injury probability per action times the highest style"
+                    + " multiplier must not exceed 1.0, was " + highest);
+        }
+    }
+
+    private static void requireFoulInjuryBelowOneForEveryStyle(InjuryConfig injury,
+            PlayStyleModifiers playStyles) {
+        double highestProbability = injury.foulInjuryProbability().values().stream()
+                .mapToDouble(Double::doubleValue)
+                .max()
+                .orElseThrow();
+        double highest = highestProbability * playStyles.highestFoulInjuryRisk();
+        if (highest > 1.0) {
+            throw new IllegalArgumentException("foul injury probability times the highest style multiplier must"
+                    + " not exceed 1.0, was " + highest);
+        }
+    }
+
+    private static void requireCardsBelowOneForEveryStyle(FoulConfig foul, PlayStyleModifiers playStyles) {
+        double highestRisk = playStyles.highestSanctionRisk();
+        for (FoulSeverity severity : FoulSeverity.values()) {
+            double cards = foul.yellowProbability().get(severity) + foul.redProbability().get(severity);
+            double highest = cards * highestRisk;
+            if (highest > 1.0) {
+                throw new IllegalArgumentException("yellow and red card probability for " + severity
+                        + " times the highest style multiplier must not exceed 1.0, was " + highest);
+            }
         }
     }
 }

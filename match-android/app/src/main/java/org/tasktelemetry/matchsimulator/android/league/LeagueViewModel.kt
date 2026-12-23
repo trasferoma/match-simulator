@@ -48,6 +48,7 @@ import org.tasktelemetry.matchsimulator.android.match.offersAnalysis
 import org.tasktelemetry.matchsimulator.android.selection.InMemoryViewModePreference
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.android.selection.ViewModePreference
+import org.tasktelemetry.matchsimulator.coach.human.LineupDraft
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter
 import org.tasktelemetry.matchsimulator.dugout.StarRater
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
@@ -96,7 +97,7 @@ class LeagueViewModel(
     private var saveFailure: String? = null
     private var closingFailure: String? = null
     private var matchesStarted = 0
-    private var parkedLineup: Lineup? = null
+    private var parkedDraft: LineupDraft? = null
     private var nextSeason: Season? = null
     private var nextSeasonStart: SeasonStartView? = null
     private var finishedSummary: MatchSummary? = null
@@ -458,15 +459,15 @@ class LeagueViewModel(
     }
 
     private fun deskOfNextMatchLineup(currentSeason: Season): LineupDesk {
-        val parked = parkedLineup
+        val parked = parkedDraft
         if (parked != null) {
-            return parked.desk
+            return presenter.lineupPresenter().reopen(currentSeason, parked)
         }
         return presenter.lineupPresenter().open(currentSeason)
     }
 
     private fun parkLineupAndShowNextMatch(current: Lineup) {
-        parkedLineup = current
+        parkedDraft = current.desk.draft()
         screen.value = nextMatchScreen(current.viewMode)
     }
 
@@ -509,7 +510,7 @@ class LeagueViewModel(
         val youth = current.desk.matchSquad().youth()
         val currentSeason = requireSeason()
         currentSeason.confirmUserLineup(draft, youth)
-        parkedLineup = null
+        parkedDraft = null
         saveSeason()
         screen.value = nextMatchScreen(current.viewMode)
     }
@@ -542,7 +543,7 @@ class LeagueViewModel(
 
     private fun playNextMatch() {
         val current = screen.value as? NextMatch ?: return
-        parkedLineup = null
+        parkedDraft = null
         val match = plannedUserMatch()
         if (match == null) {
             screen.value = nextMatchScreen(current.viewMode)
@@ -1158,7 +1159,7 @@ class LeagueViewModel(
     }
 
     private fun discardSession() {
-        parkedLineup = null
+        parkedDraft = null
         pendingLeague = null
         nextSeason = null
         nextSeasonStart = null

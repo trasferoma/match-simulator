@@ -199,6 +199,9 @@ public final class LineupDesk {
         Optional<PlayStyle> automatic = Optional.empty();
         options.add(automatic);
         for (PlayStyle style : PlayStyle.values()) {
+            if (style.isSituational()) {
+                continue;
+            }
             Optional<PlayStyle> explicit = Optional.of(style);
             options.add(explicit);
         }

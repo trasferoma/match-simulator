@@ -10,6 +10,7 @@ import org.tasktelemetry.matchsimulator.engine.resolution.lineup.FormationChange
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.InjuryResolver;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.MinimumPlayersRule;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.SectorMoveRule;
+import org.tasktelemetry.matchsimulator.engine.resolution.lineup.StyleChangeRule;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.SubstitutionTimer;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.VoluntarySubstitutionRule;
 import org.tasktelemetry.matchsimulator.engine.resolution.shot.CrossResolver;
@@ -30,6 +31,7 @@ record ActionResolvers(
         InjuryResolver injury,
         SubstitutionTimer substitutionTimer,
         VoluntarySubstitutionRule voluntarySubstitution,
+        StyleChangeRule styleChange,
         SectorMoveRule sectorMove,
         FormationChangeRule formationChange,
         StoppageTime stoppage,

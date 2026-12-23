@@ -14,9 +14,12 @@ import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.engine.config.InjuryConfig;
 import org.tasktelemetry.matchsimulator.engine.config.LineupConfig;
+import org.tasktelemetry.matchsimulator.engine.config.PlayStyleModifiers;
+import org.tasktelemetry.matchsimulator.engine.config.StyleEffect;
 import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
+import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
 import org.tasktelemetry.matchsimulator.engine.event.InjuryOrigin;
 import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
@@ -36,6 +39,7 @@ class MatchInjuriesTest {
     private static final double VERY_FREQUENT_INJURIES = 0.05;
     private static final int REGULATION_SECONDS = 45 * 60;
     private static final int STARTER_RATING = 60;
+    private static final double NEARLY_NO_RISK = 1e-9;
 
     private record Occurrence(List<MatchEvent> events, int index, int substitutionsBefore) {
 
@@ -131,6 +135,20 @@ class MatchInjuriesTest {
             }
         }
         assertThat(checked).isPositive();
+    }
+
+    @Test
+    void aFoulInjuryFollowsTheStyleOfTheTeamThatSuffersTheFoulNotOfTheOneThatCommitsIt() {
+        EngineConfig config = withOnlyFoulInjuriesAndAPrecautionThatProtectsTheFouled();
+        Team homeInPrecaution = new Team(home.name(), PlayStyle.PRECAUTION, home.starters(), home.bench());
+
+        List<MatchEvent> injuries = playMany(config, homeInPrecaution, away, MATCHES).stream()
+                .flatMap(List::stream)
+                .filter(this::isInjury)
+                .toList();
+
+        assertThat(injuries).filteredOn(injury -> injury.side() == MatchSide.HOME).isEmpty();
+        assertThat(injuries).filteredOn(injury -> injury.side() == MatchSide.AWAY).isNotEmpty();
     }
 
     @Test
@@ -453,6 +471,29 @@ class MatchInjuriesTest {
         LineupConfig lineup = new LineupConfig(maximumSubstitutions, base.lineup().outOfPositionMultiplier(),
                 base.lineup().substitutionDuration());
         return TestConfigs.withLineup(TestConfigs.withInjury(base, injury), lineup);
+    }
+
+    private EngineConfig withOnlyFoulInjuriesAndAPrecautionThatProtectsTheFouled() {
+        EngineConfig base = EngineConfig.defaults();
+        InjuryConfig defaults = base.injury();
+        Map<FoulSeverity, Double> foulInjuryProbability = new EnumMap<>(FoulSeverity.class);
+        foulInjuryProbability.put(FoulSeverity.LIGHT, 0.5);
+        foulInjuryProbability.put(FoulSeverity.HARD, 0.5);
+        foulInjuryProbability.put(FoulSeverity.RECKLESS, 0.5);
+        InjuryConfig onlyFoulInjuries = new InjuryConfig(0.0, defaults.duration(), defaults.lightShare(),
+                defaults.mediumShare(), defaults.neutralStamina(), defaults.staminaSlope(), foulInjuryProbability);
+        Map<PlayStyle, StyleEffect> effects = new EnumMap<>(base.playStyles().effectByStyle());
+        StyleEffect precaution = effects.get(PlayStyle.PRECAUTION).withFoulInjuryRisk(NEARLY_NO_RISK);
+        effects.put(PlayStyle.PRECAUTION, precaution);
+        EngineConfig withInjuries = TestConfigs.withInjury(base, onlyFoulInjuries);
+        return withPlayStyles(withInjuries, new PlayStyleModifiers(effects));
+    }
+
+    private EngineConfig withPlayStyles(EngineConfig base, PlayStyleModifiers playStyles) {
+        return new EngineConfig(base.buildUpAndMidfieldDuration(), base.attackingThirdDuration(),
+                base.dribbleProbability(), base.noTeammateDribbleThreshold(), base.stoppage(), base.shot(),
+                base.setPiece(), base.cross(), base.counterAttack(), playStyles, base.foul(), base.offside(),
+                base.injury(), base.lineup(), base.zonePresence(), base.fatigue(), base.homeAdvantage());
     }
 
     private List<List<MatchEvent>> playMany(EngineConfig config, Team homeTeam, Team awayTeam, int count) {

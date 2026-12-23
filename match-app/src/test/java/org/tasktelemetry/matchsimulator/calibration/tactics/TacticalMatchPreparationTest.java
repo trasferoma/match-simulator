@@ -31,10 +31,10 @@ class TacticalMatchPreparationTest {
     private final LiveMatch liveMatch = new LiveMatch(new MatchEngine(EngineConfig.defaults()));
 
     @Test
-    void thereAreThirteenVariantsAndTheReferenceAppearsOnlyOnceAndFirst() {
+    void thereAreFourteenVariantsAndTheReferenceAppearsOnlyOnceAndFirst() {
         List<TacticVariant> all = variants.all();
 
-        assertThat(all).hasSize(13).doesNotHaveDuplicates();
+        assertThat(all).hasSize(14).doesNotHaveDuplicates();
         assertThat(all.get(0)).isEqualTo(variants.reference());
         assertThat(variants.reference().style()).isEqualTo(PlayStyle.BALANCED);
         assertThat(variants.reference().formation().label()).isEqualTo("4-4-2");

@@ -49,6 +49,7 @@ public final class AutomaticCoach implements Coach {
     private final SectorEmergencies sectorEmergencies;
     private final FatigueRules fatigueRules;
     private final CautionRules cautionRules;
+    private final PrecautionRules precautionRules;
 
     private MatchNotes notes;
 
@@ -77,6 +78,7 @@ public final class AutomaticCoach implements Coach {
         this.dismissalRules = new DismissalRules(donors, reinforcement, styleSteps);
         this.sectorEmergencies = new SectorEmergencies(donors, reinforcement, styleSteps);
         this.cautionRules = new CautionRules(budget, selection);
+        this.precautionRules = new PrecautionRules(styleScale, config.resultTiming());
     }
 
     @Override
@@ -161,6 +163,15 @@ public final class AutomaticCoach implements Coach {
         if (!moment.decidesBeyondEmergencies()) {
             return reinforceStrugglingSectorInOrdinaryPlay(moment, team);
         }
+        return enterOrLeavePrecaution(team).or(() -> decideBeyondEmergencies(moment, team));
+    }
+
+    private Optional<Intervention> enterOrLeavePrecaution(TeamNow team) {
+        int lead = notes.reading().leadOf(team.side());
+        return precautionRules.decide(team, lead, team.minute());
+    }
+
+    private Optional<Intervention> decideBeyondEmergencies(DecisionMoment moment, TeamNow team) {
         ResultSituation situation = readResultSituation();
         if (isTimeToTakeTheRisk(situation)) {
             return respondToTheResult(situation, team)

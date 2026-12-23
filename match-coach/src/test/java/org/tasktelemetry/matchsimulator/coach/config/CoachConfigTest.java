@@ -376,6 +376,38 @@ class CoachConfigTest {
                 .hasMessage("reserve hold minute must be between 1 and 90 minutes, was " + minutes);
     }
 
+    @Test
+    void defaultsDeclareWhenTheCoachEntersAndLeavesPrecaution() {
+        ResultTimingConfig resultTiming = defaults.resultTiming();
+
+        assertThat(resultTiming.precautionLeadToEnter()).isEqualTo(3);
+        assertThat(resultTiming.precautionMinuteToEnter()).isEqualTo(60);
+        assertThat(resultTiming.precautionLeadBelowWhichToLeave()).isEqualTo(2);
+        assertThat(new ResultTimingConfig(85, 5, 85, 80, 80)).isEqualTo(resultTiming);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3, 3", "3, 4", "2, 2"})
+    void rejectsAPrecautionExitNotBelowTheEntry(int leadToEnter, int leadBelowWhichToLeave) {
+        assertThatThrownBy(() -> new ResultTimingConfig(85, 5, 85, 80, 80, leadToEnter, 60, leadBelowWhichToLeave))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("precaution lead below which to leave " + leadBelowWhichToLeave
+                        + " must be below the lead to enter " + leadToEnter);
+    }
+
+    @Test
+    void rejectsAPrecautionLeadToEnterBelowOneGoal() {
+        assertThatThrownBy(() -> new ResultTimingConfig(85, 5, 85, 80, 80, 0, 60, -1))
+                .hasMessage("precaution lead to enter must be at least 1, was 0");
+    }
+
+    @Test
+    void rejectsANegativePrecautionMinuteAndAcceptsZero() {
+        assertThatThrownBy(() -> new ResultTimingConfig(85, 5, 85, 80, 80, 3, -1, 2))
+                .hasMessage("precaution minute to enter must not be negative, was -1");
+        assertThat(new ResultTimingConfig(85, 5, 85, 80, 80, 3, 0, 2).precautionMinuteToEnter()).isZero();
+    }
+
     @ParameterizedTest
     @ValueSource(doubles = {0.0, 1.0, -0.1, 1.1, Double.NaN})
     void rejectsFlowIndexesOutsideTheOpenUnitInterval(double index) {

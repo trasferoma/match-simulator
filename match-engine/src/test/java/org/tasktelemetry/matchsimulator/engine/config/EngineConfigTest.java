@@ -9,6 +9,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 
 class EngineConfigTest {
@@ -165,6 +166,45 @@ class EngineConfigTest {
     }
 
     @Test
+    void rejectsAStyleMultiplierThatPushesTheChanceInjuryProbabilityAboveOne() {
+        InjuryConfig likelyInjury = new InjuryConfig(0.6, new DurationRange(1, 2));
+        PlayStyleModifiers styles = stylesWithBalancedEffect(StyleEffect.neutral().withChanceInjuryRisk(2.0));
+
+        assertThatThrownBy(() -> configWithInjuryAndFoul(likelyInjury, FoulConfig.defaults(), styles))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("injury probability per action times the highest style multiplier must not"
+                        + " exceed 1.0");
+    }
+
+    @Test
+    void rejectsAStyleMultiplierThatPushesTheFoulInjuryProbabilityAboveOne() {
+        Map<FoulSeverity, Double> likelyFoulInjury = new EnumMap<>(FoulSeverity.class);
+        for (FoulSeverity severity : FoulSeverity.values()) {
+            likelyFoulInjury.put(severity, 0.6);
+        }
+        InjuryConfig defaults = InjuryConfig.defaults();
+        InjuryConfig likelyInjury = new InjuryConfig(defaults.probabilityPerAction(), defaults.duration(),
+                defaults.lightShare(), defaults.mediumShare(), defaults.neutralStamina(), defaults.staminaSlope(),
+                likelyFoulInjury);
+        PlayStyleModifiers styles = stylesWithBalancedEffect(StyleEffect.neutral().withFoulInjuryRisk(2.0));
+
+        assertThatThrownBy(() -> configWithInjuryAndFoul(likelyInjury, FoulConfig.defaults(), styles))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("foul injury probability times the highest style multiplier must not"
+                        + " exceed 1.0");
+    }
+
+    @Test
+    void rejectsAStyleMultiplierThatPushesTheCardProbabilityAboveOneForASeverity() {
+        PlayStyleModifiers styles = stylesWithBalancedEffect(StyleEffect.neutral().withSanctionRisk(2.0));
+
+        assertThatThrownBy(() -> configWithInjuryAndFoul(InjuryConfig.defaults(), FoulConfig.defaults(), styles))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("yellow and red card probability for RECKLESS times the highest style"
+                        + " multiplier must not exceed 1.0");
+    }
+
+    @Test
     void theBalancedStyleNeverRaisesTheLimitOfTheStyleCombinations() {
         Map<PlayStyle, StyleEffect> neutralOnly = new EnumMap<>(PlayStyle.class);
         for (PlayStyle style : PlayStyle.values()) {
@@ -188,6 +228,19 @@ class EngineConfigTest {
                 setPieceConfig, crossConfig, counterAttackConfig, styles, FoulConfig.defaults(), OffsideConfig.defaults(),
                 InjuryConfig.defaults(),
                 LineupConfig.defaults(), ZonePresenceConfig.defaults(), FatigueConfig.defaults(), HOME_ADVANTAGE);
+    }
+
+    private EngineConfig configWithInjuryAndFoul(InjuryConfig injury, FoulConfig foul, PlayStyleModifiers styles) {
+        DurationRange range = new DurationRange(1, 2);
+        return new EngineConfig(range, range, 0.5, 0.5, StoppageConfig.defaults(), shot, setPiece, cross,
+                counterAttack, styles, foul, OffsideConfig.defaults(), injury, LineupConfig.defaults(),
+                ZonePresenceConfig.defaults(), FatigueConfig.defaults(), HOME_ADVANTAGE);
+    }
+
+    private PlayStyleModifiers stylesWithBalancedEffect(StyleEffect balanced) {
+        Map<PlayStyle, StyleEffect> effects = new EnumMap<>(playStyles.effectByStyle());
+        effects.put(PlayStyle.BALANCED, balanced);
+        return new PlayStyleModifiers(effects);
     }
 
     private StoppageConfig stoppageWithMinimum(int minimumMinutes) {

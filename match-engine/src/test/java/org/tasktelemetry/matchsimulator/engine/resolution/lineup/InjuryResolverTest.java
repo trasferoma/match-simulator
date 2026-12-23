@@ -16,6 +16,7 @@ import org.tasktelemetry.matchsimulator.engine.TestTeams;
 import org.tasktelemetry.matchsimulator.engine.config.DurationRange;
 import org.tasktelemetry.matchsimulator.engine.config.InjuryConfig;
 import org.tasktelemetry.matchsimulator.engine.config.LineupConfig;
+import org.tasktelemetry.matchsimulator.engine.config.PlayStyleModifiers;
 import org.tasktelemetry.matchsimulator.engine.event.FoulSeverity;
 import org.tasktelemetry.matchsimulator.engine.event.InjurySeverity;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
@@ -203,10 +204,38 @@ class InjuryResolverTest {
 
         for (FoulSeverity severity : FoulSeverity.values()) {
             InjuryResolver resolver = resolverWith(config);
-            int injuries = countFoulInjuries(resolver, severity);
+            int injuries = countFoulInjuries(resolver, severity, balancedTeam());
 
             assertThat(injuries / (double) DRAWS).isCloseTo(foulProbability.get(severity), within(ONE_POINT));
         }
+    }
+
+    @Test
+    void theChanceInjuryProbabilityFollowsTheChanceInjuryRiskOfTheStyleOfTheTeam() {
+        InjuryResolver resolver = resolverWith(new InjuryConfig(0.30, new DurationRange(60, 150)));
+        TeamOnPitch inPrecaution = balancedTeam().withStyle(PlayStyle.PRECAUTION);
+        double risk = PlayStyleModifiers.defaults().effectOf(PlayStyle.PRECAUTION).chanceInjuryRisk();
+
+        int injuries = countInjuries(resolver, inPrecaution);
+
+        assertThat(injuries / (double) DRAWS).isCloseTo(0.30 * risk, within(ONE_POINT));
+    }
+
+    @Test
+    void theFoulInjuryProbabilityFollowsTheFoulInjuryRiskOfTheStyleOfTheFouledTeam() {
+        Map<FoulSeverity, Double> foulProbability = new EnumMap<>(FoulSeverity.class);
+        foulProbability.put(FoulSeverity.LIGHT, 0.10);
+        foulProbability.put(FoulSeverity.HARD, 0.50);
+        foulProbability.put(FoulSeverity.RECKLESS, 0.60);
+        InjuryConfig config = new InjuryConfig(0.002, new DurationRange(60, 150), 0.60, 0.30, 70, 0.03,
+                foulProbability);
+        InjuryResolver resolver = resolverWith(config);
+        TeamOnPitch inPrecaution = balancedTeam().withStyle(PlayStyle.PRECAUTION);
+        double risk = PlayStyleModifiers.defaults().effectOf(PlayStyle.PRECAUTION).foulInjuryRisk();
+
+        int injuries = countFoulInjuries(resolver, FoulSeverity.HARD, inPrecaution);
+
+        assertThat(injuries / (double) DRAWS).isCloseTo(0.50 * risk, within(ONE_POINT));
     }
 
     @Test
@@ -217,7 +246,9 @@ class InjuryResolverTest {
         MatchRandom random = new MatchRandom(SEED);
         InjuryResolver resolver = resolverOn(random, InjuryConfig.defaults());
 
-        resolver.isInjuredByFoul(FoulSeverity.HARD);
+        TeamOnPitch fouled = TeamOnPitch.startingWith(teamWithBench(List.of()));
+
+        resolver.isInjuredByFoul(FoulSeverity.HARD, fouled);
 
         assertThat(random.nextDouble()).isEqualTo(nextAfterOneDraw);
     }
@@ -503,7 +534,8 @@ class InjuryResolverTest {
         InjurySubstitution injurySubstitution = new InjurySubstitution(lineupConfig);
         MinimumPlayersRule minimumPlayers = new MinimumPlayersRule();
         LineupRepair repair = new LineupRepair(lineupConfig);
-        return new InjuryResolver(injuryConfig, random, injurySubstitution, minimumPlayers, repair);
+        PlayStyleModifiers playStyles = PlayStyleModifiers.defaults();
+        return new InjuryResolver(injuryConfig, random, injurySubstitution, minimumPlayers, repair, playStyles);
     }
 
     private int countInjuries(InjuryResolver resolver, TeamOnPitch team) {
@@ -529,10 +561,14 @@ class InjuryResolverTest {
         return counts.getOrDefault(severity, 0) / (double) DRAWS;
     }
 
-    private int countFoulInjuries(InjuryResolver resolver, FoulSeverity severity) {
+    private TeamOnPitch balancedTeam() {
+        return TeamOnPitch.startingWith(teamWithBench(List.of()));
+    }
+
+    private int countFoulInjuries(InjuryResolver resolver, FoulSeverity severity, TeamOnPitch fouledTeam) {
         int injuries = 0;
         for (int draw = 0; draw < DRAWS; draw++) {
-            if (resolver.isInjuredByFoul(severity)) {
+            if (resolver.isInjuredByFoul(severity, fouledTeam)) {
                 injuries++;
             }
         }

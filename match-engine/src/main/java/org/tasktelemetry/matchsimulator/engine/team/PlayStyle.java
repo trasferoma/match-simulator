@@ -5,5 +5,10 @@ public enum PlayStyle {
     ATTACKING,
     DEFENSIVE,
     POSSESSION,
-    COUNTER_ATTACK
+    COUNTER_ATTACK,
+    PRECAUTION;
+
+    public boolean isSituational() {
+        return this == PRECAUTION;
+    }
 }

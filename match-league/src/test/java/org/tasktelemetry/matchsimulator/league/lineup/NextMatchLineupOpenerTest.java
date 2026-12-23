@@ -9,6 +9,8 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
+import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
+import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
@@ -32,6 +34,7 @@ import org.tasktelemetry.matchsimulator.league.model.Fixture;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
+import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.presentation.StarScaleDeriver;
 import org.tasktelemetry.matchsimulator.league.seed.MatchSeedDeriver;
@@ -89,6 +92,35 @@ class NextMatchLineupOpenerTest {
         LineupDesk desk = opener.open(season);
 
         assertThat(desk.matchSquad()).isEqualTo(opener.matchSquadOf(season));
+    }
+
+    @Test
+    void reopeningAParkedDraftShowsTheCurrentRosterAndKeepsTheLettersOfTheStayingPlayers() {
+        League league = league(USER_TEAM);
+        LeagueTeam team = league.teamNamed(USER_TEAM);
+        Squad roster = team.squad();
+        Player staying = RosterSquads.player(roster, Role.GOALKEEPER, 1);
+        Player sold = RosterSquads.player(roster, Role.DEFENDER, 1);
+        Season before = new Season(league, List.of(), Absences.none());
+        LineupDraft parked = opener.open(before).draft()
+                .withLetter(staying, LineupLetter.GOALKEEPER)
+                .withLetter(sold, LineupLetter.DEFENDER);
+        Player bought = RosterSquads.outsider("Nuovo portiere", Role.GOALKEEPER);
+        List<Player> players = Stream.concat(roster.players().stream().filter(player -> !player.equals(sold)),
+                Stream.of(bought)).toList();
+        Squad changedRoster = new Squad(roster.name(), roster.coach(), players);
+        List<PlayerId> ids = Stream.concat(
+                roster.players().stream().filter(player -> !player.equals(sold)).map(player -> team.idOf(player.name())),
+                Stream.of(new PlayerId(league.nextPlayerId()))).toList();
+        League changedLeague = league.withNextPlayerId(league.nextPlayerId() + 1)
+                .withTeam(new LeagueTeam(changedRoster, team.tier(), ids));
+        Season after = new Season(changedLeague, List.of(), Absences.none());
+
+        LineupDesk desk = opener.reopen(after, parked);
+
+        assertThat(desk.matchSquad().squad().players()).contains(bought).doesNotContain(sold);
+        assertThat(desk.draft().letterOf(staying)).contains(LineupLetter.GOALKEEPER);
+        assertThat(desk.draft().letterOf(sold)).isEmpty();
     }
 
     @Test

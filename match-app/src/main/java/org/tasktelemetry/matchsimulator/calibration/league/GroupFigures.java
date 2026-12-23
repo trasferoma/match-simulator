@@ -59,15 +59,16 @@ public record GroupFigures(ClubGroup group, List<ClubSeasonFigures> rows) {
                 .toList();
     }
 
-    public String renderSteady(DriftCount drift, int driftSeasons) {
+    public String renderSteady(DriftCount drift, int driftSeasons, int highPayrollPercent) {
         String label = group.label();
         int clubSeasons = clubSeasons();
         String header = String.format(Locale.ROOT, HEADER, label, clubSeasons);
         String balances = renderBalances();
         String income = renderIncome();
+        String payrollTail = renderPayrollTail(highPayrollPercent);
         String contracts = renderContracts();
         String red = renderRed(drift, driftSeasons);
-        return header + balances + income + contracts + red;
+        return header + balances + income + payrollTail + contracts + red;
     }
 
     public String renderOpening() {
@@ -97,6 +98,11 @@ public record GroupFigures(ClubGroup group, List<ClubSeasonFigures> rows) {
         double gatePercent = gateShare() * PERCENT;
         double payrollPercent = payrollShare() * PERCENT;
         return String.format(Locale.ROOT, INCOME, meanSeries, meanGate, gatePercent, meanPayroll, payrollPercent);
+    }
+
+    private String renderPayrollTail(int highPayrollPercent) {
+        PayrollTail tail = new PayrollTail(rows, highPayrollPercent);
+        return tail.render();
     }
 
     private String renderContracts() {

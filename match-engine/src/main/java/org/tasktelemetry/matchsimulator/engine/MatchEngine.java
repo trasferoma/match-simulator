@@ -24,6 +24,7 @@ import org.tasktelemetry.matchsimulator.engine.resolution.lineup.InjurySubstitut
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.LineupRepair;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.MinimumPlayersRule;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.SectorMoveRule;
+import org.tasktelemetry.matchsimulator.engine.resolution.lineup.StyleChangeRule;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.SubstitutionTimer;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.VoluntarySubstitutionRule;
 import org.tasktelemetry.matchsimulator.engine.resolution.shot.CrossResolver;
@@ -73,7 +74,8 @@ public final class MatchEngine {
         ShotResolver shotResolver = newShotResolver(layout, random, matchups);
         CrossResolver crossResolver = new CrossResolver(config.cross(), config.playStyles(), layout, random, picker,
                 shotResolver, matchups, zonePresence);
-        FoulResolver foulResolver = new FoulResolver(config.foul(), layout, random, outOfPosition, fatigue);
+        FoulResolver foulResolver = new FoulResolver(config.foul(), layout, random, outOfPosition, fatigue,
+                config.playStyles());
         OffsideRule offsideRule = new OffsideRule(config.offside(), layout, random, picker, outOfPosition, fatigue);
         PossessionActionResolver possessionResolver = new PossessionActionResolver(config, layout, random, matchups,
                 shotResolver, crossResolver, foulResolver, zonePresence);
@@ -86,9 +88,10 @@ public final class MatchEngine {
         DismissalResolver dismissalResolver = new DismissalResolver(minimumPlayers, lineupRepair);
         InjurySubstitution injurySubstitution = new InjurySubstitution(config.lineup());
         InjuryResolver injuryResolver = new InjuryResolver(config.injury(), random, injurySubstitution,
-                minimumPlayers, lineupRepair);
+                minimumPlayers, lineupRepair, config.playStyles());
         SubstitutionTimer substitutionTimer = new SubstitutionTimer(config.lineup(), random);
         VoluntarySubstitutionRule voluntarySubstitution = new VoluntarySubstitutionRule(config.lineup());
+        StyleChangeRule styleChange = new StyleChangeRule(config.lineup());
         SectorMoveRule sectorMove = new SectorMoveRule();
         FormationChangeRule formationChange = new FormationChangeRule();
         StoppageTime stoppageTime = new StoppageTime(config.stoppage());
@@ -97,8 +100,8 @@ public final class MatchEngine {
         ShootoutResolver shootoutResolver = new ShootoutResolver(config.knockout(), random);
         return new ActionResolvers(possessionResolver, counterAttackResolver, setPieceResolver, crossResolver,
                 foulResolver, offsideRule, dismissalResolver, minimumPlayers, injuryResolver, substitutionTimer,
-                voluntarySubstitution, sectorMove, formationChange, stoppageTime, energyDrain, halfTimeRecovery,
-                shootoutResolver);
+                voluntarySubstitution, styleChange, sectorMove, formationChange, stoppageTime, energyDrain,
+                halfTimeRecovery, shootoutResolver);
     }
 
     private ShotResolver newShotResolver(PitchLayout layout, MatchRandom random, Matchups matchups) {

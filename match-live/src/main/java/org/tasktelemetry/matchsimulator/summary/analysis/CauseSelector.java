@@ -448,7 +448,7 @@ public final class CauseSelector {
         boolean favoursViewpoint = cause.beneficiary() == viewpoint;
         return switch (cause.kind()) {
             case LUCK, DISMISSAL, INJURY, SET_PIECES, HEADERS_FROM_PLAY -> Advice.none();
-            case STYLE_CHANGE -> styleChangeAdvice(favoursViewpoint);
+            case STYLE_CHANGE -> styleChangeAdvice(cause, favoursViewpoint);
             case SECTOR_NUMBERS -> Advice.of(CoachAdvice.REINFORCE_SECTOR_NUMBERS);
             case SECTOR_QUALITY -> Advice.of(CoachAdvice.REINFORCE_SECTOR_QUALITY);
             case COUNTER_ATTACKS -> Advice.of(CoachAdvice.COVER_AGAINST_COUNTER_ATTACKS);
@@ -464,9 +464,19 @@ public final class CauseSelector {
         return Advice.none();
     }
 
-    private Advice styleChangeAdvice(boolean favoursViewpoint) {
-        CoachAdvice advice = favoursViewpoint ? CoachAdvice.REPEAT_STYLE_CHANGE : CoachAdvice.AVOID_STYLE_CHANGE;
-        return Advice.of(advice);
+    private Advice styleChangeAdvice(MatchCause cause, boolean favoursViewpoint) {
+        if (!favoursViewpoint) {
+            return Advice.of(CoachAdvice.AVOID_STYLE_CHANGE);
+        }
+        if (isChangeToSituationalStyle(cause)) {
+            return Advice.none();
+        }
+        return Advice.of(CoachAdvice.REPEAT_STYLE_CHANGE);
+    }
+
+    private boolean isChangeToSituationalStyle(MatchCause cause) {
+        PlayStyle newStyle = cause.style().orElseThrow();
+        return newStyle.isSituational();
     }
 
     private Advice changeStyleAdvice(MatchCause cause) {
@@ -481,6 +491,7 @@ public final class CauseSelector {
                 .comparingDouble(style -> advantages.of(style, opponentStyle));
         PlayStyle[] allStyles = PlayStyle.values();
         return Arrays.stream(allStyles)
+                .filter(style -> !style.isSituational())
                 .max(byAdvantage)
                 .orElseThrow();
     }

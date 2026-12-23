@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.engine;
 
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.engine.config.FoulConfig;
+import org.tasktelemetry.matchsimulator.engine.config.PlayStyleModifiers;
 import org.tasktelemetry.matchsimulator.engine.config.ShotConfig;
 import org.tasktelemetry.matchsimulator.engine.pitch.PitchLayout;
 import org.tasktelemetry.matchsimulator.engine.resolution.CounterAttackResolver;
@@ -75,9 +76,15 @@ public final class TestResolvers {
     }
 
     public static FoulResolver foulResolver(FoulConfig foulConfig, PitchLayout layout, MatchRandom random) {
+        PlayStyleModifiers playStyles = EngineConfig.defaults().playStyles();
+        return foulResolver(foulConfig, layout, random, playStyles);
+    }
+
+    public static FoulResolver foulResolver(FoulConfig foulConfig, PitchLayout layout, MatchRandom random,
+            PlayStyleModifiers playStyles) {
         OutOfPositionPenalty outOfPosition = outOfPositionPenalty(EngineConfig.defaults());
         FatiguePenalty fatigue = fatiguePenalty(EngineConfig.defaults());
-        return new FoulResolver(foulConfig, layout, random, outOfPosition, fatigue);
+        return new FoulResolver(foulConfig, layout, random, outOfPosition, fatigue, playStyles);
     }
 
     public static CounterAttackResolver counterAttackResolver(EngineConfig config, PitchLayout layout,

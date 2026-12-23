@@ -43,14 +43,15 @@ class PlayStyleModifiersTest {
 
     @ParameterizedTest
     @CsvSource({
-            "BALANCED,       1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00",
-            "ATTACKING,      1.10, 1.00, 0.92, 1.00, 1.00, 1.15, 1.15",
-            "DEFENSIVE,      0.90, 1.00, 1.10, 1.00, 1.00, 1.00, 1.00",
-            "POSSESSION,     1.00, 1.10, 1.00, 0.70, 1.00, 0.85, 1.10",
-            "COUNTER_ATTACK, 1.00, 0.92, 1.00, 1.40, 1.10, 1.00, 1.00"})
+            "BALANCED,       1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00",
+            "ATTACKING,      1.10, 1.00, 0.92, 1.00, 1.00, 1.15, 1.15, 1.00, 1.00, 1.00",
+            "DEFENSIVE,      0.90, 1.00, 1.10, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00",
+            "POSSESSION,     1.00, 1.10, 1.00, 0.70, 1.00, 0.85, 1.10, 1.00, 1.00, 1.00",
+            "COUNTER_ATTACK, 1.00, 0.92, 1.00, 1.40, 1.10, 1.00, 1.00, 1.00, 1.00, 1.00",
+            "PRECAUTION,     0.80, 0.80, 0.80, 1.00, 1.00, 1.00, 1.00, 0.40, 0.40, 0.40"})
     void everyStyleModifiesOnlyThePointsDeclaredInTheSpecification(PlayStyle style, double attack, double midfield,
             double defence, double counterAttackStart, double counterAttackAdvance, double crossPropensity,
-            double energyCost) {
+            double energyCost, double sanctionRisk, double chanceInjuryRisk, double foulInjuryRisk) {
         StyleEffect effect = defaults.effectOf(style);
 
         assertThat(effect.attack()).isCloseTo(attack, within(EXACT));
@@ -60,6 +61,15 @@ class PlayStyleModifiersTest {
         assertThat(effect.counterAttackAdvance()).isCloseTo(counterAttackAdvance, within(EXACT));
         assertThat(effect.crossPropensity()).isCloseTo(crossPropensity, within(EXACT));
         assertThat(effect.energyCost()).isCloseTo(energyCost, within(EXACT));
+        assertThat(effect.sanctionRisk()).isCloseTo(sanctionRisk, within(EXACT));
+        assertThat(effect.chanceInjuryRisk()).isCloseTo(chanceInjuryRisk, within(EXACT));
+        assertThat(effect.foulInjuryRisk()).isCloseTo(foulInjuryRisk, within(EXACT));
+    }
+
+    @ParameterizedTest
+    @EnumSource(PlayStyle.class)
+    void onlyPrecautionIsSituational(PlayStyle style) {
+        assertThat(style.isSituational()).isEqualTo(style == PlayStyle.PRECAUTION);
     }
 
     @Test
@@ -77,6 +87,9 @@ class PlayStyleModifiersTest {
     void theHighestMultipliersAreThoseOfTheStylesThatRaiseThem() {
         assertThat(defaults.highestCrossPropensity()).isCloseTo(1.15, within(EXACT));
         assertThat(defaults.highestCounterAttackStart()).isCloseTo(1.40, within(EXACT));
+        assertThat(defaults.highestSanctionRisk()).isCloseTo(1.0, within(EXACT));
+        assertThat(defaults.highestChanceInjuryRisk()).isCloseTo(1.0, within(EXACT));
+        assertThat(defaults.highestFoulInjuryRisk()).isCloseTo(1.0, within(EXACT));
     }
 
     @Test
@@ -128,18 +141,40 @@ class PlayStyleModifiersTest {
         assertThatThrownBy(() -> neutral.withEnergyCost(multiplier))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("energy cost multiplier must be positive and finite");
+        assertThatThrownBy(() -> neutral.withSanctionRisk(multiplier))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("sanction risk multiplier must be positive and finite");
+        assertThatThrownBy(() -> neutral.withChanceInjuryRisk(multiplier))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("chance injury risk multiplier must be positive and finite");
+        assertThatThrownBy(() -> neutral.withFoulInjuryRisk(multiplier))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("foul injury risk multiplier must be positive and finite");
     }
 
     @Test
     void eachWitherChangesOnlyItsOwnPoint() {
         StyleEffect neutral = StyleEffect.neutral();
 
-        assertThat(neutral.withAttack(2.0)).isEqualTo(new StyleEffect(2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0));
-        assertThat(neutral.withMidfield(2.0)).isEqualTo(new StyleEffect(1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0));
-        assertThat(neutral.withDefence(2.0)).isEqualTo(new StyleEffect(1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0));
-        assertThat(neutral.withCounterAttackStart(2.0)).isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0));
-        assertThat(neutral.withCounterAttackAdvance(2.0)).isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0));
-        assertThat(neutral.withCrossPropensity(2.0)).isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0));
-        assertThat(neutral.withEnergyCost(2.0)).isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0));
+        assertThat(neutral.withAttack(2.0))
+                .isEqualTo(new StyleEffect(2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0));
+        assertThat(neutral.withMidfield(2.0))
+                .isEqualTo(new StyleEffect(1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0));
+        assertThat(neutral.withDefence(2.0))
+                .isEqualTo(new StyleEffect(1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0));
+        assertThat(neutral.withCounterAttackStart(2.0))
+                .isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0));
+        assertThat(neutral.withCounterAttackAdvance(2.0))
+                .isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0));
+        assertThat(neutral.withCrossPropensity(2.0))
+                .isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0));
+        assertThat(neutral.withEnergyCost(2.0))
+                .isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0));
+        assertThat(neutral.withSanctionRisk(2.0))
+                .isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0));
+        assertThat(neutral.withChanceInjuryRisk(2.0))
+                .isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0));
+        assertThat(neutral.withFoulInjuryRisk(2.0))
+                .isEqualTo(new StyleEffect(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0));
     }
 }

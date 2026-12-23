@@ -20,12 +20,12 @@ final class StyleSteps {
     }
 
     boolean canStepToward(Direction direction, TeamNow team) {
-        Optional<PlayStyle> next = direction.styleAfter(team.style(), scale);
+        Optional<PlayStyle> next = nextStyle(direction, team);
         return next.isPresent();
     }
 
     boolean canStepTowardStyle(PlayStyle target, TeamNow team) {
-        return scale.gradeOf(target) != scale.gradeOf(team.style());
+        return !team.style().isSituational() && scale.gradeOf(target) != scale.gradeOf(team.style());
     }
 
     boolean needsMorePrudentStyle(PlayStyle target, TeamNow team) {
@@ -51,8 +51,15 @@ final class StyleSteps {
 
     Optional<Intervention> towardRegardlessOfRecentStyleChange(Direction direction, ChangeReason reason,
             TeamNow team) {
-        Optional<PlayStyle> next = direction.styleAfter(team.style(), scale);
+        Optional<PlayStyle> next = nextStyle(direction, team);
         return next.map(style -> new Intervention.StyleChange(team.side(), style, reason));
+    }
+
+    private Optional<PlayStyle> nextStyle(Direction direction, TeamNow team) {
+        if (team.style().isSituational()) {
+            return Optional.empty();
+        }
+        return direction.styleAfter(team.style(), scale);
     }
 
     private boolean reversesRecentStyleChange(Direction direction, TeamNow team) {

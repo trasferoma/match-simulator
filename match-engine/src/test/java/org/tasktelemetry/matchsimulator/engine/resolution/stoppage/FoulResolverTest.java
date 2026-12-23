@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.tasktelemetry.matchsimulator.engine.resolution.TestInvolvement.involvedOn;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
@@ -19,6 +21,8 @@ import org.tasktelemetry.matchsimulator.engine.TestEnergy;
 import org.tasktelemetry.matchsimulator.engine.TestTeams;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.engine.config.FoulConfig;
+import org.tasktelemetry.matchsimulator.engine.config.PlayStyleModifiers;
+import org.tasktelemetry.matchsimulator.engine.config.StyleEffect;
 import org.tasktelemetry.matchsimulator.engine.event.Deployment;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
@@ -33,6 +37,7 @@ import org.tasktelemetry.matchsimulator.engine.state.MatchState;
 import org.tasktelemetry.matchsimulator.engine.state.PlayPhase;
 import org.tasktelemetry.matchsimulator.engine.state.SetPieceKind;
 import org.tasktelemetry.matchsimulator.engine.state.TeamOnPitch;
+import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.PlayerAttributes;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
@@ -201,6 +206,26 @@ class FoulResolverTest {
         assertThat(cards).doesNotContain(EventType.SECOND_YELLOW_CARD);
     }
 
+    @ParameterizedTest
+    @EnumSource(FoulSeverity.class)
+    void theCardsFollowTheSanctionRiskOfTheStyleOfTheTeamThatCommittedTheFoul(FoulSeverity severity) {
+        double sanctionRisk = 0.5;
+        PlayStyleModifiers playStyles = precautionWithSanctionRisk(sanctionRisk);
+        FoulResolver resolver = TestResolvers.foulResolver(config, layout, new MatchRandom(SEED), playStyles);
+        TeamOnPitch inPrecaution = awayTeam.withStyle(PlayStyle.PRECAUTION);
+        ActionOutcome foul = foulOfSeverity(severity);
+
+        List<EventType> cards = IntStream.range(0, TRIALS)
+                .mapToObj(trial -> resolver.sanctionFor(foul, inPrecaution))
+                .map(sanction -> sanction.map(ActionOutcome::type).orElse(EventType.FOUL))
+                .toList();
+
+        assertThat(shareOfType(cards, EventType.RED_CARD))
+                .isCloseTo(config.redProbability().get(severity) * sanctionRisk, within(ONE_POINT));
+        assertThat(shareOfType(cards, EventType.YELLOW_CARD))
+                .isCloseTo(config.yellowProbability().get(severity) * sanctionRisk, within(ONE_POINT));
+    }
+
     @Test
     void aSecondYellowIsADifferentEventFromAYellowAndFromADirectRed() {
         ActionOutcome foul = foulOfSeverity(FoulSeverity.RECKLESS);
@@ -331,6 +356,14 @@ class FoulResolverTest {
     private Player tacklingPlayer(int tackling) {
         PlayerAttributes attributes = new PlayerAttributes(50, 50, 50, tackling, 50, 50, 50, 50, 50);
         return TestTeams.player("T", Role.DEFENDER, attributes);
+    }
+
+    private PlayStyleModifiers precautionWithSanctionRisk(double sanctionRisk) {
+        PlayStyleModifiers defaults = PlayStyleModifiers.defaults();
+        Map<PlayStyle, StyleEffect> effects = new EnumMap<>(defaults.effectByStyle());
+        StyleEffect precaution = effects.get(PlayStyle.PRECAUTION).withSanctionRisk(sanctionRisk);
+        effects.put(PlayStyle.PRECAUTION, precaution);
+        return new PlayStyleModifiers(effects);
     }
 
     private FoulResolver resolver(long seed) {

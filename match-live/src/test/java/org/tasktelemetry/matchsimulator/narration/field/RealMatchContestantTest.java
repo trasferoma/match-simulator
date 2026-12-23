@@ -35,10 +35,10 @@ class RealMatchContestantTest {
             EventType.FREE_KICK_CROSS, EventType.OFFSIDE);
 
     private static final List<Baseline> BASELINES = List.of(
-            new Baseline(1, "b435a4d8c3e2f85e1b638a054be22b197d4f4242ab53516965b8f0830eb5c5d6",
-                    "bc17118182536a5bcff90802aa9c1f6f492ae2b72e421c04290ae1bc8f57bcf8"),
-            new Baseline(2, "bd27e75efab50fd5227f1905bd9b7b5e352c3aed7db1a841dfe32e8dc5e251f7",
-                    "94de51b9ee86d2859dd6649459b4e52107e40cbc2f7f1e9392d0e87efab9e583"),
+            new Baseline(1, "ad70161267768a0e7b7f7afcc552d38a68197c23bdba01ef2c78338ee6720046",
+                    "6396f80cbe3e0f7275c32416d70b8560a3f245c599d88f16f4dd8b9f29e89383"),
+            new Baseline(2, "71617b86d2b30c47d23e9e10fc824130933803b07d3fcd7322ceec103871f39d",
+                    "45abaa1d51fa72a49883016f34d1ec66b14632b6fc0bf4dae389f94e4cbecb6b"),
             new Baseline(3, "8f8077540c0ad17c3d65aca6b59c616453f12e35f05dcf5bef49008fd2221bd9",
                     "400df56ffeacbb57a6189c0f062f3cf70d4a67def151ed7d34828b368a4b4020"),
             new Baseline(4, "82939780986a8e5e2ba83e2b2877d66262275e6d9ff90371972d3a4c26bc39dc",
