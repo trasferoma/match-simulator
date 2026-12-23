@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import org.tasktelemetry.matchsimulator.engine.knockout.KnockoutResult
 import org.tasktelemetry.matchsimulator.league.cup.CupTieReader
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeLogFormatter
 import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult
 import org.tasktelemetry.matchsimulator.league.model.League
@@ -22,20 +23,34 @@ class SeasonProgression(
 
     companion object {
 
-        fun standard(): SeasonProgression {
+        fun standard(clubSizeLog: ClubSizeLog = ClubSizeLog.none()): SeasonProgression {
             val simulator = LeagueSimulator.standard()
             val cupTies = CupTieReader.standard()
             val starter = NextSeasonStarter.standard()
             val firstSeasonStarter = FirstSeasonStarter.standard()
             val closeCupTurn = cupTurnClosing(simulator, cupTies)
+            val evolveAndLog = evolutionLogging(starter, clubSizeLog)
             return SeasonProgression(
                 simulator::playRound,
                 closeCupTurn,
                 starter::startNextSeason,
-                starter::startNextSeasonWithEvolution,
+                evolveAndLog,
                 firstSeasonStarter::start,
                 simulator::simulateWaitingCupTurnWithoutTheUser,
             )
+        }
+
+        private fun evolutionLogging(
+            starter: NextSeasonStarter,
+            clubSizeLog: ClubSizeLog,
+        ): (Season) -> SeasonEvolution {
+            val formatter = ClubSizeLogFormatter.standard()
+            return { finished ->
+                val evolution = starter.startNextSeasonWithEvolution(finished)
+                val rows = formatter.rowsOf(finished, evolution.clubSizeReview())
+                clubSizeLog.record(rows)
+                evolution
+            }
         }
 
         private fun cupTurnClosing(

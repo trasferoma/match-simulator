@@ -1232,10 +1232,14 @@ class LeagueViewModel(
         private const val MATCH_KEY_PREFIX = "league-"
         private const val NO_DETAIL = ""
 
-        fun standard(repository: SeasonRepository, viewModePreference: ViewModePreference): LeagueViewModel {
+        fun standard(
+            repository: SeasonRepository,
+            viewModePreference: ViewModePreference,
+            clubSizeLog: ClubSizeLog,
+        ): LeagueViewModel {
             val leagueFactory = LeagueFactory.standard()
             val newLeagues = NewLeagueFactory(leagueFactory, Random.Default::nextLong)
-            val progression = SeasonProgression.standard()
+            val progression = SeasonProgression.standard(clubSizeLog)
             val presenter = LeaguePresenter.italian()
             val planner = UserMatchPlanner.standard()
             val seasonWorker = Executors.newSingleThreadExecutor().asCoroutineDispatcher()

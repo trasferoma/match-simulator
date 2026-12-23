@@ -23,6 +23,7 @@ import org.tasktelemetry.matchsimulator.league.economy.ClubSizeTrack;
 import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
 import org.tasktelemetry.matchsimulator.league.economy.MovementCause;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSeasonOutcome;
 import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeChangeReason;
 import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeReview;
 import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeVerdict;
@@ -265,7 +266,8 @@ class SeasonStartPresenterTest {
 
     private ClubSizeVerdict verdictOf(ClubSize previousSize, ClubSize size, ClubSizeChangeReason reason) {
         ClubSizeTrack noTrack = ClubSizeTrack.none();
-        return new ClubSizeVerdict(previousSize, size, reason, noTrack);
+        ClubSeasonOutcome outcome = new ClubSeasonOutcome(5, 5, 2, false, false);
+        return new ClubSizeVerdict(previousSize, size, reason, noTrack, outcome);
     }
 
     private AcademyIntakes intakesOf(String teamName, Player... players) {

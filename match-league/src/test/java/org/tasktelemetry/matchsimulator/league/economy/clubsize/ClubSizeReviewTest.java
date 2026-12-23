@@ -14,12 +14,13 @@ import org.tasktelemetry.matchsimulator.league.economy.ClubSizeTrack;
 
 class ClubSizeReviewTest {
 
+    private static final ClubSeasonOutcome OUTCOME = new ClubSeasonOutcome(5, 5, 2, false, false);
     private static final ClubSizeVerdict GROWN = new ClubSizeVerdict(ClubSize.SMALL, ClubSize.MEDIUM,
-            ClubSizeChangeReason.UNEXPECTED_PROMOTION, ClubSizeTrack.none());
+            ClubSizeChangeReason.UNEXPECTED_PROMOTION, ClubSizeTrack.none(), OUTCOME);
     private static final ClubSizeVerdict SHRUNK = new ClubSizeVerdict(ClubSize.LARGE, ClubSize.MEDIUM,
-            ClubSizeChangeReason.LONG_STAY_IN_LOWEST_SERIES, ClubSizeTrack.none());
+            ClubSizeChangeReason.LONG_STAY_IN_LOWEST_SERIES, ClubSizeTrack.none(), OUTCOME);
     private static final ClubSizeVerdict STILL = new ClubSizeVerdict(ClubSize.MEDIUM, ClubSize.MEDIUM,
-            ClubSizeChangeReason.UNCHANGED, new ClubSizeTrack(1, 0));
+            ClubSizeChangeReason.UNCHANGED, new ClubSizeTrack(1, 0), OUTCOME);
 
     private static ClubSizeReview review() {
         Map<String, ClubSizeVerdict> verdicts = new LinkedHashMap<>();
@@ -76,14 +77,14 @@ class ClubSizeReviewTest {
     @Test
     void aVerdictWithAReasonThatContradictsTheSizesIsRejected() {
         assertThatIllegalArgumentException().isThrownBy(() -> new ClubSizeVerdict(ClubSize.SMALL, ClubSize.MEDIUM,
-                ClubSizeChangeReason.UNCHANGED, ClubSizeTrack.none()));
+                ClubSizeChangeReason.UNCHANGED, ClubSizeTrack.none(), OUTCOME));
         assertThatIllegalArgumentException().isThrownBy(() -> new ClubSizeVerdict(ClubSize.SMALL, ClubSize.SMALL,
-                ClubSizeChangeReason.UNEXPECTED_PROMOTION, ClubSizeTrack.none()));
+                ClubSizeChangeReason.UNEXPECTED_PROMOTION, ClubSizeTrack.none(), OUTCOME));
     }
 
     @Test
     void aVerdictThatJumpsTwoStepsIsRejected() {
         assertThatIllegalArgumentException().isThrownBy(() -> new ClubSizeVerdict(ClubSize.SMALL, ClubSize.LARGE,
-                ClubSizeChangeReason.FAR_ABOVE_EXPECTATIONS, ClubSizeTrack.none()));
+                ClubSizeChangeReason.FAR_ABOVE_EXPECTATIONS, ClubSizeTrack.none(), OUTCOME));
     }
 }

@@ -4,8 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import java.io.File
+import org.tasktelemetry.matchsimulator.android.league.ClubSizeLog
+import org.tasktelemetry.matchsimulator.android.league.FileClubSizeLog
 import org.tasktelemetry.matchsimulator.android.league.FileSeasonRepository
 import org.tasktelemetry.matchsimulator.android.league.SeasonRepository
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeLogFormatter
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
 import org.tasktelemetry.matchsimulator.android.selection.AndroidTeamAssets
 import org.tasktelemetry.matchsimulator.android.selection.BundledTeam
@@ -26,11 +29,19 @@ class MainActivity : ComponentActivity() {
         val setupDescription = SetupDescription(messages)
         val repository = seasonRepository()
         val viewModePreference = SharedPreferencesViewModePreference.inside(this)
+        val clubSizeLog = clubSizeLog()
         setContent {
             MatchSimulatorTheme {
-                MatchSimulatorApp(teams, seedInput, setupDescription, repository, viewModePreference)
+                MatchSimulatorApp(teams, seedInput, setupDescription, repository, viewModePreference, clubSizeLog)
             }
         }
+    }
+
+    private fun clubSizeLog(): ClubSizeLog {
+        val directory = getExternalFilesDir(null) ?: filesDir
+        val file = File(directory, CLUB_SIZE_LOG_FILE_NAME)
+        val header = ClubSizeLogFormatter.standard().header()
+        return FileClubSizeLog(file, header)
     }
 
     private fun seasonRepository(): SeasonRepository {
@@ -47,5 +58,6 @@ class MainActivity : ComponentActivity() {
     private companion object {
 
         const val SAVE_DIRECTORY_NAME = "campionato"
+        const val CLUB_SIZE_LOG_FILE_NAME = "registro-dimensione-club.csv"
     }
 }

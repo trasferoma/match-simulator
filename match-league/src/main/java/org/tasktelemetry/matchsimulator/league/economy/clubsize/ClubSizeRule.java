@@ -32,7 +32,7 @@ public final class ClubSizeRule {
         ClubSizeChangeReason reason = reasonOf(size, updatedTrack, outcome);
         ClubSize newSize = sizeAfter(size, reason);
         ClubSizeTrack newTrack = trackAfter(reason, updatedTrack);
-        return new ClubSizeVerdict(size, newSize, reason, newTrack);
+        return new ClubSizeVerdict(size, newSize, reason, newTrack, outcome);
     }
 
     private ClubSizeTrack updatedTrackOf(ClubSize size, ClubSizeTrack track, ClubSeasonOutcome outcome) {

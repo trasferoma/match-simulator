@@ -6,7 +6,7 @@ import org.tasktelemetry.matchsimulator.league.economy.ClubSize;
 import org.tasktelemetry.matchsimulator.league.economy.ClubSizeTrack;
 
 public record ClubSizeVerdict(ClubSize previousSize, ClubSize size, ClubSizeChangeReason reason,
-        ClubSizeTrack track) {
+        ClubSizeTrack track, ClubSeasonOutcome outcome) {
 
     private static final int MAXIMUM_STEP = 1;
 
@@ -15,6 +15,7 @@ public record ClubSizeVerdict(ClubSize previousSize, ClubSize size, ClubSizeChan
         Objects.requireNonNull(size, "verdict size must not be null");
         Objects.requireNonNull(reason, "verdict reason must not be null");
         Objects.requireNonNull(track, "verdict track must not be null");
+        Objects.requireNonNull(outcome, "verdict outcome must not be null");
         requireReasonUnchangedOnlyWithoutChange(previousSize, size, reason);
         requireAtMostOneStep(previousSize, size);
     }

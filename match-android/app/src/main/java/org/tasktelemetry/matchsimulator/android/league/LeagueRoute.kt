@@ -23,10 +23,13 @@ import org.tasktelemetry.matchsimulator.narration.SetupDescription
 fun LeagueRoute(
     repository: SeasonRepository,
     viewModePreference: ViewModePreference,
+    clubSizeLog: ClubSizeLog,
     setupDescription: SetupDescription,
     onFriendly: () -> Unit,
 ) {
-    val viewModel = viewModel<LeagueViewModel> { LeagueViewModel.standard(repository, viewModePreference) }
+    val viewModel = viewModel<LeagueViewModel> {
+        LeagueViewModel.standard(repository, viewModePreference, clubSizeLog)
+    }
     val state by viewModel.state.collectAsState()
     val backIsOurs = state !is LeagueScreenState.Start
     BackHandler(enabled = backIsOurs) { viewModel.back() }

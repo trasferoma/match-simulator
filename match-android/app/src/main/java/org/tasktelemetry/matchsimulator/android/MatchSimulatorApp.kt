@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import org.tasktelemetry.matchsimulator.android.league.ClubSizeLog
 import org.tasktelemetry.matchsimulator.android.league.LeagueRoute
 import org.tasktelemetry.matchsimulator.android.league.LineupScreen
 import org.tasktelemetry.matchsimulator.android.league.SeasonRepository
@@ -35,13 +36,14 @@ fun MatchSimulatorApp(
     setupDescription: SetupDescription,
     repository: SeasonRepository,
     viewModePreference: ViewModePreference,
+    clubSizeLog: ClubSizeLog,
 ) {
     var inFriendly by rememberSaveable { mutableStateOf(false) }
     if (inFriendly) {
         FriendlyApp(teams, seedInput, setupDescription, viewModePreference, onBackToStart = { inFriendly = false })
         return
     }
-    LeagueRoute(repository, viewModePreference, setupDescription, onFriendly = { inFriendly = true })
+    LeagueRoute(repository, viewModePreference, clubSizeLog, setupDescription, onFriendly = { inFriendly = true })
 }
 
 @Composable

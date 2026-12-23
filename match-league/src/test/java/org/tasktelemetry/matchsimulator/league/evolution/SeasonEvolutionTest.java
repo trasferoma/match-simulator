@@ -15,6 +15,7 @@ import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.academy.AcademyIntakes;
 import org.tasktelemetry.matchsimulator.league.economy.ClubSize;
 import org.tasktelemetry.matchsimulator.league.economy.ClubSizeTrack;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSeasonOutcome;
 import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeChangeReason;
 import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeReview;
 import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeVerdict;
@@ -112,8 +113,9 @@ class SeasonEvolutionTest {
 
     @Test
     void theClubSizeReviewIsKept() {
+        ClubSeasonOutcome outcome = new ClubSeasonOutcome(5, 1, 2, false, false);
         ClubSizeVerdict verdict = new ClubSizeVerdict(ClubSize.SMALL, ClubSize.MEDIUM,
-                ClubSizeChangeReason.FAR_ABOVE_EXPECTATIONS, ClubSizeTrack.none());
+                ClubSizeChangeReason.FAR_ABOVE_EXPECTATIONS, ClubSizeTrack.none(), outcome);
         ClubSizeReview review = new ClubSizeReview(Map.of("a1", verdict));
 
         SeasonEvolution evolution = new SeasonEvolution(season(), null, List.of(), AcademyIntakes.none(), review);
