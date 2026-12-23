@@ -31,14 +31,30 @@ import androidx.compose.ui.unit.Dp
 
 private const val TILE_MAX_LINES = 2
 
+data class BevelColors(val highlight: Color, val shade: Color)
+
 @Composable
-fun RetroTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun cupBevel(): BevelColors {
+    val colors = MatchTheme.colors
+    return BevelColors(colors.cupTileHighlight, colors.cupTileShade)
+}
+
+@Composable
+fun RetroTile(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    bevel: BevelColors? = null,
+) {
     val colors = MatchTheme.colors
     val dimensions = MatchTheme.dimensions
     val background = if (enabled) colors.tile else colors.tileDisabled
     val textColor = if (enabled) colors.tileText else colors.tileDisabledText
-    val bevelHighlight = if (enabled) colors.tileHighlight else colors.tileDisabled
-    val bevelShade = if (enabled) colors.tileShade else colors.tileDisabled
+    val normalBevel = BevelColors(colors.tileHighlight, colors.tileShade)
+    val enabledBevel = bevel ?: normalBevel
+    val bevelHighlight = if (enabled) enabledBevel.highlight else colors.tileDisabled
+    val bevelShade = if (enabled) enabledBevel.shade else colors.tileDisabled
     val textStyle = retroTextStyle(textColor)
     val tileModifier = modifier
         .heightIn(min = dimensions.tileMinHeight)

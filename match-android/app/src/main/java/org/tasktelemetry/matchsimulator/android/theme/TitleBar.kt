@@ -33,13 +33,14 @@ fun TitleBar(leading: String, trailing: String?, modifier: Modifier = Modifier) 
 }
 
 @Composable
-fun InfoBar(text: String, modifier: Modifier = Modifier) {
+fun InfoBar(text: String, modifier: Modifier = Modifier, bevel: BevelColors? = null) {
     val colors = MatchTheme.colors
     val dimensions = MatchTheme.dimensions
+    val barBevel = bevel ?: BevelColors(colors.tileHighlight, colors.tileShade)
     val barModifier = modifier
         .fillMaxWidth()
         .background(colors.tile, MatchTheme.tileShape)
-        .retroBevel(colors.tileHighlight, colors.tileShade, dimensions.tileBevel)
+        .retroBevel(barBevel.highlight, barBevel.shade, dimensions.tileBevel)
         .padding(dimensions.spacing)
     Box(modifier = barModifier, contentAlignment = Alignment.CenterStart) {
         Text(

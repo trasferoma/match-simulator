@@ -17,35 +17,35 @@ class LeagueViewsTest {
     void homeViewRejectsEveryNullText() {
         assertThatNullPointerException()
                 .isThrownBy(() -> new LeagueHomeView(null, "Giornata 1", "Prossima partita", false, "", false, "", "",
-                        false, "Verdi", "Obiettivo"))
+                        false, "Verdi", "Obiettivo", false))
                 .withMessageContaining("team name");
         assertThatNullPointerException()
                 .isThrownBy(() -> new LeagueHomeView("Rossi", null, "Prossima partita", false, "", false, "", "",
-                        false, "Verdi", "Obiettivo"))
+                        false, "Verdi", "Obiettivo", false))
                 .withMessageContaining("round heading");
         assertThatNullPointerException()
                 .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", null, false, "", false, "", "", false,
-                        "Verdi", "Obiettivo"))
+                        "Verdi", "Obiettivo", false))
                 .withMessageContaining("next match line");
         assertThatNullPointerException()
                 .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, null, false,
-                        "", "", false, "Verdi", "Obiettivo"))
+                        "", "", false, "Verdi", "Obiettivo", false))
                 .withMessageContaining("lineup line");
         assertThatNullPointerException()
                 .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, "", false, null,
-                        "", false, "Verdi", "Obiettivo"))
+                        "", false, "Verdi", "Obiettivo", false))
                 .withMessageContaining("cup line");
         assertThatNullPointerException()
                 .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, "", false, "",
-                        null, false, "Verdi", "Obiettivo"))
+                        null, false, "Verdi", "Obiettivo", false))
                 .withMessageContaining("standings line");
         assertThatNullPointerException()
                 .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, "", false, "",
-                        "", false, null, "Obiettivo"))
+                        "", false, null, "Obiettivo", false))
                 .withMessageContaining("opponent name");
         assertThatNullPointerException()
                 .isThrownBy(() -> new LeagueHomeView("Rossi", "Giornata 1", "Prossima partita", false, "", false, "",
-                        "", false, "Verdi", null))
+                        "", false, "Verdi", null, false))
                 .withMessageContaining("objective line");
     }
 

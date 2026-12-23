@@ -74,6 +74,7 @@
     <string name="league_guide_team_confirm">Conferma</string>
 
     <string name="league_next_match">Prossima partita</string>
+    <string name="league_next_cup_match">Prossima partita · COPPA</string>
     <string name="league_season_end">Fine stagione</string>
     <string name="league_new_season">Nuova stagione</string>
     <string name="league_standings">Classifica</string>

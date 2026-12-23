@@ -13,7 +13,8 @@ public record LeagueHomeView(
         String standingsLine,
         boolean hasCup,
         String opponentName,
-        String objectiveLine) {
+        String objectiveLine,
+        boolean nextMatchIsCup) {
 
     public LeagueHomeView {
         Objects.requireNonNull(teamName, "home view team name must not be null");

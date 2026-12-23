@@ -333,6 +333,7 @@ class LeaguePresenterTest {
 
         assertThat(view.roundHeading()).isEqualTo("Coppa: Semifinali");
         assertThat(view.nextMatchLine()).isEqualTo("Prossima partita (coppa): in casa contro " + drawnTie.away());
+        assertThat(view.nextMatchIsCup()).isTrue();
         assertThat(view.cupLine()).isEqualTo("Coppa: ancora in gara");
         assertThat(view.seasonOver()).isFalse();
     }
@@ -357,6 +358,7 @@ class LeaguePresenterTest {
         assertThat(season.pendingCupTurn()).isPresent();
         assertThat(view.roundHeading()).isEqualTo("Giornata 6");
         assertThat(view.nextMatchLine()).startsWith("Prossima partita: in ").doesNotContain("coppa");
+        assertThat(view.nextMatchIsCup()).isFalse();
         assertThat(view.cupLine()).isEqualTo("Coppa: eliminata in semifinale");
     }
 

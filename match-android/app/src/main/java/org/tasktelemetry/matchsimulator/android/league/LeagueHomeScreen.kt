@@ -13,13 +13,18 @@ import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScrollableScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TileRow
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
+import org.tasktelemetry.matchsimulator.android.theme.cupBevel
 import org.tasktelemetry.matchsimulator.android.theme.tileCell
 
 @Composable
 fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
     val view = state.home
     val seasonOver = view.seasonOver()
-    val nextMatchLabel = stringResource(R.string.league_next_match)
+    val nextMatchIsCup = view.nextMatchIsCup()
+    val nextMatchLabelResource = if (nextMatchIsCup) R.string.league_next_cup_match else R.string.league_next_match
+    val nextMatchLabel = stringResource(nextMatchLabelResource)
+    val cupBevel = cupBevel()
+    val nextMatchBevel = if (nextMatchIsCup) cupBevel else null
     val seasonEndLabel = stringResource(R.string.league_season_end)
     val standingsLabel = stringResource(R.string.league_standings)
     val managementLabel = stringResource(R.string.league_management)
@@ -43,7 +48,7 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
         if (seasonOver) {
             RetroTile(seasonEndLabel, controls::openSeasonSummary, fullWidth)
         } else {
-            RetroTile(nextMatchLabel, controls::openNextMatch, fullWidth)
+            RetroTile(nextMatchLabel, controls::openNextMatch, fullWidth, bevel = nextMatchBevel)
         }
         TileRow {
             val cell = tileCell()
@@ -71,7 +76,7 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
         }
         RetroTile(exitLabel, controls::back, fullWidth)
         InfoBar(view.objectiveLine())
-        InfoBar(view.nextMatchLine())
+        InfoBar(view.nextMatchLine(), bevel = nextMatchBevel)
         if (saveFailure != null) {
             SaveFailureNotice(saveFailure)
         }

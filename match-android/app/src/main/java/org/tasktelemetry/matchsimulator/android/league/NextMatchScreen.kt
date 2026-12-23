@@ -23,6 +23,7 @@ import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.TitleBar
+import org.tasktelemetry.matchsimulator.android.theme.cupBevel
 
 private data class ViewModeOption(val mode: MatchViewMode, @StringRes val labelResource: Int)
 
@@ -42,10 +43,12 @@ fun NextMatchScreen(state: LeagueScreenState.NextMatch, controls: LeagueControls
     val opponentLabel = stringResource(R.string.league_opponent)
     val opponentName = view.opponentName()
     val fullWidth = Modifier.fillMaxWidth()
+    val cupBevel = cupBevel()
+    val nextMatchBevel = if (view.nextMatchIsCup()) cupBevel else null
     ScreenColumn {
         val filler = Modifier.weight(1f)
         TitleBar(view.teamName(), view.roundHeading())
-        InfoBar(view.nextMatchLine())
+        InfoBar(view.nextMatchLine(), bevel = nextMatchBevel)
         if (view.standingsLine().isNotBlank()) {
             InfoBar(view.standingsLine())
         }
