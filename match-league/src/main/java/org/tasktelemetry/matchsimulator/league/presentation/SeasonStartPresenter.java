@@ -6,10 +6,14 @@ import java.util.Optional;
 
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.economy.ClubAccount;
+import org.tasktelemetry.matchsimulator.league.economy.ClubSize;
 import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.MovementCause;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeChangeReason;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeReview;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeVerdict;
 import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -18,6 +22,8 @@ import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 
 public final class SeasonStartPresenter {
+
+    private static final String NO_ANNOUNCEMENT = "";
 
     private final UserMessages messages;
     private final ArrivedLineMapper arrivedLineMapper;
@@ -52,7 +58,7 @@ public final class SeasonStartPresenter {
         String academyTitle = messages.text(LeagueText.SEASON_START_ACADEMY_TITLE);
         String academySummary = describeAcademySummary(academyPlayers.size());
         List<SeasonStartView.AcademyLine> academyLines = describeAcademyLines(season, userTeamName, academyPlayers);
-        Optional<SeasonStartView.MoneyBlock> money = describeMoney(season, userTeamName);
+        Optional<SeasonStartView.MoneyBlock> money = describeMoney(evolution, userTeamName);
         String expectationsTitle = messages.text(LeagueText.SEASON_START_EXPECTATIONS_TITLE);
         ManagementView management = managementPresenter.viewOf(season);
         return new SeasonStartView(title, academyTitle, academySummary, academyLines, money, expectationsTitle,
@@ -99,7 +105,8 @@ public final class SeasonStartPresenter {
         return messages.text(LeagueText.SEASON_START_ACADEMY_CONTRACT_MANY_YEARS, years, salary);
     }
 
-    private Optional<SeasonStartView.MoneyBlock> describeMoney(Season season, String teamName) {
+    private Optional<SeasonStartView.MoneyBlock> describeMoney(SeasonEvolution evolution, String teamName) {
+        Season season = evolution.season();
         LeagueEconomy economy = season.economy();
         if (!economy.isOpen()) {
             return Optional.empty();
@@ -113,9 +120,40 @@ public final class SeasonStartPresenter {
         int startingBalance = account.balanceThousands();
         String startingBalanceLine = describeAmountLine(LeagueText.SEASON_START_STARTING_BALANCE_LINE,
                 startingBalance);
+        String clubSizeLine = describeClubSizeAnnouncement(evolution.clubSizeReview(), teamName);
         SeasonStartView.MoneyBlock block = new SeasonStartView.MoneyBlock(title, previousBalanceLine, lines,
-                startingBalanceLine);
+                startingBalanceLine, clubSizeLine);
         return Optional.of(block);
+    }
+
+    private String describeClubSizeAnnouncement(ClubSizeReview review, String teamName) {
+        Optional<ClubSizeVerdict> change = review.changeOf(teamName);
+        return change.map(this::describeClubSizeChange).orElse(NO_ANNOUNCEMENT);
+    }
+
+    private String describeClubSizeChange(ClubSizeVerdict verdict) {
+        LeagueText announcement = announcementOf(verdict.reason());
+        LeagueText sizeName = sizeNameOf(verdict.size());
+        String size = messages.text(sizeName);
+        return messages.text(announcement, size);
+    }
+
+    private LeagueText announcementOf(ClubSizeChangeReason reason) {
+        return switch (reason) {
+            case UNEXPECTED_PROMOTION -> LeagueText.SEASON_START_CLUB_SIZE_UNEXPECTED_PROMOTION;
+            case FAR_ABOVE_EXPECTATIONS -> LeagueText.SEASON_START_CLUB_SIZE_FAR_ABOVE_EXPECTATIONS;
+            case FAR_BELOW_EXPECTATIONS -> LeagueText.SEASON_START_CLUB_SIZE_FAR_BELOW_EXPECTATIONS;
+            case LONG_STAY_IN_LOWEST_SERIES -> LeagueText.SEASON_START_CLUB_SIZE_LONG_STAY_IN_LOWEST_SERIES;
+            case UNCHANGED -> throw new IllegalStateException("an unchanged club size has no announcement");
+        };
+    }
+
+    private LeagueText sizeNameOf(ClubSize size) {
+        return switch (size) {
+            case SMALL -> LeagueText.SEASON_START_CLUB_SIZE_SMALL;
+            case MEDIUM -> LeagueText.SEASON_START_CLUB_SIZE_MEDIUM;
+            case LARGE -> LeagueText.SEASON_START_CLUB_SIZE_LARGE;
+        };
     }
 
     private List<FinancialMovement> movementsFromTheSeriesShare(ClubAccount account) {

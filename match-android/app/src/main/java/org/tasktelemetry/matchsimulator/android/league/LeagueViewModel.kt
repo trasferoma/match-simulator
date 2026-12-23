@@ -374,7 +374,14 @@ class LeagueViewModel(
         val currentSeason = requireSeason()
         val updated = presenter.toggleTracking(currentSeason, current.squad.teamName())
         saveSeason()
-        screen.value = current.copy(tracking = updated)
+        val returnTo = refreshedStandings(current.returnTo, currentSeason)
+        screen.value = current.copy(tracking = updated, returnTo = returnTo)
+    }
+
+    private fun refreshedStandings(returnTo: LeagueScreenState, currentSeason: Season): LeagueScreenState {
+        val standings = returnTo as? Standings ?: return returnTo
+        val board = presenter.standings(currentSeason)
+        return standings.copy(board = board)
     }
 
     private fun allowsTeamDetail(screenState: LeagueScreenState): Boolean =

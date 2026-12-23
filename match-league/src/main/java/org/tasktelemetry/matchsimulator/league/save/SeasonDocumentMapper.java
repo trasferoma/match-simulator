@@ -63,6 +63,7 @@ import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupTieEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupTurnEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.EconomyEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ExpectedPositionEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.FixtureEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GoalkeeperEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GroupEntry;
@@ -125,6 +126,7 @@ class SeasonDocumentMapper {
     private final MoraleDocumentMapper moraleMapper;
     private final TrainingDocumentMapper trainingMapper;
     private final TrackedTeamsDocumentMapper trackedTeamsMapper;
+    private final ExpectedPositionsDocumentMapper expectedPositionsMapper;
 
     SeasonDocumentMapper(TeamFileWriter squadWriter, TeamFileReader squadReader, SaveFileErrors errors) {
         this.squadWriter = squadWriter;
@@ -136,6 +138,7 @@ class SeasonDocumentMapper {
         this.moraleMapper = new MoraleDocumentMapper(errors);
         this.trainingMapper = new TrainingDocumentMapper(errors);
         this.trackedTeamsMapper = new TrackedTeamsDocumentMapper(errors);
+        this.expectedPositionsMapper = new ExpectedPositionsDocumentMapper(errors);
     }
 
     static SeasonDocumentMapper italian() {
@@ -166,9 +169,11 @@ class SeasonDocumentMapper {
         List<TeamMoraleEntry> morale = moraleMapper.toEntries(season);
         TrainingEntry training = trainingMapper.toEntry(season);
         List<String> trackedTeams = trackedTeamsMapper.toEntries(season);
+        List<ExpectedPositionEntry> expectedPositions = expectedPositionsMapper.toEntries(season);
         return new SeasonDocument(SeasonDocument.FORMAT_VERSION, league.seed(), league.userTeamName(), groups,
                 closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings, management, history,
-                tallies, economy, negotiation, league.nextPlayerId(), market, morale, training, trackedTeams);
+                tallies, economy, negotiation, league.nextPlayerId(), market, morale, training, trackedTeams,
+                expectedPositions);
     }
 
     private EconomyEntry toEconomyEntry(Season season) {
@@ -185,6 +190,7 @@ class SeasonDocumentMapper {
         moraleMapper.restore(document, season);
         trainingMapper.restore(document, season);
         trackedTeamsMapper.restore(document, season);
+        expectedPositionsMapper.restore(document, season);
         restoreHistory(document, season);
         return season;
     }
@@ -200,17 +206,18 @@ class SeasonDocumentMapper {
 
     private void restoreEconomy(SeasonDocument document, Season season) {
         if (carriesEconomy(document)) {
-            restoreSavedEconomy(document.economy(), season);
+            boolean carriesSizeTrack = carriesClubSizeTrack(document);
+            restoreSavedEconomy(document.economy(), carriesSizeTrack, season);
             return;
         }
         openEconomyOfTheOldSave(season);
     }
 
-    private void restoreSavedEconomy(EconomyEntry entry, Season season) {
+    private void restoreSavedEconomy(EconomyEntry entry, boolean carriesSizeTrack, Season season) {
         if (entry == null) {
             return;
         }
-        LeagueEconomy economy = economyMapper.toEconomy(season.league(), entry);
+        LeagueEconomy economy = economyMapper.toEconomy(season.league(), entry, carriesSizeTrack);
         economyMapper.record(season, economy);
     }
 
@@ -1376,6 +1383,10 @@ class SeasonDocumentMapper {
 
     private boolean carriesEconomy(SeasonDocument document) {
         return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_ECONOMY;
+    }
+
+    private boolean carriesClubSizeTrack(SeasonDocument document) {
+        return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_CLUB_SIZE_TRACK;
     }
 
     private boolean carriesMarket(SeasonDocument document) {

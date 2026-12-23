@@ -22,6 +22,7 @@ import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
 import org.tasktelemetry.matchsimulator.league.leaders.GroupPodium;
 import org.tasktelemetry.matchsimulator.league.leaders.ScorerRow;
+import org.tasktelemetry.matchsimulator.league.management.ExpectedPositions;
 import org.tasktelemetry.matchsimulator.league.management.ManagementApproval;
 import org.tasktelemetry.matchsimulator.league.management.morale.LeagueMorale;
 import org.tasktelemetry.matchsimulator.league.management.morale.TrainingStatus;
@@ -69,6 +70,7 @@ public final class Season {
     private MissedRoundsLedger missedRounds = MissedRoundsLedger.EMPTY;
     private TransferMarket market = TransferMarket.none();
     private TrackedTeams trackedTeams = TrackedTeams.none();
+    private ExpectedPositions expectedPositions = ExpectedPositions.none();
 
     public Season(League league) {
         this(league, NO_CLOSED_ROUNDS);
@@ -211,6 +213,10 @@ public final class Season {
         return hasUserTeam && !isOver();
     }
 
+    public ExpectedPositions expectedPositions() {
+        return expectedPositions;
+    }
+
     public SeasonHistory history() {
         return history;
     }
@@ -326,6 +332,12 @@ public final class Season {
         Objects.requireNonNull(trackedTeams, "season tracked teams must not be null");
         requireTrackableTeamsOfTheLeague(trackedTeams);
         this.trackedTeams = trackedTeams;
+    }
+
+    public void recordExpectedPositions(ExpectedPositions expectedPositions) {
+        Objects.requireNonNull(expectedPositions, "season expected positions must not be null");
+        requireExpectedPositionsOfTheTeamsOfTheLeague(expectedPositions);
+        this.expectedPositions = expectedPositions;
     }
 
     public void recordHistory(SeasonHistory history) {
@@ -657,6 +669,24 @@ public final class Season {
             }
             if (teamName.equals(userTeam.get())) {
                 throw new IllegalArgumentException("the user team cannot be tracked: " + teamName);
+            }
+        }
+    }
+
+    private void requireExpectedPositionsOfTheTeamsOfTheLeague(ExpectedPositions toCheck) {
+        if (toCheck.isEmpty()) {
+            return;
+        }
+        List<String> leagueTeams = teamNamesInLeagueOrder(league);
+        for (String teamName : toCheck.positionByTeam().keySet()) {
+            if (!leagueTeams.contains(teamName)) {
+                throw new IllegalArgumentException("expected position team " + teamName
+                        + " is not a team of the league");
+            }
+        }
+        for (String teamName : leagueTeams) {
+            if (toCheck.positionOf(teamName).isEmpty()) {
+                throw new IllegalArgumentException("expected positions miss the team " + teamName);
             }
         }
     }

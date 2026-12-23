@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.league.management;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.entry;
 
 import java.util.List;
 
@@ -74,6 +75,20 @@ class ExpectedPositionRankerTest {
         assertThat(ranker.expectedPositionOf(league, "B-1-45")).isEqualTo(4);
         assertThat(ranker.expectedPositionOf(league, "C-1-30")).isEqualTo(1);
         assertThat(ranker.expectedPositionOf(league, "A-1-75")).isEqualTo(4);
+    }
+
+    @Test
+    void theExpectedPositionsOfTheLeagueGiveEveryTeamItsOwnPositionInItsGroup() {
+        LeagueGroup top = groupOfRatings("A", 1, 90, 85, 80, 75);
+        LeagueGroup bottom = groupOfRatings("C", 1, 30, 25, 20, 15);
+        League league = leagueOf(top, bottom);
+
+        ExpectedPositions positions = ranker.expectedPositionsOf(league);
+
+        assertThat(positions.positionByTeam()).containsExactly(
+                entry("A-1-90", 1), entry("A-1-85", 2), entry("A-1-80", 3), entry("A-1-75", 4),
+                entry("C-1-30", 1), entry("C-1-25", 2), entry("C-1-20", 3), entry("C-1-15", 4));
+        assertThat(positions.positionOf("C-1-20")).hasValue(ranker.expectedPositionOf(league, "C-1-20"));
     }
 
     private League leagueOf(LeagueGroup... groups) {

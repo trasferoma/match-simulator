@@ -6,12 +6,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.academy.AcademyIntakes;
+import org.tasktelemetry.matchsimulator.league.economy.ClubSize;
+import org.tasktelemetry.matchsimulator.league.economy.ClubSizeTrack;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeChangeReason;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeReview;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeVerdict;
 import org.tasktelemetry.matchsimulator.league.market.Transfer;
 import org.tasktelemetry.matchsimulator.league.market.TransferReason;
 import org.tasktelemetry.matchsimulator.league.model.PlayerId;
@@ -90,6 +96,35 @@ class SeasonEvolutionTest {
     @Test
     void aMissingAcademyIntakesIsRejected() {
         assertThatNullPointerException().isThrownBy(() -> new SeasonEvolution(season(), null, List.of(), null));
+    }
+
+    @Test
+    void theConstructorsOfBeforeHaveAnEmptyClubSizeReview() {
+        Season season = season();
+        RosterEvolution roster = new RosterEvolution("a1", SQUAD, List.of(), List.of(), List.of());
+
+        assertThat(new SeasonEvolution(season).clubSizeReview()).isEqualTo(ClubSizeReview.none());
+        assertThat(new SeasonEvolution(season, roster).clubSizeReview()).isEqualTo(ClubSizeReview.none());
+        assertThat(new SeasonEvolution(season, roster, List.of()).clubSizeReview()).isEqualTo(ClubSizeReview.none());
+        assertThat(new SeasonEvolution(season, roster, List.of(), AcademyIntakes.none()).clubSizeReview())
+                .isEqualTo(ClubSizeReview.none());
+    }
+
+    @Test
+    void theClubSizeReviewIsKept() {
+        ClubSizeVerdict verdict = new ClubSizeVerdict(ClubSize.SMALL, ClubSize.MEDIUM,
+                ClubSizeChangeReason.FAR_ABOVE_EXPECTATIONS, ClubSizeTrack.none());
+        ClubSizeReview review = new ClubSizeReview(Map.of("a1", verdict));
+
+        SeasonEvolution evolution = new SeasonEvolution(season(), null, List.of(), AcademyIntakes.none(), review);
+
+        assertThat(evolution.clubSizeReview()).isSameAs(review);
+    }
+
+    @Test
+    void aMissingClubSizeReviewIsRejected() {
+        assertThatNullPointerException().isThrownBy(
+                () -> new SeasonEvolution(season(), null, List.of(), AcademyIntakes.none(), null));
     }
 
     @Test

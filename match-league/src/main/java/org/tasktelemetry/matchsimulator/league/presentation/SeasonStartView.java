@@ -40,14 +40,27 @@ public record SeasonStartView(
             String title,
             String previousBalanceLine,
             List<MoneyLine> lines,
-            String startingBalanceLine) {
+            String startingBalanceLine,
+            String clubSizeLine) {
+
+        private static final String NO_CLUB_SIZE_LINE = "";
 
         public MoneyBlock {
             Objects.requireNonNull(title, "money block title must not be null");
             Objects.requireNonNull(previousBalanceLine, "money block previous balance line must not be null");
             Objects.requireNonNull(lines, "money block lines must not be null");
             Objects.requireNonNull(startingBalanceLine, "money block starting balance line must not be null");
+            Objects.requireNonNull(clubSizeLine, "money block club size line must not be null");
             lines = List.copyOf(lines);
+        }
+
+        public MoneyBlock(String title, String previousBalanceLine, List<MoneyLine> lines,
+                String startingBalanceLine) {
+            this(title, previousBalanceLine, lines, startingBalanceLine, NO_CLUB_SIZE_LINE);
+        }
+
+        public boolean hasClubSizeLine() {
+            return !clubSizeLine.isEmpty();
         }
     }
 

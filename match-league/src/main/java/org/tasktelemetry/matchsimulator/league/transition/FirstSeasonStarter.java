@@ -11,6 +11,8 @@ import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerValuer;
 import org.tasktelemetry.matchsimulator.league.economy.PreferredTermRule;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
+import org.tasktelemetry.matchsimulator.league.management.ExpectedPositionRanker;
+import org.tasktelemetry.matchsimulator.league.management.ExpectedPositions;
 import org.tasktelemetry.matchsimulator.league.market.FirstMarketBuilder;
 import org.tasktelemetry.matchsimulator.league.market.FirstMarketBuilder.FirstMarket;
 import org.tasktelemetry.matchsimulator.league.market.MarketPlayerGenerator;
@@ -24,6 +26,7 @@ public final class FirstSeasonStarter {
 
     private final FirstSeasonEconomyBuilder economyBuilder;
     private final Function<League, FirstMarket> marketOpening;
+    private final ExpectedPositionRanker positionRanker = ExpectedPositionRanker.standard();
 
     public FirstSeasonStarter(FirstSeasonEconomyBuilder economyBuilder) {
         this.economyBuilder = Objects.requireNonNull(economyBuilder, "economy builder must not be null");
@@ -65,6 +68,8 @@ public final class FirstSeasonStarter {
         LeagueEconomy economy = economyBuilder.build(openedLeague, openedLeague.seed(), season.seasonNumber());
         season.recordEconomy(economy);
         season.recordMarket(firstMarket.market());
+        ExpectedPositions expectedPositions = positionRanker.expectedPositionsOf(openedLeague);
+        season.recordExpectedPositions(expectedPositions);
         return season;
     }
 

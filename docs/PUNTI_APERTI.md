@@ -937,3 +937,35 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** l'allenatore ha una sua soglia d'entrata in Cautela (3, `ResultTimingConfig`), il motore un suo minimo (3, `LineupConfig`). Con i default coincidono. Se la soglia dell'allenatore scende sotto il minimo del motore, l'allenatore propone Cautela a ogni momento di decisione, il motore la rifiuta, e le altre regole dell'allenatore non vengono più consultate finché dura la condizione.
 - **Alternative:** un controllo dove si preparano insieme motore e allenatori; un'unica fonte del valore; lasciare com'è, perché nessuna configurazione di produzione le separa.
 - **Dal:** 2026-12-23.
+
+## Dimensione del club
+
+### Le soglie della dimensione non hanno una fonte esterna
+- **Oggi:** le soglie di `ClubSizeProfile` (piccolo-medio 4/3, medio-grande 11/3, margine 3, due stagioni sotto, tre nella serie più bassa) sono scelte sul banco `ClubSizeBench` contro criteri chiesti dall'utente; con questi valori i club grandi passano da 12 a circa 16 in 30 stagioni (criterio 9-15) e alcuni club scendono due volte in tre stagioni (criterio: nessuno).
+- **Da decidere:** se i criteri di orientamento vanno bene così o servono soglie più dure; dettagli in `data/calibration/README.md`.
+- **Dal:** 2026-12-23.
+
+### Posizione prevista fissa contro mercato in stagione
+- **Oggi:** la posizione prevista si fissa a inizio stagione (`ExpectedPositions`) e non segue il mercato a lotti; chi si rinforza in stagione tende a finire sopra le attese. Il banco non misura quanto questo pesi sulla crescita dei club ricchi.
+- **Alternative:** misurare lo scarto medio per dimensione nel banco; ricalcolare le attese dopo il lotto grande; lasciare com'è.
+- **Dal:** 2026-12-23.
+
+### La posizione prevista non è l'obiettivo di stagione del menu
+- **Oggi:** la dimensione si giudica contro la posizione prevista dal `ExpectedPositionRanker`, mentre l'utente vede l'obiettivo di stagione; le due misure possono divergere.
+- **Alternative:** usare l'obiettivo di stagione; mostrare la posizione prevista; lasciare com'è.
+- **Dal:** 2026-12-23.
+
+### In serie B il passo di dimensione vale poco
+- **Oggi:** con i moltiplicatori attuali di `EconomyProfile`, un gradino in serie B vale circa 0,7-1,4 milioni a stagione, molto meno che in A: crescere o scendere in B si sente poco nei conti.
+- **Alternative:** moltiplicatori della serie B più distanziati; lasciare com'è.
+- **Dal:** 2026-12-23.
+
+### La dimensione si vede solo nell'annuncio di inizio stagione
+- **Oggi:** la dimensione del club compare solo quando cambia, nella schermata di inizio stagione; altrove non è mostrata.
+- **Alternative:** mostrarla nella scheda della squadra o nei conti; lasciare com'è.
+- **Dal:** 2026-12-23.
+
+### Due scelte di struttura nel salvataggio e nell'avvio della prima stagione
+- **Oggi:** `EconomyDocumentMapper.toEconomy` riceve un flag booleano per sapere se il salvataggio porta i contatori della dimensione; `FirstSeasonStarter` costruisce da sé il `ExpectedPositionRanker` invece di riceverlo.
+- **Alternative:** due metodi distinti al posto del flag; ranker iniettato nel costruttore; lasciare com'è.
+- **Dal:** 2026-12-23.

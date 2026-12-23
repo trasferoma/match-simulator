@@ -12,6 +12,7 @@ import java.util.function.Supplier;
 import org.tasktelemetry.matchsimulator.league.economy.AgreedRenewal;
 import org.tasktelemetry.matchsimulator.league.economy.ClubAccount;
 import org.tasktelemetry.matchsimulator.league.economy.ClubSize;
+import org.tasktelemetry.matchsimulator.league.economy.ClubSizeTrack;
 import org.tasktelemetry.matchsimulator.league.economy.ContractBook;
 import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
@@ -52,11 +53,11 @@ final class EconomyDocumentMapper {
         return new EconomyEntry(contracts, accounts);
     }
 
-    LeagueEconomy toEconomy(League league, EconomyEntry entry) {
+    LeagueEconomy toEconomy(League league, EconomyEntry entry, boolean carriesSizeTrack) {
         List<ContractEntry> contractEntries = requirePresent(entry.contracts(), CONTRACTS_FIELD);
         List<AccountEntry> accountEntries = requirePresent(entry.accounts(), ACCOUNTS_FIELD);
         ContractBook contracts = toContractBook(contractEntries, league);
-        Map<String, ClubAccount> accounts = toAccounts(accountEntries);
+        Map<String, ClubAccount> accounts = toAccounts(accountEntries, carriesSizeTrack);
         return construct(ECONOMY_FIELD, () -> LeagueEconomy.of(contracts, accounts));
     }
 
@@ -84,7 +85,9 @@ final class EconomyDocumentMapper {
                 .map(this::toMovementEntry)
                 .toList();
         String size = account.size().name();
-        return new AccountEntry(held.getKey(), size, account.balanceThousands(), movements);
+        ClubSizeTrack sizeTrack = account.sizeTrack();
+        return new AccountEntry(held.getKey(), size, account.balanceThousands(), movements,
+                sizeTrack.seasonsFarBelowExpectations(), sizeTrack.seasonsLargeInLowestSeries());
     }
 
     private MovementEntry toMovementEntry(FinancialMovement movement) {
@@ -149,8 +152,9 @@ final class EconomyDocumentMapper {
         return construct(field, () -> new AgreedRenewal(salary, years));
     }
 
-    private Map<String, ClubAccount> toAccounts(List<AccountEntry> entries) {
-        List<Map.Entry<String, ClubAccount>> held = translateEach(entries, ACCOUNTS_FIELD, this::toAccount);
+    private Map<String, ClubAccount> toAccounts(List<AccountEntry> entries, boolean carriesSizeTrack) {
+        List<Map.Entry<String, ClubAccount>> held = translateEach(entries, ACCOUNTS_FIELD,
+                (entry, field) -> toAccount(entry, field, carriesSizeTrack));
         Map<String, ClubAccount> onePerTeam = new LinkedHashMap<>();
         for (Map.Entry<String, ClubAccount> account : held) {
             requireNoAccountYet(onePerTeam, account.getKey());
@@ -165,7 +169,7 @@ final class EconomyDocumentMapper {
         }
     }
 
-    private Map.Entry<String, ClubAccount> toAccount(AccountEntry entry, String field) {
+    private Map.Entry<String, ClubAccount> toAccount(AccountEntry entry, String field, boolean carriesSizeTrack) {
         String teamField = field + ".team";
         String team = requirePresent(entry.team(), teamField);
         String sizeField = field + ".size";
@@ -176,8 +180,22 @@ final class EconomyDocumentMapper {
         String movementsField = field + ".movements";
         List<MovementEntry> movementEntries = requirePresent(entry.movements(), movementsField);
         List<FinancialMovement> movements = translateEach(movementEntries, movementsField, this::toMovement);
-        ClubAccount account = construct(field, () -> new ClubAccount(size, balance, movements));
+        ClubSizeTrack sizeTrack = toSizeTrack(entry, field, carriesSizeTrack);
+        ClubAccount account = construct(field, () -> new ClubAccount(size, balance, movements, sizeTrack));
         return Map.entry(team, account);
+    }
+
+    private ClubSizeTrack toSizeTrack(AccountEntry entry, String field, boolean carriesSizeTrack) {
+        Integer farBelow = entry.seasonsFarBelowExpectations();
+        Integer largeInLowest = entry.seasonsLargeInLowestSeries();
+        if (!carriesSizeTrack || (farBelow == null && largeInLowest == null)) {
+            return ClubSizeTrack.none();
+        }
+        String farBelowField = field + ".seasonsFarBelowExpectations";
+        Integer farBelowSeasons = requirePresent(farBelow, farBelowField);
+        String largeInLowestField = field + ".seasonsLargeInLowestSeries";
+        Integer largeInLowestSeasons = requirePresent(largeInLowest, largeInLowestField);
+        return construct(field, () -> new ClubSizeTrack(farBelowSeasons, largeInLowestSeasons));
     }
 
     private FinancialMovement toMovement(MovementEntry entry, String field) {

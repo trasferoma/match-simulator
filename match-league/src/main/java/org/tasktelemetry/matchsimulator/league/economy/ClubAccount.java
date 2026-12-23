@@ -4,14 +4,26 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-public record ClubAccount(ClubSize size, int balanceThousands, List<FinancialMovement> movements) {
+public record ClubAccount(ClubSize size, int balanceThousands, List<FinancialMovement> movements,
+        ClubSizeTrack sizeTrack) {
+
+    private static final ClubSizeTrack NO_SIZE_TRACK = ClubSizeTrack.none();
 
     public ClubAccount {
         Objects.requireNonNull(size, "club size must not be null");
         Objects.requireNonNull(movements, "account movements must not be null");
+        Objects.requireNonNull(sizeTrack, "club size track must not be null");
         movements = List.copyOf(movements);
         requireChainedBalances(movements);
         requireLastBalanceEqualToBalance(movements, balanceThousands);
+    }
+
+    public ClubAccount(ClubSize size, int balanceThousands, List<FinancialMovement> movements) {
+        this(size, balanceThousands, movements, NO_SIZE_TRACK);
+    }
+
+    public ClubAccount withSize(ClubSize newSize, ClubSizeTrack newSizeTrack) {
+        return new ClubAccount(newSize, balanceThousands, movements, newSizeTrack);
     }
 
     public ClubAccount withMovement(FinancialMovement movement, int keptMovements) {
@@ -24,12 +36,12 @@ public record ClubAccount(ClubSize size, int balanceThousands, List<FinancialMov
         int extendedCount = extended.size();
         int firstKept = Math.max(0, extendedCount - keptMovements);
         List<FinancialMovement> kept = extended.subList(firstKept, extendedCount);
-        return new ClubAccount(size, expectedBalance, kept);
+        return new ClubAccount(size, expectedBalance, kept, sizeTrack);
     }
 
     public ClubAccount withoutLog() {
         List<FinancialMovement> noMovements = List.of();
-        return new ClubAccount(size, balanceThousands, noMovements);
+        return new ClubAccount(size, balanceThousands, noMovements, sizeTrack);
     }
 
     private static void requireChainedBalances(List<FinancialMovement> movements) {

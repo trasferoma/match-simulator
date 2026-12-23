@@ -4,9 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.tasktelemetry.matchsimulator.league.economy.ClubAccount;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory;
+import org.tasktelemetry.matchsimulator.league.management.ExpectedPositionRanker;
+import org.tasktelemetry.matchsimulator.league.management.ExpectedPositions;
 import org.tasktelemetry.matchsimulator.league.market.MarketProfile;
 import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
 import org.tasktelemetry.matchsimulator.league.model.League;
@@ -58,6 +62,19 @@ class FirstSeasonStarterTest {
         assertThat(withoutMarket.economy().isOpen()).isTrue();
         assertThat(withoutMarket.economy()).isEqualTo(withMarket.economy());
         assertThat(withoutMarket.league()).isSameAs(league);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void theFirstSeasonStartsWithTheExpectedPositionsOfTheLeagueItStartsWith(boolean withMarket) {
+        League league = leagueWithUserTeam();
+        FirstSeasonStarter chosen = withMarket ? starter : FirstSeasonStarter.standardWithoutMarket();
+
+        Season season = chosen.start(league);
+
+        ExpectedPositions expected = ExpectedPositionRanker.standard().expectedPositionsOf(season.league());
+        assertThat(season.expectedPositions().positionByTeam()).hasSize(teamCountOf(league));
+        assertThat(season.expectedPositions()).isEqualTo(expected);
     }
 
     @Test

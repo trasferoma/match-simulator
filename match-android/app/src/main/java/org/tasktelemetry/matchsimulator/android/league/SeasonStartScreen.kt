@@ -1,9 +1,11 @@
 package org.tasktelemetry.matchsimulator.android.league
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -71,10 +73,27 @@ private fun MoneySection(view: SeasonStartView) {
     val fullWidth = Modifier.fillMaxWidth()
     SectionTitle(block.title())
     RetroBoard(modifier = fullWidth) {
+        if (block.hasClubSizeLine()) {
+            ClubSizeAnnouncement(block.clubSizeLine())
+        }
         BoardText(block.previousBalanceLine(), FontWeight.Normal)
         block.lines().forEach { line -> MoneyRow(line) }
         BoardText(block.startingBalanceLine(), FontWeight.Bold)
     }
+}
+
+@Composable
+private fun ClubSizeAnnouncement(text: String) {
+    val colors = MatchTheme.colors
+    val padding = MatchTheme.dimensions.smallSpacing
+    val announcementModifier = Modifier.fillMaxWidth().background(colors.userRowBackground).padding(padding)
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Bold,
+        color = colors.userRowText,
+        modifier = announcementModifier,
+    )
 }
 
 @Composable

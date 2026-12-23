@@ -16,6 +16,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ManagementMessageSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundAvailability
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Standings
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TrackedTeamsSheet
 import org.tasktelemetry.matchsimulator.engine.MatchSide
@@ -78,6 +79,21 @@ class TrackedTeamsViewModelTest {
         assertThat(savedAfterTracking).containsExactly(other)
         assertThat(trackingOf(untracked).tracked()).isFalse()
         assertThat(savedAfterUntracking).isEmpty()
+    }
+
+    @Test
+    fun backFromTheSheetTheStandingsShowTheTrackingJustChanged() {
+        val other = otherTeam()
+        openSheetOfAnotherTeam(startedSeason(), other)
+
+        model.toggleTracking()
+        settle()
+        model.back()
+        settle()
+
+        val lines = stateAs<Standings>().board.tables().flatMap { table -> table.lines() }
+        val trackedNames = lines.filter { line -> line.tracked() }.map { line -> line.teamName() }
+        assertThat(trackedNames).containsExactly(other)
     }
 
     @Test

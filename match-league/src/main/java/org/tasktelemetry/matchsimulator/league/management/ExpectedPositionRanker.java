@@ -1,6 +1,8 @@
 package org.tasktelemetry.matchsimulator.league.management;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.coach.squad.Squad;
@@ -28,6 +30,18 @@ public final class ExpectedPositionRanker {
         List<Squad> squads = squadsOf(group);
         List<Squad> strongestFirst = sortStrongestFirst(squads);
         return positionIn(strongestFirst, teamName);
+    }
+
+    public ExpectedPositions expectedPositionsOf(League league) {
+        Objects.requireNonNull(league, "league must not be null");
+        Map<String, Integer> positionByTeam = new LinkedHashMap<>();
+        for (LeagueGroup group : league.groups()) {
+            for (String teamName : group.teamNames()) {
+                int position = expectedPositionOf(league, teamName);
+                positionByTeam.put(teamName, position);
+            }
+        }
+        return new ExpectedPositions(positionByTeam);
     }
 
     private List<Squad> sortStrongestFirst(List<Squad> squads) {

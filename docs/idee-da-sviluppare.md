@@ -31,3 +31,8 @@ mercato
 - Con questo, un tetto agli acquisti per giornata in tutta la lega (il «freno» rimasto fuori dalla spec dei lotti), senza il quale i lotti si svuoterebbero in un turno.
 - Da misurare prima e dopo con il banco `FreeAgentQualityBench`; capire anche se i giocatori messi in vendita dal coach umano si vendono più o meno di prima.
 - Partire dalla spec dei lotti: `C:\build\git\spec\match-misulator\mercato-lotti`.
+
+**Gruppo: dimensione del club, motivi in più**
+- Una finale di coppa (o la vittoria) fa crescere il club di un gradino, come soglia a parte accanto alla promozione inaspettata (indicato dall'utente il 2026-12-23, rimandato per chiudere la dimensione del club).
+- Servono i dati della coppa nella revisione di fine stagione, un testo dell'annuncio e un nuovo giro di `ClubSizeBench`: più motivi per crescere vuol dire più club grandi, quindi le soglie del gradino medio-grande vanno riviste.
+- Partire dalla spec: `C:\build\git\spec\match-misulator\dimensione-club`.

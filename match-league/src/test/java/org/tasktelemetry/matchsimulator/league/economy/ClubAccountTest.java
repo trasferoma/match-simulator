@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class ClubAccountTest {
 
@@ -116,6 +118,50 @@ class ClubAccountTest {
         assertThat(computerAccount.balanceThousands()).isEqualTo(10);
         assertThat(computerAccount.size()).isEqualTo(ClubSize.MEDIUM);
         assertThat(computerAccount.movements()).isEmpty();
+    }
+
+    @Test
+    void theThreeArgumentConstructorStartsWithAnEmptySizeTrack() {
+        assertThat(emptyAccount(0).sizeTrack()).isEqualTo(ClubSizeTrack.none());
+    }
+
+    @Test
+    void withSizeChangesSizeAndTrackKeepingBalanceAndMovements() {
+        FinancialMovement revenue = movement(MovementCause.MATCH_REVENUE, 10, 10);
+        ClubAccount account = emptyAccount(0).withMovement(revenue, KEPT);
+        ClubSizeTrack track = new ClubSizeTrack(1, 2);
+
+        ClubAccount resized = account.withSize(ClubSize.LARGE, track);
+
+        assertThat(resized.size()).isEqualTo(ClubSize.LARGE);
+        assertThat(resized.sizeTrack()).isEqualTo(track);
+        assertThat(resized.balanceThousands()).isEqualTo(10);
+        assertThat(resized.movements()).containsExactly(revenue);
+    }
+
+    @Test
+    void withMovementAndWithoutLogKeepTheSizeTrack() {
+        ClubSizeTrack track = new ClubSizeTrack(1, 2);
+        ClubAccount account = emptyAccount(0).withSize(ClubSize.MEDIUM, track);
+        FinancialMovement revenue = movement(MovementCause.MATCH_REVENUE, 10, 10);
+
+        ClubAccount extended = account.withMovement(revenue, KEPT);
+
+        assertThat(extended.sizeTrack()).isEqualTo(track);
+        assertThat(extended.withoutLog().sizeTrack()).isEqualTo(track);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "-1, 0, seasonsFarBelowExpectations, -1",
+            "0, -3, seasonsLargeInLowestSeries, -3"
+    })
+    void aNegativeSizeTrackCounterIsRefusedNamingCounterAndValue(int farBelow, int largeInLowest,
+            String counterName, int value) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new ClubSizeTrack(farBelow, largeInLowest))
+                .withMessageContaining(counterName)
+                .withMessageContaining("found " + value);
     }
 
     @Test

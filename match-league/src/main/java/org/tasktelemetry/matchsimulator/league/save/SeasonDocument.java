@@ -31,9 +31,10 @@ record SeasonDocument(
         @JsonProperty("market") MarketEntry market,
         @JsonProperty("morale") List<TeamMoraleEntry> morale,
         @JsonProperty("training") TrainingEntry training,
-        @JsonProperty("trackedTeams") List<String> trackedTeams) {
+        @JsonProperty("trackedTeams") List<String> trackedTeams,
+        @JsonProperty("expectedPositions") List<ExpectedPositionEntry> expectedPositions) {
 
-    static final int FORMAT_VERSION = 14;
+    static final int FORMAT_VERSION = 15;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
@@ -49,6 +50,7 @@ record SeasonDocument(
     static final int FIRST_VERSION_WITH_MORALE = 12;
     static final int FIRST_VERSION_WITH_TRAINING = 13;
     static final int FIRST_VERSION_WITH_TRACKED_TEAMS = 14;
+    static final int FIRST_VERSION_WITH_CLUB_SIZE_TRACK = 15;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -311,10 +313,21 @@ record SeasonDocument(
             @JsonProperty("team") String team,
             @JsonProperty("size") String size,
             @JsonProperty("balanceThousands") Integer balanceThousands,
-            @JsonProperty("movements") List<MovementEntry> movements) {
+            @JsonProperty("movements") List<MovementEntry> movements,
+            @JsonProperty("seasonsFarBelowExpectations") Integer seasonsFarBelowExpectations,
+            @JsonProperty("seasonsLargeInLowestSeries") Integer seasonsLargeInLowestSeries) {
 
         @JsonCreator
         AccountEntry {
+        }
+    }
+
+    record ExpectedPositionEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("position") Integer position) {
+
+        @JsonCreator
+        ExpectedPositionEntry {
         }
     }
 

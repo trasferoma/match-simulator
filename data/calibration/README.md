@@ -343,3 +343,46 @@ Frequenza dei segnali con questi valori (7600 partite-squadra): 0,262 segnali pe
 - Le letture `RECENT` di una stessa partita sono sovrapposte (finestra di 15 minuti, controllo ogni 5): i campioni non sono indipendenti, i percentili restano un orientamento.
 - La soglia critica di attacco e difesa negli ultimi minuti (0,976) è quasi al massimo possibile del valore (1,0): in pratica scatta solo con dominio quasi totale.
 - Le attese per tipo e la tabella delle leve non vengono dal banco: restano le scelte della SPEC, da confermare sui campioni.
+
+# 8. Dimensione del club (distribuzioni del simulatore)
+
+## Fonte
+
+Nessuna fonte esterna: i valori nascono da una richiesta dell'utente (più facile crescere che scendere; il passaggio da piccolo a medio frequente, quello da medio a grande raro, e le stesse proporzioni in discesa) e sono misurati sul simulatore con `ClubSizeBench` (`match-app`, package `calibration.league`). Stanno in `ClubSizeProfile.defaults()` (`match-league`, package `economy.clubsize`).
+
+## Metodo
+
+Catene di 30 stagioni su 3 semi (20261206, 20261208, 20261210), con il mercato aperto. Il banco conta, a ogni stagione, quanti club cambiano dimensione per serie, quanti club sono grandi alla fine e quanti sono scesi due volte entro tre stagioni. Le soglie si provano da riga di comando.
+
+```
+java -Xmx1g -cp match-app/target/match-app-1.0-SNAPSHOT.jar org.tasktelemetry.matchsimulator.calibration.league.ClubSizeBench [stagioni [semi...]] [--up-small=] [--down-small=] [--up-large=] [--down-large=] [--margin=] [--below-seasons=] [--lowest-seasons=] [--threads=]
+```
+
+Regola, in due righe: un club cresce di un gradino dopo una sola stagione in cui supera l'attesa di almeno le posizioni del gradino; scende dopo due stagioni consecutive sotto le attese di almeno le posizioni del gradino. Le soglie sono per gradino: piccolo-medio (sali 4, scendi 3) e medio-grande (sali 11, scendi 3).
+
+Criteri di orientamento: dopo 30 stagioni i club grandi fra 9 e 15; da 1 a 3 cambi di dimensione per serie a stagione; nessuna discesa doppia in tre stagioni.
+
+## Valori
+
+Soglie piccolo-medio 4 / 3, medio-grande 11 / 3, margine di promozione inattesa 3, due stagioni sotto le attese, tre stagioni nella serie più bassa per la discesa da grande. I moltiplicatori della serie B in `EconomyProfile` non cambiano.
+
+Misura con i valori scelti: club grandi da 12 a 16,3 in media dopo 30 stagioni (per seme 15, 15, 19); grandi in A / B / C 7,7 / 7,3 / 1,3; cambi di dimensione a stagione A 1,66, B 2,19, C 2,77; club scesi due volte entro tre stagioni 15 su 161; discesa per rendimento impossibile per il 10,6% dei club-stagione.
+
+Giri confrontati (soglie medio-grande sali / scendi, grandi dopo 30 stagioni; piccolo-medio sempre 4 / 3):
+
+| Sali / scendi | Grandi |
+|---|---|
+| 7 / 5 | 35,3 |
+| 9 / 4 | 25,7 |
+| 10 / 3 | 20,3 |
+| **11 / 3** | **16,3** |
+| 12 / 2 | 9,3 |
+
+Il giro 12 / 2 (semi 6, 14, 8; 4 grandi in A) è stato scartato per varianza.
+
+## Avvertenze
+
+- **Scostamento dichiarato:** 16,3 è appena sopra il criterio (9-15), accettato per stabilità.
+- **Discese doppie:** 15 club su 161 con almeno una discesa sono scesi due volte entro tre stagioni, contro il criterio «nessuna»: scostamento accettato, da rivedere con le soglie.
+- **Tre semi soltanto.**
+- Cambiando le attese di classifica, il mercato o la forza delle serie, la misura va rifatta.

@@ -6,9 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.tasktelemetry.matchsimulator.coach.config.Formation;
 import org.tasktelemetry.matchsimulator.coach.human.LineupDraft;
 import org.tasktelemetry.matchsimulator.coach.human.LineupLetter;
@@ -20,6 +25,16 @@ import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absence;
 import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.availability.MissedRoundsLedger;
+import org.tasktelemetry.matchsimulator.league.economy.ClubAccount;
+import org.tasktelemetry.matchsimulator.league.economy.ClubSize;
+import org.tasktelemetry.matchsimulator.league.economy.ContractBook;
+import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
+import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
+import org.tasktelemetry.matchsimulator.league.economy.negotiation.SeasonNegotiations;
+import org.tasktelemetry.matchsimulator.league.management.ExpectedPositions;
+import org.tasktelemetry.matchsimulator.league.market.MarketChange;
+import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
 
 class SeasonTest {
 
@@ -623,7 +638,100 @@ class SeasonTest {
                 .withMessage("youth of the next match must not be null");
     }
 
-    private League league() {
+    static Stream<Map<String, Integer>> incoherentExpectedPositions() {
+        Map<String, Integer> withoutATeam = expectedPositionsOf(league());
+        withoutATeam.remove("b3");
+        Map<String, Integer> withAStranger = expectedPositionsOf(league());
+        withAStranger.put("Nobody", 5);
+        return Stream.of(withoutATeam, withAStranger);
+    }
+
+    @Test
+    void aNewSeasonHasNoExpectedPositions() {
+        Season season = new Season(league());
+
+        assertThat(season.expectedPositions()).isEqualTo(ExpectedPositions.none());
+    }
+
+    @Test
+    void theExpectedPositionsOfAllAndOnlyTheTeamsOfTheLeagueAreRecorded() {
+        Season season = new Season(league());
+        Map<String, Integer> positionByTeam = expectedPositionsOf(league());
+        ExpectedPositions positions = new ExpectedPositions(positionByTeam);
+
+        season.recordExpectedPositions(positions);
+
+        assertThat(season.expectedPositions()).isEqualTo(positions);
+    }
+
+    @Test
+    void theEmptyExpectedPositionsAreAccepted() {
+        Season season = new Season(league());
+        Map<String, Integer> positionByTeam = expectedPositionsOf(league());
+        season.recordExpectedPositions(new ExpectedPositions(positionByTeam));
+
+        season.recordExpectedPositions(ExpectedPositions.none());
+
+        assertThat(season.expectedPositions().isEmpty()).isTrue();
+    }
+
+    @ParameterizedTest
+    @MethodSource("incoherentExpectedPositions")
+    void expectedPositionsThatMissOrAddATeamAreRefused(Map<String, Integer> incoherent) {
+        Season season = new Season(league());
+        ExpectedPositions positions = new ExpectedPositions(incoherent);
+
+        assertThatThrownBy(() -> season.recordExpectedPositions(positions))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(season.expectedPositions()).isEqualTo(ExpectedPositions.none());
+    }
+
+    @Test
+    void theExpectedPositionsStayTheSameAfterAMarketChange() {
+        League league = league();
+        Season season = Season.started(league);
+        season.recordEconomy(openEconomyOf(league));
+        Map<String, Integer> positionByTeam = expectedPositionsOf(league);
+        ExpectedPositions positions = new ExpectedPositions(positionByTeam);
+        season.recordExpectedPositions(positions);
+        LeagueEconomy economy = openEconomyOf(league);
+        TransferMarket market = TransferMarket.of(List.of(), List.of(), List.of());
+        MarketChange change = new MarketChange(league, economy, market, SeasonNegotiations.none(),
+                MissedRoundsLedger.EMPTY, List.of());
+
+        season.recordMarketChange(change);
+
+        assertThat(season.expectedPositions()).isEqualTo(positions);
+    }
+
+    private static Map<String, Integer> expectedPositionsOf(League league) {
+        Map<String, Integer> positionByTeam = new LinkedHashMap<>();
+        for (LeagueGroup group : league.groups()) {
+            int position = 1;
+            for (String teamName : group.teamNames()) {
+                positionByTeam.put(teamName, position);
+                position = position + 1;
+            }
+        }
+        return positionByTeam;
+    }
+
+    private static LeagueEconomy openEconomyOf(League league) {
+        Map<PlayerId, PlayerContract> contracts = new LinkedHashMap<>();
+        Map<String, ClubAccount> accounts = new LinkedHashMap<>();
+        for (LeagueGroup group : league.groups()) {
+            for (LeagueTeam team : group.teams()) {
+                accounts.put(team.name(), new ClubAccount(ClubSize.MEDIUM, 1000, List.of()));
+                for (PlayerId id : team.playerIds()) {
+                    contracts.put(id, new PlayerContract(300, 2));
+                }
+            }
+        }
+        return LeagueEconomy.of(ContractBook.of(contracts), accounts);
+    }
+
+    private static League league() {
         LeagueGroup first = TestSquads.groupOfFour("A", 1, "a1", "a2", "a3", "a4");
         LeagueGroup second = TestSquads.groupOfFour("B", 1, "b1", "b2", "b3", "b4");
         return new League(7L, List.of(first, second), null);

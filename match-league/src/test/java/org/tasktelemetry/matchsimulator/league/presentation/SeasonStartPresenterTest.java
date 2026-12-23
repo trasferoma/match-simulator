@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.tasktelemetry.matchsimulator.dugout.RoleWording;
 import org.tasktelemetry.matchsimulator.dugout.StarRater;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
@@ -16,9 +18,14 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.CupSeasons;
 import org.tasktelemetry.matchsimulator.league.TestSquads;
 import org.tasktelemetry.matchsimulator.league.academy.AcademyIntakes;
+import org.tasktelemetry.matchsimulator.league.economy.ClubSize;
+import org.tasktelemetry.matchsimulator.league.economy.ClubSizeTrack;
 import org.tasktelemetry.matchsimulator.league.economy.FinancialMovement;
 import org.tasktelemetry.matchsimulator.league.economy.MovementCause;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeChangeReason;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeReview;
+import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeVerdict;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
 import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
@@ -137,6 +144,54 @@ class SeasonStartPresenterTest {
         assertThat(money.startingBalanceLine()).isEqualTo("Cassa di partenza: 8,6 mln");
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "UNEXPECTED_PROMOTION|SMALL|MEDIUM|La dirigenza, colpita da una promozione arrivata oltre ogni attesa,"
+                + " fa crescere il club: da questa stagione è un club medio, con quota della serie e"
+                + " incassi più alti.",
+        "FAR_ABOVE_EXPECTATIONS|MEDIUM|LARGE|La dirigenza, soddisfatta di una stagione molto sopra le attese,"
+                + " fa crescere il club: da questa stagione è un club grande, con quota della serie e"
+                + " incassi più alti.",
+        "FAR_BELOW_EXPECTATIONS|MEDIUM|SMALL|Dopo due stagioni molto sotto le attese la dirigenza ridimensiona il"
+                + " club: da questa stagione è un club piccolo, con quota della serie e incassi più bassi.",
+        "LONG_STAY_IN_LOWEST_SERIES|LARGE|MEDIUM|Dopo troppe stagioni nella serie più bassa la dirigenza"
+                + " ridimensiona il club: da questa stagione è un club medio, con quota della serie e incassi più"
+                + " bassi."})
+    void aChangeOfTheUserClubIsAnnouncedInTheDedicatedFieldAndNotAmongTheMovements(
+            ClubSizeChangeReason reason, ClubSize previousSize, ClubSize size, String expectedText) {
+        Season season = seasonWithMovements(movementsOfTheMoneyChain());
+        ClubSizeVerdict verdict = verdictOf(previousSize, size, reason);
+        ClubSizeReview review = reviewOf(USER, verdict);
+        ClubSizeReview noReview = ClubSizeReview.none();
+        SeasonEvolution announcedEvolution = evolutionOf(season, review);
+        SeasonEvolution plainEvolution = evolutionOf(season, noReview);
+
+        SeasonStartView.MoneyBlock announced = moneyOf(announcedEvolution);
+        SeasonStartView.MoneyBlock plain = moneyOf(plainEvolution);
+
+        assertThat(announced.clubSizeLine()).isEqualTo(expectedText);
+        assertThat(announced.hasClubSizeLine()).isTrue();
+        assertThat(announced.lines()).isEqualTo(plain.lines());
+        assertThat(announced.previousBalanceLine()).isEqualTo(plain.previousBalanceLine());
+        assertThat(announced.startingBalanceLine()).isEqualTo(plain.startingBalanceLine());
+    }
+
+    @Test
+    void withoutAChangeOfTheUserClubThereIsNoAnnouncementEvenIfAnotherClubChanges() {
+        Season season = seasonWithMovements(movementsOfTheMoneyChain());
+        ClubSizeVerdict otherChange = verdictOf(ClubSize.MEDIUM, ClubSize.LARGE,
+                ClubSizeChangeReason.FAR_ABOVE_EXPECTATIONS);
+        ClubSizeVerdict userStays = verdictOf(ClubSize.MEDIUM, ClubSize.MEDIUM, ClubSizeChangeReason.UNCHANGED);
+        Map<String, ClubSizeVerdict> verdicts = Map.of(OTHER, otherChange, USER, userStays);
+        ClubSizeReview review = new ClubSizeReview(verdicts);
+        SeasonEvolution evolution = evolutionOf(season, review);
+
+        SeasonStartView.MoneyBlock money = moneyOf(evolution);
+
+        assertThat(money.clubSizeLine()).isEmpty();
+        assertThat(money.hasClubSizeLine()).isFalse();
+    }
+
     @Test
     void theExpectationsAreTheLinesOfTheManagementMenuWithoutACupObjective() {
         Season season = new Season(ContractSeasons.league());
@@ -189,6 +244,28 @@ class SeasonStartPresenterTest {
 
     private SeasonEvolution evolutionOf(Season season, AcademyIntakes intakes) {
         return new SeasonEvolution(season, NO_ROSTER_EVOLUTION, NO_SALES, intakes);
+    }
+
+    private SeasonEvolution evolutionOf(Season season, ClubSizeReview review) {
+        AcademyIntakes noIntakes = AcademyIntakes.none();
+        return new SeasonEvolution(season, NO_ROSTER_EVOLUTION, NO_SALES, noIntakes, review);
+    }
+
+    private SeasonStartView.MoneyBlock moneyOf(SeasonEvolution evolution) {
+        return presenter.viewOf(evolution)
+                .orElseThrow()
+                .money()
+                .orElseThrow();
+    }
+
+    private ClubSizeReview reviewOf(String teamName, ClubSizeVerdict verdict) {
+        Map<String, ClubSizeVerdict> verdicts = Map.of(teamName, verdict);
+        return new ClubSizeReview(verdicts);
+    }
+
+    private ClubSizeVerdict verdictOf(ClubSize previousSize, ClubSize size, ClubSizeChangeReason reason) {
+        ClubSizeTrack noTrack = ClubSizeTrack.none();
+        return new ClubSizeVerdict(previousSize, size, reason, noTrack);
     }
 
     private AcademyIntakes intakesOf(String teamName, Player... players) {

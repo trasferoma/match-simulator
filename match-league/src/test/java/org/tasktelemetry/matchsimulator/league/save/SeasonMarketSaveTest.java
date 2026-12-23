@@ -57,7 +57,7 @@ class SeasonMarketSaveTest {
 
     private static final String MARKET_FIELD = "market";
     private static final int FORMER_VERSION = 10;
-    private static final int UNKNOWN_VERSION = 15;
+    private static final int UNKNOWN_VERSION = SeasonDocument.FORMAT_VERSION + 1;
     private static final int LISTED_PERCENT = 60;
     private static final int LISTED_ROUNDS = 3;
     private static final int CHEAPEST_PERCENT = 30;

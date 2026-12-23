@@ -20,7 +20,7 @@ class SeasonPlayerIdSaveTest {
 
     private static final int CLOSED_ROUNDS = 2;
     private static final int FORMER_VERSION = 9;
-    private static final int UNKNOWN_VERSION = 15;
+    private static final int UNKNOWN_VERSION = SeasonDocument.FORMAT_VERSION + 1;
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final SeasonReader reader = new SeasonReader();
