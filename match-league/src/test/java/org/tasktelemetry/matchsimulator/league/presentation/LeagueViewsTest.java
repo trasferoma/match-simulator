@@ -460,7 +460,7 @@ class LeagueViewsTest {
     }
 
     private static StandingsLineView line(String teamName, boolean userTeam) {
-        return new StandingsLineView(1, teamName, 2, 1, 1, 0, 3, 1, 4, userTeam);
+        return new StandingsLineView(1, teamName, 2, 1, 1, 0, 3, 1, 4, userTeam, false);
     }
 
     private static StandingsView table(String title) {

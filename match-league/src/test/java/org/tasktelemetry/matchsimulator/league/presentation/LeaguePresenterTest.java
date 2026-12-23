@@ -59,6 +59,7 @@ import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
+import org.tasktelemetry.matchsimulator.league.tracking.TrackedTeams;
 import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter;
 import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -425,6 +426,26 @@ class LeaguePresenterTest {
         assertThat(view.tables()).extracting(StandingsView::title)
                 .containsExactly("Serie A", "Serie B - girone 1", "Serie B - girone 2");
         assertThat(view.userTableIndex()).isEqualTo(2);
+    }
+
+    @Test
+    void standingsMarkOnlyTheTrackedTeams() {
+        Season season = new Season(threeGroupLeague("Lilla"));
+        List<StandingsLineView> allLines = presenter.standings(season).tables().stream()
+                .flatMap(table -> table.lines().stream())
+                .toList();
+        String trackedName = allLines.stream()
+                .filter(line -> !line.userTeam())
+                .findFirst()
+                .orElseThrow()
+                .teamName();
+        season.recordTrackedTeams(new TrackedTeams(List.of(trackedName)));
+
+        StandingsBoardView view = presenter.standings(season);
+
+        assertThat(view.tables().stream().flatMap(table -> table.lines().stream()).filter(StandingsLineView::tracked))
+                .extracting(StandingsLineView::teamName)
+                .containsExactly(trackedName);
     }
 
     @Test

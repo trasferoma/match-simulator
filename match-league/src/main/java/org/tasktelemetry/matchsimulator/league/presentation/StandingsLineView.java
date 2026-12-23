@@ -12,7 +12,8 @@ public record StandingsLineView(
         int goalsFor,
         int goalsAgainst,
         int points,
-        boolean userTeam) {
+        boolean userTeam,
+        boolean tracked) {
 
     public StandingsLineView {
         Objects.requireNonNull(teamName, "standings line team name must not be null");

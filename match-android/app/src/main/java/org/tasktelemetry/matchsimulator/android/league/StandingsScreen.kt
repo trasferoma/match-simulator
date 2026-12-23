@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,6 +41,7 @@ private data class StandingsCells(
     val losses: String,
     val goals: String,
     val points: String,
+    val tracked: Boolean = false,
 )
 
 @Composable
@@ -111,7 +114,7 @@ private fun cellsOf(line: StandingsLineView): StandingsCells {
     val draws = line.draws().toString()
     val losses = line.losses().toString()
     val points = line.points().toString()
-    return StandingsCells(position, line.teamName(), played, wins, draws, losses, goals, points)
+    return StandingsCells(position, line.teamName(), played, wins, draws, losses, goals, points, line.tracked())
 }
 
 @Composable
@@ -120,7 +123,10 @@ private fun StandingsCellsRow(cells: StandingsCells, textColor: Color, modifier:
     val rowModifier = modifier.fillMaxWidth().padding(vertical = dimensions.smallSpacing)
     Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
         val teamModifier = Modifier.weight(1f).padding(horizontal = dimensions.smallSpacing)
+        val markerColor = if (cells.tracked) textColor else Color.Transparent
+        val markerModifier = Modifier.size(dimensions.smallSpacing).background(markerColor)
         FixedCell(cells.position, dimensions.standingsPositionWidth, textColor)
+        Box(modifier = markerModifier)
         Text(
             cells.team,
             style = MaterialTheme.typography.bodyMedium,

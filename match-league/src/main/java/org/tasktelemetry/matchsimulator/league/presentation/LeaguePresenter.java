@@ -50,6 +50,7 @@ import org.tasktelemetry.matchsimulator.league.standings.Standings;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
 import org.tasktelemetry.matchsimulator.league.tracking.TeamTrackingDesk;
+import org.tasktelemetry.matchsimulator.league.tracking.TrackedTeams;
 import org.tasktelemetry.matchsimulator.league.transition.SeasonReview;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
 import org.tasktelemetry.matchsimulator.summary.MatchRatings;
@@ -361,7 +362,7 @@ public final class LeaguePresenter {
         String userTeamName = userTeamNameOf(season);
         League league = season.league();
         List<StandingsView> tables = league.groups().stream()
-                .map(group -> describeTable(season, group, userTeamName))
+                .map(group -> describeTable(season, group, userTeamName, season.trackedTeams()))
                 .toList();
         LeagueGroup userGroup = groupOfTeam(league, userTeamName);
         int userTableIndex = league.groups().indexOf(userGroup);
@@ -781,19 +782,21 @@ public final class LeaguePresenter {
         return describeTitle(league, group);
     }
 
-    private StandingsView describeTable(Season season, LeagueGroup group, String userTeamName) {
+    private StandingsView describeTable(Season season, LeagueGroup group, String userTeamName,
+            TrackedTeams trackedTeams) {
         String title = describeTitle(season.league(), group);
         Standings standings = standingsCalculator.calculate(season, group);
         List<StandingsLineView> lines = standings.rows().stream()
-                .map(row -> describeLine(row, userTeamName))
+                .map(row -> describeLine(row, userTeamName, trackedTeams))
                 .toList();
         return new StandingsView(title, lines);
     }
 
-    private StandingsLineView describeLine(StandingsRow row, String userTeamName) {
+    private StandingsLineView describeLine(StandingsRow row, String userTeamName, TrackedTeams trackedTeams) {
         boolean isUserTeam = row.teamName().equals(userTeamName);
+        boolean isTracked = trackedTeams.contains(row.teamName());
         return new StandingsLineView(row.position(), row.teamName(), row.played(), row.wins(), row.draws(),
-                row.losses(), row.goalsFor(), row.goalsAgainst(), row.points(), isUserTeam);
+                row.losses(), row.goalsFor(), row.goalsAgainst(), row.points(), isUserTeam, isTracked);
     }
 
     private Fixture userFixtureOf(Season season) {
