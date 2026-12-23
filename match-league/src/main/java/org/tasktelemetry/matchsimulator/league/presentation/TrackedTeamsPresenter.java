@@ -53,8 +53,7 @@ public final class TrackedTeamsPresenter {
         boolean limitReached = !tracked && trackedTeams.size() >= profile.maxTeams();
         LeagueText labelText = tracked ? LeagueText.TRACKING_BUTTON_REMOVE : LeagueText.TRACKING_BUTTON_ADD;
         String label = messages.text(labelText);
-        String note = describeNote(tracked, limitReached);
-        return new TeamTrackingView(tracked, label, note, !limitReached);
+        return new TeamTrackingView(tracked, label, !limitReached);
     }
 
     public Optional<TrackedRoundView> roundViewOf(Season season, List<String> groupTitles) {
@@ -73,14 +72,6 @@ public final class TrackedTeamsPresenter {
         String title = messages.text(LeagueText.TRACKED_ROUND_TITLE);
         TrackedRoundView view = new TrackedRoundView(title, lines);
         return Optional.of(view);
-    }
-
-    private String describeNote(boolean tracked, boolean limitReached) {
-        if (limitReached) {
-            return messages.text(LeagueText.TRACKING_NOTE_FULL, profile.maxTeams());
-        }
-        LeagueText noteText = tracked ? LeagueText.TRACKING_NOTE_REMOVE : LeagueText.TRACKING_NOTE_ADD;
-        return messages.text(noteText);
     }
 
     private String describeLine(Season season, List<String> groupTitles, List<MatchResult> lastRound,

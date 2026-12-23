@@ -68,12 +68,7 @@ fun SquadScreen(state: LeagueScreenState.TeamSheet, controls: LeagueControls) {
 
 @Composable
 private fun TrackingButton(tracking: TeamTrackingView, controls: LeagueControls) {
-    val colors = MatchTheme.colors
-    val typography = MaterialTheme.typography
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        RetroTile(tracking.buttonLabel(), controls::toggleTracking, Modifier.fillMaxWidth(), tracking.enabled())
-        Text(tracking.note(), color = colors.bodyText, style = typography.bodySmall, textAlign = TextAlign.Center)
-    }
+    RetroTile(tracking.buttonLabel(), controls::toggleTracking, Modifier.fillMaxWidth(), tracking.enabled())
 }
 
 @Composable

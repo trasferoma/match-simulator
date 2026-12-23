@@ -37,10 +37,6 @@ class CoachPresenterTest {
     private static final long LEAGUE_SEED = 11L;
     private static final String USER = "Rossi";
     private static final String MORALE_LINE = "Morale nella norma.";
-    private static final String REST_IDLE =
-            "La squadra salta gli allenamenti: fa bene alla testa, un po' meno alle gambe.";
-    private static final String EXTRA_IDLE =
-            "La squadra si allena di più e arriva più preparata, ma ai giocatori non piace.";
 
     private final LeaguePresenter presenter = LeaguePresenter.italian();
 
@@ -159,14 +155,14 @@ class CoachPresenterTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = ';', quoteCharacter = '"', value = {
-            "NONE;0;false;" + REST_IDLE + ";" + EXTRA_IDLE + ";true",
-            "REST;4;false;Riposo attivo per la prossima partita.;Disponibile fra 4 partite;false",
-            "EXTRA_TRAINING;4;false;Disponibile fra 4 partite;Allenamento extra attivo per la prossima partita.;false",
-            "NONE;3;false;Disponibile fra 3 partite;Disponibile fra 3 partite;false",
-            "NONE;1;false;Disponibile fra 1 partita;Disponibile fra 1 partita;false",
-            "NONE;2;true;" + REST_IDLE + ";" + EXTRA_IDLE + ";false"})
-    void theTrainingButtonsCarryTheirNoteAndAreEnabledOnlyWhenTheChoiceIsAvailable(String pending, int matches,
-            boolean seasonOver, String restNote, String extraNote, boolean enabled) {
+            "NONE;0;false;true",
+            "REST;4;false;false",
+            "EXTRA_TRAINING;4;false;false",
+            "NONE;3;false;false",
+            "NONE;1;false;false",
+            "NONE;2;true;false"})
+    void theTrainingButtonsAreEnabledOnlyWhenTheChoiceIsAvailable(String pending, int matches,
+            boolean seasonOver, boolean enabled) {
         Season season = seasonWithTraining(pending, matches, seasonOver);
 
         CoachView view = presenter.coach(season);
@@ -175,7 +171,6 @@ class CoachPresenterTest {
         assertThat(buttons).extracting(TrainingButtonView::choice)
                 .containsExactly(TrainingChoice.REST, TrainingChoice.EXTRA_TRAINING);
         assertThat(buttons).extracting(TrainingButtonView::label).containsExactly("Riposo", "Allenamento Extra");
-        assertThat(buttons).extracting(TrainingButtonView::note).containsExactly(restNote, extraNote);
         assertThat(buttons).extracting(TrainingButtonView::enabled).containsOnly(enabled);
     }
 
@@ -187,7 +182,7 @@ class CoachPresenterTest {
 
         for (TrainingButtonView button : buttons) {
             assertThat(button.confirmation()).contains("non si annulla");
-            assertThat(button.label() + button.note() + button.confirmation()).doesNotContain("%");
+            assertThat(button.label() + button.confirmation()).doesNotContain("%");
         }
     }
 

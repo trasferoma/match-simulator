@@ -75,13 +75,8 @@ private fun CalendarLines(calendar: CoachCalendarView) {
 
 @Composable
 private fun TrainingButton(button: TrainingButtonView, controls: LeagueControls) {
-    val colors = MatchTheme.colors
-    val typography = MaterialTheme.typography
     val choice = button.choice()
-    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        RetroTile(button.label(), { controls.requestTraining(choice) }, Modifier.fillMaxWidth(), button.enabled())
-        Text(button.note(), color = colors.bodyText, style = typography.bodySmall, textAlign = TextAlign.Center)
-    }
+    RetroTile(button.label(), { controls.requestTraining(choice) }, Modifier.fillMaxWidth(), button.enabled())
 }
 
 @Composable

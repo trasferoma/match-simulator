@@ -42,7 +42,6 @@ class TrackedTeamsPresenterTest {
 
         assertThat(another.enabled()).isFalse();
         assertThat(another.tracked()).isFalse();
-        assertThat(another.note()).contains("toglierne una prima");
         assertThat(alreadyTracked.enabled()).isTrue();
         assertThat(alreadyTracked.tracked()).isTrue();
 
@@ -54,18 +53,16 @@ class TrackedTeamsPresenterTest {
     }
 
     @Test
-    void togglingATeamAlternatesTheLabelAndTheNote() {
+    void togglingATeamAlternatesTheLabel() {
         Season season = new Season(league());
 
         TeamTrackingView tracking = presenter.toggleTracking(season, "Verdi");
 
-        assertThat(tracking).isEqualTo(new TeamTrackingView(true, "Non tracciare più",
-                "Non vedrai più i suoi risultati dopo le partite.", true));
+        assertThat(tracking).isEqualTo(new TeamTrackingView(true, "Non tracciare più", true));
 
         TeamTrackingView notTracking = presenter.toggleTracking(season, "Verdi");
 
-        assertThat(notTracking).isEqualTo(new TeamTrackingView(false, "Traccia questa squadra",
-                "Dopo ogni tua partita vedrai come è andata a questa squadra.", true));
+        assertThat(notTracking).isEqualTo(new TeamTrackingView(false, "Traccia questa squadra", true));
     }
 
     @ParameterizedTest
