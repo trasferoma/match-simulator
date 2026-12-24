@@ -94,14 +94,14 @@ class MarketPresenterTest {
     }
 
     @Test
-    void linesAreSortedByDecreasingValueThenByIdentifier() {
+    void linesAreSortedByDecreasingKeySkillRatingThenByIdentifier() {
         Season season = seasonWithFreeAgentsOnly();
-        Comparator<FreeAgent> byDecreasingValue = Comparator
-                .comparingInt((FreeAgent agent) -> valuer.valueOf(agent.player()))
+        Comparator<FreeAgent> byDecreasingRating = Comparator
+                .comparingDouble((FreeAgent agent) -> starRater.ratingOf(agent.player()))
                 .reversed();
-        Comparator<FreeAgent> byValueThenId = byDecreasingValue.thenComparing(FreeAgent::id);
+        Comparator<FreeAgent> byRatingThenId = byDecreasingRating.thenComparing(FreeAgent::id);
         List<Integer> expected = season.market().freeAgents().stream()
-                .sorted(byValueThenId)
+                .sorted(byRatingThenId)
                 .map(agent -> agent.id().value())
                 .toList();
 

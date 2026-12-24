@@ -38,7 +38,6 @@ public final class MarketPresenter {
     private final UserMessages messages;
     private final RoleWording roleWording;
     private final StarRater starRater;
-    private final PlayerValuer valuer;
     private final TransferExecutor executor;
     private final PriceProfile priceProfile;
     private final MoneyFormatter moneyFormatter;
@@ -47,13 +46,11 @@ public final class MarketPresenter {
             UserMessages leagueMessages,
             RoleWording roleWording,
             StarRater stars,
-            PlayerValuer valuer,
             TransferExecutor executor,
             PriceProfile priceProfile) {
         this.messages = Objects.requireNonNull(leagueMessages, "league messages must not be null");
         this.roleWording = Objects.requireNonNull(roleWording, "role wording must not be null");
         this.starRater = Objects.requireNonNull(stars, "star rater must not be null");
-        this.valuer = Objects.requireNonNull(valuer, "player valuer must not be null");
         this.executor = Objects.requireNonNull(executor, "transfer executor must not be null");
         this.priceProfile = Objects.requireNonNull(priceProfile, "price profile must not be null");
         this.moneyFormatter = new MoneyFormatter(leagueMessages);
@@ -71,7 +68,7 @@ public final class MarketPresenter {
         RenewalDemandCalculator demandCalculator = RenewalDemandCalculator.of(demandProfile, valuer);
         TransferPriceRule priceRule = TransferPriceRule.of(priceProfile, valuer);
         TransferExecutor executor = TransferExecutor.of(economyProfile, demandCalculator, priceRule);
-        return new MarketPresenter(leagueMessages, roleWording, stars, valuer, executor, priceProfile);
+        return new MarketPresenter(leagueMessages, roleWording, stars, executor, priceProfile);
     }
 
     public MarketView viewOf(Season season, MarketFilterView filter) {
@@ -81,11 +78,11 @@ public final class MarketPresenter {
         List<String> bandLabels = describeBands();
         List<String> roleLabels = describeRoles();
         requireBandOfTheLabels(filter, bandLabels);
-        Comparator<MarketOffer> byDecreasingValue = Comparator.comparingInt(MarketOffer::value).reversed();
-        Comparator<MarketOffer> byValueThenId = byDecreasingValue.thenComparing(MarketOffer::id);
+        Comparator<MarketOffer> byDecreasingRating = Comparator.comparingDouble(MarketOffer::rating).reversed();
+        Comparator<MarketOffer> byRatingThenId = byDecreasingRating.thenComparing(MarketOffer::id);
         List<MarketLineView> lines = offersOf(season).stream()
                 .filter(offer -> matches(filter, offer))
-                .sorted(byValueThenId)
+                .sorted(byRatingThenId)
                 .map(this::describeLine)
                 .toList();
         String title = messages.text(LeagueText.MARKET_TITLE);
@@ -132,9 +129,9 @@ public final class MarketPresenter {
         Player player = freeAgent.player();
         PlayerId id = freeAgent.id();
         PurchaseTerms terms = executor.termsOf(season, id);
-        int value = valuer.valueOf(player);
+        double rating = starRater.ratingOf(player);
         String seriesLabel = messages.text(LeagueText.MARKET_FREE_AGENT_SERIES);
-        return new MarketOffer(id, player, value, terms.priceThousands(), terms.totalThousands(), NO_TEXT,
+        return new MarketOffer(id, player, rating, terms.priceThousands(), terms.totalThousands(), NO_TEXT,
                 seriesLabel);
     }
 
@@ -144,10 +141,10 @@ public final class MarketPresenter {
                 .orElseThrow(() -> new IllegalStateException(
                         "listed player " + id.value() + " is not in any roster"));
         PurchaseTerms terms = executor.termsOf(season, id);
-        int value = valuer.valueOf(player);
+        double rating = starRater.ratingOf(player);
         String saleMark = saleMarkOf(season, listing);
         String seriesLabel = seriesLabelOf(season, listing.sellerTeam());
-        return new MarketOffer(id, player, value, terms.priceThousands(), terms.totalThousands(), saleMark,
+        return new MarketOffer(id, player, rating, terms.priceThousands(), terms.totalThousands(), saleMark,
                 seriesLabel);
     }
 
@@ -253,7 +250,7 @@ public final class MarketPresenter {
         return NO_TEXT;
     }
 
-    private record MarketOffer(PlayerId id, Player player, int value, int priceThousands,
+    private record MarketOffer(PlayerId id, Player player, double rating, int priceThousands,
             int totalCostThousands, String saleMark, String seriesLabel) {
     }
 }
