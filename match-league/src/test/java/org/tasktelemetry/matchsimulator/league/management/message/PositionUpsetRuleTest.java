@@ -86,6 +86,22 @@ class PositionUpsetRuleTest {
         assertThat(message).map(ManagementMessage::arguments).contains(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "0, 1, 2, true",
+        "0, 1, 3, false",
+        "1, 1, 2, false"
+    })
+    void onlyADefeatWithEnoughRoundsCountsAsLostToAFarHigherTeam(int userGoals, int opponentGoals, int minRounds,
+            boolean expected) {
+        PositionUpsetRule rule = ruleOf(GAP_BETWEEN_FIRST_AND_LAST, minRounds);
+        Season season = roundOf("Delta", userGoals, opponentGoals, MEDIUM_APPROVAL_TENTHS);
+
+        boolean lostToFarHigher = rule.lostLastRoundToFarHigher(season, "Delta");
+
+        assertThat(lostToFarHigher).isEqualTo(expected);
+    }
+
     private static PositionUpsetRule ruleOf(int minGap, int minRounds) {
         ManagementProfile profile = ManagementProfile.defaults();
         ClosingSwingProfile closingSwing = new ClosingSwingProfile(50, ApprovalBand.LUKEWARM,

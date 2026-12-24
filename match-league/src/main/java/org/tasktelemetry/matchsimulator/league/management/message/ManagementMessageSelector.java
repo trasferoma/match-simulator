@@ -88,6 +88,9 @@ public final class ManagementMessageSelector {
     }
 
     private Optional<ManagementMessage> roundSwingMessageOf(Season season, String userTeam) {
+        if (positionRule.lostLastRoundToFarHigher(season, userTeam)) {
+            return Optional.empty();
+        }
         return swingRule.ofLastClosedRound(season, userTeam);
     }
 

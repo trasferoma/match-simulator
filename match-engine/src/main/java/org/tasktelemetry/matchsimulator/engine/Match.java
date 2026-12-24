@@ -256,8 +256,7 @@ public final class Match {
         if (team.style() == change.style()) {
             return Optional.of(RefusalReason.STYLE_ALREADY_IN_USE);
         }
-        int lead = score.leadOf(change.side());
-        return resolvers.styleChange().refusalOf(change, lead);
+        return Optional.empty();
     }
 
     private void execute(Intervention intervention) {

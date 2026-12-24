@@ -29,18 +29,39 @@ public final class PositionUpsetRule {
 
     Optional<ManagementMessage> ofLastClosedRound(Season season, String userTeam) {
         int roundsBeforeTheMatch = season.closedRoundCount() - 1;
-        if (roundsBeforeTheMatch < messageProfile.positionUpset().minRounds()) {
+        if (!hasEnoughRounds(roundsBeforeTheMatch)) {
             return Optional.empty();
         }
         Optional<MatchResult> userResult = userResultOfLastRound(season, userTeam);
         return userResult.flatMap(result -> messageAboutResult(season, result, userTeam, roundsBeforeTheMatch));
     }
 
+    boolean lostLastRoundToFarHigher(Season season, String userTeam) {
+        int roundsBeforeTheMatch = season.closedRoundCount() - 1;
+        if (!hasEnoughRounds(roundsBeforeTheMatch)) {
+            return false;
+        }
+        Optional<MatchResult> userResult = userResultOfLastRound(season, userTeam);
+        return userResult.filter(result -> isLossToFarHigher(season, result, userTeam, roundsBeforeTheMatch))
+                .isPresent();
+    }
+
+    private boolean hasEnoughRounds(int roundsBeforeTheMatch) {
+        return roundsBeforeTheMatch >= messageProfile.positionUpset().minRounds();
+    }
+
+    private boolean isLossToFarHigher(Season season, MatchResult result, String userTeam,
+            int roundsBeforeTheMatch) {
+        int gapBeforeTheMatch = positionGapBeforeTheMatch(season, result, userTeam, roundsBeforeTheMatch);
+        int minGap = messageProfile.positionUpset().minGap();
+        return isLostBy(result, userTeam) && gapBeforeTheMatch >= minGap;
+    }
+
     private Optional<ManagementMessage> messageAboutResult(Season season, MatchResult result, String userTeam,
             int roundsBeforeTheMatch) {
         int gapBeforeTheMatch = positionGapBeforeTheMatch(season, result, userTeam, roundsBeforeTheMatch);
         int minGap = messageProfile.positionUpset().minGap();
-        boolean userHasNotLost = userGoalsOf(result, userTeam) >= opponentGoalsOf(result, userTeam);
+        boolean userHasNotLost = !isLostBy(result, userTeam);
         boolean unbeatenByFarHigher = userHasNotLost && gapBeforeTheMatch >= minGap;
         boolean lostToFarLower = !userHasNotLost && gapBeforeTheMatch <= -minGap;
         if (!unbeatenByFarHigher && !lostToFarLower) {
@@ -102,6 +123,10 @@ public final class PositionUpsetRule {
 
     private boolean isPlayedBy(MatchResult result, String team) {
         return result.home().equals(team) || result.away().equals(team);
+    }
+
+    private boolean isLostBy(MatchResult result, String userTeam) {
+        return userGoalsOf(result, userTeam) < opponentGoalsOf(result, userTeam);
     }
 
     private int userGoalsOf(MatchResult result, String userTeam) {

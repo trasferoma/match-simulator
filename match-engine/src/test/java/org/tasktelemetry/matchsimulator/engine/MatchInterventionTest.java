@@ -9,8 +9,6 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
-import org.tasktelemetry.matchsimulator.engine.config.LineupConfig;
 import org.tasktelemetry.matchsimulator.engine.event.EventDetail;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
@@ -19,7 +17,6 @@ import org.tasktelemetry.matchsimulator.engine.event.Participants;
 import org.tasktelemetry.matchsimulator.engine.intervention.ChangeReason;
 import org.tasktelemetry.matchsimulator.engine.intervention.Intervention;
 import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult;
-import org.tasktelemetry.matchsimulator.engine.intervention.PreviewVerdict;
 import org.tasktelemetry.matchsimulator.engine.intervention.RefusalReason;
 import org.tasktelemetry.matchsimulator.engine.state.MatchPeriod;
 import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
@@ -205,40 +202,12 @@ class MatchInterventionTest {
     }
 
     @Test
-    void aRequestForPrecautionIsRefusedAlsoInPreviewWithoutTheLeadAndExecutedOnceTheTeamHasIt() {
-        Match match = ReferenceMatch.start(SEED, configWithMinimumLeadForPrecaution(1));
-        match.step();
-        Intervention homePrecaution = styleChange(MatchSide.HOME, PlayStyle.PRECAUTION);
+    void aRequestForPrecautionIsExecutedAlsoWithoutALead() {
+        Match match = matchInTheFirstHalf(SEED);
 
-        InterventionResult withoutLead = match.apply(homePrecaution);
-        List<PreviewVerdict> previewWithoutLead = match.previewInterventions(List.of(homePrecaution));
-        MatchSide scorer = stepUntilAGoalAndReturnTheScorer(match);
-        Intervention scorerPrecaution = styleChange(scorer, PlayStyle.PRECAUTION);
-        List<PreviewVerdict> previewWithLead = match.previewInterventions(List.of(scorerPrecaution));
-        InterventionResult withLead = match.apply(scorerPrecaution);
+        InterventionResult result = match.apply(styleChange(MatchSide.HOME, PlayStyle.PRECAUTION));
 
-        assertThat(withoutLead).isEqualTo(InterventionResult.refused(RefusalReason.PRECAUTION_NEEDS_A_LEAD));
-        assertThat(previewWithoutLead)
-                .containsExactly(PreviewVerdict.refused(RefusalReason.PRECAUTION_NEEDS_A_LEAD));
-        assertThat(previewWithLead).containsExactly(PreviewVerdict.accepted());
-        assertThat(withLead).isEqualTo(InterventionResult.executed());
-        assertThat(lastEventOf(match).type()).isEqualTo(EventType.STYLE_CHANGED);
-    }
-
-    private EngineConfig configWithMinimumLeadForPrecaution(int minimumLead) {
-        EngineConfig base = EngineConfig.defaults();
-        LineupConfig lineup = base.lineup();
-        LineupConfig withMinimumLead = new LineupConfig(lineup.maximumSubstitutions(),
-                lineup.outOfPositionMultiplier(), lineup.substitutionDuration(), minimumLead);
-        return TestConfigs.withLineup(base, withMinimumLead);
-    }
-
-    private MatchSide stepUntilAGoalAndReturnTheScorer(Match match) {
-        while (!match.isFinished() && lastEventOf(match).type() != EventType.GOAL) {
-            match.step();
-        }
-        assertThat(lastEventOf(match).type()).isEqualTo(EventType.GOAL);
-        return lastEventOf(match).side();
+        assertThat(result).isEqualTo(InterventionResult.executed());
     }
 
     private Intervention styleChange(MatchSide side, PlayStyle style) {

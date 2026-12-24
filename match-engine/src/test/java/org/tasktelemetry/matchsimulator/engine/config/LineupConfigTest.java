@@ -46,19 +46,6 @@ class LineupConfigTest {
     }
 
     @Test
-    void precautionNeedsALeadOfThreeGoalsByDefault() {
-        assertThat(LineupConfig.defaults().minimumLeadForPrecaution()).isEqualTo(3);
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {0, -1})
-    void rejectsAMinimumLeadForPrecautionBelowOne(int minimumLead) {
-        assertThatThrownBy(() -> new LineupConfig(5, 0.9, SUBSTITUTION_DURATION, minimumLead))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("minimum lead for precaution must be at least 1");
-    }
-
-    @Test
     void aMultiplierOfOneIsTheNeutralValue() {
         LineupConfig neutral = new LineupConfig(5, 1.0, SUBSTITUTION_DURATION);
 

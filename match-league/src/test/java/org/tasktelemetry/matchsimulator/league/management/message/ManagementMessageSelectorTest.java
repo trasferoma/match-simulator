@@ -248,6 +248,27 @@ class ManagementMessageSelectorTest {
         assertThat(message).contains(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "3,",
+        "4, DROP_AT_MEDIUM_APPROVAL"
+    })
+    void aDefeatAgainstAFarHigherTeamGivesNoGeneralMessage(int minGap, ManagementMessageReason expected) {
+        PositionUpsetProfile positionUpset = new PositionUpsetProfile(minGap, POSITION_MIN_ROUNDS);
+        ManagementMessageSelector selectorWithGap = selectorOf(PROFILE, positionUpset);
+        League league = ManagementSeasons.singleSeriesLeague(DELTA);
+        Season lostToTheLeader = ManagementMessageSeasons.afterRoundOfUserResult(league,
+                ROUNDS_OF_THE_FIRST_LEADER_MATCH, 0, 2);
+        ApprovalChange lost = leagueMatchPeak(ApprovalReason.MATCH_LOST, -CLOSING_SWING.minTenths());
+        Season season = ManagementMessageSeasons.withClosingChanges(lostToTheLeader, List.of(lost));
+
+        Optional<ManagementMessage> message = selectorWithGap.afterRound(season);
+
+        Optional<ManagementMessageReason> reason = message.map(ManagementMessage::reason);
+        Optional<ManagementMessageReason> expectedReason = Optional.ofNullable(expected);
+        assertThat(reason).isEqualTo(expectedReason);
+    }
+
     @Test
     void thePositionRuleDoesNotExistInTheCup() {
         League league = ManagementSeasons.singleSeriesLeague(DELTA);
@@ -356,8 +377,13 @@ class ManagementMessageSelectorTest {
     }
 
     private static ManagementMessageSelector selectorOf(ManagementProfile profile) {
+        return selectorOf(profile, POSITION_UPSET);
+    }
+
+    private static ManagementMessageSelector selectorOf(ManagementProfile profile,
+            PositionUpsetProfile positionUpset) {
         ManagementMessageProfile messageProfile = new ManagementMessageProfile(SURPRISE, LEAGUE_FACTOR, CUP_FACTOR,
-                LEADER_MIN_GAP, LEADER_MIN_ROUNDS, CLOSING_SWING, POSITION_UPSET);
+                LEADER_MIN_GAP, LEADER_MIN_ROUNDS, CLOSING_SWING, positionUpset);
         StandingsCalculator standingsCalculator = new StandingsCalculator();
         ApprovalLevelClassifier classifier = new ApprovalLevelClassifier(profile, CLOSING_SWING);
         LeaderBeatenRule leaderRule = new LeaderBeatenRule(standingsCalculator, messageProfile);

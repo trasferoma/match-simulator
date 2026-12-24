@@ -3,21 +3,12 @@ package org.tasktelemetry.matchsimulator.engine.config;
 import java.util.Objects;
 
 public record LineupConfig(int maximumSubstitutions, double outOfPositionMultiplier,
-        DurationRange substitutionDuration, int minimumLeadForPrecaution) {
-
-    private static final int DEFAULT_MINIMUM_LEAD_FOR_PRECAUTION = 3;
+        DurationRange substitutionDuration) {
 
     public LineupConfig {
         Objects.requireNonNull(substitutionDuration, "substitution duration must not be null");
         requireAtLeastOneSubstitution(maximumSubstitutions);
         requireWeakeningMultiplier("out-of-position multiplier", outOfPositionMultiplier);
-        requireAtLeastOneGoalOfLead(minimumLeadForPrecaution);
-    }
-
-    public LineupConfig(int maximumSubstitutions, double outOfPositionMultiplier,
-            DurationRange substitutionDuration) {
-        this(maximumSubstitutions, outOfPositionMultiplier, substitutionDuration,
-                DEFAULT_MINIMUM_LEAD_FOR_PRECAUTION);
     }
 
     public static LineupConfig defaults() {
@@ -31,13 +22,6 @@ public record LineupConfig(int maximumSubstitutions, double outOfPositionMultipl
         if (maximumSubstitutions < 1) {
             throw new IllegalArgumentException("maximum substitutions must be at least 1, was "
                     + maximumSubstitutions);
-        }
-    }
-
-    private static void requireAtLeastOneGoalOfLead(int minimumLead) {
-        if (minimumLead < 1) {
-            throw new IllegalArgumentException("minimum lead for precaution must be at least 1, was "
-                    + minimumLead);
         }
     }
 

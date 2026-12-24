@@ -24,7 +24,6 @@ import org.tasktelemetry.matchsimulator.engine.resolution.lineup.InjurySubstitut
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.LineupRepair;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.MinimumPlayersRule;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.SectorMoveRule;
-import org.tasktelemetry.matchsimulator.engine.resolution.lineup.StyleChangeRule;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.SubstitutionTimer;
 import org.tasktelemetry.matchsimulator.engine.resolution.lineup.VoluntarySubstitutionRule;
 import org.tasktelemetry.matchsimulator.engine.resolution.shot.CrossResolver;
@@ -91,7 +90,6 @@ public final class MatchEngine {
                 minimumPlayers, lineupRepair, config.playStyles());
         SubstitutionTimer substitutionTimer = new SubstitutionTimer(config.lineup(), random);
         VoluntarySubstitutionRule voluntarySubstitution = new VoluntarySubstitutionRule(config.lineup());
-        StyleChangeRule styleChange = new StyleChangeRule(config.lineup());
         SectorMoveRule sectorMove = new SectorMoveRule();
         FormationChangeRule formationChange = new FormationChangeRule();
         StoppageTime stoppageTime = new StoppageTime(config.stoppage());
@@ -100,7 +98,7 @@ public final class MatchEngine {
         ShootoutResolver shootoutResolver = new ShootoutResolver(config.knockout(), random);
         return new ActionResolvers(possessionResolver, counterAttackResolver, setPieceResolver, crossResolver,
                 foulResolver, offsideRule, dismissalResolver, minimumPlayers, injuryResolver, substitutionTimer,
-                voluntarySubstitution, styleChange, sectorMove, formationChange, stoppageTime, energyDrain,
+                voluntarySubstitution, sectorMove, formationChange, stoppageTime, energyDrain,
                 halfTimeRecovery, shootoutResolver);
     }
 
