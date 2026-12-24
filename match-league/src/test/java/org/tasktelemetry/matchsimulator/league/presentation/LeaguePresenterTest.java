@@ -75,6 +75,9 @@ class LeaguePresenterTest {
     private static final PlayerAttributes STRONG_ATTRIBUTES = new PlayerAttributes(95, 95, 95, 95, 95, 95, 95, 95, 95);
     private static final PlayerAttributes WEAK_ATTRIBUTES = new PlayerAttributes(20, 20, 20, 20, 20, 20, 20, 20, 20);
 
+    private static final PlayerAttributes SHARPER_SHOOTER_ATTRIBUTES =
+            new PlayerAttributes(20, 20, 24, 20, 20, 20, 20, 20, 20);
+
     private final LeaguePresenter presenter = LeaguePresenter.italian();
     private final StandingsCalculator calculator = new StandingsCalculator();
     private final StarRater starRater = leagueStarRater();
@@ -654,7 +657,22 @@ class LeaguePresenterTest {
     }
 
     @Test
-    void squadKeepsTheRosterOrderForPlayersOfTheSameRoleAndStars() {
+    void squadListsPlayersWithTheSameStarsByDecreasingKeySkillRating() {
+        Player plain = weakPlayer("F base", Role.FORWARD);
+        Player slightlyBetter = new Player("F meglio", Role.FORWARD, Player.DEFAULT_AGE, SHARPER_SHOOTER_ATTRIBUTES);
+        assertThat(starRater.starsOf(slightlyBetter)).isEqualTo(starRater.starsOf(plain));
+        List<Player> roster = Stream.concat(mixedRoster().stream(), Stream.of(plain, slightlyBetter))
+                .toList();
+        Season season = new Season(leagueWithTheUserRoster(roster));
+
+        SquadView view = presenter.squad(season);
+
+        assertThat(rosterLines(view)).extracting(SquadPlayerView::name)
+                .containsSubsequence("F meglio", "F base");
+    }
+
+    @Test
+    void squadKeepsTheRosterOrderForPlayersOfTheSameRoleAndRating() {
         Season season = new Season(leagueWithTheUserRoster(mixedRoster()));
 
         SquadView view = presenter.squad(season);

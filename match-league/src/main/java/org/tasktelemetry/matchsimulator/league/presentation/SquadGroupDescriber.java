@@ -74,13 +74,14 @@ final class SquadGroupDescriber {
         int stars = starRater.starsOf(player);
         SquadPlayerView view = new SquadPlayerView(index, player.name(), roleLabel, stars, NO_TEXT, false, NO_TEXT,
                 true, false).withRoleSymbol(roleSymbolOf(player));
-        return new SquadEntry(player.role(), view);
+        double rating = starRater.ratingOf(player);
+        return new SquadEntry(player.role(), rating, view);
     }
 
     private List<SquadGroupView> groupByDecreasingStars(List<SquadEntry> entries) {
-        Comparator<SquadEntry> byStarsDescending = Comparator.comparingInt(SquadEntry::stars).reversed();
+        Comparator<SquadEntry> byRatingDescending = Comparator.comparingDouble(SquadEntry::rating).reversed();
         List<SquadEntry> sorted = entries.stream()
-                .sorted(byStarsDescending)
+                .sorted(byRatingDescending)
                 .toList();
         return groupByRole(sorted);
     }
@@ -100,7 +101,8 @@ final class SquadGroupDescriber {
         String contractMark = contractMarkOf.apply(player);
         SquadPlayerView view = new SquadPlayerView(index, player.name(), roleLabel, stars, letter, outOfPosition,
                 statusLabel, !unavailable, youth, contractMark).withRoleSymbol(roleSymbolOf(player));
-        return new SquadEntry(player.role(), view);
+        double rating = starRater.ratingOf(player);
+        return new SquadEntry(player.role(), rating, view);
     }
 
     private String roleSymbolOf(Player player) {
@@ -144,10 +146,6 @@ final class SquadGroupDescriber {
         return departmentTitles.titleOf(role);
     }
 
-    private record SquadEntry(Role role, SquadPlayerView view) {
-
-        int stars() {
-            return view.stars();
-        }
+    private record SquadEntry(Role role, double rating, SquadPlayerView view) {
     }
 }
