@@ -11,6 +11,7 @@ data class MatchColors(
     val ball: Color,
     val onBall: Color,
     val goalPost: Color,
+    val goalNet: Color,
     val fieldHome: Color,
     val fieldAway: Color,
     val fieldBall: Color,
@@ -46,6 +47,8 @@ data class MatchColors(
     val overlayBackground: Color,
     val benchSignal: Color,
     val onBenchSignal: Color,
+    val followedRing: Color,
+    val ballShadow: Color,
 ) {
 
     companion object {
@@ -57,6 +60,7 @@ data class MatchColors(
             ball = Color(0xFFC8F169),
             onBall = Color(0xFF1D2320),
             goalPost = Color(0xD9FFFFFF),
+            goalNet = Color(0x40FFFFFF),
             fieldHome = Color(0xFF2B6CC4),
             fieldAway = Color(0xFFD14B3F),
             fieldBall = Color(0xFFFFFFFF),
@@ -92,6 +96,8 @@ data class MatchColors(
             overlayBackground = Color(0xFF14143C),
             benchSignal = Color(0xFFFF8A3D),
             onBenchSignal = Color(0xFF000000),
+            followedRing = Color(0xFF5CF2FF),
+            ballShadow = Color(0x73000000),
         )
     }
 }

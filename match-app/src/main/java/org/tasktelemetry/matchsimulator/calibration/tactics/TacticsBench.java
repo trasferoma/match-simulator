@@ -6,9 +6,11 @@ import java.util.List;
 import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.calibration.BenchConfig;
+import org.tasktelemetry.matchsimulator.calibration.CalibrationBench.EngineArguments;
 import org.tasktelemetry.matchsimulator.calibration.LeagueGenerator;
+import org.tasktelemetry.matchsimulator.calibration.agents.EngineChoice;
 import org.tasktelemetry.matchsimulator.coach.config.CoachConfig;
-import org.tasktelemetry.matchsimulator.engine.MatchEngine;
+import org.tasktelemetry.matchsimulator.engine.SimulationEngine;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.league.generation.RoleProfiles;
 import org.tasktelemetry.matchsimulator.live.LiveMatch;
@@ -25,14 +27,19 @@ public final class TacticsBench {
     }
 
     public static TacticsBench standard(TacticsConfig config) {
+        return standard(config, EngineChoice.CURRENT);
+    }
+
+    public static TacticsBench standard(TacticsConfig config, EngineChoice choice) {
         Objects.requireNonNull(config, "config must not be null");
+        Objects.requireNonNull(choice, "engine choice must not be null");
         CoachConfig coachConfig = CoachConfig.defaults();
         BenchConfig benchConfig = BenchConfig.defaults();
         RoleProfiles profiles = RoleProfiles.defaults();
         LeagueGenerator generator = new LeagueGenerator(benchConfig, profiles);
         TacticalMatchPreparation preparation = new TacticalMatchPreparation(coachConfig);
         EngineConfig engineConfig = EngineConfig.defaults();
-        MatchEngine engine = new MatchEngine(engineConfig);
+        SimulationEngine engine = choice.create(engineConfig);
         LiveMatch liveMatch = new LiveMatch(engine);
         TacticVariants variants = TacticVariants.from(coachConfig.formations());
         TacticsExperiment experiment = new TacticsExperiment(config, generator, preparation, liveMatch, variants);
@@ -40,12 +47,15 @@ public final class TacticsBench {
     }
 
     public static void main(String[] arguments) {
-        TacticsConfig config = readConfig(arguments);
-        TacticsBench bench = standard(config);
+        EngineArguments engineArguments = EngineArguments.parse(arguments);
+        List<String> positionals = engineArguments.positionals();
+        TacticsConfig config = readConfig(positionals);
+        TacticsBench bench = standard(config, engineArguments.engine());
         TacticsReport report = bench.run();
         UserMessages messages = UserMessages.italian();
         PrintStream output = new PrintStream(System.out, true, StandardCharsets.UTF_8);
-        output.print(report.render(messages));
+        String text = report.render(messages);
+        output.print(text);
     }
 
     public TacticsReport run() {
@@ -53,11 +63,11 @@ public final class TacticsBench {
         return TacticsReport.compare(config, measurements);
     }
 
-    private static TacticsConfig readConfig(String[] arguments) {
+    private static TacticsConfig readConfig(List<String> arguments) {
         TacticsConfig defaults = TacticsConfig.defaults();
-        int samples = arguments.length > 0 ? Integer.parseInt(arguments[0]) : defaults.samples();
-        int strength = arguments.length > 1 ? Integer.parseInt(arguments[1]) : defaults.strength();
-        long baseSeed = arguments.length > 2 ? Long.parseLong(arguments[2]) : defaults.baseSeed();
+        int samples = arguments.size() > 0 ? Integer.parseInt(arguments.get(0)) : defaults.samples();
+        int strength = arguments.size() > 1 ? Integer.parseInt(arguments.get(1)) : defaults.strength();
+        long baseSeed = arguments.size() > 2 ? Long.parseLong(arguments.get(2)) : defaults.baseSeed();
         return new TacticsConfig(samples, strength, baseSeed);
     }
 }

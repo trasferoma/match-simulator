@@ -103,7 +103,29 @@ class LeagueMetricsTest {
             goals.add(new ScoredGoal(MatchSide.AWAY, scorer, time));
         }
         MatchSummary summary = new MatchSummary(goals, home, away);
-        return new PlayedMatch("Home", "Away", summary, VoluntaryInterventions.none());
+        return played(summary, VoluntaryInterventions.none());
+    }
+
+    private PlayedMatch played(MatchSummary summary, VoluntaryInterventions interventions) {
+        PassTally noPasses = new PassTally(0, 0);
+        return new PlayedMatch("Home", "Away", summary, interventions, noPasses, noPasses);
+    }
+
+    private PlayedMatch matchWithPasses(PassTally home, PassTally away) {
+        MatchSummary summary = new MatchSummary(List.of(), statistics(1, 100), statistics(1, 100));
+        return new PlayedMatch("Home", "Away", summary, VoluntaryInterventions.none(), home, away);
+    }
+
+    @Test
+    void theRhythmIsTheMedianOfTheAttemptedPassesOfEveryTeamWhileTheCompletionPoolsThemAll() {
+        PlayedMatch first = matchWithPasses(new PassTally(200, 300), new PassTally(500, 600));
+        PlayedMatch second = matchWithPasses(new PassTally(300, 500), new PassTally(100, 200));
+        PlayedMatch third = matchWithPasses(new PassTally(300, 400), new PassTally(225, 450));
+
+        MeasuredLeague league = metrics.measure(List.of(first, second, third));
+
+        assertThat(league.medianPassesAttempted()).isCloseTo((400 + 450) / 2.0, within(TOLERANCE));
+        assertThat(league.passCompletionPct()).isCloseTo(100.0 * 1625 / 2450, within(TOLERANCE));
     }
 
     @Test
@@ -173,7 +195,7 @@ class LeagueMetricsTest {
                 new ScoredGoal(MatchSide.HOME, scorer, new MatchTime(MatchPeriod.FIRST_HALF, 100)),
                 new ScoredGoal(MatchSide.HOME, scorer, new MatchTime(MatchPeriod.FIRST_HALF, 200)));
         MatchSummary summary = new MatchSummary(goals, statistics(1, 100), statistics(1, 100));
-        PlayedMatch played = new PlayedMatch("Home", "Away", summary, VoluntaryInterventions.none());
+        PlayedMatch played = played(summary, VoluntaryInterventions.none());
 
         MeasuredLeague league = metrics.measure(List.of(played));
 
@@ -222,12 +244,12 @@ class LeagueMetricsTest {
 
     private PlayedMatch matchWithGoals(List<ScoredGoal> goals) {
         MatchSummary summary = new MatchSummary(goals, statistics(1, 100), statistics(1, 100));
-        return new PlayedMatch("Home", "Away", summary, VoluntaryInterventions.none());
+        return played(summary, VoluntaryInterventions.none());
     }
 
     private PlayedMatch matchWithInterventions(VoluntaryInterventions interventions) {
         MatchSummary summary = new MatchSummary(List.of(), statistics(1, 100), statistics(1, 100));
-        return new PlayedMatch("Home", "Away", summary, interventions);
+        return played(summary, interventions);
     }
 
     private PlayedMatch suspendedMatch(int fieldHome, int fieldAway, Score official, TeamStatistics home,
@@ -236,7 +258,7 @@ class LeagueMetricsTest {
         MatchTime time = new MatchTime(MatchPeriod.SECOND_HALF, 1800);
         Suspension suspension = new Suspension(MatchSide.HOME, official, time);
         MatchSummary summary = new MatchSummary(goals, home, away, suspension);
-        return new PlayedMatch("Home", "Away", summary, VoluntaryInterventions.none());
+        return played(summary, VoluntaryInterventions.none());
     }
 
     private List<ScoredGoal> goalsOf(int homeGoals, int awayGoals) {

@@ -10,6 +10,7 @@ import java.util.Objects;
 
 import org.tasktelemetry.matchsimulator.calibration.BandedResult.BandOrigin;
 import org.tasktelemetry.matchsimulator.calibration.BandedResult.CriterionStanding;
+import org.tasktelemetry.matchsimulator.calibration.agents.EngineChoice;
 
 public record CalibrationReport(List<BandedResult> results, Map<String, Double> orientation) {
 
@@ -24,8 +25,13 @@ public record CalibrationReport(List<BandedResult> results, Map<String, Double> 
     }
 
     public static CalibrationReport compare(MeasuredLeague league, CalibrationTargets targets) {
+        return compare(league, targets, EngineChoice.CURRENT);
+    }
+
+    public static CalibrationReport compare(MeasuredLeague league, CalibrationTargets targets, EngineChoice engine) {
         Objects.requireNonNull(league, "measured league must not be null");
         Objects.requireNonNull(targets, "calibration targets must not be null");
+        Objects.requireNonNull(engine, "engine must not be null");
         List<BandedResult> results = new ArrayList<>();
         for (BandedMetric metric : BandedMetric.values()) {
             double value = league.values().get(metric);
@@ -40,7 +46,21 @@ public record CalibrationReport(List<BandedResult> results, Map<String, Double> 
                 targets.possessionHigh(), BandOrigin.COMPUTED, CriterionStanding.GUIDANCE);
         results.add(lowPossession);
         results.add(highPossession);
+        CriterionStanding passingStanding = passingStandingOf(engine);
+        BandedResult passCompletion = new BandedResult("passaggi riusciti (%)", league.passCompletionPct(),
+                targets.passCompletion(), BandOrigin.READ, passingStanding);
+        BandedResult passesAttempted = new BandedResult("passaggi tentati, mediana",
+                league.medianPassesAttempted(), targets.passesPerTeam(), BandOrigin.READ, passingStanding);
+        results.add(passCompletion);
+        results.add(passesAttempted);
         return new CalibrationReport(results, league.orientation());
+    }
+
+    private static CriterionStanding passingStandingOf(EngineChoice engine) {
+        return switch (engine) {
+            case CURRENT -> CriterionStanding.GUIDANCE;
+            case AGENTS -> CriterionStanding.COUNTS;
+        };
     }
 
     public List<BandedResult> criterionResultsOutsideTheBand() {

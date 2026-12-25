@@ -37,7 +37,7 @@ import org.tasktelemetry.matchsimulator.engine.resolution.stoppage.StoppageTime;
 import org.tasktelemetry.matchsimulator.engine.state.TeamOnPitch;
 import org.tasktelemetry.matchsimulator.engine.team.Team;
 
-public final class MatchEngine {
+public final class MatchEngine implements SimulationEngine {
 
     private final EngineConfig config;
 
@@ -45,10 +45,12 @@ public final class MatchEngine {
         this.config = Objects.requireNonNull(config, "config must not be null");
     }
 
+    @Override
     public Match start(Team home, Team away, long seed) {
         return startWithFormat(home, away, seed, MatchFormat.REGULAR);
     }
 
+    @Override
     public Match startKnockout(Team home, Team away, long seed) {
         return startWithFormat(home, away, seed, MatchFormat.KNOCKOUT);
     }

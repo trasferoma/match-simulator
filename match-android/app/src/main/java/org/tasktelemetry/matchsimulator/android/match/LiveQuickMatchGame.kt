@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.android.match
 
 import java.util.function.BooleanSupplier
 import org.tasktelemetry.matchsimulator.android.dugout.HumanControl
+import org.tasktelemetry.matchsimulator.android.selection.MatchEngineChoice
 import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.coach.human.DugoutSession
 import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection
@@ -52,9 +53,13 @@ class LiveQuickMatchGame(
 
     companion object {
 
-        fun standard(format: MatchFormat = MatchFormat.REGULAR): LiveQuickMatchGame {
+        fun standard(
+            format: MatchFormat = MatchFormat.REGULAR,
+            engine: MatchEngineChoice = MatchEngineChoice.CURRENT,
+        ): LiveQuickMatchGame {
             val preparation = MatchPreparation.standard()
-            val match = LiveQuickMatch.standard()
+            val simulationEngine = engine.createEngine()
+            val match = LiveQuickMatch.standard(simulationEngine)
             return LiveQuickMatchGame(preparation::prepare, preparation::handControlTo, match, format)
         }
     }

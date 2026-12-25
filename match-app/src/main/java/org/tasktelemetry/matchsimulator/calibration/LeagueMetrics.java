@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
+import java.util.stream.Stream;
 
 import org.tasktelemetry.matchsimulator.coach.config.TimingConfig;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
@@ -23,6 +24,7 @@ public final class LeagueMetrics {
     private static final double PERCENT = 100.0;
     private static final double LOW_PERCENTILE = 0.10;
     private static final double HIGH_PERCENTILE = 0.90;
+    private static final double MEDIAN = 0.50;
     private static final double TEAMS_PER_MATCH = 2.0;
 
     private final int finalPhaseStartMinute;
@@ -45,8 +47,31 @@ public final class LeagueMetrics {
         List<Double> possessionShares = listPossessionShares(matches);
         double possessionP10 = percentile(possessionShares, LOW_PERCENTILE);
         double possessionP90 = percentile(possessionShares, HIGH_PERCENTILE);
+        List<PassTally> teamPasses = listTeamPasses(matches);
+        double passCompletion = measurePassCompletion(teamPasses);
+        double medianPasses = measureMedianPasses(teamPasses);
         Map<String, Double> orientation = measureOrientation(matches);
-        return new MeasuredLeague(values, possessionP10, possessionP90, orientation);
+        return new MeasuredLeague(values, possessionP10, possessionP90, passCompletion, medianPasses, orientation);
+    }
+
+    private List<PassTally> listTeamPasses(List<PlayedMatch> matches) {
+        return matches.stream()
+                .flatMap(match -> Stream.of(match.homePasses(), match.awayPasses()))
+                .toList();
+    }
+
+    private double measurePassCompletion(List<PassTally> teamPasses) {
+        PassTally allPasses = teamPasses.stream()
+                .reduce(PassTally::plus)
+                .orElseThrow();
+        return PERCENT * allPasses.completionShare();
+    }
+
+    private double measureMedianPasses(List<PassTally> teamPasses) {
+        List<Double> attempted = teamPasses.stream()
+                .map(passes -> (double) passes.attempted())
+                .toList();
+        return percentile(attempted, MEDIAN);
     }
 
     private Map<BandedMetric, Double> measureBandedMetrics(List<PlayedMatch> matches) {

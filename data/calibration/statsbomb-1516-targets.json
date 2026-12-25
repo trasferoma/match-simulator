@@ -33,6 +33,13 @@
     "shot_on_target": "shot outcome Goal, Saved or Saved To Post (blocked shots are not on target)",
     "spreads": "p10/p25/median/p75/p90/mean computed over team-matches (or over shots / possessions where stated)"
   },
+  "project_bands": {
+    "pass_completion_pct": {
+      "low": 70,
+      "high": 83,
+      "origin": "chosen by the project (agent engine SPEC, D5) around the observed all_leagues.passing.completion_pct; not a StatsBomb figure"
+    }
+  },
   "all_leagues": {
     "matches": 1517,
     "possession": {

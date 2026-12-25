@@ -48,6 +48,11 @@ data class MatchDimensions(
     val benchSignalPulseMillis: Int,
     val benchSignalPulseCount: Int,
     val benchSignalPulseMinAlpha: Float,
+    val topViewPlayerSize: Dp,
+    val topViewTouchRadius: Dp,
+    val topViewFollowedRadius: Dp,
+    val topViewFollowedRingWidth: Dp,
+    val topViewGoalFrameWidth: Dp,
 ) {
 
     companion object {
@@ -93,6 +98,11 @@ data class MatchDimensions(
             benchSignalPulseMillis = 2400,
             benchSignalPulseCount = 3,
             benchSignalPulseMinAlpha = 0.35f,
+            topViewPlayerSize = 12.dp,
+            topViewTouchRadius = 28.dp,
+            topViewFollowedRadius = 14.dp,
+            topViewFollowedRingWidth = 3.dp,
+            topViewGoalFrameWidth = 2.dp,
         )
     }
 }

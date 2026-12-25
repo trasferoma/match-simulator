@@ -2,15 +2,15 @@ package org.tasktelemetry.matchsimulator.narration.field;
 
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 
-enum GameFlow {
+public enum GameFlow {
     ACTION,
     STOPPED;
 
-    static GameFlow of(EventType type) {
+    public static GameFlow of(EventType type) {
         return switch (type) {
             case PASS_COMPLETED, DRIBBLE_COMPLETED, INTERCEPTION, TACKLE, BALL_CIRCULATED, CROSS_COMPLETED,
                     CROSS_FAILED, CLEARANCE, SHOT_SAVED, SHOT_OFF_TARGET, SHOT_BLOCKED, PLAYER_TIRED,
-                    PLAYER_RECOVERED -> ACTION;
+                    PLAYER_RECOVERED, PASS_OUT_OF_PLAY -> ACTION;
             case GOAL, KICK_OFF, KICK_OFF_AFTER_GOAL, SECOND_HALF_START, EXTRA_TIME_START,
                     EXTRA_TIME_SECOND_HALF_START, FOUL, FREE_KICK, FREE_KICK_CROSS,
                     CORNER_KICK, CROSS_DEFLECTED_TO_CORNER, GOAL_KICK, OFFSIDE, OFFSIDE_FREE_KICK, YELLOW_CARD,

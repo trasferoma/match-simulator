@@ -14,6 +14,7 @@ data class MatchRequest(
     val starRater: StarRater = WHOLE_SCALE_STAR_RATER,
     val selections: MatchSelections = MatchSelections.free(),
     val format: MatchFormat = MatchFormat.REGULAR,
+    val engine: MatchEngineChoice = MatchEngineChoice.CURRENT,
 ) {
 
     private companion object {

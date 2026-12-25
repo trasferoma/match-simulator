@@ -10,6 +10,8 @@ public record MeasuredLeague(
         Map<BandedMetric, Double> values,
         double possessionP10,
         double possessionP90,
+        double passCompletionPct,
+        double medianPassesAttempted,
         Map<String, Double> orientation) {
 
     public MeasuredLeague {

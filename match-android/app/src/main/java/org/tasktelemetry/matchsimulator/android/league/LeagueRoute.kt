@@ -12,6 +12,7 @@ import org.tasktelemetry.matchsimulator.android.match.MatchResult
 import org.tasktelemetry.matchsimulator.android.match.MatchRoute
 import org.tasktelemetry.matchsimulator.android.match.RatingsDetailLinks
 import org.tasktelemetry.matchsimulator.android.match.RatingsScreen
+import org.tasktelemetry.matchsimulator.android.selection.EnginePolicy
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
 import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.android.selection.ViewModePreference
@@ -118,15 +119,18 @@ private fun LeagueAnalysis(state: LeagueScreenState.MatchAnalysisSheet, controls
 private fun requestOf(state: LeagueScreenState.Playing, dugoutStars: StarRater): MatchRequest {
     val match = state.match
     val selections = MatchSelections(match.homeSelection(), match.awaySelection())
+    val engine = EnginePolicy.APP.leagueEngine
+    val viewMode = engine.shownViewMode(state.viewMode)
     return MatchRequest(
         match.home(),
         match.away(),
         match.seed(),
         match.userSide(),
-        state.viewMode,
+        viewMode,
         dugoutStars,
         selections,
         match.format(),
+        engine,
     )
 }
 

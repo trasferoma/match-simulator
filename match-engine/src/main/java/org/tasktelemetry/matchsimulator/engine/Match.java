@@ -1,7 +1,6 @@
 package org.tasktelemetry.matchsimulator.engine;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -19,6 +18,7 @@ import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.event.MatchTime;
 import org.tasktelemetry.matchsimulator.engine.event.Participants;
 import org.tasktelemetry.matchsimulator.engine.intervention.Intervention;
+import org.tasktelemetry.matchsimulator.engine.intervention.InterventionQueue;
 import org.tasktelemetry.matchsimulator.engine.intervention.InterventionResult;
 import org.tasktelemetry.matchsimulator.engine.intervention.PreviewVerdict;
 import org.tasktelemetry.matchsimulator.engine.intervention.RefusalReason;
@@ -43,10 +43,7 @@ import org.tasktelemetry.matchsimulator.engine.team.PlayStyle;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 
-public final class Match {
-
-    private record PendingIntervention(Intervention intervention, Score scoreAtRequest) {
-    }
+public final class Match implements PlayableMatch {
 
     private record TakenKick(Player taker, Player goalkeeper, ShootoutKickOutcome outcome, int kickNumber) {
 
@@ -68,7 +65,7 @@ public final class Match {
     private final Map<MatchSide, TeamOnPitch> teams;
     private final ActionResolvers resolvers;
     private final List<MatchEvent> events = new ArrayList<>();
-    private final Map<MatchSide, PendingIntervention> pendingInterventions = new EnumMap<>(MatchSide.class);
+    private final InterventionQueue pendingInterventions = new InterventionQueue();
     private final MatchFormat format;
     private final KnockoutConfig knockout;
 
@@ -87,6 +84,7 @@ public final class Match {
         this.state = restartAtCentre(MatchSide.HOME);
     }
 
+    @Override
     public void step() {
         switch (clock.period()) {
             case BEFORE_KICK_OFF -> startPeriod(MatchPeriod.FIRST_HALF, MatchSide.HOME, EventType.KICK_OFF);
@@ -102,6 +100,7 @@ public final class Match {
         settlePendingInterventions();
     }
 
+    @Override
     public InterventionResult apply(Intervention intervention) {
         Objects.requireNonNull(intervention, "intervention must not be null");
         TeamOnPitch team = teams.get(intervention.side());
@@ -110,12 +109,13 @@ public final class Match {
             return InterventionResult.refused(refusal.get());
         }
         if (isBallLive()) {
-            return keepPending(intervention);
+            return pendingInterventions.keep(intervention, score);
         }
         execute(intervention);
         return InterventionResult.executed();
     }
 
+    @Override
     public List<PreviewVerdict> previewInterventions(List<Intervention> requests) {
         Objects.requireNonNull(requests, "requests must not be null");
         if (requests.isEmpty()) {
@@ -135,15 +135,18 @@ public final class Match {
         return verdicts;
     }
 
+    @Override
     public boolean isFinished() {
         return clock.period().isOver();
     }
 
+    @Override
     public boolean isBallLive() {
         boolean isPlayed = clock.period().isPlayed();
         return isPlayed && (state.hasCrossInFlight() || state.isAwaitingPenalty());
     }
 
+    @Override
     public List<MatchEvent> events() {
         return List.copyOf(events);
     }
@@ -173,50 +176,26 @@ public final class Match {
     }
 
     private Optional<RefusalReason> findRefusalToRequest(TeamOnPitch team, Intervention intervention) {
-        Optional<RefusalReason> refusalOfTheMatch = findRefusalOfTheMatchFor(intervention.side());
+        Optional<RefusalReason> refusalOfTheMatch =
+                pendingInterventions.refusalOfRequest(intervention.side(), clock.period());
         if (refusalOfTheMatch.isPresent()) {
             return refusalOfTheMatch;
         }
         return findRefusalOf(team, intervention);
     }
 
-    private Optional<RefusalReason> findRefusalOfTheMatchFor(MatchSide side) {
-        if (!clock.period().isInProgress()) {
-            return Optional.of(RefusalReason.MATCH_NOT_IN_PLAY);
-        }
-        if (pendingInterventions.containsKey(side)) {
-            return Optional.of(RefusalReason.INTERVENTION_ALREADY_PENDING);
-        }
-        return Optional.empty();
-    }
-
-    private InterventionResult keepPending(Intervention intervention) {
-        pendingInterventions.put(intervention.side(), new PendingIntervention(intervention, score));
-        return InterventionResult.pending();
-    }
-
     private void settlePendingInterventions() {
-        if (pendingInterventions.isEmpty() || isBallLive()) {
-            return;
-        }
-        List<PendingIntervention> due = List.copyOf(pendingInterventions.values());
-        pendingInterventions.clear();
-        for (PendingIntervention pending : due) {
-            if (!clock.period().isInProgress()) {
-                return;
-            }
-            executeIfStillValid(pending);
+        if (!isBallLive()) {
+            pendingInterventions.settle(score, this::isStillAllowed, this::execute);
         }
     }
 
-    private void executeIfStillValid(PendingIntervention pending) {
-        Intervention intervention = pending.intervention();
-        boolean isOutdatedByAGoal = !score.equals(pending.scoreAtRequest());
-        TeamOnPitch team = teams.get(intervention.side());
-        if (isOutdatedByAGoal || findRefusalOf(team, intervention).isPresent()) {
-            return;
+    private boolean isStillAllowed(Intervention intervention) {
+        if (!clock.period().isInProgress()) {
+            return false;
         }
-        execute(intervention);
+        TeamOnPitch team = teams.get(intervention.side());
+        return findRefusalOf(team, intervention).isEmpty();
     }
 
     private Optional<RefusalReason> findRefusalOf(TeamOnPitch team, Intervention intervention) {

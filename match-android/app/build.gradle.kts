@@ -25,6 +25,17 @@ android {
         debug {
             isMinifyEnabled = false
         }
+        create("benchmark") {
+            isDebuggable = false
+            isMinifyEnabled = false
+            applicationIdSuffix = ".benchmark"
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        create("trial") {
+            isDebuggable = false
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     compileOptions {
@@ -61,6 +72,15 @@ val copyBundledTeams = tasks.register<Sync>("copyBundledTeams") {
 android.sourceSets.getByName("main").assets.directories.add(bundledTeamsDirectory.get().asFile.path)
 
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(copyBundledTeams)
+}
+
+val fastBuildTypes = listOf("Benchmark", "Trial")
+
+tasks.matching { task ->
+    val isLint = task.name.contains("lint", ignoreCase = true)
+    isLint && fastBuildTypes.any { task.name.contains(it) }
+}.configureEach {
     dependsOn(copyBundledTeams)
 }
 

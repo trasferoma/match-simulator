@@ -17,6 +17,7 @@ import org.tasktelemetry.matchsimulator.android.dugout.DugoutControls
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutGate
 import org.tasktelemetry.matchsimulator.android.dugout.HumanControl
 import org.tasktelemetry.matchsimulator.android.dugout.PhoneDugout
+import org.tasktelemetry.matchsimulator.android.selection.MatchEngineChoice
 import org.tasktelemetry.matchsimulator.android.selection.MatchSelections
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
@@ -41,13 +42,17 @@ class MatchViewModel(
     private val fullMatchGame: FullMatchGame,
     private val quickMatchGame: QuickMatchGame,
     private val engineDispatcher: CoroutineDispatcher,
+    private val topViewGame: TopViewGame = LiveTopViewGame.standard(config),
 ) : ViewModel(), DugoutControls, QuickControls {
 
     private val gate = DugoutGate()
-    private val player = HighlightsPlayer(gate)
+    val motion = MotionPlayer()
+
+    private val player = HighlightsPlayer(gate, motion)
     private val steps = Channel<MatchStep>(STEP_BUFFER_SIZE)
     private val commands = Channel<DugoutCommand>(Channel.UNLIMITED)
     private val decisions = Channel<QuickDecision>(Channel.UNLIMITED)
+    private val segmentsAhead = Channel<Unit>(SEGMENTS_AHEAD_OF_THE_SCREEN)
     private val pauseRequest = AtomicBoolean(false)
     private val summary = CompletableDeferred<MatchSummary>()
     private var started = false
@@ -65,6 +70,7 @@ class MatchViewModel(
         onMatchOver: (MatchResult) -> Unit = {},
         starRater: StarRater = StarRater(),
         selections: MatchSelections = MatchSelections.free(),
+        engine: MatchEngineChoice = MatchEngineChoice.CURRENT,
     ) {
         check(!started) { "the match has already been started" }
         started = true
@@ -73,7 +79,8 @@ class MatchViewModel(
         if (isControlled) {
             watchTheEndOfTheMatch()
         }
-        viewModelScope.launch(engineDispatcher) { playTheMatch(home, away, seed, selections, control, viewMode) }
+        val staging = stagingOf(engine, viewMode)
+        viewModelScope.launch(engineDispatcher) { playTheMatch(home, away, seed, selections, control, staging) }
         viewModelScope.launch { showTheMatch(seed, isControlled, onMatchOver) }
     }
 
@@ -150,7 +157,22 @@ class MatchViewModel(
         steps.cancel()
         commands.cancel()
         decisions.cancel()
+        segmentsAhead.cancel()
     }
+
+    private fun stagingOf(engine: MatchEngineChoice, viewMode: MatchViewMode): Staging {
+        if (engine.showsTheTopViewIn(viewMode)) {
+            return Staging.TOP_VIEW
+        }
+        return stagingOfTheViewMode(viewMode)
+    }
+
+    private fun stagingOfTheViewMode(viewMode: MatchViewMode): Staging =
+        when (viewMode) {
+            MatchViewMode.HIGHLIGHTS -> Staging.HIGHLIGHTS
+            MatchViewMode.FULL_MATCH -> Staging.FULL_MATCH
+            MatchViewMode.QUICK -> Staging.QUICK
+        }
 
     private fun createHumanControl(side: MatchSide, starRater: StarRater): HumanControl =
         HumanControl(side) { coachName, alignChronicle ->
@@ -180,10 +202,10 @@ class MatchViewModel(
         seed: Long,
         selections: MatchSelections,
         control: HumanControl?,
-        viewMode: MatchViewMode,
+        staging: Staging,
     ) {
         try {
-            val matchSummary = playInTheMode(viewMode, home, away, seed, selections, control)
+            val matchSummary = playStaged(staging, home, away, seed, selections, control)
             gate.matchOver()
             summary.complete(matchSummary)
             steps.close()
@@ -195,18 +217,19 @@ class MatchViewModel(
         }
     }
 
-    private fun playInTheMode(
-        viewMode: MatchViewMode,
+    private fun playStaged(
+        staging: Staging,
         home: Squad,
         away: Squad,
         seed: Long,
         selections: MatchSelections,
         control: HumanControl?,
     ): MatchSummary =
-        when (viewMode) {
-            MatchViewMode.HIGHLIGHTS -> playHighlightsWithReplays(home, away, seed, selections, control)
-            MatchViewMode.FULL_MATCH -> playFullMatch(home, away, seed, selections, control)
-            MatchViewMode.QUICK -> playQuickMatch(home, away, seed, selections, control)
+        when (staging) {
+            Staging.HIGHLIGHTS -> playHighlightsWithReplays(home, away, seed, selections, control)
+            Staging.FULL_MATCH -> playFullMatch(home, away, seed, selections, control)
+            Staging.QUICK -> playQuickMatch(home, away, seed, selections, control)
+            Staging.TOP_VIEW -> playTopView(home, away, seed, selections, control)
         }
 
     private fun playHighlightsWithReplays(
@@ -230,6 +253,17 @@ class MatchViewModel(
     ): MatchSummary {
         val listener = ChannelFullMatchListener(steps)
         return fullMatchGame.play(home, away, seed, selections, listener, control)
+    }
+
+    private fun playTopView(
+        home: Squad,
+        away: Squad,
+        seed: Long,
+        selections: MatchSelections,
+        control: HumanControl?,
+    ): MatchSummary {
+        val listener = ChannelTopViewListener(steps, segmentsAhead)
+        return topViewGame.play(home, away, seed, selections, listener, control)
     }
 
     private fun playQuickMatch(
@@ -256,6 +290,7 @@ class MatchViewModel(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {
+            cancelChannels()
             val report = MatchFailure.of(failure)
             player.fail(report)
             null
@@ -269,17 +304,36 @@ class MatchViewModel(
         return result
     }
 
+    private enum class Staging {
+        HIGHLIGHTS,
+        FULL_MATCH,
+        QUICK,
+        TOP_VIEW,
+    }
+
     companion object {
 
         private const val STEP_BUFFER_SIZE = 16
+        private const val SEGMENTS_AHEAD_OF_THE_SCREEN = 2
         private const val QUICK_MODE_NEEDS_A_CONTROLLED_TEAM = "the quick mode needs a controlled team"
 
-        fun standard(format: MatchFormat = MatchFormat.REGULAR): MatchViewModel {
+        fun standard(
+            format: MatchFormat = MatchFormat.REGULAR,
+            engine: MatchEngineChoice = MatchEngineChoice.CURRENT,
+        ): MatchViewModel {
             val config = HighlightsConfigReader().readDefault()
             val highlightsGame = LiveHighlightsGame.standardWithReplays(config, format)
             val fullMatchGame = LiveFullMatchGame.standard(config, format)
-            val quickMatchGame = LiveQuickMatchGame.standard(format)
-            return MatchViewModel(config, highlightsGame, fullMatchGame, quickMatchGame, Dispatchers.Default)
+            val quickMatchGame = LiveQuickMatchGame.standard(format, engine)
+            val topViewGame = LiveTopViewGame.standard(config, format)
+            return MatchViewModel(
+                config,
+                highlightsGame,
+                fullMatchGame,
+                quickMatchGame,
+                Dispatchers.Default,
+                topViewGame,
+            )
         }
     }
 }

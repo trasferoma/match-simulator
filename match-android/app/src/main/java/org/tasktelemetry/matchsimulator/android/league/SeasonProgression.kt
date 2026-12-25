@@ -23,8 +23,10 @@ class SeasonProgression(
 
     companion object {
 
-        fun standard(clubSizeLog: ClubSizeLog = ClubSizeLog.none()): SeasonProgression {
-            val simulator = LeagueSimulator.standard()
+        fun standard(
+            clubSizeLog: ClubSizeLog = ClubSizeLog.none(),
+            simulator: LeagueSimulator = LeagueSimulator.standard(),
+        ): SeasonProgression {
             val cupTies = CupTieReader.standard()
             val starter = NextSeasonStarter.standard()
             val firstSeasonStarter = FirstSeasonStarter.standard()

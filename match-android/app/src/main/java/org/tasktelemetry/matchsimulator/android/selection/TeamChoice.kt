@@ -9,6 +9,7 @@ data class TeamChoice(
     val seedText: String,
     val controlledSide: MatchSide? = null,
     val viewMode: MatchViewMode = MatchViewMode.DEFAULT,
+    val engine: MatchEngineChoice = MatchEngineChoice.AGENTS,
 ) {
 
     fun withHome(fileName: String): TeamChoice = copy(homeFileName = fileName)
@@ -21,6 +22,8 @@ data class TeamChoice(
 
     fun withViewMode(mode: MatchViewMode): TeamChoice = copy(viewMode = mode)
 
+    fun withEngine(chosen: MatchEngineChoice): TeamChoice = copy(engine = chosen)
+
     fun canPlayWith(teams: List<BundledTeam>): Boolean =
         homeIn(teams) != null && awayIn(teams) != null && !isQuickWithoutGuidedTeam()
 
@@ -31,7 +34,16 @@ data class TeamChoice(
     ): MatchRequest? {
         val home = homeIn(teams) ?: return null
         val away = awayIn(teams) ?: return null
-        return MatchRequest(home.squad, away.squad, seed, controlledSide, viewMode, selections = selections)
+        val requestedViewMode = shownViewMode()
+        return MatchRequest(
+            home.squad,
+            away.squad,
+            seed,
+            controlledSide,
+            requestedViewMode,
+            selections = selections,
+            engine = engine,
+        )
     }
 
     fun guidedTeam(teams: List<BundledTeam>): GuidedTeam? {
@@ -40,7 +52,10 @@ data class TeamChoice(
         return GuidedTeam(team.squad, side)
     }
 
-    private fun isQuickWithoutGuidedTeam(): Boolean = viewMode == MatchViewMode.QUICK && controlledSide == null
+    private fun shownViewMode(): MatchViewMode =
+        if (engine == MatchEngineChoice.AGENTS) MatchViewMode.FULL_MATCH else viewMode
+
+    private fun isQuickWithoutGuidedTeam(): Boolean = shownViewMode() == MatchViewMode.QUICK && controlledSide == null
 
     private fun teamOn(side: MatchSide, teams: List<BundledTeam>): BundledTeam.Valid? =
         when (side) {
@@ -63,12 +78,13 @@ data class TeamChoice(
         val Saver = listSaver<TeamChoice, String>(
             save = {
                 val controlledSide = controlledSideName(it.controlledSide)
-                listOf(it.homeFileName, it.awayFileName, it.seedText, controlledSide, it.viewMode.name)
+                listOf(it.homeFileName, it.awayFileName, it.seedText, controlledSide, it.viewMode.name, it.engine.name)
             },
             restore = {
                 val controlledSide = controlledSideOf(it[3])
                 val viewMode = MatchViewMode.valueOf(it[4])
-                TeamChoice(it[0], it[1], it[2], controlledSide, viewMode)
+                val engine = MatchEngineChoice.valueOf(it[5])
+                TeamChoice(it[0], it[1], it[2], controlledSide, viewMode, engine)
             },
         )
 

@@ -45,6 +45,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Start
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TeamSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.TrackedTeamsSheet
 import org.tasktelemetry.matchsimulator.android.match.offersAnalysis
+import org.tasktelemetry.matchsimulator.android.selection.EnginePolicy
 import org.tasktelemetry.matchsimulator.android.selection.InMemoryViewModePreference
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.android.selection.ViewModePreference
@@ -74,7 +75,9 @@ import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamTrackingView
 import org.tasktelemetry.matchsimulator.league.presentation.TransferResponseView
+import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
+import org.tasktelemetry.matchsimulator.league.simulation.MatchRunner
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
 import org.tasktelemetry.matchsimulator.summary.MatchSummary
@@ -1239,7 +1242,8 @@ class LeagueViewModel(
         ): LeagueViewModel {
             val leagueFactory = LeagueFactory.standard()
             val newLeagues = NewLeagueFactory(leagueFactory, Random.Default::nextLong)
-            val progression = SeasonProgression.standard(clubSizeLog)
+            val simulator = leagueSimulatorOf(EnginePolicy.APP)
+            val progression = SeasonProgression.standard(clubSizeLog, simulator)
             val presenter = LeaguePresenter.italian()
             val planner = UserMatchPlanner.standard()
             val seasonWorker = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
@@ -1252,6 +1256,12 @@ class LeagueViewModel(
                 seasonWorker,
                 viewModePreference,
             )
+        }
+
+        private fun leagueSimulatorOf(policy: EnginePolicy): LeagueSimulator {
+            val engine = policy.leagueEngine.createEngine()
+            val runner = MatchRunner.onSpareProcessors()
+            return LeagueSimulator.standard().playingOn(engine, runner)
         }
     }
 }

@@ -10,13 +10,15 @@ import org.tasktelemetry.matchsimulator.summary.MatchSummary;
 import org.tasktelemetry.matchsimulator.summary.TeamStatistics;
 
 public record PlayedMatch(String homeName, String awayName, MatchSummary summary,
-        VoluntaryInterventions interventions) {
+        VoluntaryInterventions interventions, PassTally homePasses, PassTally awayPasses) {
 
     public PlayedMatch {
         Objects.requireNonNull(homeName, "home team name must not be null");
         Objects.requireNonNull(awayName, "away team name must not be null");
         Objects.requireNonNull(summary, "match summary must not be null");
         Objects.requireNonNull(interventions, "voluntary interventions must not be null");
+        Objects.requireNonNull(homePasses, "home passes must not be null");
+        Objects.requireNonNull(awayPasses, "away passes must not be null");
     }
 
     public int fieldGoals() {

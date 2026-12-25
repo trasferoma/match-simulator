@@ -16,7 +16,7 @@ public final class CalibrationTargetsReader {
 
     private static final String RESULTS_FILE = "big5-targets.json";
     private static final String MATCH_STATS_FILE = "big5-match-stats-targets.json";
-    private static final String POSSESSION_FILE = "statsbomb-1516-targets.json";
+    private static final String STATSBOMB_FILE = "statsbomb-1516-targets.json";
 
     private final BenchConfig config;
     private final JsonMapper mapper = JsonMapper.builder().build();
@@ -29,9 +29,35 @@ public final class CalibrationTargetsReader {
         Objects.requireNonNull(directory, "calibration directory must not be null");
         Map<String, Band> bandsByKey = readBandsByKey(directory);
         Map<BandedMetric, Band> bands = selectBands(bandsByKey, directory);
-        Band possessionLow = computePossessionBand(directory, "p10");
-        Band possessionHigh = computePossessionBand(directory, "p90");
-        return new CalibrationTargets(bands, possessionLow, possessionHigh);
+        Path statsBombFile = locateStatsBombFile(directory);
+        JsonNode statsBomb = readDocument(statsBombFile);
+        Band possessionLow = computePossessionBand(statsBomb, statsBombFile, "p10");
+        Band possessionHigh = computePossessionBand(statsBomb, statsBombFile, "p90");
+        Band passCompletion = readPassCompletionBand(statsBomb, statsBombFile);
+        Band passesPerTeam = readPassesPerTeamBand(statsBomb, statsBombFile);
+        return new CalibrationTargets(bands, possessionLow, possessionHigh, passCompletion, passesPerTeam);
+    }
+
+    private Path locateStatsBombFile(Path directory) {
+        return directory.resolve(STATSBOMB_FILE);
+    }
+
+    private Band readPassCompletionBand(JsonNode document, Path file) {
+        JsonNode band = document.path("project_bands").path("pass_completion_pct");
+        JsonNode lowNode = band.path("low");
+        JsonNode highNode = band.path("high");
+        double low = readNumber(lowNode, "low of pass_completion_pct", file);
+        double high = readNumber(highNode, "high of pass_completion_pct", file);
+        return new Band(low, high);
+    }
+
+    private Band readPassesPerTeamBand(JsonNode document, Path file) {
+        JsonNode passes = document.path("all_leagues").path("passing").path("passes_per_team_match");
+        JsonNode lowNode = passes.path("p10");
+        JsonNode highNode = passes.path("p90");
+        double low = readNumber(lowNode, "passes per team percentile p10", file);
+        double high = readNumber(highNode, "passes per team percentile p90", file);
+        return new Band(low, high);
     }
 
     private Map<String, Band> readBandsByKey(Path directory) {
@@ -74,11 +100,10 @@ public final class CalibrationTargetsReader {
         return bands;
     }
 
-    private Band computePossessionBand(Path directory, String percentileKey) {
-        Path file = directory.resolve(POSSESSION_FILE);
-        JsonNode document = readDocument(file);
+    private Band computePossessionBand(JsonNode document, Path file, String percentileKey) {
         JsonNode shares = document.path("all_leagues").path("possession").path("time_share_per_team_match");
-        double value = readNumber(shares.path(percentileKey), "possession percentile " + percentileKey, file);
+        JsonNode percentileNode = shares.path(percentileKey);
+        double value = readNumber(percentileNode, "possession percentile " + percentileKey, file);
         double tolerance = config.possessionTolerance();
         return new Band(value - tolerance, value + tolerance);
     }

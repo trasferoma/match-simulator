@@ -13,7 +13,8 @@ class GameFlowTest {
     private static final Set<EventType> ACTIONS = EnumSet.of(EventType.PASS_COMPLETED, EventType.DRIBBLE_COMPLETED,
             EventType.INTERCEPTION, EventType.TACKLE, EventType.BALL_CIRCULATED, EventType.CROSS_COMPLETED,
             EventType.CROSS_FAILED, EventType.CLEARANCE, EventType.SHOT_SAVED, EventType.SHOT_OFF_TARGET,
-            EventType.SHOT_BLOCKED, EventType.PLAYER_TIRED, EventType.PLAYER_RECOVERED);
+            EventType.SHOT_BLOCKED, EventType.PLAYER_TIRED, EventType.PLAYER_RECOVERED,
+            EventType.PASS_OUT_OF_PLAY);
 
     @Test
     void everyEventTypeIsEitherAnActionOrAStop() {

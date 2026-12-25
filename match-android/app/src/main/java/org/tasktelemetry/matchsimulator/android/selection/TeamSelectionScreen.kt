@@ -38,6 +38,7 @@ fun TeamSelectionScreen(
     choice: TeamChoice,
     seedRejected: Boolean,
     lineup: FriendlyLineupState,
+    offersEngineChoice: Boolean,
     onChoice: (TeamChoice) -> Unit,
     onOpenLineup: () -> Unit,
     onPlay: () -> Unit,
@@ -60,6 +61,10 @@ fun TeamSelectionScreen(
         val changed = choice.withViewMode(mode)
         onChoice(changed)
     }
+    val chooseEngine = { engine: MatchEngineChoice ->
+        val changed = choice.withEngine(engine)
+        onChoice(changed)
+    }
     val typeSeed = { text: String ->
         val changed = choice.withSeedText(text)
         onChoice(changed)
@@ -77,7 +82,12 @@ fun TeamSelectionScreen(
         TeamPicker(awayLabel, teams, choice.awayFileName, chooseAway)
         Text(sameTeamHint, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
         ControlledSidePicker(choice.controlledSide, chooseControlledSide)
-        ViewModePicker(choice.viewMode, chooseViewMode)
+        if (offersEngineChoice) {
+            EnginePicker(choice.engine, chooseEngine)
+        }
+        if (choice.engine == MatchEngineChoice.CURRENT) {
+            ViewModePicker(choice.viewMode, chooseViewMode)
+        }
         if (guidedTeam != null) {
             RetroTile(lineupLabel, onOpenLineup, fullWidth)
         }
@@ -116,6 +126,26 @@ private fun ControlledSideOptionRow(
     onSelected: (MatchSide?) -> Unit,
 ) {
     RadioOptionRow(option.labelResource, isSelected) { onSelected(option.side) }
+}
+
+private data class EngineOption(val engine: MatchEngineChoice, @StringRes val labelResource: Int)
+
+private val engineOptions = listOf(
+    EngineOption(MatchEngineChoice.AGENTS, R.string.engine_agents),
+    EngineOption(MatchEngineChoice.CURRENT, R.string.engine_current),
+)
+
+@Composable
+private fun EnginePicker(selected: MatchEngineChoice, onSelected: (MatchEngineChoice) -> Unit) {
+    val label = stringResource(R.string.engine_label)
+    Column(verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MatchTheme.colors.mutedText)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            engineOptions.forEach { option ->
+                RadioOptionRow(option.labelResource, option.engine == selected) { onSelected(option.engine) }
+            }
+        }
+    }
 }
 
 private data class ViewModeOption(val mode: MatchViewMode, @StringRes val labelResource: Int)

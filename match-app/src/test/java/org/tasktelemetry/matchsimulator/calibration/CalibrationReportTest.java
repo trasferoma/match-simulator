@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.calibration.agents.EngineChoice;
 
 class CalibrationReportTest {
 
@@ -20,7 +21,7 @@ class CalibrationReportTest {
 
         String text = report.render();
 
-        assertThat(report.results()).hasSize(11);
+        assertThat(report.results()).hasSize(13);
         assertThat(lineOf(text, "gol a partita")).contains("4,50").contains("2,00").contains("3,00")
                 .contains("letta").endsWith("FUORI");
         assertThat(lineOf(text, "gol in casa")).contains("1,50").endsWith("DENTRO");
@@ -88,6 +89,32 @@ class CalibrationReportTest {
         assertThat(report.criterionResultsOutsideTheBand()).isEmpty();
     }
 
+    @Test
+    void thePassingBandsAreACriterionForTheAgentEngineOnly() {
+        for (BandedMetric metric : BandedMetric.values()) {
+            values.put(metric, 1.5);
+            bands.put(metric, new Band(1.0, 2.0));
+        }
+        MeasuredLeague league = new MeasuredLeague(values, 34.0, 65.0, 57.0, 900.0, orientation);
+        CalibrationTargets targets = targets();
+
+        CalibrationReport agents = CalibrationReport.compare(league, targets, EngineChoice.AGENTS);
+        CalibrationReport current = CalibrationReport.compare(league, targets, EngineChoice.CURRENT);
+
+        assertThat(agents.criterionResultsOutsideTheBand())
+                .extracting(BandedResult::label)
+                .containsExactly("passaggi riusciti (%)", "passaggi tentati, mediana");
+        assertThat(current.criterionResultsOutsideTheBand()).isEmpty();
+    }
+
+    private CalibrationTargets targets() {
+        Band possessionLow = new Band(32.0, 38.0);
+        Band possessionHigh = new Band(62.0, 68.0);
+        Band passCompletion = new Band(70.0, 83.0);
+        Band passesPerTeam = new Band(348.0, 637.0);
+        return new CalibrationTargets(bands, possessionLow, possessionHigh, passCompletion, passesPerTeam);
+    }
+
     private CalibrationReport reportWithGoalsAboveTheBand() {
         for (BandedMetric metric : BandedMetric.values()) {
             values.put(metric, 1.5);
@@ -96,10 +123,8 @@ class CalibrationReportTest {
         values.put(BandedMetric.GOALS_PER_GAME, 4.5);
         bands.put(BandedMetric.GOALS_PER_GAME, new Band(2.0, 3.0));
         orientation.put("angoli a partita", 9.25);
-        Band possessionLow = new Band(32.0, 38.0);
-        Band possessionHigh = new Band(62.0, 68.0);
-        MeasuredLeague league = new MeasuredLeague(values, 34.0, 55.0, orientation);
-        CalibrationTargets targets = new CalibrationTargets(bands, possessionLow, possessionHigh);
+        MeasuredLeague league = new MeasuredLeague(values, 34.0, 55.0, 76.0, 480.0, orientation);
+        CalibrationTargets targets = targets();
         return CalibrationReport.compare(league, targets);
     }
 
@@ -108,10 +133,8 @@ class CalibrationReportTest {
             values.put(metric, 1.5);
             bands.put(metric, new Band(1.0, 2.0));
         }
-        Band possessionLow = new Band(32.0, 38.0);
-        Band possessionHigh = new Band(62.0, 68.0);
-        MeasuredLeague league = new MeasuredLeague(values, 45.0, 55.0, orientation);
-        CalibrationTargets targets = new CalibrationTargets(bands, possessionLow, possessionHigh);
+        MeasuredLeague league = new MeasuredLeague(values, 45.0, 55.0, 76.0, 480.0, orientation);
+        CalibrationTargets targets = targets();
         return CalibrationReport.compare(league, targets);
     }
 

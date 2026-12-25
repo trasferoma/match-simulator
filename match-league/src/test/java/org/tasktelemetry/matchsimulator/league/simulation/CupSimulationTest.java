@@ -10,6 +10,9 @@ import java.util.Map;
 import java.util.OptionalInt;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.engine.agents.AgentMatchEngine;
+import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
+import org.tasktelemetry.matchsimulator.engine.config.agents.AgentEngineConfig;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.availability.TeamIncident;
 import org.tasktelemetry.matchsimulator.league.cup.CupDraw;
@@ -40,6 +43,7 @@ class CupSimulationTest {
     private static final int TEAM_COUNT = 8;
     private static final int ROUND_COUNT = 6;
     private static final int TURN_COUNT = 3;
+    private static final int PARALLEL_THREADS = 4;
 
     private final LeagueSimulator simulator = LeagueSimulator.standard();
 
@@ -84,6 +88,22 @@ class CupSimulationTest {
             boolean levelAfterPlay = tie.homeGoals() == tie.awayGoals();
             assertThat(levelAfterPlay).isEqualTo(tie.decision() == CupDecision.PENALTIES);
         }
+    }
+
+    @Test
+    void roundsAndCupTurnsPlayedInParallelGiveTheSameSeasonAsOneMatchAtATime() {
+        AgentMatchEngine engine = new AgentMatchEngine(EngineConfig.defaults(), AgentEngineConfig.defaults());
+        LeagueSimulator oneAtATime = simulator.playingOn(engine, MatchRunner.inSequence());
+        LeagueSimulator together = simulator.playingOn(engine, MatchRunner.onThreads(PARALLEL_THREADS));
+        Season expected = Season.started(smallLeague());
+        Season season = Season.started(smallLeague());
+
+        oneAtATime.simulateSeason(expected);
+        together.simulateSeason(season);
+
+        assertThat(season.closedResults()).isEqualTo(expected.closedResults());
+        assertThat(season.cup().closedTurns()).isEqualTo(expected.cup().closedTurns());
+        assertThat(season.absences()).isEqualTo(expected.absences());
     }
 
     @Test

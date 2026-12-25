@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -40,6 +42,10 @@ import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.narration.PitchView
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
 import org.tasktelemetry.matchsimulator.narration.TeamShortNameConverter
+
+private const val RECENT_LINE_COUNT = 2
+
+private data class TeamMarks(val home: Color, val away: Color)
 
 @Composable
 fun StartingScreen(request: MatchRequest) {
@@ -58,11 +64,14 @@ fun MatchScreen(
     setupDescription: SetupDescription,
     moveMillis: Int,
     onRequestDugout: () -> Unit,
+    motion: MotionPlayer? = null,
 ) {
     val layout = MatchLayout.of(request.viewMode, playing.field != null, request.controlledSide != null)
+    val colors = MatchTheme.colors
+    val teamMarks = motion?.let { TeamMarks(colors.fieldHome, colors.fieldAway) }
     ScreenColumn {
         if (layout.scoreboard) {
-            Scoreboard(request, playing.pitch, setupDescription)
+            Scoreboard(request, playing.pitch, setupDescription, teamMarks)
         }
         if (layout.strip) {
             PitchBar(playing.pitch, moveMillis)
@@ -77,7 +86,10 @@ fun MatchScreen(
         if (layout.field) {
             FieldPanel(playing.field)
         }
-        if (layout.currentLine) {
+        if (motion != null) {
+            TopViewPanel(motion)
+            RecentLines(playing.lines)
+        } else if (layout.currentLine) {
             CurrentLine(playing.currentLine)
         }
         if (layout.lineList) {
@@ -130,6 +142,22 @@ private fun ColumnScope.FieldPanel(frame: FieldFrame?) {
     val shown = checkNotNull(frame) { "the layout asks for the field, but none is shown" }
     Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         FieldCanvas(shown)
+    }
+}
+
+@Composable
+private fun ColumnScope.TopViewPanel(motion: MotionPlayer) {
+    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        MotionCanvas(motion)
+    }
+    SpeedPicker(motion.speed, motion::chooseSpeed)
+}
+
+@Composable
+private fun RecentLines(lines: List<String>) {
+    val recent = lines.takeLast(RECENT_LINE_COUNT)
+    recent.forEachIndexed { index, line ->
+        ToldLine(line, isLast = index == recent.lastIndex)
     }
 }
 
@@ -201,7 +229,12 @@ private fun DugoutOver(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Scoreboard(request: MatchRequest, pitch: PitchView, setupDescription: SetupDescription) {
+private fun Scoreboard(
+    request: MatchRequest,
+    pitch: PitchView,
+    setupDescription: SetupDescription,
+    teamMarks: TeamMarks? = null,
+) {
     val homeSetup = setupDescription.of(pitch.setups().home())
     val awaySetup = setupDescription.of(pitch.setups().away())
     Row(
@@ -209,22 +242,20 @@ private fun Scoreboard(request: MatchRequest, pitch: PitchView, setupDescription
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TeamHeader(request.home.name(), homeSetup, TextAlign.Start, Modifier.weight(1f))
+        TeamHeader(request.home.name(), homeSetup, TextAlign.Start, Modifier.weight(1f), teamMarks?.home)
         ScoreAndMinute(pitch)
-        TeamHeader(request.away.name(), awaySetup, TextAlign.End, Modifier.weight(1f))
+        TeamHeader(request.away.name(), awaySetup, TextAlign.End, Modifier.weight(1f), teamMarks?.away)
     }
 }
 
 @Composable
-private fun TeamHeader(name: String, setup: String, alignment: TextAlign, modifier: Modifier) {
+private fun TeamHeader(name: String, setup: String, alignment: TextAlign, modifier: Modifier, mark: Color?) {
     Column(modifier = modifier) {
-        Text(
-            name,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = alignment,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (mark == null) {
+            TeamName(name, alignment, Modifier.fillMaxWidth())
+        } else {
+            MarkedTeamName(name, alignment, mark)
+        }
         Text(
             setup,
             style = MaterialTheme.typography.bodySmall,
@@ -233,6 +264,44 @@ private fun TeamHeader(name: String, setup: String, alignment: TextAlign, modifi
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+@Composable
+private fun TeamName(name: String, alignment: TextAlign, modifier: Modifier) {
+    Text(
+        name,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        textAlign = alignment,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun MarkedTeamName(name: String, alignment: TextAlign, mark: Color) {
+    val dimensions = MatchTheme.dimensions
+    val isLeading = alignment == TextAlign.Start
+    val side = if (isLeading) Alignment.Start else Alignment.End
+    val arrangement = Arrangement.spacedBy(dimensions.smallSpacing, side)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = arrangement,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isLeading) {
+            TeamMark(mark)
+        }
+        TeamName(name, alignment, Modifier.weight(1f, fill = false))
+        if (!isLeading) {
+            TeamMark(mark)
+        }
+    }
+}
+
+@Composable
+private fun TeamMark(color: Color) {
+    val markSize = MatchTheme.dimensions.topViewPlayerSize
+    Box(modifier = Modifier.size(markSize).background(color))
 }
 
 @Composable

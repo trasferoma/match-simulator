@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import org.tasktelemetry.matchsimulator.android.R
+import org.tasktelemetry.matchsimulator.android.selection.EnginePolicy
 import org.tasktelemetry.matchsimulator.android.selection.MatchViewMode
 import org.tasktelemetry.matchsimulator.android.theme.InfoBar
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
@@ -33,7 +34,10 @@ private val fullMatchOption = ViewModeOption(MatchViewMode.FULL_MATCH, R.string.
 
 private val quickOption = ViewModeOption(MatchViewMode.QUICK, R.string.view_mode_quick)
 
+private val leagueEngine = EnginePolicy.APP.leagueEngine
+
 private val viewModeOptions = listOf(highlightsOption, fullMatchOption, quickOption)
+    .filter { leagueEngine.shownViewMode(it.mode) == it.mode }
 
 @Composable
 fun NextMatchScreen(state: LeagueScreenState.NextMatch, controls: LeagueControls) {
@@ -69,11 +73,12 @@ fun NextMatchScreen(state: LeagueScreenState.NextMatch, controls: LeagueControls
 @Composable
 private fun ViewModePicker(selected: MatchViewMode, controls: LeagueControls) {
     val label = stringResource(R.string.view_mode_label)
+    val shownMode = leagueEngine.shownViewMode(selected)
     val arrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)
     Column(verticalArrangement = arrangement) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MatchTheme.colors.mutedText)
         viewModeOptions.forEach { option ->
-            ViewModeOptionRow(option, option.mode == selected) { controls.chooseViewMode(option.mode) }
+            ViewModeOptionRow(option, option.mode == shownMode) { controls.chooseViewMode(option.mode) }
         }
     }
 }

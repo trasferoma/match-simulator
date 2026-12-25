@@ -37,8 +37,14 @@ private const val HOME_TAB = 0
 private const val TEAM_BEST_ALPHA = 0.65f
 
 @Composable
-fun RatingsScreen(ratings: MatchRatings, homeName: String, awayName: String, onBack: () -> Unit) {
-    RatingsContent(ratings, homeName, awayName, null, onBack)
+fun RatingsScreen(
+    ratings: MatchRatings,
+    homeName: String,
+    awayName: String,
+    onBack: () -> Unit,
+    indicativeNotice: Boolean = false,
+) {
+    RatingsContent(ratings, homeName, awayName, null, onBack, indicativeNotice)
 }
 
 @Composable
@@ -59,15 +65,25 @@ private fun RatingsContent(
     awayName: String,
     links: RatingsDetailLinks?,
     onBack: () -> Unit,
+    indicativeNotice: Boolean = false,
 ) {
     val title = stringResource(R.string.ratings_title)
     val backLabel = stringResource(R.string.ratings_back)
     val view = remember(ratings, homeName, awayName) { ratingsViewOf(ratings, homeName, awayName) }
     ScreenColumn {
         TitleBar(title, null)
+        if (indicativeNotice) {
+            IndicativeNotice()
+        }
         RatingsBoard(view, links, Modifier.weight(1f))
         RetroTile(backLabel, onBack, Modifier.fillMaxWidth())
     }
+}
+
+@Composable
+fun IndicativeNotice() {
+    val notice = stringResource(R.string.indicative_ratings_notice)
+    Text(notice, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
 }
 
 private fun ratingsViewOf(ratings: MatchRatings, homeName: String, awayName: String): MatchRatingsView {

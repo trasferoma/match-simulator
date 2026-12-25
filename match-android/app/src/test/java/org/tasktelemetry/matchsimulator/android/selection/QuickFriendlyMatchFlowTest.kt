@@ -68,6 +68,7 @@ class QuickFriendlyMatchFlowTest {
     fun aQuickFriendlyGoesFromTheTeamChoiceThroughTheLineupAndItsStyleToTheResult() =
         runTest(main, timeout = FLOW_TIMEOUT) {
             val withoutGuidedTeam = TeamChoice(home.fileName, away.fileName, "").withViewMode(MatchViewMode.QUICK)
+                .withEngine(MatchEngineChoice.CURRENT)
             val choice = withoutGuidedTeam.withControlledSide(MatchSide.HOME)
             val guidedTeam = choice.guidedTeam(teams)!!
             lineupModel.follow(guidedTeam)

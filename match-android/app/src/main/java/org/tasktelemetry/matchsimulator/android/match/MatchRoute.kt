@@ -27,13 +27,7 @@ fun MatchRoute(
     KeepScreenOnWhile(isMatchRunning)
     when (val current = state) {
         is MatchScreenState.Starting -> StartingScreen(request)
-        is MatchScreenState.Playing -> MatchScreen(
-            request,
-            current,
-            setupDescription,
-            viewModel.frameMillis,
-            viewModel::requestDugout,
-        )
+        is MatchScreenState.Playing -> PlayingMatch(request, current, setupDescription, viewModel)
         is MatchScreenState.AtStop -> StoppedMatchScreen(request, current, setupDescription, viewModel)
         is MatchScreenState.InDugout -> DugoutScreen(current.dugout, currentScoreLine(request, current), viewModel)
         is MatchScreenState.Finished -> FinishedMatch(request, current.result, exit, viewModel)
@@ -42,6 +36,18 @@ fun MatchRoute(
             exit.failureActionLabel,
         ) { leaveAfterFailure(viewModel, exit) }
     }
+}
+
+@Composable
+private fun PlayingMatch(
+    request: MatchRequest,
+    playing: MatchScreenState.Playing,
+    setupDescription: SetupDescription,
+    viewModel: MatchViewModel,
+) {
+    val showsTheTopView = request.engine.showsTheTopViewIn(request.viewMode)
+    val topViewMotion = viewModel.motion.takeIf { showsTheTopView }
+    MatchScreen(request, playing, setupDescription, viewModel.frameMillis, viewModel::requestDugout, topViewMotion)
 }
 
 @Composable
@@ -115,7 +121,7 @@ private fun KeepScreenOnWhile(running: Boolean) {
 }
 
 private fun startedMatchFor(request: MatchRequest, onMatchOver: (MatchResult) -> Unit): MatchViewModel {
-    val viewModel = MatchViewModel.standard(request.format)
+    val viewModel = MatchViewModel.standard(request.format, request.engine)
     viewModel.start(
         request.home,
         request.away,
@@ -125,6 +131,7 @@ private fun startedMatchFor(request: MatchRequest, onMatchOver: (MatchResult) ->
         onMatchOver,
         request.starRater,
         request.selections,
+        request.engine,
     )
     return viewModel
 }

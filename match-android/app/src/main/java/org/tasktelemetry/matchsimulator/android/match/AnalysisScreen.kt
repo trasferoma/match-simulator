@@ -35,6 +35,7 @@ fun AnalysisScreen(
     homeName: String,
     awayName: String,
     onBack: () -> Unit,
+    indicativeNotice: Boolean = false,
 ) {
     val backLabel = stringResource(R.string.analysis_back)
     val view = remember(analysis, viewpoint, homeName, awayName) {
@@ -42,6 +43,9 @@ fun AnalysisScreen(
     }
     ScreenColumn {
         TitleBar(view.title(), null)
+        if (indicativeNotice) {
+            IndicativeNotice()
+        }
         AnalysisBoard(view, Modifier.weight(1f))
         RetroTile(backLabel, onBack, Modifier.fillMaxWidth())
     }

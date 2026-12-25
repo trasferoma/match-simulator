@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Misura motori</string>
+    <string name="engine_timing_title">Tempi dei motori</string>
+    <string name="engine_timing_device">Telefono: %1$s, Android %2$s (API %3$d)</string>
+    <string name="engine_timing_running">Misura in corso</string>
+    <string name="engine_timing_done">Misura finita</string>
+    <string name="engine_timing_failed">Misura interrotta: %1$s</string>
+    <string name="engine_timing_fingerprints">Impronte del motore nuovo</string>
+    <string name="engine_timing_fingerprint">Seme %1$d: %2$s</string>
+    <string name="engine_timing_engine_current">Motore attuale</string>
+    <string name="engine_timing_engine_agents">Motore nuovo</string>
+    <string name="engine_timing_mode_complete">partita completa</string>
+    <string name="engine_timing_mode_engine_only">solo motore</string>
+    <string name="engine_timing_section">%1$s, %2$s</string>
+    <string name="engine_timing_unavailable">%1$s, %2$s: non disponibile, il motore rifiuta ancora gli interventi</string>
+    <string name="engine_timing_single">1 partita: %1$.1f ms</string>
+    <string name="engine_timing_row">%1$d in fila: %2$.1f ms a partita, %3$.2f s in tutto</string>
+    <string name="engine_timing_parallel">%1$d su %2$d thread: %3$.1f ms a partita, %4$.2f s in tutto</string>
+    <string name="engine_timing_checksum">Eventi letti: %1$d</string>
+</resources>

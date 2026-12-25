@@ -44,6 +44,14 @@ class CalibrationTargetsReaderTest {
     }
 
     @Test
+    void thePassingBandsAreTheProjectCompletionRangeAndTheRealSpreadOfThePassesPerTeam() {
+        CalibrationTargets targets = readerWithTolerance(3.0).read(directory);
+
+        assertThat(targets.passCompletion()).isEqualTo(new Band(70.0, 83.0));
+        assertThat(targets.passesPerTeam()).isEqualTo(new Band(348.0, 637.0));
+    }
+
+    @Test
     void thePossessionBandsChangeWhenTheToleranceChanges() {
         CalibrationTargets narrow = readerWithTolerance(1.0).read(directory);
         CalibrationTargets wide = readerWithTolerance(5.0).read(directory);

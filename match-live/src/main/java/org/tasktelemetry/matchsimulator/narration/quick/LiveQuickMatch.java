@@ -6,6 +6,7 @@ import java.util.function.BooleanSupplier;
 
 import org.tasktelemetry.matchsimulator.engine.MatchEngine;
 import org.tasktelemetry.matchsimulator.engine.MatchSide;
+import org.tasktelemetry.matchsimulator.engine.SimulationEngine;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.engine.event.MatchEvent;
 import org.tasktelemetry.matchsimulator.engine.team.Team;
@@ -38,6 +39,10 @@ public final class LiveQuickMatch {
     public static LiveQuickMatch standard() {
         EngineConfig engineConfig = EngineConfig.defaults();
         MatchEngine engine = new MatchEngine(engineConfig);
+        return standard(engine);
+    }
+
+    public static LiveQuickMatch standard(SimulationEngine engine) {
         LiveMatch liveMatch = new LiveMatch(engine);
         Narrator narrator = Narrator.italian();
         UserMessages messages = UserMessages.italian();

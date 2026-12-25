@@ -43,7 +43,8 @@ public enum EventType {
     STYLE_CHANGED,
     PLAYER_MOVED,
     PLAYER_TIRED,
-    PLAYER_RECOVERED;
+    PLAYER_RECOVERED,
+    PASS_OUT_OF_PLAY;
 
     public boolean isBallRecovery() {
         return this == INTERCEPTION || this == TACKLE;

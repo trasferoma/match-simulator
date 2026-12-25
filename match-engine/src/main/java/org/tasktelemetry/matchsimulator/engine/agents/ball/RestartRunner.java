@@ -1,0 +1,133 @@
+package org.tasktelemetry.matchsimulator.engine.agents.ball;
+
+import java.util.List;
+
+import org.tasktelemetry.matchsimulator.engine.MatchSide;
+import org.tasktelemetry.matchsimulator.engine.agents.event.PhaseTracker;
+import org.tasktelemetry.matchsimulator.engine.agents.pitch.PitchAgents;
+import org.tasktelemetry.matchsimulator.engine.agents.pitch.PitchGeometry;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.RestartPlacer;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.RestartTakerPicker;
+import org.tasktelemetry.matchsimulator.engine.config.agents.RestartConfig;
+
+public final class RestartRunner {
+
+    private final PitchGeometry geometry;
+    private final RestartConfig config;
+    private final RestartTakerPicker takers;
+    private final RestartPlacer placer;
+    private final BallInPlay ball;
+    private final PhaseTracker phases;
+    private OutOfPlayRule.Restart pending;
+    private PitchAgents.Agent taker;
+    private List<PitchAgents.Agent> comingShort = List.of();
+    private int waitedSteps;
+
+    public RestartRunner(PitchGeometry geometry, RestartConfig config, RestartTakerPicker takers,
+            RestartPlacer placer, BallInPlay ball, PhaseTracker phases) {
+        this.geometry = geometry;
+        this.config = config;
+        this.takers = takers;
+        this.placer = placer;
+        this.ball = ball;
+        this.phases = phases;
+    }
+
+    public void lineUpForKickOff(PitchAgents agents, MatchSide kickingOff) {
+        double centreX = geometry.centreX();
+        double centreY = geometry.centreY();
+        ball.stop(centreX, centreY, kickingOff);
+        OutOfPlayRule.Restart kickOff = new OutOfPlayRule.Restart(OutOfPlayRule.RestartKind.KICK_OFF, kickingOff,
+                centreX, centreY);
+        prepare(agents, kickOff);
+        for (PitchAgents.Agent agent : agents.all()) {
+            agent.placeAt(agent.targetX(), agent.targetY());
+        }
+    }
+
+    public void award(PitchAgents agents, OutOfPlayRule.Restart restart) {
+        double x = PitchGeometry.clamp(ball.x(), 0, geometry.length());
+        double y = PitchGeometry.clamp(ball.y(), 0, geometry.width());
+        ball.stop(x, y, restart.side());
+        prepare(agents, restart);
+    }
+
+    public void reorganise(PitchAgents agents) {
+        if (isPending()) {
+            taker = takers.takerFor(agents, pending);
+            comingShort = placer.place(agents, pending, taker);
+        }
+    }
+
+    public boolean isPending() {
+        return pending != null;
+    }
+
+    public boolean isPenaltyPending() {
+        return isPending() && pending.kind() == OutOfPlayRule.RestartKind.PENALTY;
+    }
+
+    public void await() {
+        ball.stop(pending.x(), pending.y(), pending.side());
+        waitedSteps++;
+    }
+
+    public void abandon() {
+        pending = null;
+    }
+
+    public PitchAgents.Agent taker() {
+        return taker;
+    }
+
+    public List<PitchAgents.Agent> comingShort() {
+        return comingShort;
+    }
+
+    public boolean isReady(PitchAgents agents) {
+        RestartConfig.Wait wait = waitFor(pending.kind());
+        if (waitedSteps < wait.minimumSteps()) {
+            return false;
+        }
+        double distance = PitchGeometry.distance(taker.x(), taker.y(), pending.x(), pending.y());
+        boolean takerThere = distance <= config.movement().takingDistance();
+        return takerThere && (waitedSteps >= wait.maximumSteps() || haveAllArrived(agents));
+    }
+
+    public OutOfPlayRule.RestartKind complete() {
+        OutOfPlayRule.RestartKind kind = pending.kind();
+        pending = null;
+        return kind;
+    }
+
+    private void prepare(PitchAgents agents, OutOfPlayRule.Restart restart) {
+        phases.restartAwarded();
+        pending = restart;
+        waitedSteps = 0;
+        reorganise(agents);
+    }
+
+    private boolean haveAllArrived(PitchAgents agents) {
+        double reach = config.movement().arrivalDistance();
+        for (PitchAgents.Agent agent : agents.all()) {
+            double squared = PitchGeometry.squaredDistance(agent.x(), agent.y(), agent.targetX(), agent.targetY());
+            if (squared > reach * reach) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private RestartConfig.Wait waitFor(OutOfPlayRule.RestartKind kind) {
+        RestartConfig.Waits waits = config.waits();
+        return switch (kind) {
+            case KICK_OFF -> waits.kickOff();
+            case KICK_OFF_AFTER_GOAL -> waits.afterGoal();
+            case THROW_IN -> waits.throwIn();
+            case GOAL_KICK -> waits.goalKick();
+            case CORNER -> waits.corner();
+            case FREE_KICK, OFFSIDE_FREE_KICK -> waits.freeKick();
+            case PENALTY -> waits.penalty();
+        };
+    }
+}

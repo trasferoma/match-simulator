@@ -21,7 +21,9 @@ import org.tasktelemetry.matchsimulator.android.match.MatchResult
 import org.tasktelemetry.matchsimulator.android.match.MatchRoute
 import org.tasktelemetry.matchsimulator.android.match.RatingsScreen
 import org.tasktelemetry.matchsimulator.android.selection.BundledTeam
+import org.tasktelemetry.matchsimulator.android.selection.EnginePolicy
 import org.tasktelemetry.matchsimulator.android.selection.FriendlyLineupViewModel
+import org.tasktelemetry.matchsimulator.android.selection.MatchEngineChoice
 import org.tasktelemetry.matchsimulator.android.selection.SeedChoice
 import org.tasktelemetry.matchsimulator.android.selection.SeedInput
 import org.tasktelemetry.matchsimulator.android.selection.TeamChoice
@@ -54,9 +56,11 @@ private fun FriendlyApp(
     viewModePreference: ViewModePreference,
     onBackToStart: () -> Unit,
 ) {
-    var choice by rememberSaveable(stateSaver = TeamChoice.Saver) {
+    var storedChoice by rememberSaveable(stateSaver = TeamChoice.Saver) {
         mutableStateOf(initialChoice(teams, viewModePreference))
     }
+    val enginePolicy = EnginePolicy.APP
+    val choice = enginePolicy.appliedTo(storedChoice)
     var seedRejected by rememberSaveable { mutableStateOf(false) }
     var ratingsShown by remember { mutableStateOf<MatchResult?>(null) }
     var analysisShown by remember { mutableStateOf<MatchResult?>(null) }
@@ -81,9 +85,10 @@ private fun FriendlyApp(
             choice = choice,
             seedRejected = seedRejected,
             lineup = lineup,
+            offersEngineChoice = enginePolicy.offersTheChoice,
             onChoice = {
                 rememberViewMode(choice, it, viewModePreference)
-                choice = it
+                storedChoice = it
                 seedRejected = false
             },
             onOpenLineup = lineupModel::openLineup,
@@ -96,13 +101,14 @@ private fun FriendlyApp(
         )
         return
     }
+    val indicativeJudgements = request.engine == MatchEngineChoice.AGENTS
     val shownRatings = ratingsShown
     if (shownRatings != null) {
         val ratings = shownRatings.summary.ratings()
         val homeName = request.home.name()
         val awayName = request.away.name()
         BackHandler { ratingsShown = null }
-        RatingsScreen(ratings, homeName, awayName) { ratingsShown = null }
+        RatingsScreen(ratings, homeName, awayName, { ratingsShown = null }, indicativeJudgements)
         return
     }
     val shownAnalysis = analysisShown
@@ -112,7 +118,7 @@ private fun FriendlyApp(
         val homeName = request.home.name()
         val awayName = request.away.name()
         BackHandler { analysisShown = null }
-        AnalysisScreen(analysis, viewpoint, homeName, awayName) { analysisShown = null }
+        AnalysisScreen(analysis, viewpoint, homeName, awayName, { analysisShown = null }, indicativeJudgements)
         return
     }
     val friendlyExit = MatchExit.friendly(navigation::backToSelection)

@@ -17,6 +17,13 @@
     <string name="seed_label">Seme (facoltativo)</string>
     <string name="seed_invalid">Il seme deve essere un numero intero.</string>
     <string name="play">Gioca</string>
+    <string name="engine_label">Motore</string>
+    <string name="engine_agents">Nuovo</string>
+    <string name="engine_current">Attuale</string>
+    <string name="playback_speed_x4">×4</string>
+    <string name="playback_speed_x8">×8</string>
+    <string name="playback_speed_x16">×16</string>
+    <string name="indicative_ratings_notice">Con il motore nuovo i giudizi sono indicativi.</string>
 
     <string name="match_starting">Preparazione della partita…</string>
     <string name="score">%1$d - %2$d</string>

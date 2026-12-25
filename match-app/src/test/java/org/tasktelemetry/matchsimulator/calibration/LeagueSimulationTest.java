@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.engine.MatchEngine;
 import org.tasktelemetry.matchsimulator.engine.config.EngineConfig;
 import org.tasktelemetry.matchsimulator.league.generation.RoleProfiles;
 import org.tasktelemetry.matchsimulator.live.MatchPreparation;
@@ -37,6 +38,21 @@ class LeagueSimulationTest {
         List<PlayedMatch> second = simulation(otherSeed).simulate();
 
         assertThat(first).isNotEqualTo(second);
+    }
+
+    @Test
+    void theNumberOfThreadsDoesNotChangeTheLeague() {
+        List<PlayedMatch> oneThread = simulation(smallLeague).simulate();
+        List<PlayedMatch> fourThreads = simulationOnThreads(smallLeague, 4).simulate();
+
+        assertThat(fourThreads).isEqualTo(oneThread);
+    }
+
+    private LeagueSimulation simulationOnThreads(BenchConfig config, int threads) {
+        LeagueGenerator generator = new LeagueGenerator(config, RoleProfiles.defaults());
+        MatchPreparation preparation = MatchPreparation.standard();
+        MatchEngine engine = new MatchEngine(EngineConfig.defaults());
+        return new LeagueSimulation(config, generator, preparation, engine, threads);
     }
 
     private LeagueSimulation simulation(BenchConfig config) {

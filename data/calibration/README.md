@@ -156,6 +156,17 @@ Il contratto d'uso (*StatsBomb Public Data User Agreement*, versione dell'8 sett
 | Tiri con xG ≥ 0,3 ("grandi occasioni") | 7,2% |
 | xG di una squadra in una partita | mediana 1,09 (0,42 – 2,21) |
 
+## Forbici dei passaggi nel banco di taratura
+
+`CalibrationBench` confronta il campionato simulato con due forbici sui passaggi. Sono un vincolo solo con `--engine=agents`; con il motore attuale sono un orientamento.
+
+| Metrica | Forbice | Da dove viene |
+|---|---|---|
+| Passaggi riusciti | 70% – 83% | scelta del progetto (specifica del motore ad agenti, D5) attorno al dato reale 76,7%; sta in `project_bands.pass_completion_pct` del file e non è un valore StatsBomb |
+| Passaggi tentati per squadra, mediana | 348 – 637 | 10° e 90° percentile di `all_leagues.passing.passes_per_team_match` |
+
+Riusciti e tentati si contano dagli eventi (`PassTally`). Il file StatsBomb non dice che cosa conta come passaggio: il confronto è il più vicino che gli eventi permettono. Data: StatsBomb.
+
 ## Avvertenze
 
 - **Il possesso non serve come media**, che è sempre 50%. Si tarano la **dispersione** (quanto spesso una squadra domina il pallone) e il **legame con il risultato**: avere più palla dà un vantaggio piccolo (38% di vittorie contro 35% di sconfitte).

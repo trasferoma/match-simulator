@@ -16,15 +16,15 @@ import org.tasktelemetry.matchsimulator.engine.team.Team;
 import org.tasktelemetry.matchsimulator.live.PreparedMatch;
 import org.tasktelemetry.matchsimulator.narration.TeamNames;
 
-final class TacticalMatchPreparation {
+public final class TacticalMatchPreparation {
 
     private final CoachConfig coachConfig;
 
-    TacticalMatchPreparation(CoachConfig coachConfig) {
+    public TacticalMatchPreparation(CoachConfig coachConfig) {
         this.coachConfig = Objects.requireNonNull(coachConfig, "coach configuration must not be null");
     }
 
-    PreparedMatch prepare(Squad home, TacticVariant homeTactic, Squad away, TacticVariant awayTactic) {
+    public PreparedMatch prepare(Squad home, TacticVariant homeTactic, Squad away, TacticVariant awayTactic) {
         PreMatchDecision homeDecision = imposeTactic(home, away, MatchSide.HOME, homeTactic);
         PreMatchDecision awayDecision = imposeTactic(away, home, MatchSide.AWAY, awayTactic);
         MatchCoaches coaches = hireIdleCoaches();

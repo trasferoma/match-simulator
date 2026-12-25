@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.tasktelemetry.matchsimulator.android.ExampleTeams
 import org.tasktelemetry.matchsimulator.coach.lineup.SideSelection
 import org.tasktelemetry.matchsimulator.coach.squad.Squad
+import org.tasktelemetry.matchsimulator.engine.MatchFormat
 import org.tasktelemetry.matchsimulator.engine.MatchSide
 
 class TeamChoiceTest {
@@ -39,7 +40,7 @@ class TeamChoiceTest {
 
     @Test
     fun theSameTeamCanPlayOnBothSides() {
-        val choice = TeamChoice.initial(teams)
+        val choice = TeamChoice.initial(teams).withEngine(MatchEngineChoice.CURRENT)
 
         val request = choice.requestFor(teams, 42L)
 
@@ -48,7 +49,7 @@ class TeamChoiceTest {
 
     @Test
     fun theRequestFollowsTheChosenSidesAndTheSeed() {
-        val choice = TeamChoice.initial(teams).withAway(other.fileName).withSeedText("5")
+        val choice = TeamChoice.initial(teams).withAway(other.fileName).withSeedText("5").withEngine(MatchEngineChoice.CURRENT)
 
         val request = choice.requestFor(teams, 5L)
 
@@ -66,7 +67,7 @@ class TeamChoiceTest {
 
     @Test
     fun theRequestCarriesTheControlledSide() {
-        val choice = TeamChoice.initial(teams).withControlledSide(MatchSide.AWAY)
+        val choice = TeamChoice.initial(teams).withControlledSide(MatchSide.AWAY).withEngine(MatchEngineChoice.CURRENT)
 
         val request = choice.requestFor(teams, 5L)
 
@@ -96,7 +97,7 @@ class TeamChoiceTest {
 
     @Test
     fun theHighlightsViewIsTheDefaultAndTheRequestCarriesIt() {
-        val choice = TeamChoice.initial(teams)
+        val choice = TeamChoice.initial(teams).withEngine(MatchEngineChoice.CURRENT)
 
         assertThat(choice.viewMode).isEqualTo(MatchViewMode.HIGHLIGHTS)
         assertThat(choice.requestFor(teams, 1L)!!.viewMode).isEqualTo(MatchViewMode.HIGHLIGHTS)
@@ -104,7 +105,7 @@ class TeamChoiceTest {
 
     @Test
     fun theRequestCarriesTheChosenViewMode() {
-        val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.FULL_MATCH)
+        val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.FULL_MATCH).withEngine(MatchEngineChoice.CURRENT)
 
         val request = choice.requestFor(teams, 5L)
 
@@ -128,14 +129,14 @@ class TeamChoiceTest {
 
             val saved = with(TeamChoice.Saver) { allowEverything.save(choice) }
 
-            assertThat(saved as List<*>).hasSize(5)
+            assertThat(saved as List<*>).hasSize(6)
             assertThat(saved?.let(TeamChoice.Saver::restore)).isEqualTo(choice)
         }
     }
 
     @Test
     fun theQuickViewWithoutAGuidedTeamCannotPlay() {
-        val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.QUICK)
+        val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.QUICK).withEngine(MatchEngineChoice.CURRENT)
 
         assertThat(choice.controlledSide).isNull()
         assertThat(choice.canPlayWith(teams)).isFalse()
@@ -144,7 +145,7 @@ class TeamChoiceTest {
     @Test
     fun theQuickViewWithAGuidedTeamCanPlay() {
         MatchSide.entries.forEach { side ->
-            val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.QUICK).withControlledSide(side)
+            val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.QUICK).withControlledSide(side).withEngine(MatchEngineChoice.CURRENT)
 
             assertThat(choice.canPlayWith(teams)).isTrue()
         }
@@ -153,7 +154,7 @@ class TeamChoiceTest {
     @Test
     fun theOtherViewsCanPlayWithoutAGuidedTeam() {
         listOf(MatchViewMode.HIGHLIGHTS, MatchViewMode.FULL_MATCH).forEach { mode ->
-            val choice = TeamChoice.initial(teams).withViewMode(mode)
+            val choice = TeamChoice.initial(teams).withViewMode(mode).withEngine(MatchEngineChoice.CURRENT)
 
             assertThat(choice.canPlayWith(teams)).isTrue()
         }
@@ -161,7 +162,7 @@ class TeamChoiceTest {
 
     @Test
     fun theQuickViewStillNeedsValidTeamsEvenWithAGuidedTeam() {
-        val choice = TeamChoice(valid.fileName, invalid.fileName, "", MatchSide.HOME, MatchViewMode.QUICK)
+        val choice = TeamChoice(valid.fileName, invalid.fileName, "", MatchSide.HOME, MatchViewMode.QUICK).withEngine(MatchEngineChoice.CURRENT)
 
         assertThat(choice.canPlayWith(teams)).isFalse()
     }
@@ -211,7 +212,7 @@ class TeamChoiceTest {
 
     @Test
     fun aRememberedQuickViewModeWithoutAGuidedTeamStillCannotPlay() {
-        val choice = TeamChoice.initial(teams, MatchViewMode.QUICK)
+        val choice = TeamChoice.initial(teams, MatchViewMode.QUICK).withEngine(MatchEngineChoice.CURRENT)
 
         assertThat(choice.canPlayWith(teams)).isFalse()
     }
@@ -224,5 +225,36 @@ class TeamChoiceTest {
         val choice = TeamChoice.initial(teams, preference.read())
 
         assertThat(choice.viewMode).isEqualTo(preference.read())
+    }
+
+    @Test
+    fun theNewEngineIsChosenAtTheStartAndShowsTheWholeMatchKeepingTheViewForTheCurrentOne() {
+        val choice = TeamChoice.initial(teams).withViewMode(MatchViewMode.HIGHLIGHTS)
+
+        val request = choice.requestFor(teams, 1L)!!
+
+        assertThat(request.engine).isEqualTo(MatchEngineChoice.AGENTS)
+        assertThat(request.viewMode).isEqualTo(MatchViewMode.FULL_MATCH)
+        assertThat(request.format).isEqualTo(MatchFormat.REGULAR)
+        assertThat(choice.viewMode).isEqualTo(MatchViewMode.HIGHLIGHTS)
+    }
+
+    @Test
+    fun aRememberedQuickViewDoesNotStopTheNewEngineFromPlayingWithoutAGuidedTeam() {
+        val choice = TeamChoice.initial(teams, MatchViewMode.QUICK)
+
+        assertThat(choice.canPlayWith(teams)).isTrue()
+    }
+
+    @Test
+    fun theChosenEngineIsSavedAndRestored() {
+        val allowEverything = SaverScope { true }
+        MatchEngineChoice.entries.forEach { engine ->
+            val choice = TeamChoice.initial(teams).withEngine(engine)
+
+            val saved = with(TeamChoice.Saver) { allowEverything.save(choice) }
+
+            assertThat(saved?.let(TeamChoice.Saver::restore)).isEqualTo(choice)
+        }
     }
 }

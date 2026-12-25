@@ -7,11 +7,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutGate
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutState
+import org.tasktelemetry.matchsimulator.narration.PitchView
 import org.tasktelemetry.matchsimulator.narration.highlights.HighlightBeat
 import org.tasktelemetry.matchsimulator.narration.quick.QuickChronicle
 import org.tasktelemetry.matchsimulator.narration.quick.QuickStop
+import org.tasktelemetry.matchsimulator.narration.topview.MotionSegment
 
-class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
+class HighlightsPlayer(
+    private val gate: DugoutGate = DugoutGate(),
+    private val motion: MotionPlayer = MotionPlayer(),
+) {
 
     private val screen = MutableStateFlow<MatchScreenState>(MatchScreenState.Starting)
 
@@ -85,6 +90,7 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
     private suspend fun playStep(step: MatchStep) {
         when (step) {
             is MatchStep.Beat -> playBeat(step.beat)
+            is MatchStep.Segment -> playSegment(step)
             is MatchStep.DugoutOpened -> openDugout(step.dugout)
             is MatchStep.DugoutChanged -> changeDugout(step.dugout)
             is MatchStep.Outcomes -> tellOutcomes(step.lines)
@@ -94,6 +100,40 @@ class HighlightsPlayer(private val gate: DugoutGate = DugoutGate()) {
             MatchStep.BenchSignalCleared -> clearBenchSignal()
             MatchStep.DugoutClosed -> closeDugout()
         }
+    }
+
+    private suspend fun playSegment(step: MatchStep.Segment) {
+        val segment = step.segment
+        openThePitchIfStarting(segment.viewAfter())
+        moveThePlayers(segment)
+        tellTheSegment(segment)
+        holdThePauseAfter(segment)
+        releaseTheSegment(step)
+    }
+
+    private suspend fun moveThePlayers(segment: MotionSegment) = motion.play(segment.frames())
+
+    private suspend fun holdThePauseAfter(segment: MotionSegment) {
+        val pauseMillis = segment.pauseAfter().toMillis()
+        delay(pauseMillis)
+    }
+
+    private fun releaseTheSegment(step: MatchStep.Segment) = step.onShown()
+
+    private fun openThePitchIfStarting(pitch: PitchView) {
+        if (screen.value != MatchScreenState.Starting) {
+            return
+        }
+        val request = gate.currentRequest()
+        screen.value = MatchScreenState.Playing(pitch, emptyList(), request, benchSignal = benchSignal)
+    }
+
+    private fun tellTheSegment(segment: MotionSegment) {
+        val current = screen.value
+        check(current is MatchScreenState.Playing) { "a segment was shown while the match was not running" }
+        val told = current.lines + segment.linesAfter()
+        val request = gate.currentRequest()
+        screen.value = current.copy(pitch = segment.viewAfter(), lines = told, dugoutRequest = request)
     }
 
     private suspend fun playBeat(beat: HighlightBeat) {
