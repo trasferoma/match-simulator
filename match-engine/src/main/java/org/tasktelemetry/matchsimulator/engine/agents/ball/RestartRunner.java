@@ -6,16 +6,22 @@ import org.tasktelemetry.matchsimulator.engine.MatchSide;
 import org.tasktelemetry.matchsimulator.engine.agents.event.PhaseTracker;
 import org.tasktelemetry.matchsimulator.engine.agents.pitch.PitchAgents;
 import org.tasktelemetry.matchsimulator.engine.agents.pitch.PitchGeometry;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.CelebrationDirector;
 import org.tasktelemetry.matchsimulator.engine.agents.rules.RestartPlacer;
 import org.tasktelemetry.matchsimulator.engine.agents.rules.RestartTakerPicker;
 import org.tasktelemetry.matchsimulator.engine.config.agents.RestartConfig;
+import org.tasktelemetry.matchsimulator.engine.state.Score;
 
 public final class RestartRunner {
+
+    public record Staff(RestartTakerPicker takers, RestartPlacer placer, CelebrationDirector celebrations) {
+    }
 
     private final PitchGeometry geometry;
     private final RestartConfig config;
     private final RestartTakerPicker takers;
     private final RestartPlacer placer;
+    private final CelebrationDirector celebrations;
     private final BallInPlay ball;
     private final PhaseTracker phases;
     private OutOfPlayRule.Restart pending;
@@ -23,12 +29,13 @@ public final class RestartRunner {
     private List<PitchAgents.Agent> comingShort = List.of();
     private int waitedSteps;
 
-    public RestartRunner(PitchGeometry geometry, RestartConfig config, RestartTakerPicker takers,
-            RestartPlacer placer, BallInPlay ball, PhaseTracker phases) {
+    public RestartRunner(PitchGeometry geometry, RestartConfig config, Staff staff, BallInPlay ball,
+            PhaseTracker phases) {
         this.geometry = geometry;
         this.config = config;
-        this.takers = takers;
-        this.placer = placer;
+        this.takers = staff.takers();
+        this.placer = staff.placer();
+        this.celebrations = staff.celebrations();
         this.ball = ball;
         this.phases = phases;
     }
@@ -52,10 +59,17 @@ public final class RestartRunner {
         prepare(agents, restart);
     }
 
+    public void awardAfterGoal(PitchAgents agents, OutOfPlayRule.Restart restart, PitchAgents.Agent scorer,
+            Score score) {
+        award(agents, restart);
+        celebrate(agents, scorer, score);
+    }
+
     public void reorganise(PitchAgents agents) {
         if (isPending()) {
             taker = takers.takerFor(agents, pending);
             comingShort = placer.place(agents, pending, taker);
+            celebrations.direct();
         }
     }
 
@@ -67,13 +81,23 @@ public final class RestartRunner {
         return isPending() && pending.kind() == OutOfPlayRule.RestartKind.PENALTY;
     }
 
-    public void await() {
+    public void await(PitchAgents agents) {
         ball.stop(pending.x(), pending.y(), pending.side());
         waitedSteps++;
+        if (celebrations.elapse()) {
+            reorganise(agents);
+            return;
+        }
+        celebrations.direct();
     }
 
     public void abandon() {
         pending = null;
+        celebrations.stop();
+    }
+
+    public boolean isCelebrating(PitchAgents.Agent agent) {
+        return celebrations.isCelebrating(agent);
     }
 
     public PitchAgents.Agent taker() {
@@ -97,13 +121,20 @@ public final class RestartRunner {
     public OutOfPlayRule.RestartKind complete() {
         OutOfPlayRule.RestartKind kind = pending.kind();
         pending = null;
+        celebrations.stop();
         return kind;
+    }
+
+    private void celebrate(PitchAgents agents, PitchAgents.Agent scorer, Score score) {
+        celebrations.start(agents, scorer, score);
+        celebrations.direct();
     }
 
     private void prepare(PitchAgents agents, OutOfPlayRule.Restart restart) {
         phases.restartAwarded();
         pending = restart;
         waitedSteps = 0;
+        celebrations.stop();
         reorganise(agents);
     }
 

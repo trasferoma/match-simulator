@@ -16,6 +16,7 @@ import org.tasktelemetry.matchsimulator.engine.config.ShotConfig;
 import org.tasktelemetry.matchsimulator.engine.config.agents.BallConfig;
 import org.tasktelemetry.matchsimulator.engine.event.EventType;
 import org.tasktelemetry.matchsimulator.engine.event.ShotKind;
+import org.tasktelemetry.matchsimulator.engine.state.Score;
 
 public final class FlightResolver {
 
@@ -301,7 +302,8 @@ public final class FlightResolver {
         double centreY = geometry.centreY();
         OutOfPlayRule.Restart kickOff = new OutOfPlayRule.Restart(OutOfPlayRule.RestartKind.KICK_OFF_AFTER_GOAL,
                 conceding, centreX, centreY);
-        referee.restarts().award(agents, kickOff);
+        Score score = referee.recorder().score();
+        referee.restarts().awardAfterGoal(agents, kickOff, scorer, score);
     }
 
     private void concludeSave(PitchAgents agents, BallInPlay ball, BallFlight.Delivery delivery) {

@@ -35,7 +35,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Team;
 class AgentMatchInterventionTest {
 
     private static final long SEED = 1;
-    private static final long SEED_OF_A_DANGER_WITHOUT_GOALS = 2;
+    private static final long SEED_OF_A_DANGER_WITHOUT_GOALS = 3;
     private static final int STEPS_INTO_THE_HALF = 40;
     private static final double LONGEST_STRIDE = 1.2;
 

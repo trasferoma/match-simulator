@@ -61,8 +61,8 @@ record WatchedMatch(List<MatchEvent> events, List<WatchedMatch.Snapshot> snapsho
         BallConfig.Recording everyStep = new BallConfig.Recording(recording.circulationSeconds(), 1,
                 recording.areaDepth(), recording.areaHalfWidth());
         BallConfig recorded = new BallConfig(ball.flight(), ball.control(), ball.aerial(), everyStep);
-        return new AgentEngineConfig(config.stepSeconds(), config.pitchLength(), config.pitchWidth(),
-                config.movement(), config.block(), config.defence(), recorded, config.decision(), config.carry(),
+        return new AgentEngineConfig(config.stepSeconds(), config.clockPace(), config.pitchLength(),
+                config.pitchWidth(), config.movement(), config.block(), config.defence(), recorded, config.decision(), config.carry(),
                 config.takeOn(), config.chance(), config.plans(), fouls, config.restart(), config.energy(),
                 injuries);
     }

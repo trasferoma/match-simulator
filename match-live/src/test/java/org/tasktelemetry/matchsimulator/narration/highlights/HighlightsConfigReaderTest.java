@@ -65,6 +65,7 @@ class HighlightsConfigReaderTest {
         assertThat(config.lineupsPause()).isEqualTo(Duration.ofMillis(4000));
         assertThat(config.userInjuryPause()).isEqualTo(Duration.ofMillis(3000));
         assertThat(config.setPiecePause()).isEqualTo(Duration.ofMillis(800));
+        assertThat(config.topViewAfterGoalPause()).isEqualTo(Duration.ofMillis(1500));
     }
 
     @Test

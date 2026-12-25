@@ -183,7 +183,7 @@ final class AgentMatch implements PlayableMatch {
     }
 
     private void countTheWait() {
-        actors.restarts().await();
+        actors.restarts().await(agents);
     }
 
     private void resumeTheBlocks() {
@@ -219,7 +219,9 @@ final class AgentMatch implements PlayableMatch {
     private void movePlayers() {
         for (PitchAgents.Agent agent : agents.all()) {
             ground.motion().advance(agent);
-            management.energy().run(agent);
+            if (!actors.restarts().isCelebrating(agent)) {
+                management.energy().run(agent);
+            }
             management.injuries().run(agent);
         }
     }
@@ -280,7 +282,7 @@ final class AgentMatch implements PlayableMatch {
 
     private void closeOpenPlay() {
         PitchAgents.Agent carrier = ball.carrier();
-        if (carrier != null && recorder.secondsWithoutEvents() >= ground.circulationSeconds()) {
+        if (carrier != null && recorder.playedSecondsWithoutEvents() >= ground.circulationSeconds()) {
             recorder.circulated(carrier);
         }
         recorder.publishIfDue();

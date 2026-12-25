@@ -53,7 +53,7 @@ public record ChanceConfig(Model model, Shooting shooting, Keeper keeper) {
     }
 
     public static ChanceConfig defaults() {
-        Model model = new Model(0.3, 22, 0.7, 0.2, 0.65, 3, 0.65, 1.3, 0.75, 0.6, 1.2, 0.9, 0.01, 0.9);
+        Model model = new Model(0.8, 22, 0.7, 0.2, 0.65, 3, 0.65, 1.3, 0.75, 0.6, 1.2, 0.9, 0.01, 0.9);
         Shooting shooting = new Shooting(3.66, 30, 0.047, 0.7, 25, 17, 0.9, 1, 3, 1, 4, 0.2);
         Keeper keeper = new Keeper(0.1, 1, 6, 1.2, 3.2, 4, 7);
         return new ChanceConfig(model, shooting, keeper);

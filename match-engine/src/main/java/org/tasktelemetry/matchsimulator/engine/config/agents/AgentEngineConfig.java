@@ -4,6 +4,7 @@ import java.util.Objects;
 
 public record AgentEngineConfig(
         double stepSeconds,
+        int clockPace,
         double pitchLength,
         double pitchWidth,
         MovementConfig movement,
@@ -37,6 +38,9 @@ public record AgentEngineConfig(
         if (stepSeconds <= 0) {
             throw new IllegalArgumentException("step seconds must be positive, was " + stepSeconds);
         }
+        if (clockPace < 1) {
+            throw new IllegalArgumentException("clock pace must be at least 1, was " + clockPace);
+        }
     }
 
     public static AgentEngineConfig defaults() {
@@ -53,7 +57,7 @@ public record AgentEngineConfig(
         RestartConfig restart = RestartConfig.defaults();
         EnergyConfig energy = EnergyConfig.defaults();
         InjuryRiskConfig injuries = InjuryRiskConfig.defaults();
-        return new AgentEngineConfig(0.1, 105, 68, movement, block, defence, ball, decision, carry, takeOn, chance,
-                plans, fouls, restart, energy, injuries);
+        return new AgentEngineConfig(0.1, 4, 105, 68, movement, block, defence, ball, decision, carry, takeOn,
+                chance, plans, fouls, restart, energy, injuries);
     }
 }

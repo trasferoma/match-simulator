@@ -25,6 +25,9 @@ import org.tasktelemetry.matchsimulator.engine.agents.movement.ProximityRanking;
 import org.tasktelemetry.matchsimulator.engine.agents.movement.TransitionTimer;
 import org.tasktelemetry.matchsimulator.engine.agents.pitch.PitchAgents;
 import org.tasktelemetry.matchsimulator.engine.agents.pitch.PitchGeometry;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.CelebrationDirector;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.celebration.ChoreographyPicker;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.celebration.SeededChoreographyPicker;
 import org.tasktelemetry.matchsimulator.engine.agents.rules.RestartPlacer;
 import org.tasktelemetry.matchsimulator.engine.agents.rules.RestartTakerPicker;
 import org.tasktelemetry.matchsimulator.engine.agents.shot.ShotOutcomeDrawer;
@@ -174,10 +177,19 @@ class FlightResolverTest {
         assertThat(recovered).allSatisfy(scene -> assertThat(scene.ball.lastPasser()).isNull());
     }
 
+    @Test
+    void aGoalSetsTheScorerCelebrating() {
+        Scene scene = new Scene(1);
+
+        PitchAgents.Agent scorer = scene.shot(90, 34, ShotOutcomeDrawer.Result.GOAL);
+
+        assertThat(scene.restarts.isCelebrating(scorer)).isTrue();
+    }
+
     private static Scene blockedShot(long seed) {
         Scene scene = new Scene(seed);
         scene.passedEarlierByATeammate();
-        scene.blockedShot(90, 34);
+        scene.shot(90, 34, ShotOutcomeDrawer.Result.BLOCKED);
         return scene;
     }
 
@@ -206,8 +218,9 @@ class FlightResolverTest {
         private final PhaseTracker phases = new PhaseTracker(transitions);
         private final ZoneLocator locator = new ZoneLocator(geometry, config.ball().recording());
         private final AgentEventRecorder recorder = new AgentEventRecorder(locator, ball, phases,
-                new DurationLedger(0.1), MotionBroadcaster.silent(agents, ball, 2, 0.1));
+                new DurationLedger(0.1, 1), MotionBroadcaster.silent(agents, ball, 2, 0.1));
         private final FlightResolver flights;
+        private final RestartRunner restarts;
 
         private Scene(long seed) {
             MatchRandom random = new MatchRandom(seed);
@@ -221,7 +234,12 @@ class FlightResolverTest {
             PlayerMotion motion = new PlayerMotion(config.movement(), geometry, 0.1);
             RestartPlacer placer = new RestartPlacer(geometry, config.restart(), ranking, motion,
                     new BackLineRule(geometry, config.block(), plans), offsideLine);
-            RestartRunner restarts = new RestartRunner(geometry, config.restart(), takers, placer, ball, phases);
+            ChoreographyPicker choreographies = new SeededChoreographyPicker(geometry,
+                    config.restart().celebration(), 0.1, random);
+            CelebrationDirector celebrations = new CelebrationDirector(choreographies, config.restart(), motion,
+                    0.1);
+            RestartRunner.Staff staff = new RestartRunner.Staff(takers, placer, celebrations);
+            restarts = new RestartRunner(geometry, config.restart(), staff, ball, phases);
             OutOfPlayRule outOfPlay = new OutOfPlayRule(geometry, config.restart().spots());
             FlightResolver.Referee referee = new FlightResolver.Referee(recorder, phases, restarts, outOfPlay,
                     locator);
@@ -253,17 +271,18 @@ class FlightResolverTest {
             }
         }
 
-        private void blockedShot(double x, double y) {
+        private PitchAgents.Agent shot(double x, double y, ShotOutcomeDrawer.Result result) {
             PitchAgents.Agent shooter = add(MatchSide.HOME, x, y);
             PitchAgents.Agent defender = add(MatchSide.AWAY, x + 2, y);
             ShotProfile profile = ShotProfile.ofShot(0.1, ShotKind.FOOT, ShotQuality.ATTEMPT);
-            ShotTaker.Shot shot = new ShotTaker.Shot(profile, ShotOutcomeDrawer.Result.BLOCKED, null, defender, x, y);
+            ShotTaker.Shot shot = new ShotTaker.Shot(profile, result, null, defender, x, y);
             AgentEventRecorder.Origin origin = recorder.originOf(MatchSide.HOME);
             BallFlight.Delivery delivery = new BallFlight.Delivery(BallFlight.Kind.SHOT, origin, shooter, null,
                     List.of(), shot, null);
             BallFlight flight = new BallFlight(0, 0, 0, 0, delivery);
             ball.release(flight, shooter);
             flights.resolve(agents, ball);
+            return shooter;
         }
 
         private void looseBallReaches(PitchAgents.Agent agent) {

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 public record RestartConfig(Waits waits, Movement movement, Spots spots, KickOff kickOff, GoalKick goalKick,
-        SetPiece setPiece, FreeKick freeKick, Penalty penalty, ThrowIn throwIn, Shape shape) {
+        SetPiece setPiece, FreeKick freeKick, Penalty penalty, ThrowIn throwIn, Shape shape, CelebrationConfig celebration) {
 
     public RestartConfig {
         Objects.requireNonNull(waits, "restart waits must not be null");
@@ -17,6 +17,11 @@ public record RestartConfig(Waits waits, Movement movement, Spots spots, KickOff
         Objects.requireNonNull(penalty, "penalty layout must not be null");
         Objects.requireNonNull(throwIn, "throw-in layout must not be null");
         Objects.requireNonNull(shape, "restart shape must not be null");
+        Objects.requireNonNull(celebration, "goal celebration must not be null");
+        if (celebration.steps() > waits.afterGoal().minimumSteps()) {
+            throw new IllegalArgumentException("a celebration must end within the shortest wait after a goal, lasts "
+                    + celebration.steps() + " steps");
+        }
     }
 
     public record Wait(int minimumSteps, int maximumSteps) {
@@ -89,18 +94,19 @@ public record RestartConfig(Waits waits, Movement movement, Spots spots, KickOff
         Penalty penalty = new Penalty(21, 22.5, 3);
         ThrowIn throwIn = new ThrowIn(6, 5, 6, 4, 2);
         Shape shape = new Shape(0.4, 0.75, 40, 0.7, 0.35, 1);
+        CelebrationConfig celebration = CelebrationConfig.defaults();
         return new RestartConfig(waits, movement, spots, kickOff, goalKick, setPiece, freeKick, penalty, throwIn,
-                shape);
+                shape, celebration);
     }
 
     private static Waits defaultWaits() {
         Wait kickOff = new Wait(40, 80);
-        Wait afterGoal = new Wait(500, 560);
-        Wait throwIn = new Wait(150, 180);
-        Wait goalKick = new Wait(250, 300);
-        Wait corner = new Wait(300, 360);
-        Wait freeKick = new Wait(250, 300);
-        Wait penalty = new Wait(600, 700);
+        Wait afterGoal = new Wait(200, 300);
+        Wait throwIn = new Wait(50, 70);
+        Wait goalKick = new Wait(90, 120);
+        Wait corner = new Wait(120, 150);
+        Wait freeKick = new Wait(90, 120);
+        Wait penalty = new Wait(200, 230);
         return new Waits(kickOff, afterGoal, throwIn, goalKick, corner, freeKick, penalty);
     }
 

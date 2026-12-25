@@ -34,13 +34,13 @@ public record FoulConfig(Challenge challenge, Tackling tackling, double penaltyA
     }
 
     public static FoulConfig defaults() {
-        Challenge challenge = new Challenge(0.095, 0.11, 0.075);
+        Challenge challenge = new Challenge(0.152, 0.176, 0.12);
         Tackling tackling = new Tackling(0.65, 1, 0.5, 1.5);
         Severity severity = new Severity(0.7, 0.22);
-        Card light = new Card(0.04, 0);
-        Card hard = new Card(0.3, 0.002);
-        Card reckless = new Card(0.65, 0.02);
+        Card light = new Card(0.08, 0);
+        Card hard = new Card(0.5, 0.002);
+        Card reckless = new Card(0.85, 0.02);
         Cards cards = new Cards(light, hard, reckless);
-        return new FoulConfig(challenge, tackling, 0.2, severity, cards);
+        return new FoulConfig(challenge, tackling, 1.6, severity, cards);
     }
 }

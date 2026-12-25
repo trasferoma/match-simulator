@@ -31,8 +31,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.dugout.DugoutRequest
 import org.tasktelemetry.matchsimulator.android.selection.MatchRequest
@@ -43,7 +45,8 @@ import org.tasktelemetry.matchsimulator.narration.PitchView
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
 import org.tasktelemetry.matchsimulator.narration.TeamShortNameConverter
 
-private const val RECENT_LINE_COUNT = 2
+private const val LATEST_LINE_ROWS = 2
+private const val NO_NOTICE = ""
 
 private data class TeamMarks(val home: Color, val away: Color)
 
@@ -155,10 +158,15 @@ private fun ColumnScope.TopViewPanel(motion: MotionPlayer) {
 
 @Composable
 private fun RecentLines(lines: List<String>) {
-    val recent = lines.takeLast(RECENT_LINE_COUNT)
-    recent.forEachIndexed { index, line ->
-        ToldLine(line, isLast = index == recent.lastIndex)
-    }
+    val latest = lines.lastOrNull().orEmpty()
+    val previous = lines.dropLast(1).lastOrNull().orEmpty()
+    SingleRowText(previous, MaterialTheme.typography.bodyMedium, MatchTheme.colors.mutedText)
+    LastToldLine(latest, minLines = LATEST_LINE_ROWS, maxLines = LATEST_LINE_ROWS)
+}
+
+@Composable
+private fun SingleRowText(text: String, style: TextStyle, color: Color) {
+    Text(text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -172,7 +180,7 @@ private fun DugoutButton(dugoutRequest: DugoutRequest, signal: BenchSignalView?,
     when (dugoutRequest) {
         DugoutRequest.UNAVAILABLE -> Unit
         DugoutRequest.AVAILABLE -> AvailableDugoutButton(signal, onRequestDugout)
-        DugoutRequest.REQUESTED -> DugoutRequestButton(R.string.dugout_requested, enabled = false, onRequestDugout)
+        DugoutRequest.REQUESTED -> RequestedDugoutButton(onRequestDugout)
         DugoutRequest.MATCH_OVER -> DugoutOver(onRequestDugout)
     }
 }
@@ -180,19 +188,35 @@ private fun DugoutButton(dugoutRequest: DugoutRequest, signal: BenchSignalView?,
 @Composable
 private fun AvailableDugoutButton(signal: BenchSignalView?, onClick: () -> Unit) {
     if (signal == null) {
-        DugoutRequestButton(R.string.dugout_request, enabled = true, onClick)
+        DugoutButtonWithNotice(NO_NOTICE, MatchTheme.colors.mutedText) {
+            DugoutRequestButton(R.string.dugout_request, enabled = true, onClick)
+        }
         return
     }
     val label = stringResource(R.string.dugout_request)
     val colors = MatchTheme.colors
     val signalColors = ButtonDefaults.buttonColors(containerColor = colors.benchSignal, contentColor = colors.onBenchSignal)
     val pulse = benchSignalPulse(signal.id)
-    Column(verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)) {
+    DugoutButtonWithNotice(signal.label, colors.benchSignal) {
         val pulsingWidth = Modifier.fillMaxWidth().alpha(pulse)
         Button(onClick = onClick, colors = signalColors, modifier = pulsingWidth) {
             Text(label)
         }
-        Text(signal.label, style = MaterialTheme.typography.bodySmall, color = colors.benchSignal)
+    }
+}
+
+@Composable
+private fun RequestedDugoutButton(onClick: () -> Unit) {
+    DugoutButtonWithNotice(NO_NOTICE, MatchTheme.colors.mutedText) {
+        DugoutRequestButton(R.string.dugout_requested, enabled = false, onClick)
+    }
+}
+
+@Composable
+private fun DugoutButtonWithNotice(notice: String, noticeColor: Color, button: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)) {
+        button()
+        SingleRowText(notice, MaterialTheme.typography.bodySmall, noticeColor)
     }
 }
 
@@ -222,9 +246,8 @@ private fun DugoutRequestButton(@StringRes labelResource: Int, enabled: Boolean,
 @Composable
 private fun DugoutOver(onClick: () -> Unit) {
     val notice = stringResource(R.string.dugout_match_over)
-    Column(verticalArrangement = Arrangement.spacedBy(MatchTheme.dimensions.smallSpacing)) {
+    DugoutButtonWithNotice(notice, MatchTheme.colors.mutedText) {
         DugoutRequestButton(R.string.dugout_request, enabled = false, onClick)
-        Text(notice, style = MaterialTheme.typography.bodySmall, color = MatchTheme.colors.mutedText)
     }
 }
 
@@ -374,7 +397,7 @@ private fun ToldLine(line: String, isLast: Boolean) {
 }
 
 @Composable
-private fun LastToldLine(line: String) {
+private fun LastToldLine(line: String, minLines: Int = 1, maxLines: Int = Int.MAX_VALUE) {
     val colors = MatchTheme.colors
     val dimensions = MatchTheme.dimensions
     val barColor = MaterialTheme.colorScheme.primary
@@ -384,6 +407,9 @@ private fun LastToldLine(line: String) {
         line,
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.SemiBold,
+        minLines = minLines,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.lastLineBackground, shape)

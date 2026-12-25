@@ -96,8 +96,8 @@ public final class AgentEventRecorder {
         broadcaster.publishIfDue();
     }
 
-    public int secondsWithoutEvents() {
-        return ledger.pendingSeconds();
+    public int playedSecondsWithoutEvents() {
+        return ledger.pendingPlayedSeconds();
     }
 
     public boolean isStoppageDue() {

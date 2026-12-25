@@ -121,7 +121,7 @@ class AgentMatchRulesTest {
     void everyPenaltyFoulIsFollowedByThePenaltyShot() {
         FoulConfig.Card never = new FoulConfig.Card(0, 0);
         int penaltiesSeen = 0;
-        for (long seed = 1; seed <= 4; seed++) {
+        for (long seed = 1; seed <= SEEDS_TO_SEARCH; seed++) {
             List<MatchEvent> events = WatchedMatch.of(alwaysFouling(never), seed).events();
             List<MatchEvent> penalties = events.stream()
                     .filter(event -> event.detail() instanceof EventDetail.Foul foul && foul.penalty())

@@ -42,6 +42,9 @@ import org.tasktelemetry.matchsimulator.engine.agents.movement.TeamBlock;
 import org.tasktelemetry.matchsimulator.engine.agents.movement.TransitionTimer;
 import org.tasktelemetry.matchsimulator.engine.agents.pitch.PitchAgents;
 import org.tasktelemetry.matchsimulator.engine.agents.pitch.PitchGeometry;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.CelebrationDirector;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.celebration.ChoreographyPicker;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.celebration.SeededChoreographyPicker;
 import org.tasktelemetry.matchsimulator.engine.agents.rules.FoulJudge;
 import org.tasktelemetry.matchsimulator.engine.agents.rules.FoulSanctioner;
 import org.tasktelemetry.matchsimulator.engine.agents.rules.InjuryHandler;
@@ -152,7 +155,7 @@ public final class AgentMatchEngine implements SimulationEngine {
         BallInPlay ball = new BallInPlay(transitions, config.ball().flight(), stepSeconds);
         ZoneLocator locator = new ZoneLocator(geometry, config.ball().recording());
         PhaseTracker phases = new PhaseTracker(transitions);
-        DurationLedger ledger = new DurationLedger(stepSeconds);
+        DurationLedger ledger = new DurationLedger(stepSeconds, config.clockPace());
         MotionBroadcaster broadcaster = broadcasterFor(agents, ball);
         AgentEventRecorder recorder = new AgentEventRecorder(locator, ball, phases, ledger, broadcaster);
         ProximityRanking ranking = new ProximityRanking(random, config.movement().tieToleranceMetres());
@@ -169,7 +172,12 @@ public final class AgentMatchEngine implements SimulationEngine {
         BackLineRule backLine = new BackLineRule(geometry, config.block(), plans);
         RestartPlacer placer = new RestartPlacer(geometry, config.restart(), ranking, motion, backLine,
                 offsideLine);
-        RestartRunner restarts = new RestartRunner(geometry, config.restart(), takers, placer, ball, phases);
+        ChoreographyPicker choreographies = new SeededChoreographyPicker(geometry, config.restart().celebration(),
+                stepSeconds, random);
+        CelebrationDirector celebrations = new CelebrationDirector(choreographies, config.restart(), motion,
+                stepSeconds);
+        RestartRunner.Staff restartStaff = new RestartRunner.Staff(takers, placer, celebrations);
+        RestartRunner restarts = new RestartRunner(geometry, config.restart(), restartStaff, ball, phases);
         BallContest contest = new BallContest(config.ball(), abilities, ranking, random);
         Kicker kicker = new Kicker(config.ball().flight(), config.chance().shooting(), offsideLine, abilities,
                 random, geometry);

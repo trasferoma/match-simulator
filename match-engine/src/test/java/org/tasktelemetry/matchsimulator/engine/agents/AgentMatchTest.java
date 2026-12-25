@@ -42,6 +42,7 @@ class AgentMatchTest {
             EventType.SHOT_OFF_TARGET, EventType.SHOT_BLOCKED);
     private static final double SURELY_BREAKING_SECONDS = 2.5;
     private static final double SURELY_SETTLED_SECONDS = 3.5;
+    private static final double LONGEST_PLAYED_SECONDS = 210 * 8;
 
     private static final List<WatchedMatch> MATCHES = new ArrayList<>();
 
@@ -71,6 +72,16 @@ class AgentMatchTest {
     }
 
     @Test
+    void aWholeMatchWatchedAtEightTimesTheSpeedLastsAtMostThreeAndAHalfMinutes() {
+        for (WatchedMatch match : MATCHES) {
+            double played = playedSecondsOf(match, MatchPeriod.FIRST_HALF)
+                    + playedSecondsOf(match, MatchPeriod.SECOND_HALF);
+
+            assertThat(played).isLessThanOrEqualTo(LONGEST_PLAYED_SECONDS);
+        }
+    }
+
+    @Test
     void everyGoalCountsTheOnesScoredBeforeIt() {
         for (WatchedMatch match : MATCHES) {
             Score score = Score.goalless();
@@ -81,6 +92,18 @@ class AgentMatchTest {
                 }
             }
         }
+    }
+
+    @Test
+    void theKickOffAfterACelebrationFindsEveryoneInHisOwnHalf() {
+        AgentEngineConfig config = AgentEngineConfig.defaults();
+        PitchGeometry geometry = new PitchGeometry(config.pitchLength(), config.pitchWidth());
+        double limit = geometry.centreX() + config.restart().movement().arrivalDistance();
+
+        assertThat(framesOfTheKickOffsAfterAGoal()).isNotEmpty()
+                .allSatisfy(kickOff -> assertThat(kickOff.players())
+                        .allSatisfy(player -> assertThat(geometry.depthOf(player.side(), player.x()))
+                                .isLessThanOrEqualTo(limit)));
     }
 
     @Test
@@ -214,6 +237,7 @@ class AgentMatchTest {
     void anInjuryIsWaitedOutWithPlayStoppedAndFramesUpToItsInstant() {
         InjuryRiskConfig fragile = new InjuryRiskConfig(2.5, 0.0001, 0.01, 1.5);
         WatchedMatch match = WatchedMatch.of(fragile, 1);
+        int clockPace = AgentEngineConfig.defaults().clockPace();
 
         List<MatchEvent> injuries = match.events().stream()
                 .filter(event -> event.type() == EventType.INJURY)
@@ -223,7 +247,8 @@ class AgentMatchTest {
                 .allSatisfy(injury -> {
                     MotionFrame seen = match.frameOf(injury);
                     assertThat(seen.stopped()).isTrue();
-                    assertThat(seen.periodSeconds()).isGreaterThanOrEqualTo(injury.time().seconds());
+                    assertThat(seen.periodSeconds() * clockPace)
+                            .isGreaterThanOrEqualTo(injury.time().seconds() - 1e-9);
                 });
     }
 
@@ -236,6 +261,23 @@ class AgentMatchTest {
         InterventionResult result = match.apply(change);
 
         assertThat(result).isEqualTo(InterventionResult.refused(RefusalReason.MATCH_NOT_IN_PLAY));
+    }
+
+    private static List<MotionFrame> framesOfTheKickOffsAfterAGoal() {
+        return MATCHES.stream()
+                .flatMap(match -> match.events().stream()
+                        .filter(event -> event.type() == EventType.KICK_OFF_AFTER_GOAL)
+                        .map(match::frameOf))
+                .toList();
+    }
+
+    private static double playedSecondsOf(WatchedMatch match, MatchPeriod half) {
+        return match.snapshots().stream()
+                .map(WatchedMatch.Snapshot::frame)
+                .filter(frame -> frame.period() == half)
+                .mapToDouble(MotionFrame::periodSeconds)
+                .max()
+                .orElseThrow();
     }
 
     private static List<MatchEvent> eventsOfType(EventType type) {

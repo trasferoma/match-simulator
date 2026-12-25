@@ -47,7 +47,7 @@ public final class LiveTopViewMatch {
         UserMessages messages = UserMessages.italian();
         PitchDrawing pitchDrawing = new PitchDrawing(messages);
         TopViewNarrator.Wording wording = new TopViewNarrator.Wording(narrator, pitchDrawing);
-        Duration afterGoalPause = config.afterGoalPause();
+        Duration afterGoalPause = config.topViewAfterGoalPause();
         Duration userInjuryPause = config.userInjuryPause();
         Duration shootoutStepPause = config.eventLinePause();
         TopViewNarrator.Pauses pauses = new TopViewNarrator.Pauses(afterGoalPause, userInjuryPause, shootoutStepPause);

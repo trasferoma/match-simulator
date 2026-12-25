@@ -16,9 +16,9 @@ public record EnergyConfig(double costPerMetre, double costPerMetrePerSpeed, int
     }
 
     public static EnergyConfig defaults() {
-        double costPerMetre = 0.003;
-        double costPerMetrePerSpeed = 0.00075;
-        int settleSteps = 300;
+        double costPerMetre = 0.0099;
+        double costPerMetrePerSpeed = 0.0025;
+        int settleSteps = 75;
         return new EnergyConfig(costPerMetre, costPerMetrePerSpeed, settleSteps);
     }
 }

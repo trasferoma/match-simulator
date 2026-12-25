@@ -3,30 +3,36 @@ package org.tasktelemetry.matchsimulator.engine.agents.event;
 public final class DurationLedger {
 
     private final int stepsPerSecond;
-    private int pendingSteps;
+    private final int clockPace;
+    private int pendingClockSteps;
 
-    public DurationLedger(double stepSeconds) {
+    public DurationLedger(double stepSeconds, int clockPace) {
         if (stepSeconds <= 0 || stepSeconds > 1) {
             throw new IllegalArgumentException("step seconds must be above 0 and at most 1, was " + stepSeconds);
         }
         this.stepsPerSecond = (int) Math.round(1 / stepSeconds);
+        this.clockPace = clockPace;
     }
 
     public void tick() {
-        pendingSteps++;
+        pendingClockSteps += clockPace;
     }
 
     public int pendingSeconds() {
-        return pendingSteps / stepsPerSecond;
+        return pendingClockSteps / stepsPerSecond;
+    }
+
+    public int pendingPlayedSeconds() {
+        return pendingClockSteps / (stepsPerSecond * clockPace);
     }
 
     public int takeWholeSeconds() {
         int seconds = pendingSeconds();
-        pendingSteps -= seconds * stepsPerSecond;
+        pendingClockSteps -= seconds * stepsPerSecond;
         return seconds;
     }
 
     public void reset() {
-        pendingSteps = 0;
+        pendingClockSteps = 0;
     }
 }

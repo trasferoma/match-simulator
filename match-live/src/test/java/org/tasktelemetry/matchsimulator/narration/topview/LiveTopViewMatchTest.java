@@ -158,7 +158,9 @@ class LiveTopViewMatchTest {
         if (last.time().seconds() > 0) {
             MotionFrame seenLast = segment.frames().getLast();
             assertThat(seenLast.period()).isEqualTo(last.time().period());
-            assertThat(seenLast.periodSeconds()).isGreaterThanOrEqualTo(last.time().seconds());
+            int clockPace = AgentEngineConfig.defaults().clockPace();
+            assertThat(seenLast.periodSeconds() * clockPace)
+                    .isGreaterThanOrEqualTo(last.time().seconds() - 1e-9);
         }
     }
 

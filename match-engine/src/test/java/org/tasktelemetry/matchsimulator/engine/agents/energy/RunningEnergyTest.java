@@ -26,7 +26,7 @@ import org.tasktelemetry.matchsimulator.engine.team.Team;
 
 class RunningEnergyTest {
 
-    private static final int STEPS = 30_000;
+    private static final int STEPS = 7_500;
 
     private final AgentEngineConfig config = AgentEngineConfig.defaults();
     private final FatigueConfig fatigue = FatigueConfig.defaults();

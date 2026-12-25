@@ -11,6 +11,6 @@ public record InjuryRiskConfig(double runningSpeed, double perRunningSecond, dou
     }
 
     public static InjuryRiskConfig defaults() {
-        return new InjuryRiskConfig(2.5, 0.0000045, 0.0004, 1.5);
+        return new InjuryRiskConfig(2.5, 0.000015, 0.0013, 1.5);
     }
 }

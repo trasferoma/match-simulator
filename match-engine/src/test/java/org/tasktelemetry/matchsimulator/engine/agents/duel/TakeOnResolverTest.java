@@ -27,6 +27,9 @@ import org.tasktelemetry.matchsimulator.engine.agents.event.PhaseTracker;
 import org.tasktelemetry.matchsimulator.engine.agents.pitch.PitchAgents;
 import org.tasktelemetry.matchsimulator.engine.agents.pitch.PitchGeometry;
 import org.tasktelemetry.matchsimulator.engine.agents.rules.PlayerExchange;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.CelebrationDirector;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.celebration.ChoreographyPicker;
+import org.tasktelemetry.matchsimulator.engine.agents.rules.celebration.SeededChoreographyPicker;
 import org.tasktelemetry.matchsimulator.engine.agents.rules.RestartPlacer;
 import org.tasktelemetry.matchsimulator.engine.agents.rules.RestartTakerPicker;
 import org.tasktelemetry.matchsimulator.engine.agents.shot.ShotTaker;
@@ -178,7 +181,12 @@ class TakeOnResolverTest {
             RestartPlacer placer = new RestartPlacer(geometry, config.restart(), ranking, motion,
                     new BackLineRule(geometry, config.block(), TestPlans.balanced()), new OffsideLine(geometry));
             PhaseTracker phases = new PhaseTracker(transitions);
-            RestartRunner restarts = new RestartRunner(geometry, config.restart(), takers, placer, ball, phases);
+            ChoreographyPicker choreographies = new SeededChoreographyPicker(geometry,
+                    config.restart().celebration(), 0.1, new MatchRandom(1));
+            CelebrationDirector celebrations = new CelebrationDirector(choreographies, config.restart(), motion,
+                    0.1);
+            RestartRunner.Staff staff = new RestartRunner.Staff(takers, placer, celebrations);
+            RestartRunner restarts = new RestartRunner(geometry, config.restart(), staff, ball, phases);
             ShotTaker shots = new ShotTaker(config.chance(), EngineConfig.defaults().shot(), context);
             CarrierDecider.Finishing finishing = new CarrierDecider.Finishing(shots, config.chance().shooting());
             CarrierDecider decider = new CarrierDecider(config.decision(), config.carry(), context, finishing,
