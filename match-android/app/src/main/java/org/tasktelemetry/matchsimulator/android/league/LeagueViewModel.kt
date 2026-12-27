@@ -35,6 +35,8 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMat
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Preparing
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RecordBoard
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RecordNewsSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundAvailability
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RoundSalesSheet
@@ -65,6 +67,7 @@ import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.presentation.ManagementMessageView
 import org.tasktelemetry.matchsimulator.league.presentation.MarketFilterView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
+import org.tasktelemetry.matchsimulator.league.presentation.RecordNewsView
 import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityView
 import org.tasktelemetry.matchsimulator.league.presentation.RoundSalesView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
@@ -75,6 +78,8 @@ import org.tasktelemetry.matchsimulator.league.presentation.SquadView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamChoiceView
 import org.tasktelemetry.matchsimulator.league.presentation.TeamTrackingView
 import org.tasktelemetry.matchsimulator.league.presentation.TransferResponseView
+import org.tasktelemetry.matchsimulator.league.records.BackfillStatus
+import org.tasktelemetry.matchsimulator.league.records.BrokenRecord
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
 import org.tasktelemetry.matchsimulator.league.simulation.MatchRunner
@@ -90,7 +95,10 @@ class LeagueViewModel(
     private val planner: UserMatchPlanner,
     private val seasonWorker: ExecutorCoroutineDispatcher,
     private val viewModePreference: ViewModePreference = InMemoryViewModePreference(),
+    recordBooks: RecordBookRepository = InMemoryRecordBookRepository(),
 ) : ViewModel(), LeagueControls {
+
+    private val recordDesk = RecordDesk(recordBooks)
 
     private val commandScope = scopeOnTheWorker()
     private val screen = screenFlowAtStart()
@@ -106,6 +114,7 @@ class LeagueViewModel(
     private var finishedSummary: MatchSummary? = null
     private var roundAvailability: RoundAvailabilityView? = null
     private var roundSales: RoundSalesView? = null
+    private var roundRecordNews: RecordNewsView? = null
 
     val state: StateFlow<LeagueScreenState> = screen.asStateFlow()
 
@@ -165,6 +174,16 @@ class LeagueViewModel(
     override fun continueAfterManagementMessage() = enqueue(::leaveManagementMessage)
 
     override fun continueAfterTrackedTeams() = enqueue(::leaveTrackedTeams)
+
+    override fun continueAfterRecordNews() = enqueue(::leaveRecordNews)
+
+    override fun openRecords() = enqueue(::openRecordBoard)
+
+    override fun requestRecordReset() = enqueue(::askToConfirmRecordReset)
+
+    override fun confirmRecordReset() = enqueue(::resetRecordBook)
+
+    override fun cancelRecordReset() = enqueue(::dropRecordResetRequest)
 
     override fun showRatings() = enqueue(::showRatingsSheet)
 
@@ -277,8 +296,22 @@ class LeagueViewModel(
     private fun generateOverwritingLeague() {
         val current = screen.value as? Start ?: return
         val kind = current.pendingOverwrite ?: return
+        screen.value = Preparing(Preparation.GENERATING)
+        keepRecordsOfTheSaveToReplace()
         generateLeague(kind)
     }
+
+    private fun keepRecordsOfTheSaveToReplace() {
+        val loading = runCatching { repository.load() }
+        val replaced = loading.getOrNull() ?: return
+        if (replaced.league().userTeam().isEmpty || !awaitsRecords(replaced)) {
+            return
+        }
+        recordDesk.initialize(replaced)
+        recordDesk.save(replaced)
+    }
+
+    private fun awaitsRecords(loaded: Season): Boolean = loaded.careerProgress().backfill() != BackfillStatus.NONE
 
     private fun keepSavedLeague() {
         val current = screen.value as? Start ?: return
@@ -327,6 +360,10 @@ class LeagueViewModel(
             return LoadFailed(LoadProblem.NO_USER_TEAM, NO_DETAIL)
         }
         season = loaded
+        if (awaitsRecords(loaded)) {
+            recordDesk.initialize(loaded)
+            saveSeason()
+        }
         return homeScreen()
     }
 
@@ -446,10 +483,13 @@ class LeagueViewModel(
         val teamName = current.selectedTeam ?: return
         val league = requirePendingLeague()
         val leagueWithUserTeam = league.withUserTeam(teamName)
-        season = progression.startFirstSeason(leagueWithUserTeam)
+        val firstSeason = progression.startFirstSeason(leagueWithUserTeam)
+        season = firstSeason
         pendingLeague = null
+        val news = recordNewsAfterClubChange(firstSeason)
         saveSeason()
-        showHome()
+        val home = homeScreen()
+        screen.value = withRecordNews(news, home)
     }
 
     private fun openNextMatchScreen() {
@@ -563,6 +603,7 @@ class LeagueViewModel(
         finishedSummary = null
         roundAvailability = null
         roundSales = null
+        roundRecordNews = null
         screen.value = Playing(match, current.viewMode, matchKey)
     }
 
@@ -626,6 +667,7 @@ class LeagueViewModel(
             closingFailure = reasonOf(failure)
             return RoundClosing.FAILED
         }
+        roundRecordNews = recordNewsAfterUserMatch(currentSeason, match, summary)
         saveSeason()
         return RoundClosing.DONE
     }
@@ -671,7 +713,77 @@ class LeagueViewModel(
         }
         val afterTrackedTeams = withTrackedTeams(playing.match, destination)
         val afterMessage = withManagementMessage(playing.match, afterTrackedTeams)
-        return withRoundSales(afterMessage)
+        val afterSales = withRoundSales(afterMessage)
+        return withRecordNews(roundRecordNews, afterSales)
+    }
+
+    private fun recordNewsAfterUserMatch(
+        currentSeason: Season,
+        match: UserMatch,
+        summary: MatchSummary,
+    ): RecordNewsView? {
+        val broken = recordDesk.afterUserMatch(currentSeason, match, summary)
+        return recordNewsOf(broken)
+    }
+
+    private fun recordNewsAfterClubChange(currentSeason: Season): RecordNewsView? {
+        val broken = recordDesk.afterClubChange(currentSeason)
+        return recordNewsOf(broken)
+    }
+
+    private fun recordNewsOf(broken: List<BrokenRecord>): RecordNewsView? = presenter.recordNews(broken).orElse(null)
+
+    private fun withRecordNews(news: RecordNewsView?, destination: LeagueScreenState): LeagueScreenState {
+        if (news == null) {
+            return destination
+        }
+        return RecordNewsSheet(news, destination)
+    }
+
+    private fun leaveRecordNews() {
+        val current = screen.value as? RecordNewsSheet ?: return
+        screen.value = current.next
+    }
+
+    private fun openRecordBoard() {
+        if (screen.value !is Home) {
+            return
+        }
+        screen.value = recordBoardScreen()
+    }
+
+    private fun recordBoardScreen(): RecordBoard {
+        val totals = requireSeason().careerProgress().totals()
+        val book = recordDesk.book
+        val status = recordDesk.status
+        val view = presenter.records(book, status, totals)
+        return RecordBoard(view)
+    }
+
+    private fun askToConfirmRecordReset() {
+        val current = screen.value as? RecordBoard ?: return
+        if (current.view.reset().isEmpty) {
+            return
+        }
+        screen.value = current.copy(resetRequested = true)
+    }
+
+    private fun dropRecordResetRequest() {
+        val current = screen.value as? RecordBoard ?: return
+        screen.value = current.copy(resetRequested = false)
+    }
+
+    private fun resetRecordBook() {
+        val current = screen.value as? RecordBoard ?: return
+        if (!current.resetRequested) {
+            return
+        }
+        if (recordDesk.reset()) {
+            val currentSeason = requireSeason()
+            recordDesk.initialize(currentSeason)
+            saveSeason()
+        }
+        screen.value = recordBoardScreen()
     }
 
     private fun withTrackedTeams(match: UserMatch, destination: LeagueScreenState): LeagueScreenState {
@@ -756,16 +868,19 @@ class LeagueViewModel(
             return
         }
         screen.value = Preparing(Preparation.NEW_SEASON)
-        season = requireNextSeason()
+        val followingSeason = requireNextSeason()
+        season = followingSeason
         nextSeason = null
+        val news = recordNewsAfterClubChange(followingSeason)
         saveSeason()
-        val seasonStart = nextSeasonStart
+        val destination = openingScreenOfTheFollowingSeason()
+        screen.value = withRecordNews(news, destination)
+    }
+
+    private fun openingScreenOfTheFollowingSeason(): LeagueScreenState {
+        val seasonStart = nextSeasonStart ?: return homeScreen()
         nextSeasonStart = null
-        if (seasonStart == null) {
-            showHome()
-            return
-        }
-        screen.value = SeasonStartSheet(seasonStart)
+        return SeasonStartSheet(seasonStart)
     }
 
     private fun leaveSeasonStart() {
@@ -882,9 +997,13 @@ class LeagueViewModel(
         val current = screen.value as? MarketPlayerSheet ?: return
         val currentSeason = requireSeason()
         val id = PlayerId.of(current.playerId)
+        val transfersBefore = currentSeason.market().lastTransfers()
         val response = presenter.buyPlayer(currentSeason, id)
+        val purchased = currentSeason.market().lastTransfers() != transfersBefore
+        val news = if (purchased) recordNewsAfterClubChange(currentSeason) else null
         saveSeason()
-        screen.value = current.copy(player = response.detail(), response = response.response())
+        val sheet = current.copy(player = response.detail(), response = response.response())
+        screen.value = withRecordNews(news, sheet)
     }
 
     private fun listSheetPlayer(percent: Int) {
@@ -998,8 +1117,10 @@ class LeagueViewModel(
         val choice = current.pendingTraining ?: return
         val currentSeason = requireSeason()
         val view = presenter.chooseTraining(currentSeason, choice)
+        val news = recordNewsAfterClubChange(currentSeason)
         saveSeason()
-        screen.value = Coach(view)
+        val coach = Coach(view)
+        screen.value = withRecordNews(news, coach)
     }
 
     private fun openHistoryScreen() {
@@ -1121,6 +1242,7 @@ class LeagueViewModel(
             is RoundSalesSheet -> screen.value = current.next
             is ManagementMessageSheet -> screen.value = current.next
             is TrackedTeamsSheet -> screen.value = current.next
+            is RecordNewsSheet -> screen.value = current.next
             is LoadFailed, is LeagueFailed -> returnToStart()
             is ChoosingTeam -> goBackFromTeamChoice(current)
             is Home -> goBackFromHome(current)
@@ -1129,7 +1251,8 @@ class LeagueViewModel(
             is TeamSheet -> screen.value = current.returnTo
             is Lineup -> parkLineupAndShowNextMatch(current)
             is Standings, is Leaders, is Management, is Finances, is Market, is Coach, is History, is CupBoard,
-            is NextMatch, is RoundAvailability, is RoundFailed, is SeasonSummary, is SeasonStartSheet -> showHome()
+            is NextMatch, is RoundAvailability, is RoundFailed, is SeasonSummary, is SeasonStartSheet,
+            is RecordBoard -> showHome()
         }
     }
 
@@ -1176,6 +1299,7 @@ class LeagueViewModel(
         finishedSummary = null
         roundAvailability = null
         roundSales = null
+        roundRecordNews = null
         season = null
         saveFailure = null
         closingFailure = null
@@ -1183,6 +1307,7 @@ class LeagueViewModel(
 
     private fun saveSeason() {
         val currentSeason = requireSeason()
+        recordDesk.save(currentSeason)
         val failure = runCatching { repository.save(currentSeason) }.exceptionOrNull()
         saveFailure = failure?.let(::reasonOf)
     }
@@ -1239,6 +1364,7 @@ class LeagueViewModel(
             repository: SeasonRepository,
             viewModePreference: ViewModePreference,
             clubSizeLog: ClubSizeLog,
+            recordBooks: RecordBookRepository,
         ): LeagueViewModel {
             val leagueFactory = LeagueFactory.standard()
             val newLeagues = NewLeagueFactory(leagueFactory, Random.Default::nextLong)
@@ -1255,6 +1381,7 @@ class LeagueViewModel(
                 planner,
                 seasonWorker,
                 viewModePreference,
+                recordBooks,
             )
         }
 

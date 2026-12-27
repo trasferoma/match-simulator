@@ -53,6 +53,7 @@ import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.SeasonCalendar;
 import org.tasktelemetry.matchsimulator.league.presentation.StarScaleDeriver;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
+import org.tasktelemetry.matchsimulator.league.records.CareerProgress;
 import org.tasktelemetry.matchsimulator.league.seed.SeedMixer;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 
@@ -242,7 +243,10 @@ public final class NextSeasonStarter {
         int nextSeasonNumber = finished.seasonNumber() + 1;
         ManagementApproval carriedApproval = finished.managementApproval().carriedToNextSeason(managementProfile);
         SeasonHistory history = historyWithTheFinishedSeason(finished);
-        return Season.started(next, nextSeasonNumber, carriedApproval, history);
+        Season season = Season.started(next, nextSeasonNumber, carriedApproval, history);
+        CareerProgress careerProgress = finished.careerProgress().forNextSeason();
+        season.recordCareerProgress(careerProgress);
+        return season;
     }
 
     private MarketUpdate updateMarket(Season finished, EvolvedRosters evolved, League evolvedLeague, long seed) {

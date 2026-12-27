@@ -8,7 +8,7 @@ import java.util.Optional;
 
 public record ClubSizeReview(Map<String, ClubSizeVerdict> verdictByTeam) {
 
-    private static final Map<String, ClubSizeVerdict> NO_VERDICTS = Map.of();
+    private static final Map<String, ClubSizeVerdict> NO_VERDICTS = Collections.emptyMap();
     private static final ClubSizeReview NONE = new ClubSizeReview(NO_VERDICTS);
 
     public ClubSizeReview {

@@ -1,7 +1,7 @@
 package org.tasktelemetry.matchsimulator.league.tracking;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -61,7 +61,7 @@ public record TrackedTeams(List<String> names) {
     }
 
     private static void requireNoDuplicates(List<String> teamNames) {
-        Set<String> seen = new HashSet<>();
+        Set<String> seen = new LinkedHashSet<>();
         for (String teamName : teamNames) {
             if (!seen.add(teamName)) {
                 throw new IllegalArgumentException("tracked team listed twice: " + teamName);

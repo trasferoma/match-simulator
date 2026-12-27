@@ -18,6 +18,8 @@ import org.tasktelemetry.matchsimulator.league.presentation.ManagementView
 import org.tasktelemetry.matchsimulator.league.presentation.MarketFilterView
 import org.tasktelemetry.matchsimulator.league.presentation.MarketView
 import org.tasktelemetry.matchsimulator.league.presentation.PlayerDetailView
+import org.tasktelemetry.matchsimulator.league.presentation.RecordBoardView
+import org.tasktelemetry.matchsimulator.league.presentation.RecordNewsView
 import org.tasktelemetry.matchsimulator.league.presentation.RoundAvailabilityView
 import org.tasktelemetry.matchsimulator.league.presentation.RoundSalesView
 import org.tasktelemetry.matchsimulator.league.presentation.SeasonEvolutionView
@@ -204,6 +206,10 @@ sealed interface LeagueScreenState {
     data class ManagementMessageSheet(val view: ManagementMessageView, val next: LeagueScreenState) : LeagueScreenState
 
     data class TrackedTeamsSheet(val view: TrackedRoundView, val next: LeagueScreenState) : LeagueScreenState
+
+    data class RecordBoard(val view: RecordBoardView, val resetRequested: Boolean = false) : LeagueScreenState
+
+    data class RecordNewsSheet(val view: RecordNewsView, val next: LeagueScreenState) : LeagueScreenState
 
     data class RoundAvailability(val view: RoundAvailabilityView) : LeagueScreenState
 

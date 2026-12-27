@@ -25,11 +25,12 @@ fun LeagueRoute(
     repository: SeasonRepository,
     viewModePreference: ViewModePreference,
     clubSizeLog: ClubSizeLog,
+    recordBooks: RecordBookRepository,
     setupDescription: SetupDescription,
     onFriendly: () -> Unit,
 ) {
     val viewModel = viewModel<LeagueViewModel> {
-        LeagueViewModel.standard(repository, viewModePreference, clubSizeLog)
+        LeagueViewModel.standard(repository, viewModePreference, clubSizeLog, recordBooks)
     }
     val state by viewModel.state.collectAsState()
     val backIsOurs = state !is LeagueScreenState.Start
@@ -73,6 +74,8 @@ private fun LeagueScreen(
         is LeagueScreenState.RoundSalesSheet -> RoundSalesScreen(state, controls)
         is LeagueScreenState.ManagementMessageSheet -> ManagementMessageScreen(state, controls)
         is LeagueScreenState.TrackedTeamsSheet -> TrackedTeamsScreen(state, controls)
+        is LeagueScreenState.RecordBoard -> RecordBoardScreen(state, controls)
+        is LeagueScreenState.RecordNewsSheet -> RecordNewsScreen(state, controls)
         is LeagueScreenState.RoundAvailability -> RoundAvailabilityScreen(state, controls)
         is LeagueScreenState.RoundFailed -> LeagueErrorScreen(state)
         is LeagueScreenState.LeagueFailed -> LeagueErrorScreen(state)

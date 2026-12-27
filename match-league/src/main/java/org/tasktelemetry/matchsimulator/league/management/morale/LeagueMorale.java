@@ -7,7 +7,8 @@ import java.util.Objects;
 
 public record LeagueMorale(Map<String, TeamMorale> teams) {
 
-    private static final LeagueMorale NEUTRAL = new LeagueMorale(Map.of());
+    private static final Map<String, TeamMorale> NO_TEAMS = Collections.emptyMap();
+    private static final LeagueMorale NEUTRAL = new LeagueMorale(NO_TEAMS);
 
     public LeagueMorale {
         Objects.requireNonNull(teams, "morale teams must not be null");

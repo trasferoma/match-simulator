@@ -58,6 +58,7 @@ import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.AbsenceEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ApprovalChangeEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CareerProgressEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ClosedRoundEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.CupTieEntry;
@@ -127,6 +128,7 @@ class SeasonDocumentMapper {
     private final TrainingDocumentMapper trainingMapper;
     private final TrackedTeamsDocumentMapper trackedTeamsMapper;
     private final ExpectedPositionsDocumentMapper expectedPositionsMapper;
+    private final CareerProgressDocumentMapper careerProgressMapper;
 
     SeasonDocumentMapper(TeamFileWriter squadWriter, TeamFileReader squadReader, SaveFileErrors errors) {
         this.squadWriter = squadWriter;
@@ -139,6 +141,7 @@ class SeasonDocumentMapper {
         this.trainingMapper = new TrainingDocumentMapper(errors);
         this.trackedTeamsMapper = new TrackedTeamsDocumentMapper(errors);
         this.expectedPositionsMapper = new ExpectedPositionsDocumentMapper(errors);
+        this.careerProgressMapper = new CareerProgressDocumentMapper(errors);
     }
 
     static SeasonDocumentMapper italian() {
@@ -170,10 +173,11 @@ class SeasonDocumentMapper {
         TrainingEntry training = trainingMapper.toEntry(season);
         List<String> trackedTeams = trackedTeamsMapper.toEntries(season);
         List<ExpectedPositionEntry> expectedPositions = expectedPositionsMapper.toEntries(season);
+        CareerProgressEntry careerProgress = careerProgressMapper.toEntry(season);
         return new SeasonDocument(SeasonDocument.FORMAT_VERSION, league.seed(), league.userTeamName(), groups,
                 closedRounds, absences, rememberedLineup, cup, seasonNumber, ratings, management, history,
                 tallies, economy, negotiation, league.nextPlayerId(), market, morale, training, trackedTeams,
-                expectedPositions);
+                expectedPositions, careerProgress);
     }
 
     private EconomyEntry toEconomyEntry(Season season) {
@@ -192,6 +196,7 @@ class SeasonDocumentMapper {
         trackedTeamsMapper.restore(document, season);
         expectedPositionsMapper.restore(document, season);
         restoreHistory(document, season);
+        careerProgressMapper.restore(document, season);
         return season;
     }
 

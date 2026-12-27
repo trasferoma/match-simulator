@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.tasktelemetry.matchsimulator.android.league.ClubSizeLog
 import org.tasktelemetry.matchsimulator.android.league.LeagueRoute
 import org.tasktelemetry.matchsimulator.android.league.LineupScreen
+import org.tasktelemetry.matchsimulator.android.league.RecordBookRepository
 import org.tasktelemetry.matchsimulator.android.league.SeasonRepository
 import org.tasktelemetry.matchsimulator.android.match.AnalysisScreen
 import org.tasktelemetry.matchsimulator.android.match.MatchExit
@@ -39,13 +40,21 @@ fun MatchSimulatorApp(
     repository: SeasonRepository,
     viewModePreference: ViewModePreference,
     clubSizeLog: ClubSizeLog,
+    recordBooks: RecordBookRepository,
 ) {
     var inFriendly by rememberSaveable { mutableStateOf(false) }
     if (inFriendly) {
         FriendlyApp(teams, seedInput, setupDescription, viewModePreference, onBackToStart = { inFriendly = false })
         return
     }
-    LeagueRoute(repository, viewModePreference, clubSizeLog, setupDescription, onFriendly = { inFriendly = true })
+    LeagueRoute(
+        repository,
+        viewModePreference,
+        clubSizeLog,
+        recordBooks,
+        setupDescription,
+        onFriendly = { inFriendly = true },
+    )
 }
 
 @Composable

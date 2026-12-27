@@ -8,7 +8,7 @@ import java.util.OptionalInt;
 
 public record ExpectedPositions(Map<String, Integer> positionByTeam) {
 
-    private static final Map<String, Integer> NO_POSITIONS = Map.of();
+    private static final Map<String, Integer> NO_POSITIONS = Collections.emptyMap();
     private static final ExpectedPositions NONE = new ExpectedPositions(NO_POSITIONS);
 
     public ExpectedPositions {

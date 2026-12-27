@@ -32,9 +32,10 @@ record SeasonDocument(
         @JsonProperty("morale") List<TeamMoraleEntry> morale,
         @JsonProperty("training") TrainingEntry training,
         @JsonProperty("trackedTeams") List<String> trackedTeams,
-        @JsonProperty("expectedPositions") List<ExpectedPositionEntry> expectedPositions) {
+        @JsonProperty("expectedPositions") List<ExpectedPositionEntry> expectedPositions,
+        @JsonProperty("careerProgress") CareerProgressEntry careerProgress) {
 
-    static final int FORMAT_VERSION = 15;
+    static final int FORMAT_VERSION = 16;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
@@ -51,6 +52,7 @@ record SeasonDocument(
     static final int FIRST_VERSION_WITH_TRAINING = 13;
     static final int FIRST_VERSION_WITH_TRACKED_TEAMS = 14;
     static final int FIRST_VERSION_WITH_CLUB_SIZE_TRACK = 15;
+    static final int FIRST_VERSION_WITH_CAREER_PROGRESS = 16;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -505,6 +507,79 @@ record SeasonDocument(
 
         @JsonCreator
         TransferEntry {
+        }
+    }
+
+    record CareerProgressEntry(
+            @JsonProperty("careerId") Long careerId,
+            @JsonProperty("contourTrackedFromStart") Boolean contourTrackedFromStart,
+            @JsonProperty("backfill") String backfill,
+            @JsonProperty("matchesPlayed") Integer matchesPlayed,
+            @JsonProperty("streaks") List<StreakEntry> streaks,
+            @JsonProperty("seasonCounters") SeasonCountersEntry seasonCounters,
+            @JsonProperty("consecutiveSeasons") ConsecutiveSeasonsEntry consecutiveSeasons,
+            @JsonProperty("totals") List<CareerTotalEntry> totals,
+            @JsonProperty("countedTransfers") List<CountedTransferEntry> countedTransfers,
+            @JsonProperty("countedMovements") List<MovementEntry> countedMovements) {
+
+        @JsonCreator
+        CareerProgressEntry {
+        }
+    }
+
+    record StreakEntry(
+            @JsonProperty("kind") String kind,
+            @JsonProperty("length") Integer length,
+            @JsonProperty("firstMatch") Integer firstMatch) {
+
+        @JsonCreator
+        StreakEntry {
+        }
+    }
+
+    record SeasonCountersEntry(
+            @JsonProperty("cleanSheets") Integer cleanSheets,
+            @JsonProperty("failedToScore") Integer failedToScore,
+            @JsonProperty("yellowCards") Integer yellowCards,
+            @JsonProperty("redCards") Integer redCards,
+            @JsonProperty("injuries") Integer injuries) {
+
+        @JsonCreator
+        SeasonCountersEntry {
+        }
+    }
+
+    record ConsecutiveSeasonsEntry(
+            @JsonProperty("leagueTitles") Integer leagueTitles,
+            @JsonProperty("cups") Integer cups,
+            @JsonProperty("promotions") Integer promotions,
+            @JsonProperty("relegations") Integer relegations) {
+
+        @JsonCreator
+        ConsecutiveSeasonsEntry {
+        }
+    }
+
+    record CareerTotalEntry(
+            @JsonProperty("kind") String kind,
+            @JsonProperty("division") String division,
+            @JsonProperty("value") Integer value) {
+
+        @JsonCreator
+        CareerTotalEntry {
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record CountedTransferEntry(
+            @JsonProperty("closedRounds") Integer closedRounds,
+            @JsonProperty("playerId") Integer playerId,
+            @JsonProperty("sellerTeam") String sellerTeam,
+            @JsonProperty("buyerTeam") String buyerTeam,
+            @JsonProperty("priceThousands") Integer priceThousands) {
+
+        @JsonCreator
+        CountedTransferEntry {
         }
     }
 }

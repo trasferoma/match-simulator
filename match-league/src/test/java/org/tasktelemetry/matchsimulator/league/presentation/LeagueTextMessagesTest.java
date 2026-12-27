@@ -25,6 +25,9 @@ import org.tasktelemetry.matchsimulator.league.market.PurchaseOutcome;
 import org.tasktelemetry.matchsimulator.league.message.LeagueMessages;
 import org.tasktelemetry.matchsimulator.league.model.Ambition;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
+import org.tasktelemetry.matchsimulator.league.records.RecordGroup;
+import org.tasktelemetry.matchsimulator.league.records.RecordKind;
+import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition;
 import org.tasktelemetry.matchsimulator.league.transition.CupResultKind;
 import org.tasktelemetry.matchsimulator.league.transition.MovementKind;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -200,6 +203,27 @@ class LeagueTextMessagesTest {
     }
 
     @Test
+    void everyRecordKindHasItsItalianMessage() {
+        for (RecordKind kind : RecordKind.values()) {
+            assertThat(italian.has(kind)).as(kind.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyRecordGroupHasItsItalianMessage() {
+        for (RecordGroup group : RecordGroup.values()) {
+            assertThat(italian.has(group)).as(group.name()).isTrue();
+        }
+    }
+
+    @Test
+    void everyMatchCompetitionHasItsItalianMessage() {
+        for (MatchCompetition competition : MatchCompetition.values()) {
+            assertThat(italian.has(competition)).as(competition.name()).isTrue();
+        }
+    }
+
+    @Test
     void everyMessageIsFilledWithoutLeavingPlaceholders() {
         for (LeagueText text : LeagueText.values()) {
             assertThat(italian.text(text, SIX_ARGUMENTS)).as(text.name()).doesNotContain("{");
@@ -218,7 +242,8 @@ class LeagueTextMessagesTest {
                 + TalksMood.values().length + TalksOutcome.values().length
                 + PurchaseOutcome.values().length + ListingOutcome.values().length
                 + ManagementMessageReason.values().length + ManagementMessageMood.values().length
-                + MoraleBand.values().length;
+                + MoraleBand.values().length + RecordKind.values().length + RecordGroup.values().length
+                + MatchCompetition.values().length;
 
         assertThat(italian.keys()).hasSize(expected);
     }

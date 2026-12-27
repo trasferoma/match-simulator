@@ -95,6 +95,9 @@
     <string name="league_scorers">Cannonieri</string>
     <string name="league_goalkeepers">Portieri</string>
     <string name="league_cup">Coppa</string>
+    <string name="league_records">Record</string>
+    <string name="league_record_value">%1$s: %2$s</string>
+    <string name="league_record_current">Carriera in corso: %1$s</string>
     <string name="league_cup_empty_slot">?</string>
     <string name="league_squad">La squadra</string>
     <string name="league_save_failed">Ultimo salvataggio non riuscito: %1$s</string>

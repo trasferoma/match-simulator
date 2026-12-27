@@ -46,6 +46,9 @@ import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.model.TeamTier;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
+import org.tasktelemetry.matchsimulator.league.records.BrokenRecord;
+import org.tasktelemetry.matchsimulator.league.records.CareerTotals;
+import org.tasktelemetry.matchsimulator.league.records.RecordBook;
 import org.tasktelemetry.matchsimulator.league.standings.Standings;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsCalculator;
 import org.tasktelemetry.matchsimulator.league.standings.StandingsRow;
@@ -98,6 +101,8 @@ public final class LeaguePresenter {
     private final TransferPresenter transferPresenter;
     private final TrackedTeamsPresenter trackedTeamsPresenter;
     private final TeamTrackingDesk trackingDesk;
+    private final RecordBoardPresenter recordBoardPresenter;
+    private final RecordNewsPresenter recordNewsPresenter;
 
     public LeaguePresenter(
             UserMessages leagueMessages,
@@ -154,6 +159,8 @@ public final class LeaguePresenter {
         this.transferPresenter = TransferPresenter.standard(leagueMessages);
         this.trackedTeamsPresenter = TrackedTeamsPresenter.standard(leagueMessages, standings);
         this.trackingDesk = TeamTrackingDesk.standard();
+        this.recordBoardPresenter = RecordBoardPresenter.standard(leagueMessages);
+        this.recordNewsPresenter = new RecordNewsPresenter(leagueMessages, this.recordBoardPresenter);
     }
 
     public static LeaguePresenter italian() {
@@ -313,6 +320,14 @@ public final class LeaguePresenter {
         Objects.requireNonNull(season, "season must not be null");
         SeasonHistory history = season.history();
         return historyPresenter.viewOf(history);
+    }
+
+    public RecordBoardView records(RecordBook book, RecordBookStatus status, CareerTotals currentTotals) {
+        return recordBoardPresenter.viewOf(book, status, currentTotals);
+    }
+
+    public Optional<RecordNewsView> recordNews(List<BrokenRecord> broken) {
+        return recordNewsPresenter.viewOf(broken);
     }
 
     public Optional<RoundAvailabilityView> availabilityAfterRoundOf(Absences beforeTheRound,

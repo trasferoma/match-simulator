@@ -33,6 +33,7 @@ import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
+import org.tasktelemetry.matchsimulator.league.records.CareerProgress;
 import org.tasktelemetry.matchsimulator.league.tally.SeasonTally;
 import org.tasktelemetry.matchsimulator.league.tally.TallyLedger;
 import org.tasktelemetry.matchsimulator.league.tracking.TrackedTeams;
@@ -71,6 +72,7 @@ public final class Season {
     private TransferMarket market = TransferMarket.none();
     private TrackedTeams trackedTeams = TrackedTeams.none();
     private ExpectedPositions expectedPositions = ExpectedPositions.none();
+    private CareerProgress careerProgress = CareerProgress.none();
 
     public Season(League league) {
         this(league, NO_CLOSED_ROUNDS);
@@ -237,6 +239,10 @@ public final class Season {
         return market;
     }
 
+    public CareerProgress careerProgress() {
+        return careerProgress;
+    }
+
     public OptionalInt pendingCupTurn() {
         OptionalInt nextTurn = cup.nextTurn();
         if (nextTurn.isEmpty()) {
@@ -326,6 +332,10 @@ public final class Season {
         Objects.requireNonNull(training, "season training must not be null");
         requireUserTeamForTraining();
         this.training = training;
+    }
+
+    public void recordCareerProgress(CareerProgress careerProgress) {
+        this.careerProgress = Objects.requireNonNull(careerProgress, "season career progress must not be null");
     }
 
     public void recordTrackedTeams(TrackedTeams trackedTeams) {

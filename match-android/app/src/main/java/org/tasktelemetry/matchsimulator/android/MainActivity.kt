@@ -6,7 +6,9 @@ import androidx.activity.compose.setContent
 import java.io.File
 import org.tasktelemetry.matchsimulator.android.league.ClubSizeLog
 import org.tasktelemetry.matchsimulator.android.league.FileClubSizeLog
+import org.tasktelemetry.matchsimulator.android.league.FileRecordBookRepository
 import org.tasktelemetry.matchsimulator.android.league.FileSeasonRepository
+import org.tasktelemetry.matchsimulator.android.league.RecordBookRepository
 import org.tasktelemetry.matchsimulator.android.league.SeasonRepository
 import org.tasktelemetry.matchsimulator.league.economy.clubsize.ClubSizeLogFormatter
 import org.tasktelemetry.matchsimulator.narration.SetupDescription
@@ -30,9 +32,18 @@ class MainActivity : ComponentActivity() {
         val repository = seasonRepository()
         val viewModePreference = SharedPreferencesViewModePreference.inside(this)
         val clubSizeLog = clubSizeLog()
+        val recordBooks = recordBookRepository()
         setContent {
             MatchSimulatorTheme {
-                MatchSimulatorApp(teams, seedInput, setupDescription, repository, viewModePreference, clubSizeLog)
+                MatchSimulatorApp(
+                    teams,
+                    seedInput,
+                    setupDescription,
+                    repository,
+                    viewModePreference,
+                    clubSizeLog,
+                    recordBooks,
+                )
             }
         }
     }
@@ -45,9 +56,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun seasonRepository(): SeasonRepository {
-        val directory = File(filesDir, SAVE_DIRECTORY_NAME)
+        val directory = saveDirectory()
         return FileSeasonRepository(directory)
     }
+
+    private fun recordBookRepository(): RecordBookRepository {
+        val directory = saveDirectory()
+        return FileRecordBookRepository(directory)
+    }
+
+    private fun saveDirectory(): File = File(filesDir, SAVE_DIRECTORY_NAME)
 
     private fun loadBundledTeams(): List<BundledTeam> {
         val teamAssets = AndroidTeamAssets(assets)

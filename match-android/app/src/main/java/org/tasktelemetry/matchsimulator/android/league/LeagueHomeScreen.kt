@@ -34,6 +34,7 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
     val scorersLabel = stringResource(R.string.league_scorers)
     val goalkeepersLabel = stringResource(R.string.league_goalkeepers)
     val cupLabel = stringResource(R.string.league_cup)
+    val recordsLabel = stringResource(R.string.league_records)
     val coachLabel = stringResource(R.string.league_coach)
     val squadLabel = stringResource(R.string.league_squad)
     val exitLabel = stringResource(R.string.league_exit)
@@ -74,6 +75,7 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
         if (view.hasCup()) {
             RetroTile(cupLabel, controls::openCup, fullWidth)
         }
+        RetroTile(recordsLabel, controls::openRecords, fullWidth)
         RetroTile(exitLabel, controls::back, fullWidth)
         InfoBar(view.objectiveLine())
         InfoBar(view.nextMatchLine(), bevel = nextMatchBevel)

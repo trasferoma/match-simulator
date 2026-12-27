@@ -51,6 +51,16 @@ interface LeagueControls : LineupControls {
 
     fun continueAfterTrackedTeams()
 
+    fun continueAfterRecordNews()
+
+    fun openRecords()
+
+    fun requestRecordReset()
+
+    fun confirmRecordReset()
+
+    fun cancelRecordReset()
+
     fun showRatings()
 
     fun showAnalysis()
