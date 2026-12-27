@@ -12,7 +12,7 @@ import org.tasktelemetry.matchsimulator.android.theme.tileCell
 
 @Composable
 fun StartScreen(state: LeagueScreenState.Start, controls: LeagueControls, onFriendly: () -> Unit) {
-    val title = stringResource(R.string.app_name)
+    val title = stringResource(R.string.game_title)
     val continueLabel = stringResource(R.string.league_continue)
     val newLabel = stringResource(R.string.league_new)
     val newGeneratedLabel = stringResource(R.string.league_new_generated)

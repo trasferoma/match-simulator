@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Match Simulator</string>
+    <string name="app_name">Player Manager ME</string>
+    <string name="game_title">Player Manager Mobile Edition</string>
 
     <string name="home_team_label">Squadra di casa</string>
     <string name="away_team_label">Squadra ospite</string>

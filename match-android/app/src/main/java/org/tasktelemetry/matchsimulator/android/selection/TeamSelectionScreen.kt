@@ -69,7 +69,7 @@ fun TeamSelectionScreen(
         val changed = choice.withSeedText(text)
         onChoice(changed)
     }
-    val title = stringResource(R.string.app_name)
+    val title = stringResource(R.string.game_title)
     val sameTeamHint = stringResource(R.string.same_team_hint)
     val playLabel = stringResource(R.string.play)
     val lineupLabel = stringResource(R.string.league_lineup)
