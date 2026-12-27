@@ -486,6 +486,7 @@ class LeagueViewModel(
         val firstSeason = progression.startFirstSeason(leagueWithUserTeam)
         season = firstSeason
         pendingLeague = null
+        recordDesk.openCareer(firstSeason)
         val news = recordNewsAfterClubChange(firstSeason)
         saveSeason()
         val home = homeScreen()

@@ -231,6 +231,16 @@ class RecordViewModelTest {
         assertThat(bookFile).doesNotExist()
     }
 
+    @Test
+    fun aSecondNewGameAnnouncesTheRecordsItBreaksOfTheFirstOne() {
+        val divisions = LeagueFactory.standard().bundled().groups()
+        startNewGameWith(divisions.first().teamNames().first())
+
+        startNewGameWith(divisions.last().teamNames().first())
+
+        assertThat(state()).isInstanceOf(RecordNewsSheet::class.java)
+    }
+
     private fun olderSave(): Season {
         val season = seasonWithEconomyInProgress()
         LeagueSimulator.standard().simulateRound(season)
@@ -272,7 +282,16 @@ class RecordViewModelTest {
         settle()
     }
 
-    private fun newModel(saved: Season) {
+    private fun startNewGameWith(teamName: String) {
+        newModel(saved = null)
+        model.start(LeagueStart.BUNDLED)
+        model.finishGenerationIntro()
+        model.selectTeam(teamName)
+        model.confirmTeam()
+        settle()
+    }
+
+    private fun newModel(saved: Season?) {
         repository = InMemorySeasonRepository(saved) { savedFiles.add("season") }
         val books = FileRecordBookRepository(directory, write = ::writeBook)
         val newLeagues = NewLeagueFactory(LeagueFactory.standard()) { SEED }

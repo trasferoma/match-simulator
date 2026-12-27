@@ -2,6 +2,7 @@ package org.tasktelemetry.matchsimulator.android.league
 
 import java.util.logging.Level
 import java.util.logging.Logger
+import kotlin.random.Random
 import org.tasktelemetry.matchsimulator.league.model.Season
 import org.tasktelemetry.matchsimulator.league.presentation.RecordBookStatus
 import org.tasktelemetry.matchsimulator.league.records.BrokenRecord
@@ -14,6 +15,7 @@ import org.tasktelemetry.matchsimulator.summary.MatchSummary
 class RecordDesk(
     private val repository: RecordBookRepository,
     private val keeper: RecordKeeper = RecordKeeper.standard(),
+    private val generateCareerId: () -> Long = Random.Default::nextLong,
 ) {
 
     private var heldBook: RecordBook = RecordBook.empty()
@@ -31,6 +33,12 @@ class RecordDesk(
             }
             return heldBook
         }
+
+    fun openCareer(season: Season) {
+        val careerId = newCareerId()
+        val identified = season.careerProgress().withCareerIdIfUnassigned(careerId)
+        season.recordCareerProgress(identified)
+    }
 
     fun afterUserMatch(season: Season, match: UserMatch, summary: MatchSummary): List<BrokenRecord> =
         evaluate { current -> keeper.afterUserMatch(season, match, summary, current) }
@@ -77,6 +85,9 @@ class RecordDesk(
         hasUnsavedChanges = true
         return true
     }
+
+    private fun newCareerId(): Long =
+        generateSequence(generateCareerId).first { careerId -> careerId != UNASSIGNED_CAREER }
 
     private fun evaluate(moment: (RecordBook) -> RecordBookUpdate): List<BrokenRecord> {
         val unreadable = status == RecordBookStatus.UNREADABLE
@@ -130,6 +141,7 @@ class RecordDesk(
     }
 
     private companion object {
+        const val UNASSIGNED_CAREER = 0L
         val logger: Logger = Logger.getLogger(RecordDesk::class.java.name)
     }
 }
