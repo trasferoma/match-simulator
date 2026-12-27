@@ -143,6 +143,9 @@
     <string name="league_generation_series_c">Serie C</string>
     <string name="league_generation_overall_percent">%1$d%%</string>
 
+    <string name="league_past_season">Stagione %1$d di %2$d</string>
+    <string name="league_past_round">Giornata %1$d di %2$d</string>
+
     <string name="league_load_failed_title">Il campionato salvato non si può caricare</string>
     <string name="league_load_no_user_team">Il campionato salvato non ha una squadra dell\'utente</string>
     <string name="league_file_untouched">Il file non è stato modificato.</string>

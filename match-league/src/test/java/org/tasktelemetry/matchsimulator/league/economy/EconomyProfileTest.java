@@ -47,7 +47,7 @@ class EconomyProfileTest {
 
     private static ClubFinanceProfile clubsWith(Map<TeamTier, ClubSize> sizes, Map<ClubSize, Integer> margins,
             List<Integer> shares, List<Map<ClubSize, Double>> multipliers, int kept) {
-        return new ClubFinanceProfile(sizes, margins, shares, multipliers, kept);
+        return new ClubFinanceProfile(sizes, margins, shares, multipliers, kept, 25);
     }
 
     @Test
@@ -110,6 +110,7 @@ class EconomyProfileTest {
         assertThat(clubs.seriesShareOf(2)).isEqualTo(13900);
         assertThat(clubs.seriesShareOf(3)).isEqualTo(6600);
         assertThat(clubs.keptMovements()).isEqualTo(30);
+        assertThat(clubs.cashCapPercentOfPayroll()).isEqualTo(25);
     }
 
     @Test

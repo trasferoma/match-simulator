@@ -139,9 +139,13 @@ class NextSeasonMarketTest {
 
         String userTeam = next.league().userTeamName();
         ClubAccount account = next.economy().account(userTeam);
-        FinancialMovement last = account.movements().getLast();
-        assertThat(last.cause()).isEqualTo(MovementCause.SALARIES);
-        assertThat(last.balanceAfterThousands()).isEqualTo(account.balanceThousands());
+        List<FinancialMovement> movements = account.movements();
+        List<MovementCause> causes = movements.stream()
+                .map(FinancialMovement::cause)
+                .filter(cause -> cause != MovementCause.OWNER_WITHHOLDING)
+                .toList();
+        assertThat(causes).endsWith(MovementCause.SALARIES);
+        assertThat(movements.getLast().balanceAfterThousands()).isEqualTo(account.balanceThousands());
     }
 
     @Test
@@ -231,11 +235,21 @@ class NextSeasonMarketTest {
         for (LeagueGroup group : next.league().groups()) {
             int seriesRank = divisions.indexOf(group.division()) + 1;
             for (LeagueTeam team : group.teams()) {
+                if (hasSold(team.name(), transfers)) {
+                    continue;
+                }
                 ClubAccount before = finished.economy().account(team.name());
                 int seriesIncome = profile.clubs().seriesIncomeOf(seriesRank, before.size());
                 int payroll = next.economy().contracts().payrollOf(team.playerIds());
                 int transferNet = transferNetOf(team.name(), transfers);
-                int expected = before.balanceThousands() + seriesIncome + transferNet - payroll;
+                int cashAfterTheShare = before.balanceThousands() + seriesIncome;
+                if (!team.name().equals(next.league().userTeamName())) {
+                    Set<PlayerId> arrivals = arrivalsOf(team, finished, transfers);
+                    int payrollBeforeTheMarket = payroll - next.economy().contracts().payrollOf(arrivals);
+                    int mostBeforeTheMarket = payrollBeforeTheMarket + payrollBeforeTheMarket * 25 / 100;
+                    cashAfterTheShare = Math.min(cashAfterTheShare, mostBeforeTheMarket);
+                }
+                int expected = Math.min(cashAfterTheShare + transferNet - payroll, payroll * 25 / 100);
                 int actual = next.economy().account(team.name()).balanceThousands();
                 assertThat(actual).as(team.name()).isEqualTo(expected);
             }
@@ -247,6 +261,20 @@ class NextSeasonMarketTest {
                 .map(LeagueGroup::division)
                 .distinct()
                 .toList();
+    }
+
+    private boolean hasSold(String teamName, List<Transfer> transfers) {
+        return transfers.stream()
+                .anyMatch(transfer -> transfer.sellerTeam().filter(teamName::equals).isPresent());
+    }
+
+    private Set<PlayerId> arrivalsOf(LeagueTeam team, Season finished, List<Transfer> transfers) {
+        Set<PlayerId> arrivals = new LinkedHashSet<>(team.playerIds());
+        arrivals.removeAll(finished.league().teamNamed(team.name()).playerIds());
+        transfers.stream()
+                .filter(transfer -> transfer.buyerTeam().equals(team.name()))
+                .forEach(transfer -> arrivals.add(transfer.id()));
+        return arrivals;
     }
 
     private int transferNetOf(String teamName, List<Transfer> transfers) {

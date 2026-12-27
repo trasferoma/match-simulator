@@ -71,9 +71,14 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
             RetroTile(historyLabel, controls::openHistory, cell)
             RetroTile(coachLabel, controls::openCoach, cell)
         }
-        RetroTile(marketLabel, controls::openMarket, fullWidth)
         if (view.hasCup()) {
-            RetroTile(cupLabel, controls::openCup, fullWidth)
+            TileRow {
+                val cell = tileCell()
+                RetroTile(marketLabel, controls::openMarket, cell)
+                RetroTile(cupLabel, controls::openCup, cell)
+            }
+        } else {
+            RetroTile(marketLabel, controls::openMarket, fullWidth)
         }
         RetroTile(recordsLabel, controls::openRecords, fullWidth)
         RetroTile(exitLabel, controls::back, fullWidth)

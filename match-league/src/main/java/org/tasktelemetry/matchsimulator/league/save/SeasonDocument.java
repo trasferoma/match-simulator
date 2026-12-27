@@ -35,7 +35,7 @@ record SeasonDocument(
         @JsonProperty("expectedPositions") List<ExpectedPositionEntry> expectedPositions,
         @JsonProperty("careerProgress") CareerProgressEntry careerProgress) {
 
-    static final int FORMAT_VERSION = 16;
+    static final int FORMAT_VERSION = 18;
     static final int OLDEST_READABLE_VERSION = 1;
     static final int FIRST_VERSION_WITH_AVAILABILITY = 2;
     static final int FIRST_VERSION_WITH_CUP = 3;
@@ -53,6 +53,8 @@ record SeasonDocument(
     static final int FIRST_VERSION_WITH_TRACKED_TEAMS = 14;
     static final int FIRST_VERSION_WITH_CLUB_SIZE_TRACK = 15;
     static final int FIRST_VERSION_WITH_CAREER_PROGRESS = 16;
+    static final int FIRST_VERSION_WITH_HONOURS = 17;
+    static final int FIRST_VERSION_WITH_CUP_RESULTS = 18;
     static final int FIRST_SEASON_NUMBER = 1;
 
     @JsonCreator
@@ -216,10 +218,43 @@ record SeasonDocument(
             @JsonProperty("seasonNumber") Integer seasonNumber,
             @JsonProperty("ratings") List<RatingEntry> ratings,
             @JsonProperty("outcome") UserOutcomeEntry outcome,
-            @JsonProperty("podiums") List<GroupPodiumEntry> podiums) {
+            @JsonProperty("podiums") List<GroupPodiumEntry> podiums,
+            @JsonProperty("honours") HonoursEntry honours) {
 
         @JsonCreator
         SeasonRecordEntry {
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record HonoursEntry(
+            @JsonProperty("tables") List<GroupTableEntry> tables,
+            @JsonProperty("cupWinner") String cupWinner,
+            @JsonProperty("cupResults") List<TeamCupEntry> cupResults) {
+
+        @JsonCreator
+        HonoursEntry {
+        }
+    }
+
+    record TeamCupEntry(
+            @JsonProperty("team") String team,
+            @JsonProperty("cupKind") String cupKind,
+            @JsonProperty("cupTurn") Integer cupTurn,
+            @JsonProperty("cupSurvivorsAtStart") Integer cupSurvivorsAtStart) {
+
+        @JsonCreator
+        TeamCupEntry {
+        }
+    }
+
+    record GroupTableEntry(
+            @JsonProperty("division") String division,
+            @JsonProperty("index") Integer index,
+            @JsonProperty("teams") List<String> teams) {
+
+        @JsonCreator
+        GroupTableEntry {
         }
     }
 
@@ -510,6 +545,7 @@ record SeasonDocument(
         }
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     record CareerProgressEntry(
             @JsonProperty("careerId") Long careerId,
             @JsonProperty("contourTrackedFromStart") Boolean contourTrackedFromStart,
@@ -520,7 +556,8 @@ record SeasonDocument(
             @JsonProperty("consecutiveSeasons") ConsecutiveSeasonsEntry consecutiveSeasons,
             @JsonProperty("totals") List<CareerTotalEntry> totals,
             @JsonProperty("countedTransfers") List<CountedTransferEntry> countedTransfers,
-            @JsonProperty("countedMovements") List<MovementEntry> countedMovements) {
+            @JsonProperty("countedMovements") List<MovementEntry> countedMovements,
+            @JsonProperty("inheritedBalance") Integer inheritedBalance) {
 
         @JsonCreator
         CareerProgressEntry {

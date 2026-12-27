@@ -13,18 +13,21 @@ class NewLeagueFactoryTest {
     private val newLeagues = NewLeagueFactory(leagueFactory) { giveNextSeed() }
 
     @Test
-    fun theBundledLeagueIsTheBundledLeagueOfTheFactory() {
+    fun theBundledLeagueHasTheTeamsOfTheFactoryAndTheSeedOfTheGenerator() {
         val league = newLeagues.create(LeagueStart.BUNDLED)
 
-        assertThat(league.seed()).isEqualTo(LeagueFactory.BUNDLED_SEED)
+        assertThat(league.seed()).isEqualTo(SEED)
         assertThat(teamNamesOf(league)).isEqualTo(teamNamesOf(leagueFactory.bundled()))
     }
 
     @Test
-    fun theBundledLeagueAsksNoSeed() {
-        newLeagues.create(LeagueStart.BUNDLED)
+    fun everyBundledLeagueAsksANewSeedAndKeepsTheSameTeams() {
+        val first = newLeagues.create(LeagueStart.BUNDLED)
+        val second = newLeagues.create(LeagueStart.BUNDLED)
 
-        assertThat(askedSeeds).isEmpty()
+        assertThat(first.seed()).isEqualTo(SEED)
+        assertThat(second.seed()).isEqualTo(OTHER_SEED)
+        assertThat(teamNamesOf(second)).isEqualTo(teamNamesOf(first))
     }
 
     @Test

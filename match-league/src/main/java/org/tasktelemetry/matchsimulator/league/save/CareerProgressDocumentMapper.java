@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -22,6 +23,7 @@ import org.tasktelemetry.matchsimulator.league.records.CareerProgress;
 import org.tasktelemetry.matchsimulator.league.records.CareerProgress.ConsecutiveSeasons;
 import org.tasktelemetry.matchsimulator.league.records.CareerTotals;
 import org.tasktelemetry.matchsimulator.league.records.CountedTransfer;
+import org.tasktelemetry.matchsimulator.league.records.InheritedBalance;
 import org.tasktelemetry.matchsimulator.league.records.RecordKey;
 import org.tasktelemetry.matchsimulator.league.records.RecordKind;
 import org.tasktelemetry.matchsimulator.league.records.SeasonCounters;
@@ -71,9 +73,10 @@ final class CareerProgressDocumentMapper {
         List<MovementEntry> movements = progress.countedMovements().stream()
                 .map(this::toMovementEntry)
                 .toList();
+        Integer inheritedBalance = toInheritedBalanceValue(progress.inheritedBalance());
         return new CareerProgressEntry(progress.careerId(), progress.contourTrackedFromStart(),
                 progress.backfill().name(), progress.matchesPlayed(), streaks, seasonCounters, consecutiveSeasons,
-                totals, transfers, movements);
+                totals, transfers, movements, inheritedBalance);
     }
 
     void restore(SeasonDocument document, Season season) {
@@ -94,6 +97,11 @@ final class CareerProgressDocumentMapper {
         boolean noRoundClosed = season.closedRoundCount() == 0;
         boolean noCupTurnClosed = season.cup().closedTurns().isEmpty();
         return CareerProgress.awaitingBackfill(noRoundClosed && noCupTurnClosed);
+    }
+
+    private Integer toInheritedBalanceValue(InheritedBalance inherited) {
+        OptionalInt balance = inherited.balanceThousands();
+        return balance.isPresent() ? balance.getAsInt() : null;
     }
 
     private StreakEntry toStreakEntry(Map.Entry<StreakKind, Streak> ongoing) {
@@ -141,8 +149,15 @@ final class CareerProgressDocumentMapper {
         CareerTotals totals = toTotals(entry);
         Set<CountedTransfer> transfers = toCountedTransfers(entry);
         List<FinancialMovement> movements = toMovements(entry);
+        InheritedBalance inheritedBalance = toInheritedBalance(entry);
         return construct(CAREER_FIELD, () -> new CareerProgress(careerId, contourTracked, backfill, matchesPlayed,
-                streaks, seasonCounters, consecutiveSeasons, totals, transfers, movements));
+                streaks, seasonCounters, consecutiveSeasons, totals, transfers, movements, inheritedBalance));
+    }
+
+    private InheritedBalance toInheritedBalance(CareerProgressEntry entry) {
+        Optional<Integer> balance = Optional.ofNullable(entry.inheritedBalance());
+        return balance.map(InheritedBalance::of)
+                .orElseGet(InheritedBalance::none);
     }
 
     private Map<StreakKind, Streak> toStreaks(CareerProgressEntry entry) {

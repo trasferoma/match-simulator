@@ -12,7 +12,10 @@ public record ClubFinanceProfile(
         Map<ClubSize, Integer> openingMarginPercentBySize,
         List<Integer> seriesShareBySeriesRank,
         List<Map<ClubSize, Double>> sizeMultiplierBySeriesRank,
-        int keptMovements) {
+        int keptMovements,
+        int cashCapPercentOfPayroll) {
+
+    private static final int PERCENT = 100;
 
     public ClubFinanceProfile {
         Objects.requireNonNull(sizeByTier, "size by tier must not be null");
@@ -26,6 +29,7 @@ public record ClubFinanceProfile(
         seriesShareBySeriesRank = ProfileValueUtility.positiveListCopy("series share", seriesShareBySeriesRank);
         sizeMultiplierBySeriesRank = validMultipliersCopy(sizeMultiplierBySeriesRank);
         ProfileValueUtility.requirePositive("kept movements", keptMovements);
+        ProfileValueUtility.requirePositive("cash cap percent of payroll", cashCapPercentOfPayroll);
         sizeByTier = ProfileValueUtility.unmodifiableCopy(TeamTier.class, sizeByTier);
         openingMarginPercentBySize = ProfileValueUtility.unmodifiableCopy(ClubSize.class,
                 openingMarginPercentBySize);
@@ -57,6 +61,12 @@ public record ClubFinanceProfile(
         double multiplier = multiplierOf(seriesRank, size);
         long income = Math.round(share * multiplier);
         return Math.toIntExact(income);
+    }
+
+    public int cashKeptOf(int balanceThousands, int payrollThousands) {
+        long scaledPayroll = (long) payrollThousands * cashCapPercentOfPayroll;
+        int cashCap = Math.toIntExact(scaledPayroll / PERCENT);
+        return Math.min(balanceThousands, cashCap);
     }
 
     private static List<Map<ClubSize, Double>> validMultipliersCopy(List<Map<ClubSize, Double>> multipliers) {

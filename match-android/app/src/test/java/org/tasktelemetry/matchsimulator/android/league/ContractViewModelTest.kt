@@ -153,9 +153,8 @@ class ContractViewModelTest {
     @Test
     fun theFirstSeasonOfANewLeagueStartsWithTheEconomyOpen() {
         repository = InMemorySeasonRepository()
-        model = newModel(SeasonProgression.standard())
+        model = newModel(quietPastProgression())
         model.start(LeagueStart.BUNDLED)
-        model.finishGenerationIntro()
         settle()
         val choosing = stateAs<ChoosingTeam>()
         val selected = choosing.choice.groups().first().teams().first().teamName()
@@ -341,7 +340,7 @@ class ContractViewModelTest {
 
     private fun openHome(saved: Season): Home {
         repository = InMemorySeasonRepository(saved)
-        model = newModel(SeasonProgression.standard())
+        model = newModel(quietPastProgression())
         model.continueSaved()
         settle()
         return stateAs()

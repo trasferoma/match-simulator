@@ -93,7 +93,7 @@ class TeamInspectionViewModelTest {
 
     @Test
     fun theCupBoardOpensASheetAndBackReturnsToTheBoard() {
-        openHome(finishedSeason(), SeasonProgression.standard())
+        openHome(finishedSeason(), quietPastProgression())
         model.openCup()
         settle()
         val cup = stateAs<CupBoard>()
@@ -300,7 +300,7 @@ class TeamInspectionViewModelTest {
 
     @Test
     fun theSeasonSummaryOpensASheetAndBackReturnsToTheSummary() {
-        openHome(finishedSeason(), SeasonProgression.standard())
+        openHome(finishedSeason(), quietPastProgression())
         model.openSeasonSummary()
         settle()
         val summary = stateAs<SeasonSummary>()
@@ -409,9 +409,8 @@ class TeamInspectionViewModelTest {
         PlayerRating(teamName, playerName, Role.MIDFIELDER, minutes, RATING_TENTHS)
 
     private fun chooseFromAFreshLeague(): ChoosingTeam {
-        newModel(null, SeasonProgression.standard())
+        newModel(null, quietPastProgression())
         model.start(LeagueStart.BUNDLED)
-        model.finishGenerationIntro()
         settle()
         return stateAs()
     }

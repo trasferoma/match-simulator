@@ -15,9 +15,12 @@ import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.engine.team.Role;
 import org.tasktelemetry.matchsimulator.league.RosterSquads;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
+import org.tasktelemetry.matchsimulator.league.history.GroupTable;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
+import org.tasktelemetry.matchsimulator.league.history.SeasonHonours;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.history.UserSeasonOutcome;
+import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.Cup;
 import org.tasktelemetry.matchsimulator.league.model.League;
 import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
@@ -25,6 +28,8 @@ import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
 import org.tasktelemetry.matchsimulator.league.rating.SeasonPerformance;
+import org.tasktelemetry.matchsimulator.league.records.CareerProgress;
+import org.tasktelemetry.matchsimulator.league.records.InheritedBalance;
 import org.tasktelemetry.matchsimulator.league.transition.CupResultKind;
 import org.tasktelemetry.matchsimulator.league.transition.CupSummary;
 
@@ -41,6 +46,9 @@ class SeasonHistorySaveTest {
     private static final int SEASON_NUMBER = 4;
     private static final int VERSION_WITHOUT_HISTORY = 5;
     private static final int VERSION_WITHOUT_PLAYER_IDS_IN_THE_HISTORY = 10;
+    private static final int VERSION_WITHOUT_HONOURS = 16;
+    private static final int VERSION_WITHOUT_CUP_RESULTS = 17;
+    private static final int INHERITED_BALANCE = 1234;
     private static final String HISTORY_FIELD = "history";
 
     private final JsonMapper json = JsonMapper.builder().build();
@@ -250,6 +258,101 @@ class SeasonHistorySaveTest {
         Season resumed = reader.read(new ByteArrayInputStream(json.writeValueAsBytes(save)));
 
         assertThat(resumed.history().records().get(1).ratings().entries()).hasSize(1);
+    }
+
+    @Test
+    void theFinalTablesAndTheCupResultsAreReadBackEqual() {
+        Season season = seasonWithHonours();
+
+        Season resumed = roundTrip(season);
+
+        assertThat(resumed.history()).isEqualTo(season.history());
+    }
+
+    @Test
+    void aVersionSixteenFileIsReadWithAnArchiveWithoutFinalTables() {
+        ObjectNode save = (ObjectNode) json.readTree(SeasonSaveRoundTripTest.save(seasonWithHonours()));
+        save.put("formatVersion", VERSION_WITHOUT_HONOURS);
+        record(save, 0).remove("honours");
+
+        Season resumed = reader.read(new ByteArrayInputStream(json.writeValueAsBytes(save)));
+
+        assertThat(resumed.history().records()).extracting(SeasonRecord::honours)
+                .containsExactly(SeasonHonours.none());
+    }
+
+    @Test
+    void aVersionSeventeenFileIsReadWithTheCupWinnerAsTheOnlyKnownCupResult() {
+        ObjectNode save = (ObjectNode) json.readTree(SeasonSaveRoundTripTest.save(seasonWithHonours()));
+        save.put("formatVersion", VERSION_WITHOUT_CUP_RESULTS);
+        ((ObjectNode) record(save, 0).get("honours")).remove("cupResults");
+
+        Season resumed = reader.read(new ByteArrayInputStream(json.writeValueAsBytes(save)));
+
+        SeasonHonours honours = resumed.history().records().getFirst().honours();
+        assertThat(honours.cupResultOf(OTHER_TEAM)).map(CupSummary::kind).contains(CupResultKind.WINNER);
+        assertThat(honours.cupResultOf(USER_TEAM)).isEmpty();
+    }
+
+    @Test
+    void anUnknownTeamInAFinalTableIsRefusedNamingThePoint() {
+        ObjectNode save = (ObjectNode) json.readTree(SeasonSaveRoundTripTest.save(seasonWithHonours()));
+        ArrayNode teams = (ArrayNode) record(save, 0).get("honours").get("tables").get(0).get("teams");
+        teams.set(0, "zz");
+        byte[] content = json.writeValueAsBytes(save);
+
+        assertThatThrownBy(() -> reader.read(new ByteArrayInputStream(content)))
+                .isInstanceOf(InvalidSaveFileException.class)
+                .hasMessageContaining("history[0].honours.tables[0].teams[0]");
+    }
+
+    @Test
+    void theInheritedBalanceIsReadBackEqual() {
+        Season season = seasonTakenOver();
+
+        Season resumed = roundTrip(season);
+
+        assertThat(resumed.careerProgress()).isEqualTo(season.careerProgress());
+    }
+
+    @Test
+    void aCareerWithoutAnInheritedBalanceIsReadBackWithoutOne() {
+        Season season = new Season(league());
+        CareerProgress pending = CareerProgress.awaitingBackfill(true);
+        season.recordCareerProgress(pending);
+
+        Season resumed = roundTrip(season);
+
+        assertThat(resumed.careerProgress()).isEqualTo(season.careerProgress());
+    }
+
+    @Test
+    void aVersionSixteenFileIsReadWithoutAnInheritedBalance() {
+        ObjectNode save = (ObjectNode) json.readTree(SeasonSaveRoundTripTest.save(seasonTakenOver()));
+        save.put("formatVersion", VERSION_WITHOUT_HONOURS);
+        ((ObjectNode) save.get("careerProgress")).remove("inheritedBalance");
+
+        Season resumed = reader.read(new ByteArrayInputStream(json.writeValueAsBytes(save)));
+
+        assertThat(resumed.careerProgress().inheritedBalance()).isEqualTo(InheritedBalance.none());
+    }
+
+    private Season seasonWithHonours() {
+        GroupTable table = new GroupTable("A", 1, List.of("a3", USER_TEAM, "a4", OTHER_TEAM));
+        Map<String, CupSummary> cupResults = Map.of(
+                OTHER_TEAM, new CupSummary(CupResultKind.WINNER, 0, 0),
+                USER_TEAM, new CupSummary(CupResultKind.ELIMINATED, 2, 2));
+        SeasonHonours honours = new SeasonHonours(List.of(table), Optional.of(OTHER_TEAM), cupResults);
+        SeasonRecord record = new SeasonRecord(1, RatingLedger.EMPTY, Optional.empty(), SeasonPodiums.none(),
+                honours);
+        return seasonWithRecords(List.of(record));
+    }
+
+    private Season seasonTakenOver() {
+        Season season = new Season(league());
+        CareerProgress takenOver = CareerProgress.takenOver(INHERITED_BALANCE, List.of());
+        season.recordCareerProgress(takenOver);
+        return season;
     }
 
     private Season seasonWithHistory() {

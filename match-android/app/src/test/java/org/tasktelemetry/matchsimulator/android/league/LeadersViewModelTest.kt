@@ -167,7 +167,7 @@ class LeadersViewModelTest {
         repository = InMemorySeasonRepository(saved)
         val newLeagues = NewLeagueFactory(LeagueFactory.standard()) { SEED }
         val planner = UserMatchPlanner.standard()
-        model = LeagueViewModel(repository, newLeagues, SeasonProgression.standard(), presenter, planner, worker)
+        model = LeagueViewModel(repository, newLeagues, quietPastProgression(), presenter, planner, worker)
         model.continueSaved()
         settle()
         return stateAs()

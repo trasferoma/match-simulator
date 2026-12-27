@@ -354,7 +354,7 @@ class TalksViewModelTest {
     private fun newModel(): LeagueViewModel {
         val newLeagues = NewLeagueFactory(LeagueFactory.standard()) { SEED }
         val planner = UserMatchPlanner.standard()
-        return LeagueViewModel(repository, newLeagues, SeasonProgression.standard(), presenter, planner, worker)
+        return LeagueViewModel(repository, newLeagues, quietPastProgression(), presenter, planner, worker)
     }
 
     private fun state(): LeagueScreenState = model.state.value

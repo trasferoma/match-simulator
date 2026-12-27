@@ -76,7 +76,7 @@ class SeasonTransitionViewModelTest {
     private val executor = Executors.newSingleThreadExecutor { task -> workerThreadFor(task) }
     private val worker = executor.asCoroutineDispatcher()
     private val statesAtSaving = CopyOnWriteArrayList<LeagueScreenState>()
-    private val standardProgression = SeasonProgression.standard()
+    private val standardProgression = quietPastProgression()
     private val starter = NextSeasonRecorder({ model.state.value }, standardProgression.startNextSeason)
     private lateinit var repository: InMemorySeasonRepository
     private lateinit var model: LeagueViewModel
@@ -276,6 +276,7 @@ class SeasonTransitionViewModelTest {
             standardProgression.closeRound,
             standardProgression.closeCupTurn,
             starter::start,
+            ::playQuietPast,
         )
         openHomeWith(season, progression)
     }
@@ -288,6 +289,7 @@ class SeasonTransitionViewModelTest {
             standardProgression.closeRound,
             standardProgression.closeCupTurn,
             standardProgression.startNextSeason,
+            ::playQuietPast,
             evolve,
         )
         openHomeWith(season, progression)

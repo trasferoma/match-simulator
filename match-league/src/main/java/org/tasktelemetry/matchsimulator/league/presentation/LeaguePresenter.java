@@ -319,7 +319,8 @@ public final class LeaguePresenter {
     public SeasonHistoryView history(Season season) {
         Objects.requireNonNull(season, "season must not be null");
         SeasonHistory history = season.history();
-        return historyPresenter.viewOf(history);
+        String userTeamName = userTeamNameOf(season);
+        return historyPresenter.viewOf(history, userTeamName);
     }
 
     public RecordBoardView records(RecordBook book, RecordBookStatus status, CareerTotals currentTotals) {
@@ -403,6 +404,18 @@ public final class LeaguePresenter {
         LeagueTeam team = teamOf(league, teamName);
         List<SquadGroupView> groups = lineupPresenter.squadGroups(team.squad());
         return describeSquad(league, team, groups);
+    }
+
+    public SquadView squadBeforeTakeover(Season season, String teamName) {
+        Objects.requireNonNull(season, "season must not be null");
+        SquadView squad = squadOf(season.league(), teamName);
+        List<String> placementLines = describePlacementLines(season, teamName);
+        return squad.withPlacementLines(placementLines);
+    }
+
+    private List<String> describePlacementLines(Season season, String teamName) {
+        SeasonHistory history = season.history();
+        return historyPresenter.placementLinesOf(history, teamName);
     }
 
     public SquadView squadOf(Season season, String teamName) {

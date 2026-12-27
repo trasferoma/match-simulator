@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.evolution.EvolutionProfile;
 import org.tasktelemetry.matchsimulator.league.evolution.PlayerEvolver;
@@ -37,6 +39,8 @@ class NextSeasonEconomyBuilderTest {
     private static final long NEXT_SEED = 99L;
     private static final int UPPER_SERIES = 1;
     private static final int LOWER_SERIES = 2;
+    private static final int RICH_BALANCE = 100_000;
+    private static final int PRICE = 100;
 
     private static final League LEAGUE = EconomySeasons.twoSeries(USER_TEAM);
     private static final String EXPIRING_NAME = USER_TEAM + " goalkeeper";
@@ -111,9 +115,10 @@ class NextSeasonEconomyBuilderTest {
             int seriesRank = scenario.seriesRanks().get(team.name());
             int income = clubs.seriesIncomeOf(seriesRank, before.size());
             int payroll = next.contracts().payrollOf(scenario.nextLeague().teamNamed(team.name()).playerIds());
+            int cashAfterTheSalaries = before.balanceThousands() + income - payroll;
             assertThat(next.account(team.name()).balanceThousands())
                     .as(team.name())
-                    .isEqualTo(before.balanceThousands() + income - payroll);
+                    .isEqualTo(Math.min(cashAfterTheSalaries, quarterOf(payroll)));
         }
     }
 
@@ -127,22 +132,25 @@ class NextSeasonEconomyBuilderTest {
         int incomeOfTheUpperSeries = clubs.seriesIncomeOf(UPPER_SERIES, before.size());
         int payroll = next.contracts().payrollOf(scenario.nextLeague().teamNamed(PROMOTED_TEAM).playerIds());
         assertThat(after.size()).isEqualTo(before.size());
+        int cashAfterTheSalaries = before.balanceThousands() + incomeOfTheUpperSeries - payroll;
         assertThat(after.balanceThousands())
-                .isEqualTo(before.balanceThousands() + incomeOfTheUpperSeries - payroll);
+                .isEqualTo(Math.min(cashAfterTheSalaries, quarterOf(payroll)));
     }
 
     @Test
-    void theLogOfTheUserTeamGainsTheShareThenTheSalariesAndTheOtherClubsHaveNoLog() {
-        Scenario scenario = scenario();
+    void theLogOfARichUserTeamGainsTheShareTheSalariesAndTheWithholdingAndTheOtherClubsHaveNoLog() {
+        FinancialMovement budget = new FinancialMovement(MovementCause.OPENING_BUDGET, RICH_BALANCE, RICH_BALANCE,
+                0, List.of());
+        Scenario scenario = scenario().withAccount(USER_TEAM, RICH_BALANCE, List.of(budget));
         LeagueEconomy next = scenario.nextEconomy();
 
         ClubAccount user = next.account(USER_TEAM);
         List<FinancialMovement> movements = user.movements();
         int payroll = next.contracts().payrollOf(scenario.nextLeague().teamNamed(USER_TEAM).playerIds());
         assertThat(movements).extracting(FinancialMovement::cause)
-                .containsExactly(MovementCause.OPENING_BUDGET, MovementCause.SALARIES, MovementCause.SERIES_SHARE,
-                        MovementCause.SALARIES);
-        assertThat(movements.get(3).amountThousands()).isEqualTo(-payroll);
+                .containsExactly(MovementCause.OPENING_BUDGET, MovementCause.SERIES_SHARE, MovementCause.SALARIES,
+                        MovementCause.OWNER_WITHHOLDING);
+        assertThat(movements.get(2).amountThousands()).isEqualTo(-payroll);
         assertThat(movements.get(3).balanceAfterThousands()).isEqualTo(user.balanceThousands());
         assertThat(next.account(RETIRING_TEAM).movements()).isEmpty();
         assertThat(next.account(PROMOTED_TEAM).movements()).isEmpty();
@@ -178,11 +186,49 @@ class NextSeasonEconomyBuilderTest {
             ClubAccount before = scenario.economy().account(team.name());
             int seriesRank = scenario.seriesRanks().get(team.name());
             int income = clubs.seriesIncomeOf(seriesRank, before.size());
+            int payroll = beforeSalaries.contracts()
+                    .payrollOf(scenario.nextLeague().teamNamed(team.name()).playerIds());
+            int cashAfterTheShare = before.balanceThousands() + income;
+            boolean isUserTeam = team.name().equals(USER_TEAM);
+            int expected = isUserTeam ? cashAfterTheShare
+                    : Math.min(cashAfterTheShare, payroll + quarterOf(payroll));
             assertThat(beforeSalaries.account(team.name()).balanceThousands())
                     .as(team.name())
-                    .isEqualTo(before.balanceThousands() + income);
+                    .isEqualTo(expected);
         }
         assertThat(beforeSalaries.contracts()).isEqualTo(scenario.nextEconomy().contracts());
+    }
+
+    @Test
+    void anOpeningPurchaseOfARichComputerClubComesOutOfTheCapThatItKeeps() {
+        Scenario scenario = scenario();
+        int cap = scenario.quarterOfTheNewSalariesOf(RETIRING_TEAM);
+        Scenario rich = scenario.withAccount(RETIRING_TEAM, RICH_BALANCE, List.of());
+        LeagueEconomy beforeTheMarket = rich.economyBeforeSalaries();
+        ClubAccount buyer = beforeTheMarket.account(RETIRING_TEAM);
+        FinancialMovement purchase = new FinancialMovement(MovementCause.TRANSFER_PURCHASE, -PRICE,
+                buyer.balanceThousands() - PRICE, 0, List.of());
+        ClubAccount afterThePurchase = buyer.withMovement(purchase, clubs.keptMovements());
+
+        LeagueEconomy paid = builder.paySalaries(beforeTheMarket.withAccount(RETIRING_TEAM, afterThePurchase),
+                rich.nextLeague());
+
+        assertThat(paid.account(RETIRING_TEAM).balanceThousands()).isEqualTo(cap - PRICE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, -100_000})
+    void aCashUpToTheCapOrNegativeAfterTheSalariesIsLeftWithoutAnyWithholding(int distanceFromTheCap) {
+        Scenario scenario = scenario();
+        int cashLeft = scenario.quarterOfTheNewSalariesOf(USER_TEAM) + distanceFromTheCap;
+        int balance = scenario.balanceThatLeaves(USER_TEAM, cashLeft);
+        Scenario changed = scenario.withAccount(USER_TEAM, balance, List.of());
+
+        ClubAccount after = changed.nextEconomy().account(USER_TEAM);
+
+        assertThat(after.movements()).extracting(FinancialMovement::cause)
+                .containsExactly(MovementCause.SERIES_SHARE, MovementCause.SALARIES);
+        assertThat(after.balanceThousands()).isEqualTo(cashLeft);
     }
 
     @Test
@@ -195,9 +241,10 @@ class NextSeasonEconomyBuilderTest {
         for (LeagueTeam team : FirstSeasonEconomies.teamsOf(scenario.league())) {
             List<PlayerId> playerIds = scenario.nextLeague().teamNamed(team.name()).playerIds();
             int payroll = beforeSalaries.contracts().payrollOf(playerIds);
+            int cashAfterTheSalaries = beforeSalaries.account(team.name()).balanceThousands() - payroll;
             assertThat(paid.account(team.name()).balanceThousands())
                     .as(team.name())
-                    .isEqualTo(beforeSalaries.account(team.name()).balanceThousands() - payroll);
+                    .isEqualTo(Math.min(cashAfterTheSalaries, quarterOf(payroll)));
         }
         assertThat(paid.contracts()).isEqualTo(beforeSalaries.contracts());
     }
@@ -364,6 +411,10 @@ class NextSeasonEconomyBuilderTest {
         return new Scenario(league, next, finished, economy, rosters, seriesRanks);
     }
 
+    private static int quarterOf(int payroll) {
+        return payroll * 25 / 100;
+    }
+
     private Map<String, RosterEvolution> evolveAll(League league, Set<String> releasedOfTheUserTeam) {
         EvolutionProfile profile = EvolutionProfile.defaults();
         RosterEvolver evolver = new RosterEvolver(new PlayerEvolver(profile), new RetirementRule(profile),
@@ -486,6 +537,28 @@ class NextSeasonEconomyBuilderTest {
 
         LeagueEconomy nextEconomy(long seed) {
             return builder.build(finished, economy, nextLeague, rosters, seriesRanks, seed);
+        }
+
+        Scenario withAccount(String teamName, int balance, List<FinancialMovement> movements) {
+            ClubSize size = economy.account(teamName).size();
+            ClubAccount account = new ClubAccount(size, balance, movements);
+            LeagueEconomy changed = economy.withAccount(teamName, account);
+            return new Scenario(league, nextLeague, finished, changed, rosters, seriesRanks);
+        }
+
+        int quarterOfTheNewSalariesOf(String teamName) {
+            return quarterOf(newSalariesOf(teamName));
+        }
+
+        int balanceThatLeaves(String teamName, int cashAfterTheSalaries) {
+            ClubSize size = economy.account(teamName).size();
+            int income = clubs.seriesIncomeOf(seriesRanks.get(teamName), size);
+            return cashAfterTheSalaries + newSalariesOf(teamName) - income;
+        }
+
+        private int newSalariesOf(String teamName) {
+            List<PlayerId> playerIds = nextLeague.teamNamed(teamName).playerIds();
+            return economyBeforeSalaries().contracts().payrollOf(playerIds);
         }
 
         LeagueEconomy economyBeforeSalaries() {

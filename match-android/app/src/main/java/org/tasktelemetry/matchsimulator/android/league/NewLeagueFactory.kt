@@ -10,9 +10,15 @@ class NewLeagueFactory(
 
     fun create(start: LeagueStart): League =
         when (start) {
-            LeagueStart.BUNDLED -> factory.bundled()
+            LeagueStart.BUNDLED -> bundledWithNewSeed()
             LeagueStart.GENERATED -> createWithNewSeed()
         }
+
+    private fun bundledWithNewSeed(): League {
+        val bundled = factory.bundled()
+        val seed = generateSeed()
+        return bundled.withSeed(seed)
+    }
 
     private fun createWithNewSeed(): League {
         val seed = generateSeed()

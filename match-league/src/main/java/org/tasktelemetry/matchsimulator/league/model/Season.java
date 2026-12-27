@@ -29,6 +29,7 @@ import org.tasktelemetry.matchsimulator.league.management.morale.TrainingStatus;
 import org.tasktelemetry.matchsimulator.league.market.FreeAgent;
 import org.tasktelemetry.matchsimulator.league.market.MarketChange;
 import org.tasktelemetry.matchsimulator.league.market.SaleListing;
+import org.tasktelemetry.matchsimulator.league.market.Transfer;
 import org.tasktelemetry.matchsimulator.league.market.TransferMarket;
 import org.tasktelemetry.matchsimulator.league.rating.PlayerKey;
 import org.tasktelemetry.matchsimulator.league.rating.RatingLedger;
@@ -51,6 +52,7 @@ public final class Season {
     private static final Cup NO_CUP = Cup.none();
     private static final List<MatchRatings> NO_RATINGS = List.of();
     private static final List<MatchTallies> NO_TALLIES = List.of();
+    private static final List<Transfer> NO_TRANSFERS = List.of();
     private static final int FIRST_SEASON_NUMBER = 1;
     private static final EconomyRosterValidator ECONOMY_VALIDATOR = new EconomyRosterValidator();
 
@@ -401,6 +403,15 @@ public final class Season {
         forgetLettersOfPlayersOutsideTheRoster();
     }
 
+    public void handOverTo(String teamName) {
+        requireNoUserTeamYet();
+        requireNothingPlayedYet();
+        League handedOver = league.withUserTeam(teamName);
+        TransferMarket handedOverMarket = marketHandedOverTo(teamName);
+        this.league = handedOver;
+        this.market = handedOverMarket;
+    }
+
     public void closeRound(List<MatchResult> results) {
         closeRound(results, NO_ABSENCES);
     }
@@ -448,6 +459,30 @@ public final class Season {
         List<String> survivors = cupSurvivors();
         requireParticipantsAre(result, survivors);
         this.cup = cup.withClosedTurn(result);
+    }
+
+    private TransferMarket marketHandedOverTo(String teamName) {
+        if (!market.isOpen()) {
+            return market;
+        }
+        List<SaleListing> listingsOfOthers = market.listings().stream()
+                .filter(listing -> !listing.sellerTeam().equals(teamName))
+                .toList();
+        return TransferMarket.of(market.freeAgents(), listingsOfOthers, NO_TRANSFERS);
+    }
+
+    private void requireNoUserTeamYet() {
+        if (league.userTeam().isPresent()) {
+            throw new IllegalStateException("the season league already has a user team");
+        }
+    }
+
+    private void requireNothingPlayedYet() {
+        boolean hasClosedRounds = !closedRounds.isEmpty();
+        boolean hasClosedCupTurns = !cup.closedTurns().isEmpty();
+        if (hasClosedRounds || hasClosedCupTurns) {
+            throw new IllegalStateException("a club can be handed over only before the season is played");
+        }
     }
 
     private MissedRoundsLedger countMissedRounds(int round) {

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -26,7 +27,9 @@ import org.tasktelemetry.matchsimulator.league.availability.AbsenceCause;
 import org.tasktelemetry.matchsimulator.league.availability.Absences;
 import org.tasktelemetry.matchsimulator.league.economy.LeagueEconomy;
 import org.tasktelemetry.matchsimulator.league.generation.DevelopmentTraitsGenerator;
+import org.tasktelemetry.matchsimulator.league.history.GroupTable;
 import org.tasktelemetry.matchsimulator.league.history.SeasonHistory;
+import org.tasktelemetry.matchsimulator.league.history.SeasonHonours;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.history.UserSeasonOutcome;
 import org.tasktelemetry.matchsimulator.league.leaders.GoalkeeperRow;
@@ -69,6 +72,8 @@ import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.FixtureEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GoalkeeperEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GroupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GroupPodiumEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.GroupTableEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.HonoursEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.LetterEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.LineupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ManagementApprovalEntry;
@@ -79,6 +84,7 @@ import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ResultEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.ScorerEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.SeasonRecordEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TallyEntry;
+import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TeamCupEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TeamEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TeamMoraleEntry;
 import org.tasktelemetry.matchsimulator.league.save.SeasonDocument.TrainingEntry;
@@ -301,7 +307,34 @@ class SeasonDocumentMapper {
                 .map(this::toUserOutcomeEntry)
                 .orElse(null);
         List<GroupPodiumEntry> podiums = toGroupPodiumEntries(record.podiums());
-        return new SeasonRecordEntry(record.seasonNumber(), ratings, outcome, podiums);
+        HonoursEntry honours = toHonoursEntry(record.honours());
+        return new SeasonRecordEntry(record.seasonNumber(), ratings, outcome, podiums, honours);
+    }
+
+    private HonoursEntry toHonoursEntry(SeasonHonours honours) {
+        List<GroupTableEntry> tables = honours.tables().stream()
+                .map(this::toGroupTableEntry)
+                .toList();
+        String cupWinner = honours.cupWinner().orElse(null);
+        List<TeamCupEntry> cupResults = toTeamCupEntries(honours.cupResults());
+        return new HonoursEntry(tables, cupWinner, cupResults);
+    }
+
+    private List<TeamCupEntry> toTeamCupEntries(Map<String, CupSummary> cupResults) {
+        Map<String, CupSummary> inTeamOrder = new TreeMap<>(cupResults);
+        return inTeamOrder.entrySet().stream()
+                .map(this::toTeamCupEntry)
+                .toList();
+    }
+
+    private TeamCupEntry toTeamCupEntry(Map.Entry<String, CupSummary> result) {
+        CupSummary cup = result.getValue();
+        String cupKind = cup.kind().name();
+        return new TeamCupEntry(result.getKey(), cupKind, cup.turn(), cup.survivorsAtStart());
+    }
+
+    private GroupTableEntry toGroupTableEntry(GroupTable table) {
+        return new GroupTableEntry(table.division(), table.groupIndex(), table.teamsInFinishingOrder());
     }
 
     private List<GroupPodiumEntry> toGroupPodiumEntries(SeasonPodiums podiums) {
@@ -366,18 +399,90 @@ class SeasonDocumentMapper {
     private BiFunction<SeasonRecordEntry, String, SeasonRecord> recordTranslationOf(SeasonDocument document,
             Season season) {
         boolean byPlayerId = carriesHistoryPlayerIds(document);
+        if (carriesHonours(document)) {
+            boolean withCupResults = carriesCupResults(document);
+            return (entry, field) -> toSeasonRecordWithHonours(entry, field, season, byPlayerId, withCupResults);
+        }
+        SeasonHonours noHonours = SeasonHonours.none();
         if (carriesTallies(document)) {
-            return (entry, field) -> toSeasonRecordWithPodiums(entry, field, season, byPlayerId);
+            return (entry, field) -> toSeasonRecordWithPodiums(entry, field, season, noHonours, byPlayerId);
         }
         SeasonPodiums noPodiums = SeasonPodiums.none();
-        return (entry, field) -> toSeasonRecord(entry, field, season, noPodiums, byPlayerId);
+        return (entry, field) -> toSeasonRecord(entry, field, season, noPodiums, noHonours, byPlayerId);
+    }
+
+    private SeasonRecord toSeasonRecordWithHonours(SeasonRecordEntry entry, String field, Season season,
+            boolean byPlayerId, boolean withCupResults) {
+        String honoursField = field + ".honours";
+        SeasonHonours honours = toSeasonHonours(entry.honours(), honoursField, season.league(), withCupResults);
+        return toSeasonRecordWithPodiums(entry, field, season, honours, byPlayerId);
     }
 
     private SeasonRecord toSeasonRecordWithPodiums(SeasonRecordEntry entry, String field, Season season,
-            boolean byPlayerId) {
+            SeasonHonours honours, boolean byPlayerId) {
         String podiumsField = field + ".podiums";
         SeasonPodiums podiums = toSeasonPodiums(entry.podiums(), podiumsField, season, byPlayerId);
-        return toSeasonRecord(entry, field, season, podiums, byPlayerId);
+        return toSeasonRecord(entry, field, season, podiums, honours, byPlayerId);
+    }
+
+    private SeasonHonours toSeasonHonours(HonoursEntry listed, String field, League league,
+            boolean withCupResults) {
+        HonoursEntry entry = requirePresent(listed, field);
+        String tablesField = field + ".tables";
+        List<GroupTableEntry> tableEntries = requirePresent(entry.tables(), tablesField);
+        List<GroupTable> tables = translateEach(tableEntries, tablesField,
+                (table, tableField) -> toGroupTable(table, tableField, league));
+        String cupWinnerField = field + ".cupWinner";
+        Optional<String> cupWinner = Optional.ofNullable(entry.cupWinner())
+                .map(team -> requireTeamOfTheLeague(team, cupWinnerField, league));
+        if (!withCupResults) {
+            return new SeasonHonours(tables, cupWinner);
+        }
+        String cupResultsField = field + ".cupResults";
+        Map<String, CupSummary> cupResults = toCupResults(entry.cupResults(), cupResultsField, league);
+        return new SeasonHonours(tables, cupWinner, cupResults);
+    }
+
+    private Map<String, CupSummary> toCupResults(List<TeamCupEntry> listed, String field, League league) {
+        List<TeamCupEntry> entries = requirePresent(listed, field);
+        List<Map.Entry<String, CupSummary>> results = translateEach(entries, field,
+                (entry, entryField) -> toCupResult(entry, entryField, league));
+        return construct(field, () -> indexByTeam(results));
+    }
+
+    private Map<String, CupSummary> indexByTeam(List<Map.Entry<String, CupSummary>> results) {
+        Map<String, CupSummary> resultsByTeam = new TreeMap<>();
+        for (Map.Entry<String, CupSummary> result : results) {
+            CupSummary earlier = resultsByTeam.put(result.getKey(), result.getValue());
+            requireSingleResult(earlier, result.getKey());
+        }
+        return resultsByTeam;
+    }
+
+    private void requireSingleResult(CupSummary earlier, String team) {
+        if (earlier != null) {
+            throw new IllegalStateException("team " + team + " has more than one cup result");
+        }
+    }
+
+    private Map.Entry<String, CupSummary> toCupResult(TeamCupEntry entry, String field, League league) {
+        String teamField = field + ".team";
+        String listedTeam = requirePresent(entry.team(), teamField);
+        String team = requireTeamOfTheLeague(listedTeam, teamField, league);
+        CupSummary cup = toCupSummary(entry.cupKind(), entry.cupTurn(), entry.cupSurvivorsAtStart(), field);
+        return Map.entry(team, cup);
+    }
+
+    private GroupTable toGroupTable(GroupTableEntry entry, String field, League league) {
+        String divisionField = field + ".division";
+        String division = requirePresent(entry.division(), divisionField);
+        String indexField = field + ".index";
+        Integer index = requirePresent(entry.index(), indexField);
+        String teamsField = field + ".teams";
+        List<String> listedTeams = requirePresent(entry.teams(), teamsField);
+        List<String> teams = translateEach(listedTeams, teamsField,
+                (team, teamField) -> requireTeamOfTheLeague(team, teamField, league));
+        return construct(field, () -> new GroupTable(division, index, teams));
     }
 
     private SeasonPodiums toSeasonPodiums(List<GroupPodiumEntry> listed, String field, Season season,
@@ -547,7 +652,7 @@ class SeasonDocumentMapper {
     }
 
     private SeasonRecord toSeasonRecord(SeasonRecordEntry entry, String field, Season season,
-            SeasonPodiums podiums, boolean byPlayerId) {
+            SeasonPodiums podiums, SeasonHonours honours, boolean byPlayerId) {
         String numberField = field + ".seasonNumber";
         Integer seasonNumber = requirePresent(entry.seasonNumber(), numberField);
         requireBeforeTheSeason(seasonNumber, season.seasonNumber(), numberField);
@@ -556,7 +661,7 @@ class SeasonDocumentMapper {
         RatingLedger ledger = toArchivedLedger(ratingEntries, ratingsField, season, byPlayerId);
         String outcomeField = field + ".outcome";
         Optional<UserSeasonOutcome> outcome = toUserOutcome(entry.outcome(), outcomeField, season.league());
-        return construct(field, () -> new SeasonRecord(seasonNumber, ledger, outcome, podiums));
+        return construct(field, () -> new SeasonRecord(seasonNumber, ledger, outcome, podiums, honours));
     }
 
     private void requireBeforeTheSeason(int recordNumber, int seasonNumber, String field) {
@@ -626,7 +731,7 @@ class SeasonDocumentMapper {
         String division = requirePresent(entry.division(), divisionField);
         String positionField = field + ".finalPosition";
         Integer finalPosition = requirePresent(entry.finalPosition(), positionField);
-        CupSummary cup = toCupSummary(entry, field);
+        CupSummary cup = toCupSummary(entry.cupKind(), entry.cupTurn(), entry.cupSurvivorsAtStart(), field);
         UserSeasonOutcome outcome = construct(field, () -> new UserSeasonOutcome(division, finalPosition, cup));
         return Optional.of(outcome);
     }
@@ -637,14 +742,14 @@ class SeasonDocumentMapper {
         }
     }
 
-    private CupSummary toCupSummary(UserOutcomeEntry entry, String field) {
+    private CupSummary toCupSummary(String listedKind, Integer listedTurn, Integer listedSurvivors, String field) {
         String kindField = field + ".cupKind";
-        String kindText = requirePresent(entry.cupKind(), kindField);
+        String kindText = requirePresent(listedKind, kindField);
         CupResultKind kind = toEnum(CupResultKind.class, kindText, kindField);
         String turnField = field + ".cupTurn";
-        Integer turn = requirePresent(entry.cupTurn(), turnField);
+        Integer turn = requirePresent(listedTurn, turnField);
         String survivorsField = field + ".cupSurvivorsAtStart";
-        Integer survivors = requirePresent(entry.cupSurvivorsAtStart(), survivorsField);
+        Integer survivors = requirePresent(listedSurvivors, survivorsField);
         return construct(field, () -> new CupSummary(kind, turn, survivors));
     }
 
@@ -1400,6 +1505,14 @@ class SeasonDocumentMapper {
 
     private boolean carriesHistoryPlayerIds(SeasonDocument document) {
         return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_HISTORY_PLAYER_IDS;
+    }
+
+    private boolean carriesHonours(SeasonDocument document) {
+        return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_HONOURS;
+    }
+
+    private boolean carriesCupResults(SeasonDocument document) {
+        return document.formatVersion() >= SeasonDocument.FIRST_VERSION_WITH_CUP_RESULTS;
     }
 
     private boolean carriesPlayerIds(SeasonDocument document) {

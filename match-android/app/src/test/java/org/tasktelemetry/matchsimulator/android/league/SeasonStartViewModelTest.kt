@@ -97,7 +97,7 @@ class SeasonStartViewModelTest {
     }
 
     private fun openSummary() {
-        val standard = SeasonProgression.standard()
+        val standard = quietPastProgression()
         val recordingEvolution = { finished: Season ->
             val evolved = standard.evolveNextSeason(finished)
             evolutions.add(evolved)
@@ -107,6 +107,7 @@ class SeasonStartViewModelTest {
             standard.closeRound,
             standard.closeCupTurn,
             standard.startNextSeason,
+            ::playQuietPast,
             recordingEvolution,
         )
         repository = InMemorySeasonRepository(finishedSeasonOfTheBundledLeague()) {

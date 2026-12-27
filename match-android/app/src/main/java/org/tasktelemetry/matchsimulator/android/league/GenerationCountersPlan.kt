@@ -1,34 +1,33 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import kotlin.random.Random
+import org.tasktelemetry.matchsimulator.league.past.PastProgress
 
-data class CounterPlan(val finalValue: Int, val durationMillis: Int)
-
-class GenerationCountersPlan private constructor(val rows: List<List<CounterPlan>>) {
-
-    val longestDurationMillis: Int = rows.flatten().maxOf { counter -> counter.durationMillis }
+class GenerationCountersPlan private constructor(val rows: List<List<Int>>) {
 
     companion object {
 
-        const val SERIES = 3
-        const val COLUMNS = 4
-        const val MIN_FINAL_VALUE = 45
-        const val MAX_FINAL_VALUE = 99
-        const val MIN_DURATION_MILLIS = 1_200
-        const val MAX_DURATION_MILLIS = 2_500
-
+        private const val MIN_FINAL_VALUE = 45
+        private const val MAX_FINAL_VALUE = 99
         private const val DECORATIVE_SEED = 1994L
 
-        fun decorative(rows: Int = SERIES, columns: Int = COLUMNS, seed: Long = DECORATIVE_SEED): GenerationCountersPlan {
-            val random = Random(seed)
-            val plannedRows = List(rows) { List(columns) { counterOf(random) } }
+        fun decorative(rows: Int, columns: Int): GenerationCountersPlan {
+            val random = Random(DECORATIVE_SEED)
+            val plannedRows = List(rows) { List(columns) { finalValueFrom(random) } }
             return GenerationCountersPlan(plannedRows)
         }
 
-        private fun counterOf(random: Random): CounterPlan {
-            val finalValue = random.nextInt(MIN_FINAL_VALUE, MAX_FINAL_VALUE + 1)
-            val durationMillis = random.nextInt(MIN_DURATION_MILLIS, MAX_DURATION_MILLIS + 1)
-            return CounterPlan(finalValue, durationMillis)
-        }
+        private fun finalValueFrom(random: Random): Int = random.nextInt(MIN_FINAL_VALUE, MAX_FINAL_VALUE + 1)
     }
 }
+
+fun completedFraction(progress: PastProgress?): Float {
+    if (progress == null) {
+        return 0f
+    }
+    val currentSeasonFraction = progress.playedRounds().toFloat() / progress.roundCount()
+    val completedSeasons = progress.seasonNumber() - 1 + currentSeasonFraction
+    return completedSeasons / progress.seasonCount()
+}
+
+fun countedValue(finalValue: Int, fraction: Float): Int = (finalValue * fraction).toInt()

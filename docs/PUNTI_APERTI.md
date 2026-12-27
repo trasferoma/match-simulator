@@ -964,3 +964,25 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Oggi:** `EconomyDocumentMapper.toEconomy` riceve un flag booleano per sapere se il salvataggio porta i contatori della dimensione; `FirstSeasonStarter` costruisce da sé il `ExpectedPositionRanker` invece di riceverlo.
 - **Alternative:** due metodi distinti al posto del flag; ranker iniettato nel costruttore; lasciare com'è.
 - **Dal:** 2026-12-23.
+
+## Passato simulato
+
+### I podi di marcatori e portieri perdono righe quando il salvataggio si rilegge
+- **Oggi:** la lettura tiene le righe di un podio solo fino al primo giocatore che non è più in nessuna rosa e scarta anche quelle che seguono. Succedeva già prima del passato simulato; con le stagioni giocate all'inizio si vede subito. Il podio dell'ultima stagione entra nei prezzi di mercato e di rinnovo, che dopo la rilettura possono quindi cambiare.
+- **Alternative:** conservare le righe dei giocatori ritirati; saltare solo la riga non risolta; lasciare com'è.
+- **Dal:** 2026-12-27.
+
+### Il divario fra le serie cresce nelle stagioni passate
+- **Oggi:** misurato con cinque stagioni passate (oggi sono due), la forza media in serie A è salita di 1-2 punti, in B e in C di circa 1 punto o meno; il divario fra A e B passa da circa 10 a 10,3-11,7 punti (`PastSeasonsBench`).
+- **Alternative:** tarare evoluzione o mercato; lasciare com'è.
+- **Dal:** 2026-12-27.
+
+### Con il tetto alla cassa alcuni club iniziano la stagione in rosso
+- **Oggi:** gli stipendi si pagano tutti a inizio stagione e al massimo il 25% arriva dalla cassa riportata; chi retrocede con contratti della serie superiore può finire sotto zero. Nel passato simulato capita a pochi club per serie e stagione.
+- **Alternative:** tetto più alto; ridurre i contratti a chi retrocede; lasciare com'è.
+- **Dal:** 2026-12-27.
+
+### A inizio stagione il computer può spendere molto meno dell'utente
+- **Oggi:** il tetto alla cassa è il 25% degli stipendi e il computer si tiene una riserva del 20%, quindi nel mercato di apertura spende al massimo il 5%. Vendere giocatori cari è difficile e `NextSeasonMarketTest.theEvolutionOfTheUserRosterIsAlreadyTheFinalRosterWithoutTheSoldPlayers` è rosso, perché nessuno compra i giocatori messi in vendita. L'utente ha scelto di provare così per qualche giorno.
+- **Alternative:** abbassare la riserva del computer al 10%; alzare il tetto; lasciare com'è e adeguare il test.
+- **Dal:** 2026-12-27.

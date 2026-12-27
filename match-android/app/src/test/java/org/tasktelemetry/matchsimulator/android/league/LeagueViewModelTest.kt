@@ -1,6 +1,7 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import java.io.IOException
+import java.util.Optional
 import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -13,12 +14,15 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.params.provider.ValueSource
+import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.ParameterizedTest
 import org.tasktelemetry.matchsimulator.android.NaturalLineups
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.CupBoard
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
-import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PastSeasons
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchAnalysisSheet
@@ -48,6 +52,11 @@ import org.tasktelemetry.matchsimulator.league.availability.Absences
 import org.tasktelemetry.matchsimulator.league.availability.TeamIncident
 import org.tasktelemetry.matchsimulator.league.cup.CupDrawer
 import org.tasktelemetry.matchsimulator.league.generation.LeagueFactory
+import org.tasktelemetry.matchsimulator.league.history.SeasonRecord
+import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums
+import org.tasktelemetry.matchsimulator.league.history.SeasonHonours
+import org.tasktelemetry.matchsimulator.league.history.SeasonHistory
+import org.tasktelemetry.matchsimulator.league.history.GroupTable
 import org.tasktelemetry.matchsimulator.league.model.CupDecision
 import org.tasktelemetry.matchsimulator.league.model.CupTie
 import org.tasktelemetry.matchsimulator.league.model.CupTurnResult
@@ -56,12 +65,15 @@ import org.tasktelemetry.matchsimulator.league.model.Fixture
 import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.model.MatchResult
 import org.tasktelemetry.matchsimulator.league.model.Season
+import org.tasktelemetry.matchsimulator.league.past.PastProgressListener
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
+import org.tasktelemetry.matchsimulator.league.rating.RatingLedger
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
+import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter
 import org.tasktelemetry.matchsimulator.summary.MatchIncident
 
 private const val WAIT_SECONDS = 10L
@@ -108,6 +120,8 @@ private class SeedSource(private val observeState: () -> LeagueScreenState) {
         return SEED
     }
 }
+
+private const val SIXTH_SEASON = 6
 
 private fun workerThreadFor(task: Runnable): Thread {
     val worker = Thread(task, WORKER_NAME)
@@ -225,6 +239,23 @@ private fun finishedSeason(): Season {
     return season
 }
 
+private fun sixthSeasonOf(league: League): Season {
+    val first = FirstSeasonStarter.standard().start(league)
+    val sixth = Season.started(first.league(), SIXTH_SEASON)
+    sixth.recordEconomy(first.economy())
+    sixth.recordMarket(first.market())
+    sixth.recordExpectedPositions(first.expectedPositions())
+    sixth.recordHistory(historyOfTheSeasonBefore(league))
+    return sixth
+}
+
+private fun historyOfTheSeasonBefore(league: League): SeasonHistory {
+    val tables = league.groups().map { group -> GroupTable(group.division(), group.index(), group.teamNames()) }
+    val honours = SeasonHonours(tables, Optional.empty())
+    val record = SeasonRecord(SIXTH_SEASON - 1, RatingLedger.EMPTY, Optional.empty(), SeasonPodiums.none(), honours)
+    return SeasonHistory.of(listOf(record))
+}
+
 @Timeout(120)
 class LeagueViewModelTest {
 
@@ -263,7 +294,7 @@ class LeagueViewModelTest {
         fun aNewLeagueWithoutASaveGeneratesTheBundledLeagueAndOffersEveryTeam() {
             newModel()
 
-            startAndSkipTheIntro(LeagueStart.BUNDLED)
+            startNewLeague(LeagueStart.BUNDLED)
 
             val choosing = stateAs<ChoosingTeam>()
             val expected = LeaguePresenter.italian().teamChoice(bundledLeague)
@@ -271,67 +302,84 @@ class LeagueViewModelTest {
             assertThat(choosing.selectedTeam).isNull()
         }
 
-        @Test
-        fun theGeneratedLeagueIsShownWithTheIntroBeforeTheTeamChoice() {
-            newModel()
+        @ParameterizedTest
+        @EnumSource(LeagueStart::class)
+        fun theChoiceComesFromTheSixthSeasonPlayedOnTheNewLeague(kind: LeagueStart) {
+            val pastLeagues = CopyOnWriteArrayList<League>()
+            val pastSeasons = CopyOnWriteArrayList<Season>()
+            newModel(playPast = { league, _ ->
+                pastLeagues.add(league)
+                sixthSeasonOf(league).also { season -> pastSeasons.add(season) }
+            })
 
-            model.start(LeagueStart.BUNDLED)
-            settle()
+            startNewLeague(kind)
 
-            val generated = stateAs<LeagueGenerated>()
-            val expected = LeaguePresenter.italian().teamChoice(bundledLeague)
-            assertThat(generated.choosing.choice).isEqualTo(expected)
-            assertThat(generated.choosing.selectedTeam).isNull()
+            val expected = LeaguePresenter.italian().teamChoice(pastSeasons.single().league())
+            assertThat(stateAs<ChoosingTeam>().choice).isEqualTo(expected)
+            assertThat(pastLeagues.single().seed()).isEqualTo(SEED)
+            assertThat(pastLeagues.single().userTeam()).isEmpty()
         }
 
         @Test
-        fun finishingTheIntroOpensTheTeamChoiceCarriedByTheIntroState() {
-            newModel()
-            model.start(LeagueStart.BUNDLED)
-            settle()
-            val generated = stateAs<LeagueGenerated>()
+        fun confirmingTheTeamStartsTheCareerOnTheSeasonAlreadyPlayed() {
+            newModel(playPast = { league, _ -> sixthSeasonOf(league) })
+            startNewLeague(LeagueStart.BUNDLED)
+            val team = firstTeamOffered(stateAs<ChoosingTeam>())
 
-            model.finishGenerationIntro()
+            model.selectTeam(team)
+            model.confirmTeam()
             settle()
 
-            assertThat(state()).isEqualTo(generated.choosing)
+            assertThat(stateAs<Home>().home.teamName()).isEqualTo(team)
+            assertThat(repository.savedSeason().seasonNumber()).isEqualTo(SIXTH_SEASON)
+            assertThat(repository.savedSeason().league().userTeamName()).isEqualTo(team)
         }
 
         @Test
-        fun finishingTheIntroOutsideTheIntroDoesNothing() {
-            newModel(seasonWithUser())
-            val start = state()
+        fun theNewLeagueShowsTheProgressOfThePastAndThenTheTeamChoice() {
+            val statesDuringThePast = CopyOnWriteArrayList<LeagueScreenState>()
+            newModel(playPast = { league, listener ->
+                statesDuringThePast.add(model.state.value)
+                val season = playQuietPast(league, listener)
+                statesDuringThePast.add(model.state.value)
+                season
+            })
 
-            model.finishGenerationIntro()
-            settle()
-            assertThat(state()).isSameAs(start)
+            startNewLeague(LeagueStart.BUNDLED)
 
-            model.continueSaved()
-            settle()
-            val home = state()
-            model.finishGenerationIntro()
-            settle()
-            assertThat(state()).isSameAs(home)
+            assertThat(statesDuringThePast)
+                .containsExactly(Preparing(Preparation.GENERATING), PastSeasons(QUIET_PROGRESS))
+            assertThat(state()).isInstanceOf(ChoosingTeam::class.java)
         }
 
-        @Test
-        fun backDuringTheIntroDoesNothing() {
-            newModel()
+        @ParameterizedTest
+        @ValueSource(booleans = [false, true])
+        fun backWhileTheNewLeagueIsPreparedIsDiscarded(progressAlreadyShown: Boolean) {
+            val waiting = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            newModel(playPast = { league, listener ->
+                if (progressAlreadyShown) {
+                    listener.advanced(QUIET_PROGRESS)
+                }
+                waiting.countDown()
+                release.await(WAIT_SECONDS, TimeUnit.SECONDS)
+                playQuietPast(league, listener)
+            })
             model.start(LeagueStart.BUNDLED)
-            settle()
-            val generated = state()
+            assertThat(waiting.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue()
 
             model.back()
+            release.countDown()
             settle()
 
-            assertThat(state()).isSameAs(generated)
+            assertThat(state()).isInstanceOf(ChoosingTeam::class.java)
         }
 
         @Test
         fun aGeneratedLeagueUsesTheSeedOfTheGeneratorWhilePreparing() {
             newModel()
 
-            startAndSkipTheIntro(LeagueStart.GENERATED)
+            startNewLeague(LeagueStart.GENERATED)
 
             val choosing = stateAs<ChoosingTeam>()
             val expected = LeaguePresenter.italian().teamChoice(sharedLeagueFactory.generated(SEED))
@@ -373,9 +421,6 @@ class LeagueViewModelTest {
             model.confirmOverwrite()
             settle()
 
-            assertThat(state()).isInstanceOf(LeagueGenerated::class.java)
-            model.finishGenerationIntro()
-            settle()
             assertThat(state()).isInstanceOf(ChoosingTeam::class.java)
             assertThat(repository.savedFileContent()).isEqualTo(before)
             assertThat(repository.saveAttemptCount).isZero()
@@ -394,14 +439,14 @@ class LeagueViewModelTest {
         @Test
         fun startingAgainOutsideTheStartScreenDoesNothing() {
             newModel()
-            startAndSkipTheIntro(LeagueStart.BUNDLED)
+            startNewLeague(LeagueStart.BUNDLED)
             val choosing = state()
 
             model.start(LeagueStart.GENERATED)
             settle()
 
             assertThat(state()).isSameAs(choosing)
-            assertThat(seeds.statesAtCall).isEmpty()
+            assertThat(seeds.statesAtCall).hasSize(1)
         }
 
         @Test
@@ -442,7 +487,7 @@ class LeagueViewModelTest {
         @Test
         fun confirmingWithoutASelectedTeamDoesNothing() {
             newModel()
-            startAndSkipTheIntro(LeagueStart.BUNDLED)
+            startNewLeague(LeagueStart.BUNDLED)
 
             model.confirmTeam()
             settle()
@@ -474,7 +519,6 @@ class LeagueViewModelTest {
             val before = repository.savedFileContent()
             model.start(LeagueStart.BUNDLED)
             model.confirmOverwrite()
-            model.finishGenerationIntro()
             settle()
 
             model.back()
@@ -514,6 +558,18 @@ class LeagueViewModelTest {
             val sheet = stateAs<TeamSheet>()
             assertThat(sheet.squad.teamName()).isEqualTo(other)
             assertThat((sheet.returnTo as ChoosingTeam).selectedTeam).isEqualTo(selected)
+        }
+
+        @Test
+        fun theDetailOfATeamOfferedShowsItsPastPlacements() {
+            newModel(playPast = { league, _ -> sixthSeasonOf(league) })
+            startNewLeague(LeagueStart.BUNDLED)
+            val team = firstTeamOffered(stateAs<ChoosingTeam>())
+
+            model.openTeamDetail(team)
+            settle()
+
+            assertThat(stateAs<TeamSheet>().squad.placementLines()).hasSize(1)
         }
 
         @Test
@@ -1064,7 +1120,6 @@ class LeagueViewModelTest {
             model.back()
             model.start(LeagueStart.BUNDLED)
             model.confirmOverwrite()
-            model.finishGenerationIntro()
             settle()
             model.selectTeam(firstTeamOffered(stateAs<ChoosingTeam>()))
             model.confirmTeam()
@@ -1722,7 +1777,8 @@ class LeagueViewModelTest {
             assertThat(isTransient(state())).isFalse()
 
             model.back()
-            startAndSkipTheIntro(LeagueStart.BUNDLED)
+            seeds.failure = null
+            startNewLeague(LeagueStart.BUNDLED)
 
             assertThat(state()).isInstanceOf(ChoosingTeam::class.java)
             assertThat(isTransient(state())).isFalse()
@@ -1748,7 +1804,8 @@ class LeagueViewModelTest {
         }
 
         private fun isTransient(current: LeagueScreenState): Boolean =
-            current is Preparing || (current is Playing && current.roundClosing == RoundClosing.IN_PROGRESS)
+            current is Preparing || current is PastSeasons ||
+                (current is Playing && current.roundClosing == RoundClosing.IN_PROGRESS)
     }
 
     @Nested
@@ -2147,12 +2204,12 @@ class LeagueViewModelTest {
             val newLeagues = NewLeagueFactory(sharedLeagueFactory) { seeds.next() }
             val presenter = LeaguePresenter.italian()
             val planner = UserMatchPlanner.standard()
-            val standard = SeasonProgression.standard()
+            val standard = quietPastProgression()
             val recording = { season: Season, match: UserMatch, result: KnockoutResult ->
                 cupClosings.add(match to result)
                 standard.closeCupTurn(season, match, result)
             }
-            val progression = SeasonProgression(closer::close, recording, standard.startNextSeason)
+            val progression = SeasonProgression(closer::close, recording, standard.startNextSeason, ::playQuietPast)
             model = LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)
         }
     }
@@ -2165,11 +2222,15 @@ class LeagueViewModelTest {
         return MatchIncident.Injured(match.userSide(), injured, InjurySeverity.LIGHT)
     }
 
-    private fun newModel(saved: Season? = null, presenter: LeaguePresenter = LeaguePresenter.italian()) {
+    private fun newModel(
+        saved: Season? = null,
+        presenter: LeaguePresenter = LeaguePresenter.italian(),
+        playPast: (League, PastProgressListener) -> Season = ::playQuietPast,
+    ) {
         repository = InMemorySeasonRepository(saved) { statesAtSaving.add(model.state.value) }
         val newLeagues = NewLeagueFactory(sharedLeagueFactory) { seeds.next() }
         val planner = UserMatchPlanner.standard()
-        val progression = progressionClosingRoundsWith(closer::close)
+        val progression = progressionClosingRoundsAndPlayingThePastWith(closer::close, playPast)
         model = LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)
     }
 
@@ -2225,15 +2286,14 @@ class LeagueViewModelTest {
     private fun secondTeamOffered(choosing: ChoosingTeam): String =
         choosing.choice.groups().flatMap { group -> group.teams() }[1].teamName()
 
-    private fun startAndSkipTheIntro(kind: LeagueStart) {
+    private fun startNewLeague(kind: LeagueStart) {
         model.start(kind)
-        model.finishGenerationIntro()
         settle()
     }
 
     private fun chooseFirstTeamOfAFreshLeague(): ChoosingTeam {
         newModel()
-        startAndSkipTheIntro(LeagueStart.BUNDLED)
+        startNewLeague(LeagueStart.BUNDLED)
         val offered = stateAs<ChoosingTeam>()
         model.selectTeam(firstTeamOffered(offered))
         settle()

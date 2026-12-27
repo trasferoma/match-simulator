@@ -1,8 +1,8 @@
 package org.tasktelemetry.matchsimulator.android.league
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,26 +13,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import org.tasktelemetry.matchsimulator.android.R
 import org.tasktelemetry.matchsimulator.android.theme.MatchTheme
 import org.tasktelemetry.matchsimulator.android.theme.RetroBoard
 import org.tasktelemetry.matchsimulator.android.theme.RetroText
-import org.tasktelemetry.matchsimulator.android.theme.RetroTile
 import org.tasktelemetry.matchsimulator.android.theme.ScreenColumn
 import org.tasktelemetry.matchsimulator.android.theme.retroTextStyle
+import org.tasktelemetry.matchsimulator.league.past.PastProgress
 
 private const val OVERALL_FINAL_VALUE = 100
 private const val OVERALL_WIDTH_FRACTION = 0.5f
+private const val ADVANCEMENT_TRANSITION_MILLIS = 800
 
 private val COLUMN_LABELS = listOf(
     R.string.league_generation_goalkeeper,
@@ -47,27 +48,29 @@ private val SERIES_LABELS = listOf(
     R.string.league_generation_series_c,
 )
 
-private val DO_NOTHING: () -> Unit = {}
-
 @Composable
-fun LeagueGenerationScreen(animated: Boolean, onFinished: () -> Unit) {
+fun LeagueGenerationScreen(progress: PastProgress?) {
     val plan = remember { GenerationCountersPlan.decorative(SERIES_LABELS.size, COLUMN_LABELS.size) }
-    var countersStopped by remember { mutableStateOf(false) }
+    val targetFraction = completedFraction(progress)
+    val transition = tween<Float>(ADVANCEMENT_TRANSITION_MILLIS, easing = LinearEasing)
+    val fraction by animateFloatAsState(targetFraction, transition, label = "generationAdvancement")
+    KeepScreenOn()
     ScreenColumn {
         MessagePanel()
-        CountersGrid(plan, animated)
-        OverallCounter(plan.longestDurationMillis, animated) { countersStopped = true }
-        if (countersStopped) {
-            DoneButton(onFinished)
+        CountersGrid(plan, fraction)
+        OverallCounter(fraction)
+        if (progress != null) {
+            AdvancementLines(progress)
         }
     }
 }
 
 @Composable
-private fun DoneButton(onClick: () -> Unit) {
-    val label = stringResource(R.string.league_done)
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        RetroTile(label, onClick, Modifier.fillMaxWidth(OVERALL_WIDTH_FRACTION))
+private fun KeepScreenOn() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
     }
 }
 
@@ -81,11 +84,11 @@ private fun MessagePanel() {
 }
 
 @Composable
-private fun CountersGrid(plan: GenerationCountersPlan, animated: Boolean) {
+private fun CountersGrid(plan: GenerationCountersPlan, fraction: Float) {
     RetroBoard(modifier = Modifier.fillMaxWidth()) {
         ColumnHeaders()
-        plan.rows.forEachIndexed { index, counters ->
-            SeriesRow(SERIES_LABELS[index], counters, animated)
+        plan.rows.forEachIndexed { index, finalValues ->
+            SeriesRow(SERIES_LABELS[index], finalValues, fraction)
         }
     }
 }
@@ -103,12 +106,12 @@ private fun ColumnHeaders() {
 }
 
 @Composable
-private fun SeriesRow(@StringRes label: Int, counters: List<CounterPlan>, animated: Boolean) {
+private fun SeriesRow(@StringRes label: Int, finalValues: List<Int>, fraction: Float) {
     val text = stringResource(label)
     val textStyle = MaterialTheme.typography.labelMedium.copy(color = MatchTheme.colors.boardText)
     GridRow {
         RetroText(text, style = textStyle, modifier = Modifier.weight(MatchTheme.dimensions.generationLabelWeight))
-        counters.forEach { counter -> CounterCell(counter, animated) }
+        finalValues.forEach { finalValue -> CounterCell(finalValue, fraction) }
     }
 }
 
@@ -129,14 +132,14 @@ private fun RowScope.LabelSpace() {
 }
 
 @Composable
-private fun RowScope.CounterCell(counter: CounterPlan, animated: Boolean) {
-    val value = countedValue(animated, counter.finalValue, counter.durationMillis, DO_NOTHING)
+private fun RowScope.CounterCell(finalValue: Int, fraction: Float) {
+    val value = countedValue(finalValue, fraction)
     CounterBox(value.toString(), Modifier.weight(1f))
 }
 
 @Composable
-private fun OverallCounter(durationMillis: Int, animated: Boolean, onStopped: () -> Unit) {
-    val value = countedValue(animated, OVERALL_FINAL_VALUE, durationMillis, onStopped)
+private fun OverallCounter(fraction: Float) {
+    val value = countedValue(OVERALL_FINAL_VALUE, fraction)
     val text = stringResource(R.string.league_generation_overall_percent, value)
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         CounterBox(text, Modifier.fillMaxWidth(OVERALL_WIDTH_FRACTION))
@@ -156,20 +159,10 @@ private fun CounterBox(text: String, modifier: Modifier) {
 }
 
 @Composable
-private fun countedValue(
-    animated: Boolean,
-    finalValue: Int,
-    durationMillis: Int,
-    onReached: () -> Unit,
-): Int {
-    val counter = remember { Animatable(0f) }
-    LaunchedEffect(animated) {
-        if (animated) {
-            val target = finalValue.toFloat()
-            val linearCount = tween<Float>(durationMillis, easing = LinearEasing)
-            counter.animateTo(target, linearCount)
-            onReached()
-        }
-    }
-    return counter.value.toInt()
+private fun AdvancementLines(progress: PastProgress) {
+    val season = stringResource(R.string.league_past_season, progress.seasonNumber(), progress.seasonCount())
+    val round = stringResource(R.string.league_past_round, progress.playedRounds(), progress.roundCount())
+    val lineModifier = Modifier.fillMaxWidth()
+    Text(season, modifier = lineModifier, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+    Text(round, modifier = lineModifier, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
 }

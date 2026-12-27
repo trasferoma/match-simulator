@@ -37,7 +37,8 @@ class SeasonReaderRejectionTest {
 
     @Test
     void anUnknownVersionIsRefusedEvenWhenTheRestOfTheFileHasAnotherShape() {
-        String content = "{\"formatVersion\": 17,\"squadre\": []}";
+        int unknownVersion = SeasonDocument.FORMAT_VERSION + 1;
+        String content = "{\"formatVersion\": " + unknownVersion + ",\"squadre\": []}";
 
         InvalidSaveFileException exception = refusedContent(content);
 

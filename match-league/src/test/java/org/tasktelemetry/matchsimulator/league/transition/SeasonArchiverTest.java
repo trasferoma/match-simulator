@@ -3,15 +3,20 @@ package org.tasktelemetry.matchsimulator.league.transition;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
+import org.tasktelemetry.matchsimulator.league.TestSquads;
+import org.tasktelemetry.matchsimulator.league.history.GroupTable;
+import org.tasktelemetry.matchsimulator.league.history.SeasonHonours;
 import org.tasktelemetry.matchsimulator.league.history.SeasonRecord;
 import org.tasktelemetry.matchsimulator.league.history.UserSeasonOutcome;
 import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
 import org.tasktelemetry.matchsimulator.league.leaders.SeasonPodiums;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator;
@@ -110,6 +115,26 @@ class SeasonArchiverTest {
         assertThat(record.userOutcome()).isEmpty();
         assertThat(record.podiums()).isEqualTo(expected);
         assertThat(record.podiums().groups()).hasSameSizeAs(league.groups());
+    }
+
+    @Test
+    void theRecordCarriesTheStandingsAndTheCupResultOfEveryTeamEvenWithoutTheUserTeam() {
+        LeagueGroup upper = TestSquads.groupOfFour("A", 1, "a3", "a1", "a4", "a2");
+        LeagueGroup lower = TestSquads.groupOfFour("B", 1, "b4", "b2", "b1", "b3");
+        League league = new League(7L, List.of(upper, lower), null);
+        Season season = FinishedSeasons.withCup(league, "a1", FinishedSeasons.NEVER);
+        String finalWinner = season.cup().closedTurns().getLast().ties().getFirst().winner();
+
+        SeasonHonours honours = archiver.archive(season).honours();
+
+        assertThat(honours.tables()).containsExactly(
+                new GroupTable("A", 1, List.of("a1", "a2", "a3", "a4")),
+                new GroupTable("B", 1, List.of("b1", "b2", "b3", "b4")));
+        assertThat(honours.cupWinner()).contains(finalWinner);
+        assertThat(honours.cupResults()).containsOnlyKeys("a1", "a2", "a3", "a4", "b1", "b2", "b3", "b4");
+        assertThat(honours.cupResults().get(finalWinner).kind()).isEqualTo(CupResultKind.WINNER);
+        String finalLoser = season.cup().closedTurns().getLast().ties().getFirst().loser();
+        assertThat(honours.cupResults().get(finalLoser).kind()).isEqualTo(CupResultKind.ELIMINATED);
     }
 
     @Test

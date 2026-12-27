@@ -25,6 +25,6 @@ final class ClubProfiles {
         multiplierBySize.put(ClubSize.MEDIUM, 1.0);
         multiplierBySize.put(ClubSize.LARGE, 1.9);
         List<Integer> seriesShares = List.of(19000, 7500, 3700);
-        return new ClubFinanceProfile(sizeByTier, marginBySize, seriesShares, List.of(multiplierBySize), 30);
+        return new ClubFinanceProfile(sizeByTier, marginBySize, seriesShares, List.of(multiplierBySize), 30, 25);
     }
 }

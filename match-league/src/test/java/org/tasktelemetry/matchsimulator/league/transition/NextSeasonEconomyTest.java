@@ -235,18 +235,20 @@ class NextSeasonEconomyTest {
                 int income = CLUBS.seriesIncomeOf(seriesRank, before.size());
                 int payroll = next.economy().contracts().payrollOf(team.playerIds());
                 assertThat(after.size()).as(team.name()).isEqualTo(before.size());
+                int cashAfterTheSalaries = before.balanceThousands() + income - payroll;
                 assertThat(after.balanceThousands()).as(team.name())
-                        .isEqualTo(before.balanceThousands() + income - payroll);
+                        .isEqualTo(Math.min(cashAfterTheSalaries, payroll * 25 / 100));
             }
         }
     }
 
     private void assertUserLogEndsWithTheShareAndTheSalaries(Season next) {
         String userTeam = next.league().userTeamName();
-        List<FinancialMovement> movements = next.economy().account(userTeam).movements();
-        int count = movements.size();
-        assertThat(movements.get(count - 2).cause()).isEqualTo(MovementCause.SERIES_SHARE);
-        assertThat(movements.get(count - 1).cause()).isEqualTo(MovementCause.SALARIES);
+        List<MovementCause> causes = next.economy().account(userTeam).movements().stream()
+                .map(FinancialMovement::cause)
+                .filter(cause -> cause != MovementCause.OWNER_WITHHOLDING)
+                .toList();
+        assertThat(causes).endsWith(MovementCause.SERIES_SHARE, MovementCause.SALARIES);
     }
 
     private void assertTheReplacementIsPaidLessOnManySeeds(Player leaving, Player replacement) {

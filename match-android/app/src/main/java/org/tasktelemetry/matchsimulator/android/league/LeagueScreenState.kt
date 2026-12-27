@@ -6,6 +6,7 @@ import org.tasktelemetry.matchsimulator.engine.MatchSide
 import org.tasktelemetry.matchsimulator.engine.team.Role
 import org.tasktelemetry.matchsimulator.league.lineup.LineupDesk
 import org.tasktelemetry.matchsimulator.league.management.morale.TrainingChoice
+import org.tasktelemetry.matchsimulator.league.past.PastProgress
 import org.tasktelemetry.matchsimulator.league.presentation.CoachView
 import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
@@ -77,7 +78,7 @@ sealed interface LeagueScreenState {
 
     data class Preparing(val reason: Preparation) : LeagueScreenState
 
-    data class LeagueGenerated(val choosing: ChoosingTeam) : LeagueScreenState
+    data class PastSeasons(val progress: PastProgress) : LeagueScreenState
 
     data class LoadFailed(val problem: LoadProblem, val detail: String) : LeagueScreenState
 

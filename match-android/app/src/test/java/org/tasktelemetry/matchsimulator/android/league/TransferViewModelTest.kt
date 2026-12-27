@@ -200,7 +200,7 @@ class TransferViewModelTest {
     private fun newModel(): LeagueViewModel {
         val newLeagues = NewLeagueFactory(LeagueFactory.standard()) { SEED }
         val planner = UserMatchPlanner.standard()
-        val progression = SeasonProgression.standard()
+        val progression = quietPastProgression()
         return LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)
     }
 

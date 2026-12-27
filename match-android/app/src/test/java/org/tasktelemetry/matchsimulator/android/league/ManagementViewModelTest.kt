@@ -42,7 +42,7 @@ class ManagementViewModelTest {
 
     @Test
     fun fromTheHomeTheCommandOpensTheScreenWithTheViewOfThePresenterAndBackReturnsToTheHome() {
-        val home = openHome(seasonInProgress(), SeasonProgression.standard())
+        val home = openHome(seasonInProgress(), quietPastProgression())
         val saved = repository.savedSeason()
 
         model.openManagement()
@@ -57,7 +57,7 @@ class ManagementViewModelTest {
 
     @Test
     fun fromAnotherScreenTheCommandIsIgnored() {
-        openHome(seasonInProgress(), SeasonProgression.standard())
+        openHome(seasonInProgress(), quietPastProgression())
         model.openStandings()
         settle()
         val standings = stateAs<Standings>()
@@ -70,7 +70,7 @@ class ManagementViewModelTest {
 
     @Test
     fun openingTheScreenDoesNotSaveNorChangeTheSeason() {
-        openHome(seasonInProgress(), SeasonProgression.standard())
+        openHome(seasonInProgress(), quietPastProgression())
         val fileBefore = repository.savedFileContent()
 
         model.openManagement()
@@ -84,7 +84,7 @@ class ManagementViewModelTest {
 
     @Test
     fun theCommandsGoThroughTheSingleExecutorInTheOrderTheyArrive() {
-        openHome(seasonInProgress(), SeasonProgression.standard())
+        openHome(seasonInProgress(), quietPastProgression())
 
         model.openManagement()
         model.back()
@@ -97,7 +97,7 @@ class ManagementViewModelTest {
 
     @Test
     fun afterAClosedRoundTheScreenShowsTheNewValue() {
-        openHome(seasonInProgress(), SeasonProgression.standard())
+        openHome(seasonInProgress(), quietPastProgression())
         val viewBefore = presenter.management(repository.savedSeason())
         model.openNextMatch()
         model.play()
@@ -118,7 +118,7 @@ class ManagementViewModelTest {
 
     @Test
     fun whenTheSeasonIsOverTheScreenIsAvailable() {
-        openHome(finishedSeason(), SeasonProgression.standard())
+        openHome(finishedSeason(), quietPastProgression())
         val saved = repository.savedSeason()
 
         model.openManagement()
@@ -130,7 +130,7 @@ class ManagementViewModelTest {
 
     @Test
     fun fromTheFirstRoundTheScreenShowsTheObjectivesOfTheLeagueAndTheCup() {
-        openHome(seasonInProgress(), SeasonProgression.standard())
+        openHome(seasonInProgress(), quietPastProgression())
 
         val view = openManagementView()
 
@@ -142,7 +142,7 @@ class ManagementViewModelTest {
 
     @Test
     fun afterAClosedRoundTheStatusStillSaysWhenTheJudgingStarts() {
-        openHome(seasonInProgress(), SeasonProgression.standard())
+        openHome(seasonInProgress(), quietPastProgression())
         playTheFirstRound()
 
         val view = openManagementView()
@@ -152,7 +152,7 @@ class ManagementViewModelTest {
 
     @Test
     fun whenTheSeasonIsOverTheStatusGivesTheVerdictOfTheClassification() {
-        openHome(finishedSeason(), SeasonProgression.standard())
+        openHome(finishedSeason(), quietPastProgression())
 
         val view = openManagementView()
 

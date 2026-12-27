@@ -250,7 +250,7 @@ class QuickMatchLeagueFlowTest {
 
     private fun leagueViewModelOn(repository: InMemorySeasonRepository): LeagueViewModel {
         val newLeagues = NewLeagueFactory(leagueFactory) { LEAGUE_SEED }
-        val progression = SeasonProgression.standard()
+        val progression = quietPastProgression()
         val presenter = LeaguePresenter.italian()
         val planner = UserMatchPlanner.standard()
         return LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)

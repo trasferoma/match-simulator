@@ -141,7 +141,7 @@ class ManagementMessageViewModelTest {
     }
 
     private fun progressionClosingRoundsWithAPromotionPeak(): SeasonProgression {
-        val standard = SeasonProgression.standard()
+        val standard = quietPastProgression()
         return progressionClosingRoundsWith { season, result ->
             standard.closeRound(season, result)
             season.recordManagementApproval(approvalWithAPromotionPeak())

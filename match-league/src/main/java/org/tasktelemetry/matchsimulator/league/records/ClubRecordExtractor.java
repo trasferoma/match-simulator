@@ -68,16 +68,26 @@ public class ClubRecordExtractor {
         values.put(RecordKind.LOWEST_MORALE, morale.valueTenths());
         values.put(RecordKind.HIGHEST_APPROVAL, approval);
         values.put(RecordKind.LOWEST_APPROVAL, approval);
-        LeagueEconomy economy = season.economy();
-        if (economy.isOpen()) {
-            int balance = economy.account(userTeam).balanceThousands();
-            values.put(RecordKind.HIGHEST_BALANCE, balance);
-            values.put(RecordKind.LOWEST_BALANCE, balance);
-        }
+        addBalanceValues(season, userTeam, values);
         RecordHolder holder = RecordHolder.of(userTeam, season.seasonNumber());
         long careerId = season.careerProgress().careerId();
         String runId = SeasonEndRecordExtractor.seasonRunId(careerId, season.seasonNumber());
         return admittedCandidates(values, holder, runId);
+    }
+
+    private void addBalanceValues(Season season, String userTeam, Map<RecordKind, Integer> values) {
+        LeagueEconomy economy = season.economy();
+        if (!economy.isOpen()) {
+            return;
+        }
+        int balance = economy.account(userTeam).balanceThousands();
+        InheritedBalance inherited = season.careerProgress().inheritedBalance();
+        if (inherited.allowsHighest(balance)) {
+            values.put(RecordKind.HIGHEST_BALANCE, balance);
+        }
+        if (inherited.allowsLowest(balance)) {
+            values.put(RecordKind.LOWEST_BALANCE, balance);
+        }
     }
 
     private List<Transfer> transfersOf(Season season, String userTeam) {

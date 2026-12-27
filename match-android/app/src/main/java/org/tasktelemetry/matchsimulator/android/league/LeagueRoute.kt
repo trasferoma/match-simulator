@@ -48,8 +48,7 @@ private fun LeagueScreen(
 ) {
     when (state) {
         is LeagueScreenState.Start -> StartScreen(state, controls, onFriendly)
-        is LeagueScreenState.Preparing -> PreparationScreen(state)
-        is LeagueScreenState.LeagueGenerated -> LeagueGenerationScreen(true, controls::finishGenerationIntro)
+        is LeagueScreenState.Preparing, is LeagueScreenState.PastSeasons -> PreparationScreen(state)
         is LeagueScreenState.LoadFailed -> LeagueErrorScreen(state)
         is LeagueScreenState.ChoosingTeam -> LeagueTeamChoiceScreen(state, controls)
         is LeagueScreenState.Home -> LeagueHomeScreen(state, controls)
@@ -83,12 +82,13 @@ private fun LeagueScreen(
 }
 
 @Composable
-private fun PreparationScreen(state: LeagueScreenState.Preparing) {
-    if (state.reason == Preparation.GENERATING) {
-        LeagueGenerationScreen(false) {}
+private fun PreparationScreen(state: LeagueScreenState) {
+    if (state is LeagueScreenState.Preparing && state.reason != Preparation.GENERATING) {
+        LeagueWaitingScreen(state)
         return
     }
-    LeagueWaitingScreen(state)
+    val pastSeasons = state as? LeagueScreenState.PastSeasons
+    LeagueGenerationScreen(pastSeasons?.progress)
 }
 
 @Composable

@@ -13,11 +13,12 @@ import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
 import org.tasktelemetry.matchsimulator.league.presentation.RoundSalesView
 import org.tasktelemetry.matchsimulator.league.simulation.MatchCompetition
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatchPlanner
+import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter
 
 private const val SALE_PERCENT = 60
 private const val ROUNDS_FOR_THE_SALE = 20
 
-private val appProgression: SeasonProgression by lazy { SeasonProgression.standard() }
+private val appProgression: SeasonProgression by lazy { quietPastProgression() }
 private val userMatches: UserMatchPlanner by lazy { UserMatchPlanner.standard() }
 private val presenter: LeaguePresenter by lazy { LeaguePresenter.italian() }
 
@@ -28,7 +29,7 @@ private val finishedRun: SeasonRun by lazy { playTheWholeSeason() }
 private fun firstSeasonOfTheApp(): Season {
     val league = LeagueFactory.standard().bundled()
     val leagueWithUser = league.withUserTeam(userTeamOfTheBundledLeague())
-    return appProgression.startFirstSeason(leagueWithUser)
+    return FirstSeasonStarter.standard().start(leagueWithUser)
 }
 
 private fun playTheWholeSeason(): SeasonRun {

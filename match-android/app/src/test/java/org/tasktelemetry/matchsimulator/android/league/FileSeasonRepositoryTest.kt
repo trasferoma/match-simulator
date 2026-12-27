@@ -200,7 +200,7 @@ class FileSeasonRepositoryTest {
         repository.save(season)
         val loaded = repository.load()
 
-        assertThat(saveFile.readText()).contains("\"formatVersion\":16")
+        assertThat(saveFile.readText()).contains("\"formatVersion\":18")
         assertThat(loaded.economy().isOpen).isTrue()
         assertThat(loaded.economy()).isEqualTo(season.economy())
         assertThat(bytesOf(loaded)).isEqualTo(bytesOf(season))
@@ -257,7 +257,7 @@ class FileSeasonRepositoryTest {
     @Test
     fun anUnknownFormatVersionIsRefusedAndLeftIdentical() {
         val saved = savedText()
-        val content = saved.replace("\"formatVersion\":16", "\"formatVersion\":17").toByteArray()
+        val content = saved.replace("\"formatVersion\":18", "\"formatVersion\":19").toByteArray()
 
         val problem = problemOfLoadingTheFileWith(content)
 

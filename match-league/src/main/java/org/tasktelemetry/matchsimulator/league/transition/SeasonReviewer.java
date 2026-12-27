@@ -41,7 +41,8 @@ public final class SeasonReviewer {
         int finalPosition = findFinalPosition(finished, group, userTeam);
         MovementKind userMovement = findMovementKind(movements, userTeam);
         String destinationDivision = findDestinationDivision(movements, userTeam, group.division());
-        CupSummary cup = summarizeCup(finished.cup(), userTeam);
+        Cup playedCup = finished.cup();
+        CupSummary cup = cupSummaryOf(playedCup, userTeam);
         return new SeasonReview(userTeam, group.division(), finalPosition, userMovement, destinationDivision, cup,
                 movements);
     }
@@ -79,7 +80,7 @@ public final class SeasonReviewer {
                 .orElse(currentDivision);
     }
 
-    private CupSummary summarizeCup(Cup cup, String team) {
+    CupSummary cupSummaryOf(Cup cup, String team) {
         if (!cup.isScheduled()) {
             return new CupSummary(CupResultKind.NOT_IN_CUP, NO_TURN, NO_SURVIVORS);
         }

@@ -105,8 +105,9 @@ public record EconomyProfile(
         List<Integer> seriesShareBySeriesRank = List.of(29800, 13900, 6600);
         List<Map<ClubSize, Double>> sizeMultiplierBySeriesRank = defaultSizeMultiplierBySeriesRank();
         int keptMovements = 30;
+        int cashCapPercentOfPayroll = 25;
         return new ClubFinanceProfile(sizeByTier, openingMarginPercentBySize, seriesShareBySeriesRank,
-                sizeMultiplierBySeriesRank, keptMovements);
+                sizeMultiplierBySeriesRank, keptMovements, cashCapPercentOfPayroll);
     }
 
     private static Map<TeamTier, ClubSize> defaultSizeByTier() {

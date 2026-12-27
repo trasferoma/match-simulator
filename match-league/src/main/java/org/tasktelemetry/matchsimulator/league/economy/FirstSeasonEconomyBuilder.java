@@ -18,6 +18,7 @@ public final class FirstSeasonEconomyBuilder {
     private static final int NO_CLOSED_ROUNDS = 0;
     private static final int NO_BALANCE = 0;
     private static final double PERCENT_DIVISOR = 100;
+    private static final List<FinancialMovement> NO_MOVEMENTS = List.of();
 
     private final ClubFinanceProfile clubs;
     private final InitialContractGenerator contractGenerator;
@@ -40,6 +41,13 @@ public final class FirstSeasonEconomyBuilder {
         ContractBook contracts = contractsOf(league, contractSeed);
         Map<String, ClubAccount> accounts = openAccountsOf(league, contracts);
         return LeagueEconomy.of(contracts, accounts);
+    }
+
+    public ClubAccount reopenedAccount(ClubAccount accumulated, int payroll) {
+        Objects.requireNonNull(accumulated, "accumulated account must not be null");
+        int budget = accumulated.balanceThousands() + payroll;
+        ClubAccount empty = new ClubAccount(accumulated.size(), NO_BALANCE, NO_MOVEMENTS, accumulated.sizeTrack());
+        return fundedBy(empty, budget, payroll);
     }
 
     private ContractBook contractsOf(League league, long contractSeed) {
@@ -82,11 +90,14 @@ public final class FirstSeasonEconomyBuilder {
     private ClubAccount openedAccount(LeagueTeam team, int payroll) {
         ClubSize size = clubs.sizeOf(team.tier());
         int budget = openingBudgetOf(size, payroll);
+        ClubAccount empty = new ClubAccount(size, NO_BALANCE, NO_MOVEMENTS);
+        return fundedBy(empty, budget, payroll);
+    }
+
+    private ClubAccount fundedBy(ClubAccount empty, int budget, int payroll) {
         FinancialMovement budgetMovement = movementOf(MovementCause.OPENING_BUDGET, budget, budget);
         int balanceAfterSalaries = budget - payroll;
         FinancialMovement salariesMovement = movementOf(MovementCause.SALARIES, -payroll, balanceAfterSalaries);
-        List<FinancialMovement> noMovements = List.of();
-        ClubAccount empty = new ClubAccount(size, NO_BALANCE, noMovements);
         int keptMovements = clubs.keptMovements();
         ClubAccount funded = empty.withMovement(budgetMovement, keptMovements);
         return funded.withMovement(salariesMovement, keptMovements);

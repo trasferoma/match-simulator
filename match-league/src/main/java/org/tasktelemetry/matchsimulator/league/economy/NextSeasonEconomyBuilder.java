@@ -17,6 +17,7 @@ public final class NextSeasonEconomyBuilder {
 
     private static final String CONTRACTS_STREAM = "next season contracts";
     private static final int NO_CLOSED_ROUNDS = 0;
+    private static final int NO_SALARIES_DUE = 0;
 
     private final ClubFinanceProfile clubs;
     private final InitialContractGenerator contractGenerator;
@@ -53,7 +54,8 @@ public final class NextSeasonEconomyBuilder {
         ContractBook contracts = nextContractsOf(economyWithRenewals.contracts(), next, rosters, contractSeed);
         Map<String, ClubAccount> accounts = accountsWithTheShare(economyWithRenewals, rosters,
                 nextSeriesRankByTeam);
-        return LeagueEconomy.of(contracts, accounts);
+        LeagueEconomy credited = LeagueEconomy.of(contracts, accounts);
+        return withoutTheExcessCashOfTheComputerClubs(credited, next);
     }
 
     public LeagueEconomy paySalaries(LeagueEconomy economy, League league) {
@@ -69,7 +71,8 @@ public final class NextSeasonEconomyBuilder {
             int payroll = economy.contracts().payrollOf(playerIds);
             ClubAccount current = economy.account(teamName);
             ClubAccount paid = posted(current, MovementCause.SALARIES, -payroll);
-            ClubAccount account = loggedOnlyForUser(paid, teamName, userTeamName);
+            ClubAccount capped = withoutTheExcessCash(paid, NO_SALARIES_DUE, payroll);
+            ClubAccount account = loggedOnlyForUser(capped, teamName, userTeamName);
             accounts.put(teamName, account);
         }
         return LeagueEconomy.of(economy.contracts(), accounts);
@@ -169,6 +172,30 @@ public final class NextSeasonEconomyBuilder {
             accounts.put(teamName, credited);
         }
         return accounts;
+    }
+
+    private LeagueEconomy withoutTheExcessCashOfTheComputerClubs(LeagueEconomy economy, League league) {
+        String userTeamName = league.userTeamName();
+        LeagueEconomy trimmed = economy;
+        for (String teamName : economy.accounts().keySet()) {
+            if (!teamName.equals(userTeamName)) {
+                List<PlayerId> playerIds = league.teamNamed(teamName).playerIds();
+                int payroll = economy.contracts().payrollOf(playerIds);
+                ClubAccount current = economy.account(teamName);
+                ClubAccount capped = withoutTheExcessCash(current, payroll, payroll);
+                trimmed = trimmed.withAccount(teamName, capped);
+            }
+        }
+        return trimmed;
+    }
+
+    private ClubAccount withoutTheExcessCash(ClubAccount account, int salariesStillDue, int payroll) {
+        int cashAfterTheSalaries = account.balanceThousands() - salariesStillDue;
+        int excess = cashAfterTheSalaries - clubs.cashKeptOf(cashAfterTheSalaries, payroll);
+        if (excess == 0) {
+            return account;
+        }
+        return posted(account, MovementCause.OWNER_WITHHOLDING, -excess);
     }
 
     private ClubAccount posted(ClubAccount account, MovementCause cause, int amount) {

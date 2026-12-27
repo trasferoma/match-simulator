@@ -299,7 +299,7 @@ class TrackedTeamsViewModelTest {
     }
 
     private fun progressionClosingRoundsWithAPromotionPeak(): SeasonProgression {
-        val standard = SeasonProgression.standard()
+        val standard = quietPastProgression()
         return progressionClosingRoundsWith { season, result ->
             standard.closeRound(season, result)
             season.recordManagementApproval(approvalWithAPromotionPeak())
@@ -320,7 +320,7 @@ class TrackedTeamsViewModelTest {
     }
 
     private fun openSheetOfAnotherTeam(saved: Season, teamName: String): TeamSheet {
-        newModel(saved, SeasonProgression.standard())
+        newModel(saved, quietPastProgression())
         model.continueSaved()
         model.openStandings()
         model.openTeamDetail(teamName)
@@ -331,7 +331,7 @@ class TrackedTeamsViewModelTest {
     private fun openPlayingWithAPromotionPeakOnClosing(saved: Season): Playing =
         openPlaying(saved, progressionClosingRoundsWithAPromotionPeak())
 
-    private fun openPlaying(saved: Season, progression: SeasonProgression = SeasonProgression.standard()): Playing {
+    private fun openPlaying(saved: Season, progression: SeasonProgression = quietPastProgression()): Playing {
         newModel(saved, progression)
         model.continueSaved()
         model.openNextMatch()
@@ -341,9 +341,8 @@ class TrackedTeamsViewModelTest {
     }
 
     private fun chooseFromAFreshLeague(): ChoosingTeam {
-        newModel(null, SeasonProgression.standard())
+        newModel(null, quietPastProgression())
         model.start(LeagueStart.BUNDLED)
-        model.finishGenerationIntro()
         settle()
         return stateAs()
     }

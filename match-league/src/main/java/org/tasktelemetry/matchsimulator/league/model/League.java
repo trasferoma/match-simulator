@@ -49,6 +49,10 @@ public record League(long seed, List<LeagueGroup> groups, String userTeamName, i
         return new League(seed, groups, name, nextPlayerId);
     }
 
+    public League withSeed(long newSeed) {
+        return new League(newSeed, groups, userTeamName, nextPlayerId);
+    }
+
     public League withNextPlayerId(int counter) {
         return new League(seed, groups, userTeamName, counter);
     }

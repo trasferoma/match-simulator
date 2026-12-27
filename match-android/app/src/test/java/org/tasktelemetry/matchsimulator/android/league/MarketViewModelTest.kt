@@ -171,7 +171,7 @@ class MarketViewModelTest {
         repository = InMemorySeasonRepository(saved)
         val newLeagues = NewLeagueFactory(LeagueFactory.standard()) { SEED }
         val planner = UserMatchPlanner.standard()
-        val progression = SeasonProgression.standard()
+        val progression = quietPastProgression()
         model = LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)
         model.continueSaved()
         settle()

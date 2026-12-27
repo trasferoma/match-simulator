@@ -51,7 +51,6 @@ class TeamChoiceViewModelTest {
         val progression = progressionClosingRoundsWith(simulator::playRound)
         model = LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker)
         model.start(LeagueStart.BUNDLED)
-        model.finishGenerationIntro()
         settle()
     }
 

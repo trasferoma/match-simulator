@@ -45,6 +45,7 @@ fun SquadScreen(state: LeagueScreenState.TeamSheet, controls: LeagueControls) {
         TitleBar(squad.teamName(), null)
         Text(squad.coachLine(), style = MaterialTheme.typography.bodyLarge)
         Text(squad.ambitionLabel(), style = MaterialTheme.typography.bodyMedium, color = MatchTheme.colors.mutedText)
+        SquadPlacements(squad.placementLines())
         RetroBoard(modifier = boardModifier) {
             val listModifier = Modifier.weight(1f)
             SquadHeader()
@@ -63,6 +64,16 @@ fun SquadScreen(state: LeagueScreenState.TeamSheet, controls: LeagueControls) {
             RetroTile(chooseLabel, controls::chooseSheetTeam, Modifier.fillMaxWidth())
         }
         RetroTile(doneLabel, controls::back, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun SquadPlacements(lines: List<String>) {
+    if (lines.isEmpty()) {
+        return
+    }
+    Column {
+        lines.forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall) }
     }
 }
 

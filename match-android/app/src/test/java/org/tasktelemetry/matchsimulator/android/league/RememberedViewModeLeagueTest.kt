@@ -94,7 +94,7 @@ class RememberedViewModeLeagueTest {
     private fun newModel(): LeagueViewModel {
         val repository = InMemorySeasonRepository(seasonWithUser())
         val newLeagues = NewLeagueFactory(LeagueFactory.standard()) { SEED }
-        val progression = SeasonProgression.standard()
+        val progression = quietPastProgression()
         val presenter = LeaguePresenter.italian()
         val planner = UserMatchPlanner.standard()
         return LeagueViewModel(repository, newLeagues, progression, presenter, planner, worker, preference)

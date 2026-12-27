@@ -20,10 +20,11 @@ import org.tasktelemetry.matchsimulator.league.market.TransferReason;
 public record CareerProgress(long careerId, boolean contourTrackedFromStart, BackfillStatus backfill,
         int matchesPlayed, Map<StreakKind, Streak> streaks, SeasonCounters seasonCounters,
         ConsecutiveSeasons consecutiveSeasons, CareerTotals totals, Set<CountedTransfer> countedTransfers,
-        List<FinancialMovement> countedMovements) {
+        List<FinancialMovement> countedMovements, InheritedBalance inheritedBalance) {
 
     private static final long UNASSIGNED_CAREER = 0L;
     private static final int NO_MATCH_PLAYED = 0;
+    private static final InheritedBalance NO_INHERITED_BALANCE = InheritedBalance.none();
 
     public CareerProgress {
         Objects.requireNonNull(backfill, "backfill status must not be null");
@@ -33,6 +34,7 @@ public record CareerProgress(long careerId, boolean contourTrackedFromStart, Bac
         Objects.requireNonNull(totals, "career totals must not be null");
         Objects.requireNonNull(countedTransfers, "counted transfers must not be null");
         Objects.requireNonNull(countedMovements, "counted movements must not be null");
+        Objects.requireNonNull(inheritedBalance, "inherited balance must not be null");
         requireMatchesNotNegative(matchesPlayed);
         Map<StreakKind, Streak> ongoing = new EnumMap<>(StreakKind.class);
         ongoing.putAll(streaks);
@@ -42,8 +44,24 @@ public record CareerProgress(long careerId, boolean contourTrackedFromStart, Bac
         countedMovements = List.copyOf(countedMovements);
     }
 
+    public CareerProgress(long careerId, boolean contourTrackedFromStart, BackfillStatus backfill,
+            int matchesPlayed, Map<StreakKind, Streak> streaks, SeasonCounters seasonCounters,
+            ConsecutiveSeasons consecutiveSeasons, CareerTotals totals, Set<CountedTransfer> countedTransfers,
+            List<FinancialMovement> countedMovements) {
+        this(careerId, contourTrackedFromStart, backfill, matchesPlayed, streaks, seasonCounters,
+                consecutiveSeasons, totals, countedTransfers, countedMovements, NO_INHERITED_BALANCE);
+    }
+
     public static CareerProgress none() {
         return blank(true, BackfillStatus.NONE);
+    }
+
+    public static CareerProgress takenOver(int balanceThousands, List<FinancialMovement> openingMovements) {
+        CareerProgress initial = none();
+        InheritedBalance threshold = InheritedBalance.of(balanceThousands);
+        return new CareerProgress(initial.careerId, initial.contourTrackedFromStart, initial.backfill,
+                initial.matchesPlayed, initial.streaks, initial.seasonCounters, initial.consecutiveSeasons,
+                initial.totals, initial.countedTransfers, openingMovements, threshold);
     }
 
     public static CareerProgress awaitingBackfill(boolean contourTrackedFromStart) {
@@ -55,12 +73,12 @@ public record CareerProgress(long careerId, boolean contourTrackedFromStart, Bac
             return this;
         }
         return new CareerProgress(newCareerId, contourTrackedFromStart, backfill, matchesPlayed, streaks,
-                seasonCounters, consecutiveSeasons, totals, countedTransfers, countedMovements);
+                seasonCounters, consecutiveSeasons, totals, countedTransfers, countedMovements, inheritedBalance);
     }
 
     public CareerProgress withMatchesPlayed(int newMatchesPlayed) {
         return new CareerProgress(careerId, contourTrackedFromStart, backfill, newMatchesPlayed, streaks,
-                seasonCounters, consecutiveSeasons, totals, countedTransfers, countedMovements);
+                seasonCounters, consecutiveSeasons, totals, countedTransfers, countedMovements, inheritedBalance);
     }
 
     public CareerProgress withStateSeeded() {
@@ -74,22 +92,23 @@ public record CareerProgress(long careerId, boolean contourTrackedFromStart, Bac
     public CareerProgress withPlayedMatch(Map<StreakKind, Streak> newStreaks, SeasonCounters newSeasonCounters,
             CareerTotals newTotals) {
         return new CareerProgress(careerId, contourTrackedFromStart, backfill, matchesPlayed + 1, newStreaks,
-                newSeasonCounters, consecutiveSeasons, newTotals, countedTransfers, countedMovements);
+                newSeasonCounters, consecutiveSeasons, newTotals, countedTransfers, countedMovements,
+                inheritedBalance);
     }
 
     public CareerProgress withSeasonCounters(SeasonCounters newSeasonCounters) {
         return new CareerProgress(careerId, contourTrackedFromStart, backfill, matchesPlayed, streaks,
-                newSeasonCounters, consecutiveSeasons, totals, countedTransfers, countedMovements);
+                newSeasonCounters, consecutiveSeasons, totals, countedTransfers, countedMovements, inheritedBalance);
     }
 
     public CareerProgress withConsecutiveSeasons(ConsecutiveSeasons newConsecutiveSeasons) {
         return new CareerProgress(careerId, contourTrackedFromStart, backfill, matchesPlayed, streaks,
-                seasonCounters, newConsecutiveSeasons, totals, countedTransfers, countedMovements);
+                seasonCounters, newConsecutiveSeasons, totals, countedTransfers, countedMovements, inheritedBalance);
     }
 
     public CareerProgress withTotals(CareerTotals newTotals) {
         return new CareerProgress(careerId, contourTrackedFromStart, backfill, matchesPlayed, streaks,
-                seasonCounters, consecutiveSeasons, newTotals, countedTransfers, countedMovements);
+                seasonCounters, consecutiveSeasons, newTotals, countedTransfers, countedMovements, inheritedBalance);
     }
 
     public CareerProgress withMarketActivity(int closedRounds, List<Transfer> userTransfers) {
@@ -105,7 +124,7 @@ public record CareerProgress(long careerId, boolean contourTrackedFromStart, Bac
         }
         CareerTotals newTotals = totals.plus(additions);
         return new CareerProgress(careerId, contourTrackedFromStart, backfill, matchesPlayed, streaks,
-                seasonCounters, consecutiveSeasons, newTotals, listed, countedMovements);
+                seasonCounters, consecutiveSeasons, newTotals, listed, countedMovements, inheritedBalance);
     }
 
     public CareerProgress withEconomyMovements(List<FinancialMovement> userLog) {
@@ -116,19 +135,19 @@ public record CareerProgress(long careerId, boolean contourTrackedFromStart, Bac
         fresh.forEach(movement -> addMoneyAmount(additions, movement));
         CareerTotals newTotals = totals.plus(additions);
         return new CareerProgress(careerId, contourTrackedFromStart, backfill, matchesPlayed, streaks,
-                seasonCounters, consecutiveSeasons, newTotals, countedTransfers, userLog);
+                seasonCounters, consecutiveSeasons, newTotals, countedTransfers, userLog, inheritedBalance);
     }
 
     public CareerProgress forNextSeason() {
         SeasonCounters noCounters = SeasonCounters.none();
         Set<CountedTransfer> noTransfers = new LinkedHashSet<>();
         return new CareerProgress(careerId, true, backfill, matchesPlayed, streaks, noCounters,
-                consecutiveSeasons, totals, noTransfers, countedMovements);
+                consecutiveSeasons, totals, noTransfers, countedMovements, inheritedBalance);
     }
 
     private CareerProgress withBackfill(BackfillStatus newBackfill) {
         return new CareerProgress(careerId, contourTrackedFromStart, newBackfill, matchesPlayed, streaks,
-                seasonCounters, consecutiveSeasons, totals, countedTransfers, countedMovements);
+                seasonCounters, consecutiveSeasons, totals, countedTransfers, countedMovements, inheritedBalance);
     }
 
     private int countedLengthAtTheStartOf(List<FinancialMovement> userLog) {
@@ -169,7 +188,7 @@ public record CareerProgress(long careerId, boolean contourTrackedFromStart, Bac
             case SERIES_SHARE -> Optional.of(RecordKind.TOTAL_SERIES_SHARES);
             case SALARIES, TRANSFER_SALARY -> Optional.of(RecordKind.TOTAL_SALARIES_PAID);
             case OPENING_BUDGET, OPENING_ADJUSTMENT, TRANSFER_PURCHASE, TRANSFER_SALE,
-                    TRANSFER_PURCHASE_FREE_AGENT -> Optional.empty();
+                    TRANSFER_PURCHASE_FREE_AGENT, OWNER_WITHHOLDING -> Optional.empty();
         };
     }
 

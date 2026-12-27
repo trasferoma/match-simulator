@@ -7,37 +7,41 @@ import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution
 import org.tasktelemetry.matchsimulator.league.model.ExternalMatchResult
 import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.model.Season
+import org.tasktelemetry.matchsimulator.league.past.PastProgressListener
 import org.tasktelemetry.matchsimulator.league.simulation.LeagueSimulator
 import org.tasktelemetry.matchsimulator.league.simulation.UserMatch
-import org.tasktelemetry.matchsimulator.league.transition.FirstSeasonStarter
+import org.tasktelemetry.matchsimulator.league.transition.CareerStarter
 import org.tasktelemetry.matchsimulator.league.transition.NextSeasonStarter
 
 class SeasonProgression(
     val closeRound: (Season, ExternalMatchResult) -> Unit,
     val closeCupTurn: (Season, UserMatch, KnockoutResult) -> Unit,
     val startNextSeason: (Season) -> Season,
+    val playPast: (League, PastProgressListener) -> Season,
     val evolveNextSeason: (Season) -> SeasonEvolution = { finished -> SeasonEvolution(startNextSeason(finished)) },
-    val startFirstSeason: (League) -> Season = Season::started,
+    val startCareer: (Season, String) -> Unit = CareerStarter.standard()::start,
     val settleWaitingCupTurn: (Season) -> Unit = {},
 ) {
 
     companion object {
 
         fun standard(
+            playPast: (League, PastProgressListener) -> Season,
             clubSizeLog: ClubSizeLog = ClubSizeLog.none(),
             simulator: LeagueSimulator = LeagueSimulator.standard(),
         ): SeasonProgression {
             val cupTies = CupTieReader.standard()
             val starter = NextSeasonStarter.standard()
-            val firstSeasonStarter = FirstSeasonStarter.standard()
+            val careerStarter = CareerStarter.standard()
             val closeCupTurn = cupTurnClosing(simulator, cupTies)
             val evolveAndLog = evolutionLogging(starter, clubSizeLog)
             return SeasonProgression(
                 simulator::playRound,
                 closeCupTurn,
                 starter::startNextSeason,
+                playPast,
                 evolveAndLog,
-                firstSeasonStarter::start,
+                careerStarter::start,
                 simulator::simulateWaitingCupTurnWithoutTheUser,
             )
         }

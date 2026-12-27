@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +23,6 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.History
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Leaders
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueFailed
-import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Lineup
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LoadFailed
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Management
@@ -32,6 +32,7 @@ import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MarketP
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchAnalysisSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MatchRatingsSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.NextMatch
+import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PastSeasons
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.PlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Preparing
@@ -61,6 +62,9 @@ import org.tasktelemetry.matchsimulator.league.model.League
 import org.tasktelemetry.matchsimulator.league.evolution.SeasonEvolution
 import org.tasktelemetry.matchsimulator.league.model.PlayerId
 import org.tasktelemetry.matchsimulator.league.model.Season
+import org.tasktelemetry.matchsimulator.league.past.PastProgress
+import org.tasktelemetry.matchsimulator.league.past.PastProgressListener
+import org.tasktelemetry.matchsimulator.league.past.PastSeasonsSimulator
 import org.tasktelemetry.matchsimulator.league.presentation.CupBoardView
 import org.tasktelemetry.matchsimulator.league.presentation.CupViewMode
 import org.tasktelemetry.matchsimulator.league.presentation.LeaguePresenter
@@ -103,7 +107,7 @@ class LeagueViewModel(
     private val commandScope = scopeOnTheWorker()
     private val screen = screenFlowAtStart()
 
-    private var pendingLeague: League? = null
+    private var seasonAwaitingChoice: Season? = null
     private var season: Season? = null
     private var saveFailure: String? = null
     private var closingFailure: String? = null
@@ -127,8 +131,6 @@ class LeagueViewModel(
     override fun cancelOverwrite() = enqueue(::keepSavedLeague)
 
     override fun continueSaved() = enqueue(::continueSavedLeague)
-
-    override fun finishGenerationIntro() = enqueue(::leaveGenerationIntro)
 
     override fun selectTeamGroup(index: Int) = enqueue { selectChoiceGroup(index) }
 
@@ -262,11 +264,21 @@ class LeagueViewModel(
 
     override fun cancelExit() = enqueue(::stayAfterExitRequest)
 
-    override fun back() = enqueue(::goBack)
+    override fun back() {
+        if (isPreparingTheNewLeague()) {
+            return
+        }
+        enqueue(::goBack)
+    }
 
     override fun onCleared() {
         commandScope.cancel()
         seasonWorker.close()
+    }
+
+    private fun isPreparingTheNewLeague(): Boolean {
+        val current = screen.value
+        return current is PastSeasons || current == Preparing(Preparation.GENERATING)
     }
 
     private fun enqueue(command: () -> Unit) {
@@ -322,15 +334,20 @@ class LeagueViewModel(
         discardSession()
         screen.value = Preparing(Preparation.GENERATING)
         val league = newLeagues.create(kind)
-        val teamChoice = presenter.teamChoice(league)
-        pendingLeague = league
-        val choosing = ChoosingTeam(teamChoice, null)
-        screen.value = LeagueGenerated(choosing)
+        val past = playPastOf(league)
+        seasonAwaitingChoice = past
+        val teamChoice = presenter.teamChoice(past.league())
+        screen.value = ChoosingTeam(teamChoice, null)
     }
 
-    private fun leaveGenerationIntro() {
-        val current = screen.value as? LeagueGenerated ?: return
-        screen.value = current.choosing
+    private fun playPastOf(league: League): Season {
+        val listener = PastProgressListener(::showPastProgress)
+        return progression.playPast(league, listener)
+    }
+
+    private fun showPastProgress(progress: PastProgress) {
+        commandScope.ensureActive()
+        screen.value = PastSeasons(progress)
     }
 
     private fun continueSavedLeague() {
@@ -440,7 +457,7 @@ class LeagueViewModel(
         if (inProgress != null) {
             return inProgress.league()
         }
-        return requirePendingLeague()
+        return requireSeasonAwaitingChoice().league()
     }
 
     private fun squadOfTeam(teamName: String): SquadView {
@@ -448,7 +465,8 @@ class LeagueViewModel(
         if (inProgress != null) {
             return presenter.squadOf(inProgress, teamName)
         }
-        return presenter.squadOf(requirePendingLeague(), teamName)
+        val awaiting = requireSeasonAwaitingChoice()
+        return presenter.squadBeforeTakeover(awaiting, teamName)
     }
 
     private fun playerDetailOfTeam(teamName: String, index: Int): PlayerDetailView {
@@ -456,7 +474,8 @@ class LeagueViewModel(
         if (inProgress != null) {
             return presenter.playerDetailOf(inProgress, teamName, index)
         }
-        return presenter.playerDetailOf(requirePendingLeague(), teamName, index)
+        val league = requireSeasonAwaitingChoice().league()
+        return presenter.playerDetailOf(league, teamName, index)
     }
 
     private fun chooseTeamOfSheet() {
@@ -481,13 +500,12 @@ class LeagueViewModel(
     private fun confirmSelectedTeam() {
         val current = screen.value as? ChoosingTeam ?: return
         val teamName = current.selectedTeam ?: return
-        val league = requirePendingLeague()
-        val leagueWithUserTeam = league.withUserTeam(teamName)
-        val firstSeason = progression.startFirstSeason(leagueWithUserTeam)
-        season = firstSeason
-        pendingLeague = null
-        recordDesk.openCareer(firstSeason)
-        val news = recordNewsAfterClubChange(firstSeason)
+        val chosenSeason = requireSeasonAwaitingChoice()
+        progression.startCareer(chosenSeason, teamName)
+        season = chosenSeason
+        seasonAwaitingChoice = null
+        recordDesk.openCareer(chosenSeason)
+        val news = recordNewsAfterClubChange(chosenSeason)
         saveSeason()
         val home = homeScreen()
         screen.value = withRecordNews(news, home)
@@ -1237,7 +1255,7 @@ class LeagueViewModel(
 
     private fun goBack() {
         when (val current = screen.value) {
-            is Start, is Preparing, is LeagueGenerated, is Playing -> Unit
+            is Start, is Preparing, is PastSeasons, is Playing -> Unit
             is MatchRatingsSheet -> screen.value = current.returnTo
             is MatchAnalysisSheet -> screen.value = current.returnTo
             is RoundSalesSheet -> screen.value = current.next
@@ -1294,7 +1312,7 @@ class LeagueViewModel(
 
     private fun discardSession() {
         parkedDraft = null
-        pendingLeague = null
+        seasonAwaitingChoice = null
         nextSeason = null
         nextSeasonStart = null
         finishedSummary = null
@@ -1344,7 +1362,8 @@ class LeagueViewModel(
 
     private fun requireNextSeason(): Season = checkNotNull(nextSeason) { "the next season was not prepared" }
 
-    private fun requirePendingLeague(): League = checkNotNull(pendingLeague) { "no league is waiting for a team" }
+    private fun requireSeasonAwaitingChoice(): Season =
+        checkNotNull(seasonAwaitingChoice) { "no season is waiting for a team" }
 
     private fun requireClosingFailure(): String = checkNotNull(closingFailure) { "the round did not fail" }
 
@@ -1370,7 +1389,9 @@ class LeagueViewModel(
             val leagueFactory = LeagueFactory.standard()
             val newLeagues = NewLeagueFactory(leagueFactory, Random.Default::nextLong)
             val simulator = leagueSimulatorOf(EnginePolicy.APP)
-            val progression = SeasonProgression.standard(clubSizeLog, simulator)
+            val pastRunner = MatchRunner.onSpareProcessors()
+            val past = PastSeasonsSimulator.standard(pastRunner)
+            val progression = SeasonProgression.standard(past::play, clubSizeLog, simulator)
             val presenter = LeaguePresenter.italian()
             val planner = UserMatchPlanner.standard()
             val seasonWorker = Executors.newSingleThreadExecutor().asCoroutineDispatcher()

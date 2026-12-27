@@ -17,7 +17,6 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.ChoosingTeam
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Coach
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Home
-import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.LeagueGenerated
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.MarketPlayerSheet
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.Playing
 import org.tasktelemetry.matchsimulator.android.league.LeagueScreenState.RecordBoard
@@ -226,19 +225,18 @@ class RecordViewModelTest {
 
         generateOverTheSave()
 
-        assertThat(state()).isInstanceOf(LeagueGenerated::class.java)
-        assertThat((state() as LeagueGenerated).choosing).isInstanceOf(ChoosingTeam::class.java)
+        assertThat(state()).isInstanceOf(ChoosingTeam::class.java)
         assertThat(bookFile).doesNotExist()
     }
 
     @Test
-    fun aSecondNewGameAnnouncesTheRecordsItBreaksOfTheFirstOne() {
+    fun aSecondNewGameDoesNotAnnounceTheInheritedBalanceAsARecord() {
         val divisions = LeagueFactory.standard().bundled().groups()
         startNewGameWith(divisions.first().teamNames().first())
 
         startNewGameWith(divisions.last().teamNames().first())
 
-        assertThat(state()).isInstanceOf(RecordNewsSheet::class.java)
+        assertThat(state()).isInstanceOf(Home::class.java)
     }
 
     private fun olderSave(): Season {
@@ -285,7 +283,6 @@ class RecordViewModelTest {
     private fun startNewGameWith(teamName: String) {
         newModel(saved = null)
         model.start(LeagueStart.BUNDLED)
-        model.finishGenerationIntro()
         model.selectTeam(teamName)
         model.confirmTeam()
         settle()
@@ -295,7 +292,7 @@ class RecordViewModelTest {
         repository = InMemorySeasonRepository(saved) { savedFiles.add("season") }
         val books = FileRecordBookRepository(directory, write = ::writeBook)
         val newLeagues = NewLeagueFactory(LeagueFactory.standard()) { SEED }
-        val progression = SeasonProgression.standard()
+        val progression = quietPastProgression()
         val presenter = LeaguePresenter.italian()
         val planner = UserMatchPlanner.standard()
         model = LeagueViewModel(

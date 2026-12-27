@@ -259,7 +259,7 @@ class RoundAvailabilityViewModelTest {
 
     private fun openPlaying(
         saved: Season,
-        progression: SeasonProgression = SeasonProgression.standard(),
+        progression: SeasonProgression = quietPastProgression(),
     ): Playing {
         repository = InMemorySeasonRepository(saved)
         val newLeagues = NewLeagueFactory(LeagueFactory.standard()) { SEED }
