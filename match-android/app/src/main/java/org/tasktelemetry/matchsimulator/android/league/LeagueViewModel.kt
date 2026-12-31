@@ -264,6 +264,10 @@ class LeagueViewModel(
 
     override fun cancelExit() = enqueue(::stayAfterExitRequest)
 
+    override fun confirmSeasonEnd() = enqueue(::endSeasonDespiteExpiringContracts)
+
+    override fun cancelSeasonEnd() = enqueue(::stayAfterSeasonEndWarning)
+
     override fun back() {
         if (isPreparingTheNewLeague()) {
             return
@@ -865,6 +869,31 @@ class LeagueViewModel(
         if (!current.home.seasonOver()) {
             return
         }
+        val warning = presenter.expiringContractsWarning(requireSeason()).orElse(null)
+        if (warning != null) {
+            screen.value = current.copy(seasonEndWarning = warning)
+            return
+        }
+        showSeasonSummary()
+    }
+
+    private fun endSeasonDespiteExpiringContracts() {
+        val current = screen.value as? Home ?: return
+        if (current.seasonEndWarning == null) {
+            return
+        }
+        showSeasonSummary()
+    }
+
+    private fun stayAfterSeasonEndWarning() {
+        val current = screen.value as? Home ?: return
+        if (current.seasonEndWarning == null) {
+            return
+        }
+        showHome()
+    }
+
+    private fun showSeasonSummary() {
         screen.value = Preparing(Preparation.NEW_SEASON)
         val finished = requireSeason()
         val review = presenter.seasonReview(finished)
@@ -1192,8 +1221,20 @@ class LeagueViewModel(
             return
         }
         val teamName = current.squad.teamName()
+        screen.value = squadPlayerSheet(current, teamName, index)
+    }
+
+    private fun squadPlayerSheet(squadSheet: TeamSheet, teamName: String, index: Int): PlayerSheet {
+        if (squadSheet.returnTo is SeasonSummary) {
+            return readOnlyPlayerSheet(squadSheet, teamName, index)
+        }
         val player = playerDetailOfTeam(teamName, index)
-        screen.value = playerSheetOf(player, current, teamName, index)
+        return playerSheetOf(player, squadSheet, teamName, index)
+    }
+
+    private fun readOnlyPlayerSheet(squadSheet: TeamSheet, teamName: String, index: Int): PlayerSheet {
+        val player = presenter.readOnlyPlayerDetail(requireSeason(), teamName, index)
+        return PlayerSheet(player, squadSheet)
     }
 
     private fun openRatedPlayerScreen(teamName: String, playerName: String) {
@@ -1284,7 +1325,7 @@ class LeagueViewModel(
     }
 
     private fun goBackFromHome(current: Home) {
-        if (current.exitWithoutSaveRequested) {
+        if (current.exitWithoutSaveRequested || current.seasonEndWarning != null) {
             showHome()
             return
         }

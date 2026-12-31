@@ -97,29 +97,64 @@ class ManagementMessageSelectorTest {
         assertThat(atFactorMessage).contains(expected);
     }
 
-    @ParameterizedTest
-    @MethodSource("cupMilestones")
-    void aCupMilestonePeakGivesAMessageFromTheCupFactorIncluded(ApprovalReason peak, int baseTenths,
-            ManagementMessageReason expectedReason) {
-        int atFactor = (int) (baseTenths * CUP_FACTOR);
+    @Test
+    void aReachedCupFinalPeakGivesAMessageFromTheCupFactorIncluded() {
+        int atFactor = (int) (MILESTONES.cupFinalReachedTenths() * CUP_FACTOR);
+        ApprovalChange belowPeak = milestonePeak(ApprovalReason.CUP_FINAL_REACHED, atFactor - 1);
+        ApprovalChange atFactorPeak = milestonePeak(ApprovalReason.CUP_FINAL_REACHED, atFactor);
 
-        Optional<ManagementMessage> below = afterCupMilestone(peak, atFactor - 1);
-        Optional<ManagementMessage> atFactorMessage = afterCupMilestone(peak, atFactor);
+        Optional<ManagementMessage> below = afterSemifinals(belowPeak);
+        Optional<ManagementMessage> atFactorMessage = afterSemifinals(atFactorPeak);
 
-        ManagementMessage expected = new ManagementMessage(expectedReason, List.of());
+        ManagementMessage expected = new ManagementMessage(ManagementMessageReason.CUP_FINAL_REACHED, List.of());
         assertThat(below).isEmpty();
         assertThat(atFactorMessage).contains(expected);
     }
 
     @Test
+    void aWonCupGivesItsMessageEvenWithoutAnyApprovalChange() {
+        Season season = cupFinalWon(List.of());
+
+        Optional<ManagementMessage> message = selector.afterCupTurn(season);
+
+        ManagementMessage expected = new ManagementMessage(ManagementMessageReason.CUP_WON, List.of());
+        assertThat(message).contains(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Alpha, 6, true",
+        "Bravo, 6, false",
+        "Echo, 6, false",
+        "Alpha, 5, false"
+    })
+    void theLeagueTitleMessageGoesOnlyToTheFirstOfTheTopSeriesAtTheEndOfTheSeason(String userTeam,
+            int closedRounds, boolean expected) {
+        League league = ManagementSeasons.twoSeriesLeague(userTeam);
+        Season played = ManagementSeasons.afterRounds(league, closedRounds,
+                ManagementSeasons.twoSeriesTableInRatingOrder());
+        ApprovalChange bigWin = leagueMatchPeak(ApprovalReason.MATCH_WON, LEAGUE_WEIGHT * 3);
+        Season season = ManagementMessageSeasons.withClosingChanges(played, List.of(bigWin));
+
+        Optional<ManagementMessage> message = selector.afterRound(season);
+
+        assertThat(message).isPresent();
+        boolean isTitle = message.map(ManagementMessage::reason)
+                .filter(ManagementMessageReason.LEAGUE_WON::equals)
+                .isPresent();
+        assertThat(isTitle).isEqualTo(expected);
+    }
+
+    @Test
     void aFactorBetweenTheLeagueAndTheCupThresholdGivesAMessageForTheLeagueOnly() {
         int promotionBetween = MILESTONES.promotionTenths() * 3 / 2;
-        int cupWonBetween = MILESTONES.cupWonTenths() * 3 / 2;
+        int finalReachedBetween = MILESTONES.cupFinalReachedTenths() * 3 / 2;
 
         ApprovalChange promotionPeak = milestonePeak(ApprovalReason.PROMOTION, promotionBetween);
+        ApprovalChange finalReachedPeak = milestonePeak(ApprovalReason.CUP_FINAL_REACHED, finalReachedBetween);
 
         Optional<ManagementMessage> league = afterLeagueRound(promotionPeak);
-        Optional<ManagementMessage> cup = afterCupMilestone(ApprovalReason.CUP_WON, cupWonBetween);
+        Optional<ManagementMessage> cup = afterSemifinals(finalReachedPeak);
 
         assertThat(league).map(ManagementMessage::reason).contains(ManagementMessageReason.PROMOTION);
         assertThat(cup).isEmpty();
@@ -132,15 +167,11 @@ class ManagementMessageSelectorTest {
                 MILESTONES.cupTargetBelowTenths(), MILESTONES.cupTargetMinReachProbability(),
                 MILESTONES.surprise());
         ManagementMessageSelector selectorWithoutBonuses = selectorOf(profileWith(withoutCupBonuses));
-        ApprovalChange cupWonPeak = milestonePeak(ApprovalReason.CUP_WON, CUP_WEIGHT);
         ApprovalChange finalReachedPeak = milestonePeak(ApprovalReason.CUP_FINAL_REACHED, CUP_WEIGHT);
-        Season finalWon = cupFinalWon(List.of(cupWonPeak));
         Season finalReached = cupSemifinalsWon(List.of(finalReachedPeak));
 
-        Optional<ManagementMessage> afterTheFinal = selectorWithoutBonuses.afterCupTurn(finalWon);
         Optional<ManagementMessage> afterTheSemifinals = selectorWithoutBonuses.afterCupTurn(finalReached);
 
-        assertThat(afterTheFinal).isEmpty();
         assertThat(afterTheSemifinals).isEmpty();
     }
 
@@ -386,10 +417,12 @@ class ManagementMessageSelectorTest {
                 LEADER_MIN_GAP, LEADER_MIN_ROUNDS, CLOSING_SWING, positionUpset);
         StandingsCalculator standingsCalculator = new StandingsCalculator();
         ApprovalLevelClassifier classifier = new ApprovalLevelClassifier(profile, CLOSING_SWING);
+        LeagueTitleRule titleRule = new LeagueTitleRule(standingsCalculator);
         LeaderBeatenRule leaderRule = new LeaderBeatenRule(standingsCalculator, messageProfile);
         PositionUpsetRule positionRule = new PositionUpsetRule(standingsCalculator, classifier, messageProfile);
         ApprovalSwingRule swingRule = new ApprovalSwingRule(classifier, messageProfile);
-        return new ManagementMessageSelector(profile, messageProfile, leaderRule, positionRule, swingRule);
+        return new ManagementMessageSelector(profile, messageProfile, titleRule, leaderRule, positionRule,
+                swingRule);
     }
 
     private static ManagementProfile profileWith(MilestoneProfile milestones) {
@@ -420,12 +453,6 @@ class ManagementMessageSelectorTest {
     private Optional<ManagementMessage> afterSemifinals(ApprovalChange... peaks) {
         League league = ManagementSeasons.singleSeriesLeague(ALPHA);
         Season season = cupSemifinalsWon(league, List.of(peaks));
-        return selector.afterCupTurn(season);
-    }
-
-    private Optional<ManagementMessage> afterCupMilestone(ApprovalReason milestone, int deltaTenths) {
-        ApprovalChange peak = milestonePeak(milestone, deltaTenths);
-        Season season = cupSeasonOf(milestone, List.of(peak));
         return selector.afterCupTurn(season);
     }
 

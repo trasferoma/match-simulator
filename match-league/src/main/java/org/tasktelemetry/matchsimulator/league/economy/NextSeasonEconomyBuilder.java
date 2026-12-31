@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.evolution.RosterEvolution;
 import org.tasktelemetry.matchsimulator.league.model.League;
+import org.tasktelemetry.matchsimulator.league.model.LeagueGroup;
 import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.league.seed.SeedMixer;
@@ -65,13 +66,15 @@ public final class NextSeasonEconomyBuilder {
             return LeagueEconomy.none();
         }
         String userTeamName = league.userTeamName();
+        SeriesLadder ladder = SeriesLadder.of(league);
         Map<String, ClubAccount> accounts = new LinkedHashMap<>();
         for (String teamName : economy.accounts().keySet()) {
             List<PlayerId> playerIds = league.teamNamed(teamName).playerIds();
             int payroll = economy.contracts().payrollOf(playerIds);
             ClubAccount current = economy.account(teamName);
             ClubAccount paid = posted(current, MovementCause.SALARIES, -payroll);
-            ClubAccount capped = withoutTheExcessCash(paid, NO_SALARIES_DUE, payroll);
+            int seriesIncome = seriesIncomeOf(ladder, teamName, current);
+            ClubAccount capped = withoutTheExcessCash(paid, NO_SALARIES_DUE, payroll, seriesIncome);
             ClubAccount account = loggedOnlyForUser(capped, teamName, userTeamName);
             accounts.put(teamName, account);
         }
@@ -176,22 +179,32 @@ public final class NextSeasonEconomyBuilder {
 
     private LeagueEconomy withoutTheExcessCashOfTheComputerClubs(LeagueEconomy economy, League league) {
         String userTeamName = league.userTeamName();
+        SeriesLadder ladder = SeriesLadder.of(league);
         LeagueEconomy trimmed = economy;
         for (String teamName : economy.accounts().keySet()) {
             if (!teamName.equals(userTeamName)) {
                 List<PlayerId> playerIds = league.teamNamed(teamName).playerIds();
                 int payroll = economy.contracts().payrollOf(playerIds);
                 ClubAccount current = economy.account(teamName);
-                ClubAccount capped = withoutTheExcessCash(current, payroll, payroll);
+                int seriesIncome = seriesIncomeOf(ladder, teamName, current);
+                ClubAccount capped = withoutTheExcessCash(current, payroll, payroll, seriesIncome);
                 trimmed = trimmed.withAccount(teamName, capped);
             }
         }
         return trimmed;
     }
 
-    private ClubAccount withoutTheExcessCash(ClubAccount account, int salariesStillDue, int payroll) {
+    private int seriesIncomeOf(SeriesLadder ladder, String teamName, ClubAccount account) {
+        LeagueGroup group = ladder.groupOf(teamName);
+        int seriesRank = ladder.rankOf(group);
+        return clubs.seriesIncomeOf(seriesRank, account.size());
+    }
+
+    private ClubAccount withoutTheExcessCash(ClubAccount account, int salariesStillDue, int payroll,
+            int seriesIncome) {
         int cashAfterTheSalaries = account.balanceThousands() - salariesStillDue;
-        int excess = cashAfterTheSalaries - clubs.cashKeptOf(cashAfterTheSalaries, payroll);
+        int cashKept = clubs.cashKeptOf(cashAfterTheSalaries, payroll, seriesIncome);
+        int excess = cashAfterTheSalaries - cashKept;
         if (excess == 0) {
             return account;
         }

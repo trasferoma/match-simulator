@@ -16,7 +16,8 @@ import org.tasktelemetry.matchsimulator.league.management.message.PositionUpsetP
 public record ManagementMessageReport(ManagementMessageProfile profile, ManagementBenchConfig config,
         List<Integer> swingMinTenths, List<MessageSeason> seasons) {
 
-    private static final String THRESHOLDS = "soglie in uso: sorpresa di coppa %.2f; campionato %.2f; coppa %.2f;"
+    private static final String THRESHOLDS = "soglie in uso: sorpresa di coppa %.2f; campionato %.2f;"
+            + " finale di coppa %.2f;"
             + " capolista: scarto %d posizioni dopo almeno %d giornate; posizioni: distanza %d posizioni dopo"
             + " almeno %d giornate; soglie del totale (punti): %s%n";
     private static final String SETUP = "stagioni per catena: %d; semi: %s; stagioni simulate per soglia: %d%n";

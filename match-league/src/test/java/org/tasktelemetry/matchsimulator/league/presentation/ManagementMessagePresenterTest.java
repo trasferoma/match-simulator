@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessage;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageMood;
@@ -32,6 +33,19 @@ class ManagementMessagePresenterTest {
         assertThat(view.title()).isEqualTo(titleOf(reason.mood()));
         assertThat(arguments).allSatisfy(argument -> assertThat(view.body()).contains(argument));
         assertThat(view.body()).doesNotContain("{");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "LEAGUE_WON, 'Abbiamo vinto il campionato, champagne per i campioni.'",
+        "CUP_WON, 'Abbiamo vinto la coppa, champagne per i campioni.'"
+    })
+    void aWonTitleIsToldWithTheWordsOfTheManagement(ManagementMessageReason reason, String expected) {
+        ManagementMessage message = new ManagementMessage(reason, List.of());
+
+        ManagementMessageView view = presenter.viewOf(message);
+
+        assertThat(view.body()).isEqualTo(expected);
     }
 
     @Test

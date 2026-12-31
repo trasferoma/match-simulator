@@ -14,6 +14,5 @@ public enum TalksOutcome {
     ALREADY_CLOSED,
     NOT_EXPIRING,
     ALREADY_RENEWED,
-    SEASON_OVER,
     NO_ECONOMY
 }

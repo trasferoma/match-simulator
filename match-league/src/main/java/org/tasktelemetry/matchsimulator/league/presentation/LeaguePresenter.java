@@ -249,6 +249,10 @@ public final class LeaguePresenter {
         return financesPresenter.viewOf(season);
     }
 
+    public Optional<String> expiringContractsWarning(Season season) {
+        return contractPresenter.expiryWarningOf(season);
+    }
+
     public RenewalResponseView renewContract(Season season, int playerIndex) {
         String text = contractPresenter.renew(season, playerIndex);
         PlayerDetailView player = playerDetail(season, playerIndex);
@@ -457,6 +461,10 @@ public final class LeaguePresenter {
         if (userTeamName.equals(teamName)) {
             return playerDetail(season, playerIndex);
         }
+        return readOnlyPlayerDetail(season, teamName, playerIndex);
+    }
+
+    public PlayerDetailView readOnlyPlayerDetail(Season season, String teamName, int playerIndex) {
         LeagueTeam team = teamOf(season.league(), teamName);
         Player player = playerAt(team, playerIndex);
         String ratingLine = describeRatingIfAny(season, teamName, player);

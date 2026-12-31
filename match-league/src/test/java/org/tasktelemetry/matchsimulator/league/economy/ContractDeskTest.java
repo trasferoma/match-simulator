@@ -22,7 +22,6 @@ class ContractDeskTest {
     private static final EconomyProfile PROFILE = FirstSeasonEconomies.PROFILE;
     private static final int FIRST_PLAYER = 0;
     private static final int LOW_SALARY = 50;
-    private static final int LAST_ROUND_BUT_ONE = 5;
 
     private final PlayerValuer valuer = FirstSeasonEconomies.valuer();
     private final PreferredTermRule termRule = PreferredTermRule.of(PROFILE.term(), valuer);
@@ -98,25 +97,14 @@ class ContractDeskTest {
     }
 
     @Test
-    void aFinishedSeasonCannotBeSigned() {
+    void aFinishedSeasonCanStillBeSigned() {
         Season season = seasonWithFirstPlayerContract(6, new PlayerContract(LOW_SALARY, 1));
-        LeagueEconomy before = season.economy();
 
         RenewalOutcome outcome = desk.renew(season, FIRST_PLAYER);
 
         assertThat(season.isOver()).isTrue();
-        assertThat(outcome).isEqualTo(RenewalOutcome.SEASON_OVER);
-        assertThat(season.economy()).isEqualTo(before);
-    }
-
-    @Test
-    void theSignatureIsStillOpenAfterTheLastButOneRound() {
-        Season season = seasonWithFirstPlayerContract(LAST_ROUND_BUT_ONE, new PlayerContract(LOW_SALARY, 1));
-
-        RenewalOutcome outcome = desk.renew(season, FIRST_PLAYER);
-
-        assertThat(season.isOver()).isFalse();
         assertThat(outcome).isEqualTo(RenewalOutcome.SIGNED);
+        assertThat(contractOf(season, firstPlayerOf(season)).hasRenewal()).isTrue();
     }
 
     @Test
@@ -204,15 +192,6 @@ class ContractDeskTest {
     }
 
     @Test
-    void theRefusalOfAFinishedSeasonIsSeasonOver() {
-        Season season = seasonWithFirstPlayerContract(6, new PlayerContract(LOW_SALARY, 1));
-
-        Optional<RenewalOutcome> refusal = desk.refusalOf(season, FIRST_PLAYER);
-
-        assertThat(refusal).contains(RenewalOutcome.SEASON_OVER);
-    }
-
-    @Test
     void theRefusalOfASeasonWithoutOpenEconomyOrWithoutUserTeamIsNoEconomy() {
         Season withoutEconomy = SeasonScript.of(EconomySeasons.twoSeries(ALPHA)).build();
         Season withoutUserTeam = SeasonScript.of(EconomySeasons.twoSeries(null)).buildWithEconomy();
@@ -293,19 +272,15 @@ class ContractDeskTest {
         Season notExpiring = seasonWithFirstPlayerContract(0, new PlayerContract(LOW_SALARY, 2));
         Season alreadyRenewed = seasonWithFirstPlayerContract(0, new PlayerContract(LOW_SALARY, 1));
         desk.renew(alreadyRenewed, FIRST_PLAYER);
-        Season finished = seasonWithFirstPlayerContract(6, new PlayerContract(LOW_SALARY, 1));
         Season withoutEconomy = SeasonScript.of(EconomySeasons.twoSeries(ALPHA)).build();
         LeagueEconomy notExpiringBefore = notExpiring.economy();
         LeagueEconomy alreadyRenewedBefore = alreadyRenewed.economy();
-        LeagueEconomy finishedBefore = finished.economy();
 
         assertThat(desk.renewAt(notExpiring, FIRST_PLAYER, agreed)).isEqualTo(RenewalOutcome.NOT_EXPIRING);
         assertThat(desk.renewAt(alreadyRenewed, FIRST_PLAYER, agreed)).isEqualTo(RenewalOutcome.ALREADY_RENEWED);
-        assertThat(desk.renewAt(finished, FIRST_PLAYER, agreed)).isEqualTo(RenewalOutcome.SEASON_OVER);
         assertThat(desk.renewAt(withoutEconomy, FIRST_PLAYER, agreed)).isEqualTo(RenewalOutcome.NO_ECONOMY);
         assertThat(notExpiring.economy()).isEqualTo(notExpiringBefore);
         assertThat(alreadyRenewed.economy()).isEqualTo(alreadyRenewedBefore);
-        assertThat(finished.economy()).isEqualTo(finishedBefore);
     }
 
     @Test

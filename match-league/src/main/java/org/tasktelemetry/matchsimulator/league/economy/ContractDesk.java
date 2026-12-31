@@ -54,9 +54,6 @@ public final class ContractDesk {
         if (!hasUserEconomy(season)) {
             return Optional.of(RenewalOutcome.NO_ECONOMY);
         }
-        if (season.isOver()) {
-            return Optional.of(RenewalOutcome.SEASON_OVER);
-        }
         PlayerContract contract = contractOfUserPlayerAt(season, playerIndex);
         if (!contract.isExpiring()) {
             return Optional.of(RenewalOutcome.NOT_EXPIRING);

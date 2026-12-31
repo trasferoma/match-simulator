@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.tasktelemetry.matchsimulator.dugout.StarScale;
 import org.tasktelemetry.matchsimulator.engine.team.Player;
 import org.tasktelemetry.matchsimulator.league.economy.AgreedRenewal;
+import org.tasktelemetry.matchsimulator.league.economy.ContractBook;
 import org.tasktelemetry.matchsimulator.league.economy.ContractDesk;
 import org.tasktelemetry.matchsimulator.league.economy.EconomyProfile;
 import org.tasktelemetry.matchsimulator.league.economy.PlayerContract;
@@ -16,6 +17,7 @@ import org.tasktelemetry.matchsimulator.league.economy.RenewalDemandCalculator;
 import org.tasktelemetry.matchsimulator.league.economy.RenewalOutcome;
 import org.tasktelemetry.matchsimulator.league.generation.LeagueProfile;
 import org.tasktelemetry.matchsimulator.league.leaders.PodiumSelector;
+import org.tasktelemetry.matchsimulator.league.model.LeagueTeam;
 import org.tasktelemetry.matchsimulator.league.model.PlayerId;
 import org.tasktelemetry.matchsimulator.league.model.Season;
 import org.tasktelemetry.matchsimulator.message.UserMessages;
@@ -23,6 +25,7 @@ import org.tasktelemetry.matchsimulator.message.UserMessages;
 public final class ContractPresenter {
 
     private static final String NO_TEXT = "";
+    private static final String NAME_SEPARATOR = ", ";
     private static final int ONE_YEAR = 1;
 
     private final UserMessages messages;
@@ -51,7 +54,7 @@ public final class ContractPresenter {
     public ContractView viewOf(Season season, Player player) {
         Optional<PlayerContract> contract = contractOf(season, player);
         return contract
-                .map(found -> describeContract(season, found))
+                .map(this::describeContract)
                 .orElseGet(ContractView::none);
     }
 
@@ -64,6 +67,16 @@ public final class ContractPresenter {
             return messages.text(LeagueText.CONTRACT_MARK);
         }
         return NO_TEXT;
+    }
+
+    public Optional<String> expiryWarningOf(Season season) {
+        Objects.requireNonNull(season, "season must not be null");
+        List<String> names = expiringUserPlayerNamesOf(season);
+        if (names.isEmpty()) {
+            return Optional.empty();
+        }
+        String warning = describeExpiryWarning(names);
+        return Optional.of(warning);
     }
 
     public String renew(Season season, int playerIndex) {
@@ -79,21 +92,43 @@ public final class ContractPresenter {
         return id.flatMap(season.economy().contracts()::contractOf);
     }
 
+    private List<String> expiringUserPlayerNamesOf(Season season) {
+        if (!season.economy().isOpen()) {
+            return List.of();
+        }
+        String teamName = season.league().userTeamName();
+        LeagueTeam team = season.league().teamNamed(teamName);
+        ContractBook contracts = season.economy().contracts();
+        List<PlayerId> expiring = contracts.expiringWithoutRenewal(team.playerIds());
+        return expiring.stream()
+                .map(id -> team.playerOf(id).orElseThrow())
+                .map(Player::name)
+                .toList();
+    }
+
+    private String describeExpiryWarning(List<String> names) {
+        String joinedNames = String.join(NAME_SEPARATOR, names);
+        if (names.size() == 1) {
+            return messages.text(LeagueText.CONTRACT_EXPIRY_WARNING_ONE, joinedNames);
+        }
+        return messages.text(LeagueText.CONTRACT_EXPIRY_WARNING_MANY, joinedNames);
+    }
+
     private boolean isExpiringWithoutRenewal(PlayerContract contract) {
         return contract.isExpiring() && contract.renewal().isEmpty();
     }
 
-    private ContractView describeContract(Season season, PlayerContract contract) {
+    private ContractView describeContract(PlayerContract contract) {
         String contractLine = describeContractLine(contract);
-        String expiryLine = describeExpiryLine(season, contract);
+        String expiryLine = describeExpiryLine(contract);
         return contractOnly(contractLine, expiryLine);
     }
 
-    private String describeExpiryLine(Season season, PlayerContract contract) {
+    private String describeExpiryLine(PlayerContract contract) {
         if (!contract.isExpiring()) {
             return NO_TEXT;
         }
-        return describeExpiry(season, contract);
+        return describeExpiry(contract);
     }
 
     private ContractView contractOnly(String contractLine, String expiryLine) {
@@ -110,18 +145,11 @@ public final class ContractPresenter {
         return messages.text(LeagueText.CONTRACT_LINE_MANY_YEARS, salary, years);
     }
 
-    private String describeExpiry(Season season, PlayerContract contract) {
+    private String describeExpiry(PlayerContract contract) {
         Optional<AgreedRenewal> renewal = contract.renewal();
         return renewal
                 .map(this::describeAgreedRenewal)
-                .orElseGet(() -> describeOpenExpiry(season));
-    }
-
-    private String describeOpenExpiry(Season season) {
-        if (season.isOver()) {
-            return messages.text(LeagueText.CONTRACTS_CLOSED_LINE);
-        }
-        return messages.text(LeagueText.CONTRACT_EXPIRING_LINE);
+                .orElseGet(() -> messages.text(LeagueText.CONTRACT_EXPIRING_LINE));
     }
 
     private String describeAgreedRenewal(AgreedRenewal renewal) {

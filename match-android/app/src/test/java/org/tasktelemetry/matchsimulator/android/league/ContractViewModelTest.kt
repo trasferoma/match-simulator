@@ -169,10 +169,65 @@ class ContractViewModelTest {
     }
 
     @Test
+    fun endingTheSeasonWithExpiringContractsWarnsAndCancellingStaysAtHome() {
+        val home = openHome(finishedSeasonWithEconomy())
+        val expiringName = nameOfAnExpiringPlayer()
+
+        model.openSeasonSummary()
+        settle()
+        val warned = stateAs<Home>()
+        model.cancelSeasonEnd()
+        settle()
+
+        assertThat(warned.seasonEndWarning).contains(expiringName)
+        assertThat(state()).isEqualTo(home)
+    }
+
+    @Test
+    fun aRenewalSignedAfterTheLastRoundKeepsThePlayerInTheNewSeason() {
+        openHome(finishedSeasonWithEconomy())
+        model.openSeasonSummary()
+        model.cancelSeasonEnd()
+        settle()
+        val index = indexOfAPlayerWith(expiringContract = true)
+        val name = openSheetOf(index).player.name()
+
+        signAtTheRequestOfTheOpenSheet()
+        model.back()
+        model.back()
+        model.openSeasonSummary()
+        settle()
+        model.confirmSeasonEnd()
+        model.startNewSeason()
+        settle()
+
+        val next = repository.savedSeason()
+        val roster = next.league().teamNamed(userTeamOfTheBundledLeague()).squad().players()
+        assertThat(roster.map { player -> player.name() }).contains(name)
+    }
+
+    @Test
+    fun theOwnPlayerSheetOpenedFromTheSeasonSummaryCannotRenew() {
+        openHome(finishedSeasonWithEconomy())
+        val index = indexOfAPlayerWith(expiringContract = true)
+        model.openSeasonSummary()
+        model.confirmSeasonEnd()
+
+        model.openTeamDetail(userTeamOfTheBundledLeague())
+        model.openPlayer(index)
+        settle()
+
+        val sheet = stateAs<PlayerSheet>()
+        assertThat(sheet.rosterIndex).isNull()
+        assertThat(sheet.player.negotiation()).isEqualTo(NegotiationView.none())
+    }
+
+    @Test
     fun theSeasonAfterTheEndOfTheSeasonCarriesTheEconomy() {
         openHome(finishedSeasonWithEconomy())
 
         model.openSeasonSummary()
+        model.confirmSeasonEnd()
         settle()
         stateAs<SeasonSummary>()
         model.startNewSeason()
@@ -240,6 +295,11 @@ class ContractViewModelTest {
         assertThat(sheet.rosterIndex).isEqualTo(index)
         assertThat(sheet.player.name()).isEqualTo(expectedName)
         assertThat(namesWithAnAgreedRenewal(repository.savedSeason())).containsExactly(expectedName)
+    }
+
+    private fun nameOfAnExpiringPlayer(): String {
+        val index = indexOfAPlayerWith(expiringContract = true)
+        return presenter.playerDetail(repository.savedSeason(), index).name()
     }
 
     private fun openRatingsRatedWith(playerName: String) {

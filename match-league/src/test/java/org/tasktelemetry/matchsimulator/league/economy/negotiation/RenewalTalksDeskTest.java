@@ -386,10 +386,14 @@ class RenewalTalksDeskTest {
     }
 
     @Test
-    void aFinishedSeasonHasNoTalks() {
-        Season season = seasonAtRound(SEASON_ROUNDS);
+    void talksBrokenBeforeTheEndCannotBeReopenedOnceTheSeasonIsOver() {
+        Season season = seasonAtRound(0);
+        breakTalks(season);
+        closeRounds(season, SEASON_ROUNDS);
 
-        assertRefusedEverywhere(season, TalksOutcome.SEASON_OVER);
+        TalksReply reply = desk.reopen(season, FIRST_PLAYER);
+
+        assertThat(reply).isEqualTo(refusal(TalksOutcome.NOT_REOPENABLE));
     }
 
     @Test

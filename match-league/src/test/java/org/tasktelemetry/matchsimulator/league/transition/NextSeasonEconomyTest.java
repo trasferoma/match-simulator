@@ -236,8 +236,9 @@ class NextSeasonEconomyTest {
                 int payroll = next.economy().contracts().payrollOf(team.playerIds());
                 assertThat(after.size()).as(team.name()).isEqualTo(before.size());
                 int cashAfterTheSalaries = before.balanceThousands() + income - payroll;
+                int cashCap = Math.max(payroll * 25 / 100, income - payroll);
                 assertThat(after.balanceThousands()).as(team.name())
-                        .isEqualTo(Math.min(cashAfterTheSalaries, payroll * 25 / 100));
+                        .isEqualTo(Math.min(cashAfterTheSalaries, cashCap));
             }
         }
     }

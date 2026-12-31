@@ -63,10 +63,16 @@ public record ClubFinanceProfile(
         return Math.toIntExact(income);
     }
 
-    public int cashKeptOf(int balanceThousands, int payrollThousands) {
-        long scaledPayroll = (long) payrollThousands * cashCapPercentOfPayroll;
-        int cashCap = Math.toIntExact(scaledPayroll / PERCENT);
+    public int cashKeptOf(int balanceThousands, int payrollThousands, int seriesIncomeThousands) {
+        int payrollShare = payrollShareOf(payrollThousands);
+        int shareLeftAfterTheSalaries = seriesIncomeThousands - payrollThousands;
+        int cashCap = Math.max(payrollShare, shareLeftAfterTheSalaries);
         return Math.min(balanceThousands, cashCap);
+    }
+
+    private int payrollShareOf(int payrollThousands) {
+        long scaledPayroll = (long) payrollThousands * cashCapPercentOfPayroll;
+        return Math.toIntExact(scaledPayroll / PERCENT);
     }
 
     private static List<Map<ClubSize, Double>> validMultipliersCopy(List<Map<ClubSize, Double>> multipliers) {

@@ -293,28 +293,27 @@ class NegotiationPresenterTest {
     }
 
     @Test
-    void thereIsNoSectionForAContractNotExpiringAlreadyRenewedWithoutEconomyOrAtTheEndOfTheSeason() {
+    void thereIsNoSectionForAContractNotExpiringAlreadyRenewedOrWithoutEconomy() {
         Season lasting = seasonWithFirstPlayerContract(new PlayerContract(SALARY, 2));
         Season renewed = seasonWithFirstPlayerContract(new PlayerContract(SALARY, 1, new AgreedRenewal(500, 3)));
         Season withoutEconomy = ContractSeasons.startedWithoutEconomy();
-        Season over = ContractSeasons.finishedWithEconomy();
-        ContractSeasons.giveUserPlayerAContract(over, FIRST_PLAYER, new PlayerContract(SALARY, 1));
 
         assertThat(presenter.viewOf(lasting, FIRST_PLAYER, 0)).isEqualTo(NegotiationView.none());
         assertThat(presenter.viewOf(renewed, FIRST_PLAYER, 0)).isEqualTo(NegotiationView.none());
         assertThat(presenter.viewOf(withoutEconomy, FIRST_PLAYER, 0)).isEqualTo(NegotiationView.none());
-        assertThat(presenter.viewOf(over, FIRST_PLAYER, 0)).isEqualTo(NegotiationView.none());
     }
 
     @Test
-    void anOfferAtTheEndOfTheSeasonIsAnsweredThatTheContractsAreClosed() {
+    void aBrokenTalkOfAFinishedSeasonSaysItCannotBeReopened() {
         Season over = ContractSeasons.finishedWithEconomy();
         ContractSeasons.giveUserPlayerAContract(over, FIRST_PLAYER,
                 new PlayerContract(SALARY, PlayerContract.EXPIRING_YEARS));
+        register(over, brokenTalks(2));
 
-        String answer = presenter.offer(over, FIRST_PLAYER, PREFERRED_YEARS, 900);
+        NegotiationView view = presenter.viewOf(over, FIRST_PLAYER, PREFERRED_YEARS);
 
-        assertThat(answer).isEqualTo("La stagione è finita: i contratti si sono chiusi");
+        assertThat(view.reopenLine()).isEqualTo("Trattativa rotta: non più riapribile in questa stagione");
+        assertThat(view.reopenEnabled()).isFalse();
     }
 
     @Test

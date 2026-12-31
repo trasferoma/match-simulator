@@ -978,11 +978,11 @@ Nelle intestazioni, «SPEC v1» è la specifica della prima versione, `spec-moto
 - **Dal:** 2026-12-27.
 
 ### Con il tetto alla cassa alcuni club iniziano la stagione in rosso
-- **Oggi:** gli stipendi si pagano tutti a inizio stagione e al massimo il 25% arriva dalla cassa riportata; chi retrocede con contratti della serie superiore può finire sotto zero. Nel passato simulato capita a pochi club per serie e stagione.
+- **Oggi:** gli stipendi si pagano tutti a inizio stagione e con stipendi sopra la quota di serie la cassa riportata vale al massimo il 25% degli stipendi; chi retrocede con contratti della serie superiore può finire sotto zero. Nel passato simulato capita a pochi club per serie e stagione.
 - **Alternative:** tetto più alto; ridurre i contratti a chi retrocede; lasciare com'è.
 - **Dal:** 2026-12-27.
 
 ### A inizio stagione il computer può spendere molto meno dell'utente
-- **Oggi:** il tetto alla cassa è il 25% degli stipendi e il computer si tiene una riserva del 20%, quindi nel mercato di apertura spende al massimo il 5%. Vendere giocatori cari è difficile e `NextSeasonMarketTest.theEvolutionOfTheUserRosterIsAlreadyTheFinalRosterWithoutTheSoldPlayers` è rosso, perché nessuno compra i giocatori messi in vendita. L'utente ha scelto di provare così per qualche giorno.
+- **Oggi:** il computer si tiene una riserva del 20% degli stipendi. Dal 2026-12-31 la cassa riportata arriva al maggiore fra il 25% degli stipendi e la quota di serie meno gli stipendi: chi ha stipendi alti rispetto alla quota spende ancora al massimo il 5%, chi li ha bassi può spendere di più. L'effetto su casse e mercato di apertura non è stato misurato con i banchi. `NextSeasonMarketTest.theEvolutionOfTheUserRosterIsAlreadyTheFinalRosterWithoutTheSoldPlayers`, che era rosso, è tornato verde.
 - **Alternative:** abbassare la riserva del computer al 10%; alzare il tetto; lasciare com'è e adeguare il test.
 - **Dal:** 2026-12-27.

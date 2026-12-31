@@ -19,6 +19,7 @@ import org.tasktelemetry.matchsimulator.league.management.message.ApprovalLevelC
 import org.tasktelemetry.matchsimulator.league.management.message.ApprovalSwingRule;
 import org.tasktelemetry.matchsimulator.league.management.message.ClosingSwingProfile;
 import org.tasktelemetry.matchsimulator.league.management.message.LeaderBeatenRule;
+import org.tasktelemetry.matchsimulator.league.management.message.LeagueTitleRule;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessage;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageProfile;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageSelector;
@@ -120,10 +121,12 @@ class ManagementMessageSimulationTest {
                 CLOSING_SWING, POSITION_UPSET);
         StandingsCalculator standingsCalculator = new StandingsCalculator();
         ApprovalLevelClassifier classifier = new ApprovalLevelClassifier(profile, CLOSING_SWING);
+        LeagueTitleRule titleRule = new LeagueTitleRule(standingsCalculator);
         LeaderBeatenRule leaderRule = new LeaderBeatenRule(standingsCalculator, messageProfile);
         PositionUpsetRule positionRule = new PositionUpsetRule(standingsCalculator, classifier, messageProfile);
         ApprovalSwingRule swingRule = new ApprovalSwingRule(classifier, messageProfile);
-        return new ManagementMessageSelector(profile, messageProfile, leaderRule, positionRule, swingRule);
+        return new ManagementMessageSelector(profile, messageProfile, titleRule, leaderRule, positionRule,
+                swingRule);
     }
 
     private byte[] savedDocumentOf(Season season) {

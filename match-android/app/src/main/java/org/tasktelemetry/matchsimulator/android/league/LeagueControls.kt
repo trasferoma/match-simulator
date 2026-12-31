@@ -132,4 +132,8 @@ interface LeagueControls : LineupControls {
     fun confirmExitWithoutSave()
 
     fun cancelExit()
+
+    fun confirmSeasonEnd()
+
+    fun cancelSeasonEnd()
 }

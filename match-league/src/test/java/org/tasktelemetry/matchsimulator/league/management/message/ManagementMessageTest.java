@@ -18,7 +18,7 @@ class ManagementMessageTest {
 
     @ParameterizedTest
     @CsvSource({
-        "PROMOTION, JOY", "RELEGATION, DISAPPOINTMENT", "CUP_WON, JOY", "CUP_FINAL_REACHED, JOY",
+        "LEAGUE_WON, JOY", "PROMOTION, JOY", "RELEGATION, DISAPPOINTMENT", "CUP_WON, JOY", "CUP_FINAL_REACHED, JOY",
         "LEADER_BEATEN, JOY", "CUP_UPSET_WIN, JOY", "CUP_UPSET_LOSS, DISAPPOINTMENT",
         "UNBEATEN_BY_HIGHER_AT_LOW_APPROVAL, JOY", "UNBEATEN_BY_HIGHER_AT_MEDIUM_APPROVAL, JOY",
         "UNBEATEN_BY_HIGHER_AT_HIGH_APPROVAL, JOY", "LOST_TO_LOWER_AT_LOW_APPROVAL, DISAPPOINTMENT",
@@ -43,7 +43,7 @@ class ManagementMessageTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = ManagementMessageReason.class, names = {"CUP_WON", "CUP_FINAL_REACHED"},
+    @EnumSource(value = ManagementMessageReason.class, names = {"LEAGUE_WON", "CUP_WON", "CUP_FINAL_REACHED"},
             mode = EnumSource.Mode.EXCLUDE)
     void aNullArgumentIsRejected(ManagementMessageReason reason) {
         List<String> arguments = new ArrayList<>(Collections.nCopies(reason.argumentCount(), "x"));

@@ -201,6 +201,9 @@ public final class LineupPresenter {
     }
 
     String absenceLine(Season season, String teamName, Player player) {
+        if (season.isOver()) {
+            return NO_TEXT;
+        }
         int round = season.nextRound();
         Optional<PlayerId> id = season.league().findIdOf(teamName, player.name());
         Optional<Absence> absence = id.flatMap(season.absences()::absenceOf);

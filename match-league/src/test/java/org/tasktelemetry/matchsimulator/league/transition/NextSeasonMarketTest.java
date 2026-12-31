@@ -246,14 +246,20 @@ class NextSeasonMarketTest {
                 if (!team.name().equals(next.league().userTeamName())) {
                     Set<PlayerId> arrivals = arrivalsOf(team, finished, transfers);
                     int payrollBeforeTheMarket = payroll - next.economy().contracts().payrollOf(arrivals);
-                    int mostBeforeTheMarket = payrollBeforeTheMarket + payrollBeforeTheMarket * 25 / 100;
+                    int mostBeforeTheMarket = payrollBeforeTheMarket
+                            + cashCapOf(payrollBeforeTheMarket, seriesIncome);
                     cashAfterTheShare = Math.min(cashAfterTheShare, mostBeforeTheMarket);
                 }
-                int expected = Math.min(cashAfterTheShare + transferNet - payroll, payroll * 25 / 100);
+                int cashCap = cashCapOf(payroll, seriesIncome);
+                int expected = Math.min(cashAfterTheShare + transferNet - payroll, cashCap);
                 int actual = next.economy().account(team.name()).balanceThousands();
                 assertThat(actual).as(team.name()).isEqualTo(expected);
             }
         }
+    }
+
+    private int cashCapOf(int payroll, int seriesIncome) {
+        return Math.max(payroll * 25 / 100, seriesIncome - payroll);
     }
 
     private List<String> divisionsOf(League league) {

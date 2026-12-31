@@ -128,16 +128,13 @@ class ContractPresenterTest {
     }
 
     @Test
-    void whenTheSeasonIsOverTheContractsAreClosedAndNoRenewalIsOffered() {
+    void aFinishedSeasonStillShowsTheContractAsExpiring() {
         Season season = finishedSeasonWithContractOfFirstPlayer(new PlayerContract(SALARY, 1));
 
         ContractView view = presenter.viewOf(season, userPlayer(season, FIRST_PLAYER));
 
         assertThat(season.isOver()).isTrue();
-        assertThat(view.expiryLine()).isEqualTo("Stagione finita: i contratti si sono chiusi");
-        assertThat(view.demandLine()).isEmpty();
-        assertThat(view.renewalOffered()).isFalse();
-        assertThat(view.renewalLabel()).isEmpty();
+        assertThat(view.expiryLine()).isEqualTo("Contratto in scadenza a fine stagione");
     }
 
     @Test
@@ -183,7 +180,6 @@ class ContractPresenterTest {
     void everyOutcomeOfASignatureHasItsAnswer() {
         Season expiring = seasonWithContractOfFirstPlayer(new PlayerContract(SALARY, 1));
         Season lasting = seasonWithContractOfFirstPlayer(new PlayerContract(SALARY, 2));
-        Season over = finishedSeasonWithContractOfFirstPlayer(new PlayerContract(SALARY, 1));
         Season withoutEconomy = ContractSeasons.startedWithoutEconomy();
 
         String signed = presenter.renew(expiring, FIRST_PLAYER);
@@ -192,7 +188,6 @@ class ContractPresenterTest {
         assertThat(signed).isEqualTo("Rinnovo firmato");
         assertThat(alreadySigned).isEqualTo("Il rinnovo è già stato firmato");
         assertThat(presenter.renew(lasting, FIRST_PLAYER)).isEqualTo("Il contratto non è in scadenza");
-        assertThat(presenter.renew(over, FIRST_PLAYER)).isEqualTo("La stagione è finita: i contratti si sono chiusi");
         assertThat(presenter.renew(withoutEconomy, FIRST_PLAYER)).isEqualTo("In questa lega i conti non sono aperti");
     }
 
@@ -227,6 +222,33 @@ class ContractPresenterTest {
         assertThatNullPointerException().isThrownBy(() -> presenter.contractMarkOf(null, player));
         assertThatNullPointerException().isThrownBy(() -> presenter.contractMarkOf(season, null));
         assertThatNullPointerException().isThrownBy(() -> ContractPresenter.standard(null));
+    }
+
+    @Test
+    void theWarningNamesTheUserPlayersWhoseContractExpiresWithoutRenewal() {
+        Season season = ContractSeasons.startedWithEconomy();
+        ContractSeasons.giveEveryUserPlayerALongContract(season);
+        ContractSeasons.giveUserPlayerAContract(season, FIRST_PLAYER, new PlayerContract(SALARY, 1));
+        String first = userPlayer(season, FIRST_PLAYER).name();
+        String second = userPlayer(season, 1).name();
+
+        String one = presenter.expiryWarningOf(season).orElseThrow();
+        ContractSeasons.giveUserPlayerAContract(season, 1, new PlayerContract(SALARY, 1));
+        String two = presenter.expiryWarningOf(season).orElseThrow();
+
+        assertThat(one).startsWith(first + " ha il contratto in scadenza");
+        assertThat(two).startsWith(first + ", " + second + " hanno il contratto in scadenza");
+    }
+
+    @Test
+    void thereIsNoWarningWithoutExpiringContractsOrWithoutEconomy() {
+        Season season = ContractSeasons.startedWithEconomy();
+        ContractSeasons.giveEveryUserPlayerALongContract(season);
+        ContractSeasons.giveUserPlayerAContract(season, FIRST_PLAYER,
+                new PlayerContract(SALARY, 1, new AgreedRenewal(500, 2)));
+
+        assertThat(presenter.expiryWarningOf(season)).isEmpty();
+        assertThat(presenter.expiryWarningOf(ContractSeasons.startedWithoutEconomy())).isEmpty();
     }
 
     private Season seasonWithContractOfFirstPlayer(PlayerContract contract) {

@@ -19,6 +19,7 @@ import org.tasktelemetry.matchsimulator.league.management.message.ApprovalLevelC
 import org.tasktelemetry.matchsimulator.league.management.message.ApprovalSwingRule;
 import org.tasktelemetry.matchsimulator.league.management.message.ClosingSwingProfile;
 import org.tasktelemetry.matchsimulator.league.management.message.LeaderBeatenRule;
+import org.tasktelemetry.matchsimulator.league.management.message.LeagueTitleRule;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessage;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageProfile;
 import org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageReason;
@@ -199,11 +200,12 @@ public final class ManagementMessageBench {
         ManagementProfile managementProfile = ManagementProfile.defaults();
         StandingsCalculator standingsCalculator = new StandingsCalculator();
         ApprovalLevelClassifier classifier = new ApprovalLevelClassifier(managementProfile, swing);
+        LeagueTitleRule titleRule = new LeagueTitleRule(standingsCalculator);
         LeaderBeatenRule leaderRule = new LeaderBeatenRule(standingsCalculator, messageProfile);
         PositionUpsetRule positionRule = new PositionUpsetRule(standingsCalculator, classifier, messageProfile);
         ApprovalSwingRule swingRule = new ApprovalSwingRule(classifier, messageProfile);
         ManagementMessageSelector selector = new ManagementMessageSelector(managementProfile, messageProfile,
-                leaderRule, positionRule, swingRule);
+                titleRule, leaderRule, positionRule, swingRule);
         return new ThresholdSelector(minTenths, selector);
     }
 

@@ -101,6 +101,19 @@ class SeasonNegotiationSaveTest {
     }
 
     @Test
+    void aFinishedSeasonWithTalksStillRecordedIsReadBackEqual() {
+        Season season = seasonWithNegotiations();
+        simulator.simulateSeason(season);
+
+        Season resumed = roundTrip(season);
+
+        assertThat(season.negotiations().talks().entries()).isNotEmpty();
+        assertThat(resumed.isOver()).isTrue();
+        assertThat(resumed.negotiations()).isEqualTo(season.negotiations());
+        assertThat(resumed.economy()).isEqualTo(season.economy());
+    }
+
+    @Test
     void theAttachmentsOfASeasonPassedToTheNextOneAreReadBackEqual() {
         Season finished = economySeason();
         signContractsOfTheUser(finished, PREFERRED_YEARS);

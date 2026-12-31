@@ -258,7 +258,7 @@ Obiettivo di orientamento della SPEC: media fra 0,5 e 1,5 messaggi a stagione pe
 
 ## Valori
 
-Soglie in `ManagementMessageProfile.defaults()`: sorpresa di un turno di coppa (`cupTieMinSurprise`) 0,75, momenti-svolta di campionato (promozione, retrocessione) 0,90, momenti-svolta di coppa (finale raggiunta, coppa vinta) 1,3, capolista battuta con almeno 10 posizioni di distanza dopo almeno 5 giornate. Totale della chiusura (`ClosingSwingProfile`): **8,0 punti**, fasce del tono raggruppate da tiepido (media) e da soddisfatto (alta). Regola sulle posizioni (`PositionUpsetProfile`): almeno 10 posizioni di distanza dopo almeno 5 giornate.
+Soglie in `ManagementMessageProfile.defaults()`: sorpresa di un turno di coppa (`cupTieMinSurprise`) 0,75, momenti-svolta di campionato (promozione, retrocessione) 0,90, momenti-svolta di coppa (finale raggiunta) 1,3, capolista battuta con almeno 10 posizioni di distanza dopo almeno 5 giornate. Totale della chiusura (`ClosingSwingProfile`): **8,0 punti**, fasce del tono raggruppate da tiepido (media) e da soddisfatto (alta). Regola sulle posizioni (`PositionUpsetProfile`): almeno 10 posizioni di distanza dopo almeno 5 giornate.
 
 Misura del 2026-12-21 (`ManagementMessageBench 10 --swing=5,6,7,8,10`, distanza 10 e 5 giornate, altre soglie di default, circa 20 minuti). Messaggi a stagione, più forte / media / più debole, con il massimo in una stagione e la quota di stagioni senza messaggi:
 

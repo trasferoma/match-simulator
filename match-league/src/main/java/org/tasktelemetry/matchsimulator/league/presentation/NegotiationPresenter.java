@@ -309,7 +309,7 @@ public final class NegotiationPresenter {
 
     private boolean canEverReopen(Season season, RenewalTalks talks) {
         int roundCount = roundCountOf(season);
-        return reopeningRule.canEverReopen(talks, roundCount);
+        return !season.isOver() && reopeningRule.canEverReopen(talks, roundCount);
     }
 
     private int roundCountOf(Season season) {

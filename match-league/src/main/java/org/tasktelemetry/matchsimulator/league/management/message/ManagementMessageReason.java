@@ -4,6 +4,7 @@ import static org.tasktelemetry.matchsimulator.league.management.message.Managem
 import static org.tasktelemetry.matchsimulator.league.management.message.ManagementMessageMood.JOY;
 
 public enum ManagementMessageReason {
+    LEAGUE_WON(JOY, 0),
     PROMOTION(JOY, 1),
     RELEGATION(DISAPPOINTMENT, 1),
     CUP_WON(JOY, 0),

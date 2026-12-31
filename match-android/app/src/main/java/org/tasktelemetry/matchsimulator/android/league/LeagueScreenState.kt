@@ -93,6 +93,7 @@ sealed interface LeagueScreenState {
         val home: LeagueHomeView,
         val saveFailure: String?,
         val exitWithoutSaveRequested: Boolean = false,
+        val seasonEndWarning: String? = null,
     ) : LeagueScreenState
 
     data class SeasonSummary(

@@ -20,14 +20,17 @@ public final class ManagementMessageSelector {
 
     private final ManagementProfile profile;
     private final ManagementMessageProfile messageProfile;
+    private final LeagueTitleRule titleRule;
     private final LeaderBeatenRule leaderRule;
     private final PositionUpsetRule positionRule;
     private final ApprovalSwingRule swingRule;
 
     public ManagementMessageSelector(ManagementProfile profile, ManagementMessageProfile messageProfile,
-            LeaderBeatenRule leaderRule, PositionUpsetRule positionRule, ApprovalSwingRule swingRule) {
+            LeagueTitleRule titleRule, LeaderBeatenRule leaderRule, PositionUpsetRule positionRule,
+            ApprovalSwingRule swingRule) {
         this.profile = Objects.requireNonNull(profile, "management profile must not be null");
         this.messageProfile = Objects.requireNonNull(messageProfile, "management message profile must not be null");
+        this.titleRule = Objects.requireNonNull(titleRule, "league title rule must not be null");
         this.leaderRule = Objects.requireNonNull(leaderRule, "leader beaten rule must not be null");
         this.positionRule = Objects.requireNonNull(positionRule, "position upset rule must not be null");
         this.swingRule = Objects.requireNonNull(swingRule, "approval swing rule must not be null");
@@ -39,10 +42,12 @@ public final class ManagementMessageSelector {
         StandingsCalculator standingsCalculator = new StandingsCalculator();
         ClosingSwingProfile swing = messageProfile.swing();
         ApprovalLevelClassifier classifier = new ApprovalLevelClassifier(profile, swing);
+        LeagueTitleRule titleRule = new LeagueTitleRule(standingsCalculator);
         LeaderBeatenRule leaderRule = new LeaderBeatenRule(standingsCalculator, messageProfile);
         PositionUpsetRule positionRule = new PositionUpsetRule(standingsCalculator, classifier, messageProfile);
         ApprovalSwingRule swingRule = new ApprovalSwingRule(classifier, messageProfile);
-        return new ManagementMessageSelector(profile, messageProfile, leaderRule, positionRule, swingRule);
+        return new ManagementMessageSelector(profile, messageProfile, titleRule, leaderRule, positionRule,
+                swingRule);
     }
 
     public Optional<ManagementMessage> afterRound(Season season) {
@@ -52,12 +57,13 @@ public final class ManagementMessageSelector {
             return Optional.empty();
         }
         List<ApprovalChange> peaks = lastClosingPeaksOf(season);
+        Optional<ManagementMessage> leagueTitle = leagueTitleMessageOf(season, userTeam);
         Optional<ManagementMessage> promotion = promotionMessageOf(peaks);
         Optional<ManagementMessage> relegation = relegationMessageOf(peaks);
         Optional<ManagementMessage> leaderBeaten = leaderBeatenMessageOf(season, userTeam);
         Optional<ManagementMessage> positionUpset = positionUpsetMessageOf(season, userTeam);
         Optional<ManagementMessage> roundSwing = roundSwingMessageOf(season, userTeam);
-        Stream<Optional<ManagementMessage>> candidates = Stream.of(promotion, relegation, leaderBeaten,
+        Stream<Optional<ManagementMessage>> candidates = Stream.of(leagueTitle, promotion, relegation, leaderBeaten,
                 positionUpset, roundSwing);
         return highestPriorityOf(candidates);
     }
@@ -69,7 +75,7 @@ public final class ManagementMessageSelector {
             return Optional.empty();
         }
         List<ApprovalChange> peaks = lastClosingPeaksOf(season);
-        Optional<ManagementMessage> cupWon = cupWonMessageOf(peaks);
+        Optional<ManagementMessage> cupWon = cupWonMessageOf(season.cup(), userTeam);
         Optional<ManagementMessage> cupFinalReached = cupFinalReachedMessageOf(peaks);
         Optional<ManagementMessage> cupUpsetWin = cupUpsetWinMessageOf(peaks);
         Optional<ManagementMessage> cupUpsetLoss = cupUpsetLossMessageOf(peaks);
@@ -77,6 +83,10 @@ public final class ManagementMessageSelector {
         Stream<Optional<ManagementMessage>> candidates = Stream.of(cupWon, cupFinalReached, cupUpsetWin,
                 cupUpsetLoss, cupTurnSwing);
         return highestPriorityOf(candidates);
+    }
+
+    private Optional<ManagementMessage> leagueTitleMessageOf(Season season, String userTeam) {
+        return titleRule.ofFinishedSeason(season, userTeam);
     }
 
     private Optional<ManagementMessage> leaderBeatenMessageOf(Season season, String userTeam) {
@@ -117,12 +127,10 @@ public final class ManagementMessageSelector {
                 baseTenths, minFactor);
     }
 
-    private Optional<ManagementMessage> cupWonMessageOf(List<ApprovalChange> peaks) {
-        MilestoneProfile milestones = profile.milestones();
-        int baseTenths = milestones.cupWonTenths();
-        double minFactor = messageProfile.cupMilestoneMinFactor();
-        return milestoneMessageOf(peaks, ApprovalReason.CUP_WON, ManagementMessageReason.CUP_WON,
-                baseTenths, minFactor);
+    private Optional<ManagementMessage> cupWonMessageOf(Cup cup, String userTeam) {
+        return cup.winner()
+                .filter(userTeam::equals)
+                .map(winner -> new ManagementMessage(ManagementMessageReason.CUP_WON, List.of()));
     }
 
     private Optional<ManagementMessage> cupFinalReachedMessageOf(List<ApprovalChange> peaks) {

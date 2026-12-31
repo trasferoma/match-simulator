@@ -44,6 +44,10 @@ fun LeagueHomeScreen(state: LeagueScreenState.Home, controls: LeagueControls) {
     if (state.exitWithoutSaveRequested) {
         ExitWithoutSaveDialog(failureCause, controls)
     }
+    val seasonEndWarning = state.seasonEndWarning
+    if (seasonEndWarning != null) {
+        SeasonEndWarningDialog(seasonEndWarning, controls)
+    }
     ScrollableScreenColumn {
         TitleBar(view.teamName(), view.roundHeading())
         if (seasonOver) {
@@ -102,4 +106,11 @@ private fun ExitWithoutSaveDialog(cause: String, controls: LeagueControls) {
     val exitAnywayLabel = stringResource(R.string.league_exit_anyway)
     val stayLabel = stringResource(R.string.league_stay)
     RetroDialog(null, message, exitAnywayLabel, controls::confirmExitWithoutSave, stayLabel, controls::cancelExit)
+}
+
+@Composable
+private fun SeasonEndWarningDialog(warning: String, controls: LeagueControls) {
+    val endSeasonLabel = stringResource(R.string.league_end_season_anyway)
+    val goBackLabel = stringResource(R.string.league_go_back)
+    RetroDialog(null, warning, endSeasonLabel, controls::confirmSeasonEnd, goBackLabel, controls::cancelSeasonEnd)
 }

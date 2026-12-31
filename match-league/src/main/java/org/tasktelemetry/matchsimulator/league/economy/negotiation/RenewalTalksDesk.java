@@ -109,7 +109,6 @@ public final class RenewalTalksDesk {
             case SIGNED -> TalksOutcome.SIGNED;
             case NOT_EXPIRING -> TalksOutcome.NOT_EXPIRING;
             case ALREADY_RENEWED -> TalksOutcome.ALREADY_RENEWED;
-            case SEASON_OVER -> TalksOutcome.SEASON_OVER;
             case NO_ECONOMY -> TalksOutcome.NO_ECONOMY;
         };
     }
@@ -201,7 +200,7 @@ public final class RenewalTalksDesk {
         if (reopeningRule.canReopenNow(brokenTalks, closedRounds, roundCount)) {
             return Optional.empty();
         }
-        if (reopeningRule.canEverReopen(brokenTalks, roundCount)) {
+        if (!season.isOver() && reopeningRule.canEverReopen(brokenTalks, roundCount)) {
             return Optional.of(TalksOutcome.WAIT_TO_REOPEN);
         }
         return Optional.of(TalksOutcome.NOT_REOPENABLE);
